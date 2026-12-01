@@ -8,27 +8,7 @@ workflow for the selected analysis.
 
 ## Default development workflow
 
-For repository development tasks, follow this workflow unless the user gives
-different instructions. A question, read-only review or planning request does
-not authorize changes.
-
-1. Check the working tree, fetch current `main` and inspect open PRs. Resume
-   matching work or branch from current `main` for one cohesive change. Preserve
-   unrelated edits and other contributors' branches.
-2. Open a draft PR before substantive implementation, or at the earliest
-   practical point. A minimal initial commit is fine. Describe the change,
-   rationale and verification approach.
-3. Make routine technical decisions autonomously. Commit and push meaningful
-   increments. Record decisions, changed scope, failures and verification in
-   the PR when they help a reader understand or resume the work.
-4. Inspect the diff and validate the affected contracts. When the slice is
-   complete, mark the PR ready, satisfy required checks and approvals, merge to
-   `main`, and remove its temporary branches after confirming the merge.
-
-This workflow supplies standing authorization for those actions within the task.
-Seek input for a consequential change of product meaning, an irreversible action
-outside this workflow, or a blocker that requires the user. Continue independent
-work while blocked. Honor repository protections and platform limits.
+Use the skill [slice-workflow](.agents/skills/slice-workflow/SKILL.md)
 
 ## Evidence and scope
 
