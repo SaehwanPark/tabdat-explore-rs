@@ -663,7 +663,7 @@ fn scaled_near_zero(polynomial: &[f64], point: f64, value: f64) -> bool {
 
 fn bisect_root(polynomial: &[f64], mut left: f64, mut right: f64) -> Result<f64, StatsError> {
   let mut left_value = polynomial_value(polynomial, left);
-  let right_value = polynomial_value(polynomial, right);
+  let mut right_value = polynomial_value(polynomial, right);
   if sign(left_value) == 0 {
     return Ok(left);
   }
@@ -673,6 +673,8 @@ fn bisect_root(polynomial: &[f64], mut left: f64, mut right: f64) -> Result<f64,
   if sign(left_value) == sign(right_value) {
     return Err(invalid("robust AR polynomial root could not be bracketed"));
   }
+  // An absolute width on the unit interval can leave a small scaled root
+  // with a large residual relative to its local polynomial terms.
   for _ in 0..128 {
     let midpoint = left + (right - left) / 2.0;
     if midpoint == left || midpoint == right {
@@ -690,12 +692,14 @@ fn bisect_root(polynomial: &[f64], mut left: f64, mut right: f64) -> Result<f64,
       left_value = midpoint_value;
     } else {
       right = midpoint;
-    }
-    if right - left <= 8.0 * f64::EPSILON * (1.0 + left.abs().max(right.abs())) {
-      break;
+      right_value = midpoint_value;
     }
   }
-  Ok(left + (right - left) / 2.0)
+  Ok(if left_value.abs() <= right_value.abs() {
+    left
+  } else {
+    right
+  })
 }
 
 /// Isolate every distinct real root of a polynomial on [-1, 1]. Recursive
@@ -2390,6 +2394,19 @@ pub fn robust_projected_anderson_rubin_confidence_set(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn bisection_resolves_the_residual_of_a_small_scaled_root() {
+    let expected = 1e-10;
+    let polynomial = polynomial_multiply(&[-expected, 1.0], &[-0.5, 1.0]);
+    let root = bisect_root(&polynomial, -1.0, 0.25).unwrap();
+    let residual = polynomial_value(&polynomial, root);
+    assert!(
+      scaled_near_zero(&polynomial, root, residual),
+      "root {root:e}, residual {residual:e}"
+    );
+    assert!((root - expected).abs() <= 2.0 * f64::EPSILON * expected);
+  }
 
   #[test]
   fn bordered_determinant_preserves_all_signed_coefficients() {
