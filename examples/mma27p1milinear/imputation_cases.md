@@ -50,6 +50,7 @@ python3 examples/mma27p1milinear/verify_cases.py target/debug/tabdat-explore-rs 
 ```
 
 The native outputs, independent fit and pooling oracles, and text reports
-are saved under the corresponding case directories. The author full-data
-comparisons, historical SAS outputs, convergence diagnostics, joint
-pooling and additional Chapter 27 analyses remain open.
+are saved under the corresponding case directories. Add `--joint` for the
+[full covariance and D1 checks](joint_inference.md). The author full-data
+comparisons, historical SAS outputs, convergence diagnostics and other
+Chapter 27 analyses remain open.

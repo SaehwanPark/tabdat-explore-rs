@@ -111,7 +111,7 @@ fn logit_publishes_asymptotic_summaries_and_refuses_invalid_or_separated_draws()
     "source_row,y,x1,x2\n1,0,0,0\n2,1,0,0\n3,0,1,0\n4,1,1,0\n5,0,0,1\n6,1,0,1\n7,0,,1\n8,1,0,\n";
   let separated =
     "source_row,y,x1,x2\n1,0,-3,1\n2,0,-2,-1\n3,0,-1,2\n4,1,1,-2\n5,1,2,2\n6,1,3,-1\n";
-  let command = format!("{MI} analysis(logit)");
+  let command = format!("{MI} analysis(logit) joint");
   let directory = Scratch::new();
   for (index, (source, expected_error)) in [
     (mixed.to_owned(), None),
@@ -139,6 +139,12 @@ fn logit_publishes_asymptotic_summaries_and_refuses_invalid_or_separated_draws()
         result.analysis,
         tabdat_domain::GaussianImputationAnalysis::Logit
       );
+      let joint = result
+        .joint
+        .expect("joint flag must report covariance and D1");
+      assert_eq!(joint.parameter_names, ["intercept", "x1", "x2"]);
+      assert_eq!(joint.moments.d1.numerator_df, 2);
+      assert!((0.0..=1.0).contains(&joint.moments.d1.p_value));
       run(&mut session, "use summaries");
       let ExecutionResult::Table(table) = run(
         &mut session,

@@ -1,6 +1,6 @@
 # mi gaussian
 
-`mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates) [analysis(ols|logit)]`
+`mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates) [analysis(ols|logit) joint]`
 
 Draw completed datasets under a joint Gaussian model for the fully observed
 outcome and two partly observed numeric predictors. Use a unique, nonmissing
@@ -27,6 +27,11 @@ Both names must be
 available. If generation, a fit or publication fails, the command leaves the
 active dataset and named tables as they were. Prior retained fits remain
 available. The completed-data estimates can be pooled in a separate report.
+
+Use `joint` to report the pooled estimates and full within, between and total
+covariance matrices. The D1 test sets both slopes to zero with the intercept
+unrestricted, using an average relative variance increase and a
+large-complete-data reference. The named tables have the usual columns.
 
 See the [Chapter 27 example](https://github.com/SaehwanPark/tabdat-explore-rs/blob/main/examples/mma27p1milinear/normal_mi.md)
 for the original source workflow and independent reference checks.

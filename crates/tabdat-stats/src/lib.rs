@@ -48,6 +48,11 @@ mod poisson_gee;
 pub use poisson_gee::{PoissonGeeInference, PoissonGeeOptions, PoissonGeeResult, fit_poisson_gee};
 mod conditional_poisson_bootstrap;
 mod gaussian_imputation;
+mod imputation_pool;
+pub use imputation_pool::{
+  ImputationD1Reference, ImputationD1Test, ImputationFitMoments, PooledImputationMoments,
+  pool_imputation_moments,
+};
 mod gaussian_mle;
 pub use gaussian_imputation::{
   GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, GaussianImputations,

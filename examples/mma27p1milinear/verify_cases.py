@@ -5,6 +5,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -47,13 +48,64 @@ def check_source(prepared, raw, missing, both, events):
     raise ValueError(f"{prepared}: unexpected event count")
 
 
-def verify_case(binary, source, raw, work, missing, both, events):
+def check_joint(report, reference):
+  def get_rows(name):
+    with (reference / name).open(newline="") as file:
+      return list(csv.DictReader(file))
+
+  def compare(actual, expected, probability=False):
+    expected = float(expected)
+    error = abs(actual - expected)
+    scale = abs(expected) if probability else max(1.0, abs(expected))
+    if not math.isfinite(error) or error > scale * (1e-8 if probability else 2e-9):
+      raise ValueError(f"joint R comparison failed: {actual} vs {expected}")
+    return error / scale if scale else 0.0
+
+  names = ["intercept", "x1missing", "x2missing"]
+  if report["parameter_names"] != names:
+    raise ValueError("unexpected joint coefficient order")
+  means = get_rows("joint_means.csv")
+  covariance = get_rows("joint_covariance.csv")
+  if [row["parameter"] for row in means] != names:
+    raise ValueError("unexpected R coefficient order")
+  if [(row["parameter_a"], row["parameter_b"]) for row in covariance] != [
+    (a, b) for a in names for b in names
+  ]:
+    raise ValueError("unexpected R covariance order")
+  scaled_errors = [compare(value, row["estimate"])
+                   for value, row in zip(report["pooled_estimates"], means, strict=True)]
+  for field in ("within", "between", "total"):
+    actual = report[f"{field}_covariance"]
+    if len(actual) != 3 or any(len(row) != 3 for row in actual):
+      raise ValueError("joint covariance must be 3 by 3")
+    scaled_errors.extend(compare(actual[i // 3][i % 3], row[field])
+                         for i, row in enumerate(covariance))
+  d1 = report["d1"]
+  expected, = get_rows("joint_d1.csv")
+  if d1["reference"] != expected["reference"]:
+    raise ValueError("joint D1 reference mismatch")
+  for field in ("statistic", "numerator_df", "denominator_df", "relative_increase", "p_value"):
+    if d1[field] is None and not expected[field]:
+      continue
+    scaled_errors.append(compare(d1[field], expected[field], field == "p_value"))
+  print(f"Joint covariance and D1 agree with R (maximum scaled error {max(scaled_errors):.3g})")
+
+
+def verify_case(binary, source, raw, work, missing, both, events, joint):
   ols = events is None
   analysis = "ols" if ols else "logit"
   pool = "barnard_rubin" if ols else "rubin"
   generation = HERE / "normal_mi.td" if ols else HERE.parent / "mma27p3milogit" / "normal_mi_logit.td"
-  scripts = [(generation, "generation"), (HERE / f"{pool}_pooling.td", "out")]
   work.mkdir()
+  if joint:
+    lines = generation.read_text().splitlines()
+    indices = [i for i, line in enumerate(lines) if line.startswith("mi gaussian ")]
+    if len(indices) != 1:
+      raise ValueError(f"{generation}: expected one Gaussian imputation command")
+    lines[indices[0]] += " joint"
+    generation = work / "generation.td"
+    generation.write_text("\n".join(lines) + "\n")
+  scripts = [(generation, "generation"), (HERE / f"{pool}_pooling.td", "out")]
   prepared = work / "missing.csv"
   run("sh", HERE / "prepare.sh", source, prepared)
   check_source(prepared, raw, missing, both, events)
@@ -79,8 +131,13 @@ def verify_case(binary, source, raw, work, missing, both, events):
   for name in ("completed.csv", "estimates.csv", f"{pool}_marginal_report.csv"):
     if (work / name).read_bytes() != (text / name).read_bytes():
       raise ValueError(f"{source.name}: {name} differs by output mode")
+  reference_args = ["--joint"] if joint else []
   run("Rscript", HERE / "normal_mi_reference.R", prepared, work / "completed.csv",
-      work / "reference", work / "estimates.csv", analysis)
+      work / "reference", work / "estimates.csv", analysis, *reference_args)
+  if joint:
+    check_joint(result["joint"], work / "reference")
+    if "D1 test of x1missing = x2missing = 0" not in (text / "generation.txt").read_text():
+      raise ValueError(f"{source.name}: missing terminal D1 report")
   same_fits = work / "same_fits"
   run("Rscript", HERE / f"{pool}_reference.R", work / "estimates.csv", same_fits)
   run(sys.executable, HERE / f"check_{pool}.py", work, same_fits, "--synthetic")
@@ -91,6 +148,7 @@ def main():
   parser.add_argument("binary", type=Path)
   parser.add_argument("source_directory", type=Path)
   parser.add_argument("fresh_output_directory", type=Path)
+  parser.add_argument("--joint", action="store_true", help="also check pooled covariance and D1")
   args = parser.parse_args()
   sources = []
   for case, (digest, missing, both, events) in CASES.items():
@@ -102,8 +160,8 @@ def main():
   args.fresh_output_directory.mkdir()
   for case, source, raw, missing, both, events in sources:
     print(f"Verifying {source.name}", flush=True)
-    verify_case(args.binary.resolve(), source, raw, args.fresh_output_directory / case,
-                missing, both, events)
+    verify_case(args.binary.resolve(), source, raw, args.fresh_output_directory.resolve() / case,
+                missing, both, events, args.joint)
 
 
 if __name__ == "__main__":

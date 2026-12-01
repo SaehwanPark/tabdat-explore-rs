@@ -2941,6 +2941,7 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     "thin",
     "into",
     "analysis",
+    "joint",
   ];
   for option in &options {
     if !allowed.contains(&option.name.as_str()) {
@@ -2974,6 +2975,15 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     Ok(values.clone())
   };
   let id_values = identifiers("id")?;
+  let joint = match options.iter().find(|option| option.name == "joint") {
+    Some(option) if option.value == UseOptionValue::Flag => true,
+    Some(_) => {
+      return Err(ParseError::new(
+        "mi gaussian joint is a flag without a value",
+      ));
+    }
+    None => false,
+  };
   let analysis = if options.iter().any(|option| option.name == "analysis") {
     let values = identifiers("analysis")?;
     match values.as_slice() {
@@ -3094,6 +3104,7 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
       completed_table: into_values[0].clone(),
       estimates_table: into_values[1].clone(),
       analysis,
+      joint,
     },
   })
 }
@@ -15505,11 +15516,12 @@ mod tests {
           completed_table: "completed".to_string(),
           estimates_table: "summaries".to_string(),
           analysis: tabdat_domain::GaussianImputationAnalysis::Ols,
+          joint: false,
         },
       }
     );
     let parsed = parse_command(
-      "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) analysis(logit)",
+      "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) analysis(logit) joint",
     )
     .unwrap();
     let Command::GaussianImputation { command } = parsed else {
@@ -15519,6 +15531,7 @@ mod tests {
       command.analysis,
       tabdat_domain::GaussianImputationAnalysis::Logit
     );
+    assert!(command.joint);
   }
 
   #[test]
@@ -15526,6 +15539,10 @@ mod tests {
     let valid_options =
       "id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)";
     let cases = [
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) joint(yes)",
+        "mi gaussian joint is a flag without a value",
+      ),
       (
         "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) analysis(probit)",
         "mi gaussian analysis() expects ols or logit",

@@ -60,9 +60,11 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 95);
+  assert_eq!(commands.len(), 96);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["help_topic"], "maxscore");
+  let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
+  assert_eq!(mi["help_topic"], "mi");
   let xtgee = commands.iter().find(|c| c["name"] == "xtgee").unwrap();
   assert_eq!(xtgee["help_topic"], "xtgee");
   let xtpoisson = commands.iter().find(|c| c["name"] == "xtpoisson").unwrap();
@@ -142,9 +144,11 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 95);
+  assert_eq!(commands.len(), 96);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
+  let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
+  assert_eq!(mi["effects"], serde_json::json!(["read", "write"]));
   let names: Vec<&str> = commands
     .iter()
     .map(|entry| entry["name"].as_str().unwrap())
