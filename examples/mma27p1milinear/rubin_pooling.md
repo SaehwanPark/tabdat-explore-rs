@@ -15,8 +15,9 @@ its seed differs from the book. No author data or log is redistributed.
 supply a general MI command.** Validity requires suitable proper multiple
 imputations, congenial analysis models and appropriate missingness assumptions.
 Marginal SEs cannot recover cross-parameter covariances, joint Wald tests or
-prediction uncertainty. Complete-data DF corrections (including Barnard–Rubin),
-imputation diagnostics and the full Chapter27 illustration remain required.
+prediction uncertainty. See the [Barnard–Rubin companion](barnard_rubin_pooling.md)
+for a finite-complete-data DF sensitivity analysis. Imputation diagnostics and
+the full Chapter 27 illustration remain required.
 The separate [single-mean-fill comparison](README.md) is not MI.
 
 ## Formula and admissible inputs
@@ -45,7 +46,7 @@ Two native DuckDB scalar functions support the fractional DF required here:
 `tabdat_t_pvalue(t,df)` is the **two-sided** Student-t tail;
 `tabdat_t_quantile(probability,df)` is its quantile. Both use the existing Rust
 stats implementation. They return SQL NULL for NULL/nonfinite/out-of-bound inputs
-or nonfinite results; arguments are DOUBLE-coercible, `1<=df<=1e6`, `|t|<=1e6`,
+or nonfinite results; arguments are DOUBLE-coercible, `0<df<=1e6`, `|t|<=1e6`,
 and `0.025<=probability<=0.975`. These deliberate SQL boundaries are not a
 claim about every extreme-tail or arbitrary-DF use. A normal limit for B=0 uses
 `tabdat_gauss_phi`, not a made-up finite DF.
@@ -101,5 +102,5 @@ blocks, extraction/export collisions, unbalanced/duplicate keys and decimal keys
 that would round to integers, bad SEs, excessive DF/t, source/JSON/report
 forgeries, preservation of a prior OLS model,
 and text/JSON parity. R and Python are reference/audit tools only, not production
-dependencies. The author MCMC generation, completed-data fits, cross-covariance,
-finite-complete-DF inference and the full textbook inventory remain open.
+dependencies. The author MCMC generation, completed-data fits, cross-covariance
+and the full textbook inventory remain open.

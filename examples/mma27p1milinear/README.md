@@ -9,7 +9,8 @@ not empirical subjects. This is an instructive baseline, **not multiple
 imputation**. The separate author SAS program uses10 normal-MCMC imputations,
 500 burn-in iterations,1000 iterations between imputations and `MIANALYZE`
 ([SAS `NITER`/`NBITER` documentation](https://support.sas.com/documentation/cdl/en/statug/63347/HTML/default/statug_mi_sect002.htm));
-that model, pooling and diagnostics remain required and are not implemented here.
+see the [original Rubin](rubin_pooling.md) and [finite-complete-data Barnard–Rubin](barnard_rubin_pooling.md)
+reports for pooling the supplied fits. MCMC generation and diagnostics remain open.
 
 Single mean filling reduces variance and can distort associations. The displayed
 OLS t/SE/95% intervals after filling **treat the estimated fill means as fixed**

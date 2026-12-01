@@ -98,7 +98,7 @@ fn sql_help_exposes_student_t_boundaries() {
   for term in [
     "tabdat_t_pvalue",
     "tabdat_t_quantile",
-    "1<=df<=1000000",
+    "0<df<=1000000",
     "0.025<=p<=0.975",
     "return NULL",
   ] {
