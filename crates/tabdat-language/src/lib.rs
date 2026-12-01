@@ -2800,8 +2800,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
       || !(model[0].eq_ignore_ascii_case("poisson")
         || model[0].eq_ignore_ascii_case("conditional_poisson")
         || model[0].eq_ignore_ascii_case("gamma_poisson_re")
-        || model[0].eq_ignore_ascii_case("normal_poisson_re")
-        || model[0].eq_ignore_ascii_case("gaussian_exchangeable_gee"))
+        || model[0].eq_ignore_ascii_case("normal_poisson_re"))
     {
       return Err(ParseError::new(
         "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re, gaussian_exchangeable_gee or gaussian_ar1_gee",

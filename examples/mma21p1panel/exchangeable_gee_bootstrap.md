@@ -59,6 +59,17 @@ python3 examples/mma21p1panel/check_ar1_gee_bootstrap.py \
 
 The reproduction checks all 266,000 ordered native-stream draws, the full
 500-replicate outcomes against dense Base R and the original rows and
-post-bootstrap predictions. The CLI accepts 2–500 replications, with
+post-bootstrap predictions.
+
+An unbalanced control uses the first 32 people from the same source. Keep
+all years for IDs congruent to 1 modulo 4. For IDs congruent to 2, retain
+1979–1986. For IDs congruent to 3, omit 1986 and 1988. For IDs divisible by 4,
+omit 1988. Repeat the commands with the resulting 280 rows, substitute 32
+for 532 in the draw generator, and pass `--synthetic --exchangeable` to
+the checker. All 16,000 draw positions, 500 copied sample sizes, 2,000 refit
+quantities, and 280 source and prediction rows agree with the independent
+references.
+
+The CLI accepts 2–500 replications, with
 at most 40,000 rows in the largest possible copied sample and at most
 50,000,000 units of copied rows × replications × parameter-count squared.
