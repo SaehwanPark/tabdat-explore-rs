@@ -2716,6 +2716,42 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   let cluster_variable = cluster_values.and_then(|mut v| v.pop());
   let time = parse_identifier_option("bootstrap", &options, "time")?;
   let model = parse_identifier_option("bootstrap", &options, "model")?;
+  if matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_exchangeable_gee"))
+  {
+    if time.is_some() {
+      return Err(ParseError::new(
+        "Gaussian exchangeable GEE bootstrap does not use time(variable)",
+      ));
+    }
+    let entity_variable = cluster_variable.ok_or_else(|| {
+      ParseError::new("Gaussian exchangeable GEE bootstrap requires cluster(variable)")
+    })?;
+    if options
+      .iter()
+      .any(|o| matches!(o.name.as_str(), "noconstant" | "quantiles" | "contrast"))
+    {
+      return Err(ParseError::new(
+        "Gaussian exchangeable GEE bootstrap requires an intercept and does not support quantiles or contrast",
+      ));
+    }
+    if reps > 500 {
+      return Err(ParseError::new(
+        "Gaussian exchangeable GEE bootstrap reps must be from 2 to 500",
+      ));
+    }
+    return Ok(Command::ExchangeableGeeBootstrap {
+      command: tabdat_domain::ExchangeableGeeBootstrapCommand {
+        outcome: parts.arguments[0].text.clone(),
+        predictors: parts.arguments[1..]
+          .iter()
+          .map(|arg| arg.text.clone())
+          .collect(),
+        entity_variable,
+        replications: reps as usize,
+        seed,
+      },
+    });
+  }
   if matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_ar1_gee")) {
     let time_variable = match time {
       Some(values) if values.len() == 1 => values[0].clone(),
@@ -2767,7 +2803,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
         || model[0].eq_ignore_ascii_case("normal_poisson_re"))
     {
       return Err(ParseError::new(
-        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re or gaussian_ar1_gee",
+        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re, gaussian_exchangeable_gee or gaussian_ar1_gee",
       ));
     }
     if options

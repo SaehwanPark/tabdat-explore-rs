@@ -13,7 +13,7 @@ from check_native_independent_gee import SOURCE_FIELDS, SOURCE_SHA256, close, ro
 PARAMETERS = ("_cons", "lnwg")
 
 
-def check_replicates(report, reference, groups):
+def check_replicates(report, reference, groups, exchangeable=False):
   oracle_path = Path(__file__).resolve().parents[2] / "crates/tabdat-stats/tests/fixtures/bootstrap/draws.py"
   spec = importlib.util.spec_from_file_location("bootstrap_draws", oracle_path)
   oracle = importlib.util.module_from_spec(spec)
@@ -34,6 +34,15 @@ def check_replicates(report, reference, groups):
     for actual, key in zip(values, ("intercept", "slope", "rho", "phi")):
       close(actual, expected[key], f"replicate {i + 1} {key}", 1e-10)
       max_error = max(max_error, abs(float(actual) - float(expected[key])))
+  if exchangeable:
+    sizes = report["cluster_sizes"]
+    counts = report.get("replicate_observation_counts")
+    assert len(counts) == 500
+    for i, draws in enumerate(expected_draws):
+      expected_count = sum(sizes[index] for index in draws)
+      assert counts[i] == expected_count
+      if "observations" in reference_rows[i]:
+        assert int(reference_rows[i]["observations"]) == expected_count
   return max_error
 
 
@@ -64,8 +73,11 @@ def check_summary(report, point_fit, reference):
       close(actual, empirical, f"empirical_covariance.{first}.{second}", 1e-13)
 
 
-def check_predictions(work, reference, source):
-  actual_rows = rows(work / "ar1_gee_bootstrap_predictions.csv")
+def check_predictions(work, reference, source, exchangeable=False):
+  filename = "exchangeable_gee_bootstrap_predictions.csv" if exchangeable else "ar1_gee_bootstrap_predictions.csv"
+  mean_name = "native_exch_boot_mean" if exchangeable else "native_ar1_boot_mean"
+  residual_name = "native_exch_boot_residual" if exchangeable else "native_ar1_boot_residual"
+  actual_rows = rows(work / filename)
   reference_rows = rows(reference / "predictions.csv")
   n = len(source) // len(SOURCE_FIELDS)
   assert len(actual_rows) == len(reference_rows) == n
@@ -73,8 +85,8 @@ def check_predictions(work, reference, source):
     assert int(actual["source_row"]) == int(expected["source_row"]) == index + 1
     for offset, field in enumerate(SOURCE_FIELDS):
       assert float(actual[field]) == float(expected[field]) == float(source[index * len(SOURCE_FIELDS) + offset])
-    close(actual["native_ar1_boot_mean"], expected["ar1_mean"], f"prediction {index + 1} mean", 1e-10)
-    close(actual["native_ar1_boot_residual"], expected["ar1_residual"], f"prediction {index + 1} residual", 1e-10)
+    close(actual[mean_name], expected["ar1_mean"], f"prediction {index + 1} mean", 1e-10)
+    close(actual[residual_name], expected["ar1_residual"], f"prediction {index + 1} residual", 1e-10)
 
 
 def main():
@@ -83,6 +95,7 @@ def main():
   parser.add_argument("reference", type=Path)
   parser.add_argument("mom", type=Path)
   parser.add_argument("--synthetic", action="store_true")
+  parser.add_argument("--exchangeable", action="store_true")
   args = parser.parse_args()
   raw = args.mom.read_bytes()
   if not args.synthetic:
@@ -90,33 +103,52 @@ def main():
   source = raw.split()
   n = len(source) // len(SOURCE_FIELDS)
   groups = 32 if args.synthetic else 532
-  assert len(source) == n * len(SOURCE_FIELDS) and n == 10 * groups
+  assert len(source) == n * len(SOURCE_FIELDS)
   ids = dict.fromkeys(str(int(float(token))) for token in source[SOURCE_FIELDS.index("id")::len(SOURCE_FIELDS)])
-  assert len(ids) == groups
+  if args.exchangeable:
+    groups = len(ids)
+    assert groups >= 3
+  else:
+    assert len(ids) == groups and n == 10 * groups
   with (args.work / "output.jsonl").open() as stream:
     events = [json.loads(line) for line in stream]
   assert all(event["schema_version"] == 1 for event in events)
+  expected_point = "GaussianGeeResult" if args.exchangeable else "Ar1GaussianGeeResult"
+  expected_bootstrap = "ExchangeableGaussianGeeBootstrapResult" if args.exchangeable else "Ar1GaussianGeeBootstrapResult"
   assert [event["result_type"] for event in events] == [
-    "LoadResult", "IsidResult", "IsidResult", "Ar1GaussianGeeResult",
-    "Ar1GaussianGeeBootstrapResult", "PredictionResult", "PredictionResult", "ExportResult",
+    "LoadResult", "IsidResult", "IsidResult", expected_point,
+    expected_bootstrap, "PredictionResult", "PredictionResult", "ExportResult",
   ]
   point_fit = events[3]["data"]
   report = events[4]["data"]
+  if args.exchangeable:
+    assert point_fit["estimator"] == "gaussian_identity_exchangeable_gee"
+    assert point_fit["correlation"] == "ordered_pair_weighted_pearson"
+    assert "time_variable" not in report and "time_values" not in report
+    assert report["estimator"] == "cluster_pairs_bootstrap_gaussian_exchangeable_gee"
+  else:
+    assert point_fit["estimator"] == "gaussian_identity_ar1_gee"
   expected_metadata = {
-    "estimator": "cluster_pairs_bootstrap_gaussian_ar1_gee",
-    "outcome": "lnhr", "predictors": ["lnwg"], "entity_variable": "id", "time_variable": "year",
+    "estimator": "cluster_pairs_bootstrap_gaussian_exchangeable_gee" if args.exchangeable else "cluster_pairs_bootstrap_gaussian_ar1_gee",
+    "outcome": "lnhr", "predictors": ["lnwg"], "entity_variable": "id",
     "replications": 500, "seed": "10001", "rng": "xoshiro256++/splitmix64/u64-rejection-v1",
     "cluster_order": "first_seen_complete_case", "cluster_index_base": 0, "confidence_level": 0.95,
     "interval_method": "type7_percentile_95", "covariance_convention": "whole_cluster_pairs_b_minus_1",
     "cluster_count": groups, "observation_count": n,
     "sample": {"total_observations": n, "dropped_observations": 0},
-    "cluster_labels": list(ids), "cluster_sizes": [10] * groups, "time_values": list(range(1979, 1989)),
+    "cluster_labels": list(ids),
   }
+  source_ids = [int(float(token)) for token in source[SOURCE_FIELDS.index("id")::len(SOURCE_FIELDS)]]
+  expected_sizes = [source_ids.count(int(label)) for label in ids]
+  expected_metadata["cluster_sizes"] = expected_sizes
+  if not args.exchangeable:
+    expected_metadata["time_variable"] = "year"
+    expected_metadata["time_values"] = list(range(1979, 1989))
   for key, value in expected_metadata.items():
     assert report[key] == value, key
-  max_error = check_replicates(report, args.reference, groups)
+  max_error = check_replicates(report, args.reference, groups, args.exchangeable)
   check_summary(report, point_fit, args.reference)
-  check_predictions(args.work, args.reference, source)
+  check_predictions(args.work, args.reference, source, args.exchangeable)
   print(f"PASS: {500*groups:,} exact RNG draw indices, 2,000 values from 500 dense R refits (max abs error {max_error:.3g}), full summary/covariance and {n:,} ordered source/prediction rows")
 
 

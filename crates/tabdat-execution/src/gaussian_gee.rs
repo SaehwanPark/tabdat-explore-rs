@@ -266,6 +266,31 @@ impl Session {
     Ok(ExecutionResult::Ar1GeeBootstrap(Box::new(result)))
   }
 
+  pub(crate) fn execute_exchangeable_gee_bootstrap(
+    &self,
+    command: &ExchangeableGeeBootstrapCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let fit = XtGeeCommand {
+      outcome: command.outcome.clone(),
+      predictors: command.predictors.clone(),
+      entity_variable: command.entity_variable.clone(),
+      time_variable: None,
+      independent: false,
+      ar1: false,
+    };
+    let problem = self
+      .prepare_gee_problem(&fit)
+      .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    let result = tabdat_stats::bootstrap_exchangeable_gaussian_gee(
+      &problem,
+      &command.entity_variable,
+      command.replications,
+      command.seed,
+    )
+    .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    Ok(ExecutionResult::ExchangeableGeeBootstrap(Box::new(result)))
+  }
+
   pub(crate) fn execute_gaussian_gee_prediction(
     &mut self,
     command: &PredictCommand,

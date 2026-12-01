@@ -205,6 +205,32 @@ AR(1) sample and solver bounds in `help xtgee`. A failed point fit aborts
 the report at the offending replication without redraw. The active data,
 retained fit and named reports are preserved.
 
+## Whole-entity Gaussian exchangeable GEE
+
+`bootstrap y xvars, model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)]`
+
+Resample complete entities from the current unweighted Gaussian identity-link
+design with replacement. The command has no time key: each entity contributes
+all of its selected rows, and repeated selections receive distinct copied
+entity identities. The intercept, slopes, working exchangeable correlation
+rho and Pearson scale phi are re-estimated for every draw. Unbalanced entities
+and singleton entities are admitted when at least one within-entity pair exists
+and the number of entities is greater than the parameter count.
+
+The report gives B−1 coefficient covariance and type-7 percentile 95% intervals.
+CLI-v1 also includes first-seen complete-case entity labels and sizes, ordered
+zero-based draw indices, copied observation counts, every replicate coefficient,
+rho and scale. The command accepts 2–500 replications, with
+`G * largest_selected_entity_size * K^2 * reps <= 50000000` and at most 40000
+copied rows. A failed original or replicate point fit aborts without redraw or
+partial output. The active data, retained fit and named reports remain unchanged.
+
+Factors/interactions, weights, offsets, noconstant, quantiles and contrast are
+unsupported. Finite B has Monte Carlo error; no BCa/studentized interval,
+analytic bootstrap p-value, survey/few-group guarantee or causal inference is
+claimed. This report is a whole-entity pairs bootstrap, not an IID row,
+residual, wild or pooled fallback.
+
 ## Whole-group normal-log-effect Poisson RE
 
 `bootstrap y xvars, model(normal_poisson_re) cluster(unit) seed(integer) [reps(200)]`

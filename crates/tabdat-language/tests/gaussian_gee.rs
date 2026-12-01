@@ -101,6 +101,32 @@ fn ar1_group_bootstrap_requires_explicit_keys_and_seed() {
 }
 
 #[test]
+fn exchangeable_group_bootstrap_requires_explicit_cluster_and_seed() {
+  let Command::ExchangeableGeeBootstrap { command } = parse_command(
+    "bootstrap y x z, model(GAUSSIAN_EXCHANGEABLE_GEE) cluster(person) seed(18446744073709551615) reps(500)",
+  )
+  .unwrap() else {
+    panic!("expected Gaussian exchangeable GEE bootstrap");
+  };
+  assert_eq!(command.entity_variable, "person");
+  assert_eq!(command.seed, u64::MAX);
+  assert_eq!(command.replications, 500);
+  assert_eq!(command.predictors, ["x", "z"]);
+  for input in [
+    "bootstrap y x, model(gaussian_exchangeable_gee) seed(1)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(1) time(t)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(1) reps(501)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(1) noconstant",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(1) quantiles(.5)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(1) contrast(x)",
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id j) seed(1)",
+  ] {
+    assert!(parse_command(input).is_err(), "{input}");
+  }
+}
+
+#[test]
 fn incomplete_or_unsupported_gee_forms_are_rejected() {
   for text in [
     "xtgee y x",

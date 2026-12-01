@@ -210,7 +210,8 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 95);
+    assert_eq!(available_help_topics().len(), 96);
+    assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"xtgee"));
     assert!(available_help_topics().contains(&"xtpoisson"));
     assert!(available_help_topics().contains(&"stcox"));

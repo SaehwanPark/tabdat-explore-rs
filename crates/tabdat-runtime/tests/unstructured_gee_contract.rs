@@ -309,3 +309,39 @@ fn ar1_bootstrap_is_read_only_with_requested_order_and_invalid_sample() {
   );
   rejected(&mut session, BOOT, "exactly once");
 }
+
+#[test]
+fn exchangeable_bootstrap_is_read_only_without_a_time_key() {
+  const FIT: &str = "xtgee y x, family(gaussian) link(identity) corr(exchangeable) id(id)";
+  const BOOT: &str =
+    "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) seed(10001) reps(4)";
+  let fixture = Fixture::new();
+  let mut session = Session::new();
+  run(
+    &mut session,
+    &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+  );
+  let ExecutionResult::GaussianGee(original) = run(&mut session, FIT) else {
+    panic!("expected an exchangeable Gaussian GEE fit");
+  };
+  assert_eq!(original.observation_count, 320);
+  run(&mut session, "estimates store point, covariance(working)");
+  let before = session.state();
+  let ExecutionResult::ExchangeableGeeBootstrap(result) = run(&mut session, BOOT) else {
+    panic!("expected an exchangeable Gaussian GEE bootstrap report");
+  };
+  assert_eq!(result.cluster_labels[0], "0");
+  assert_eq!(result.cluster_labels[79], "79");
+  assert_eq!(result.cluster_sizes, vec![4; 80]);
+  assert_eq!(result.replicate_coefficients.len(), 4);
+  assert_eq!(result.replicate_observation_counts.len(), 4);
+  assert_eq!(result.replicate_cluster_indices[0].len(), 80);
+  assert_eq!(session.state(), before);
+  run(&mut session, "predict after_boot, xb");
+  assert!(
+    parse_command(
+      "bootstrap y x, model(gaussian_exchangeable_gee) cluster(id) time(year) seed(10001) reps(4)"
+    )
+    .is_err()
+  );
+}

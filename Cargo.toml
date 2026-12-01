@@ -1,11 +1,11 @@
 [package]
 name = "tabdat-explore-rs"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 publish = false
 
 [dependencies]
-tabdat-shell = { path = "crates/tabdat-shell", version = "0.1.4" }
+tabdat-shell = { path = "crates/tabdat-shell", version = "0.1.5" }
 
 [dev-dependencies]
 serde_json = { version = "1.0", features = ["arbitrary_precision"] }
