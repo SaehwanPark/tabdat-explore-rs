@@ -111,8 +111,7 @@ fn poisson_and_nb2_exposure_workflow_serializes_fit_effect_and_named_report_meta
   );
   let nb2_table = rows
     .iter()
-    .filter(|row| row["result_type"] == "EstimateTableResult")
-    .last()
+    .rfind(|row| row["result_type"] == "EstimateTableResult")
     .unwrap();
   assert_eq!(
     nb2_table["data"]["models"][0]["nb2"]["exposure_variable"],
