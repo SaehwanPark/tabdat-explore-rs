@@ -1360,7 +1360,7 @@ fn get_command_schema(
           OptionDescriptor { name: "joint".into(), required: false },
         ])
         .collect(),
-      syntax: "mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates) [analysis(ols|logit) joint]".into(),
+      syntax: "mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates [trace]) [analysis(ols|logit) joint diagnostics(draws)]".into(),
     }),
     "missing" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

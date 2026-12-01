@@ -2384,6 +2384,31 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           d1.p_value
         ));
       }
+      if let Some(diagnostics) = &result.diagnostics {
+        writeln!(
+          output,
+          "Gaussian imputation chain diagnostics: trace table {:?}; {} chains x {} draws per chain.",
+          diagnostics.trace.source,
+          diagnostics.chains,
+          diagnostics.draws_per_chain,
+        )
+        .unwrap();
+        output.push_str("Parameter\tR-hat\tESS bulk\tESS tail\n");
+        for (name, metric) in diagnostics.parameter_names.iter().zip(&diagnostics.metrics) {
+          writeln!(
+            output,
+            "{}\t{}\t{}\t{}",
+            name,
+            optional_inference(metric.r_hat),
+            optional_inference(metric.ess_bulk),
+            optional_inference(metric.ess_tail),
+          )
+          .unwrap();
+        }
+        output.push_str(
+          "Rank-normalized split R-hat with folding; bulk and tail ESS are diagnostics only and do not accept or reject the imputation model.\n",
+        );
+      }
       output
     }
     ExecutionResult::Activate(result) => dataset_outcome(

@@ -54,10 +54,10 @@ fn publication_keeps_prior_fit_and_duplicate_outputs_refuse_without_mutation() {
     panic!("expected status");
   };
   assert!(before.linear_model.is_some());
-  assert!(matches!(
-    run(&mut session, MI),
-    ExecutionResult::GaussianImputation(_)
-  ));
+  let ExecutionResult::GaussianImputation(result) = run(&mut session, MI) else {
+    panic!("expected imputation result");
+  };
+  assert!(result.diagnostics.is_none());
   let status = run(&mut session, "status");
   let ExecutionResult::Status(after) = &status else {
     panic!("expected status");
@@ -74,6 +74,125 @@ fn publication_keeps_prior_fit_and_duplicate_outputs_refuse_without_mutation() {
     run(&mut session, "use summaries"),
     ExecutionResult::Activate(_)
   ));
+}
+
+#[test]
+fn diagnostics_publish_typed_trace_deterministically_and_preserve_state() {
+  const DIAGNOSTICS: &str = "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(3) burnin(2) thin(3) diagnostics(100) into(completed_diag summaries_diag trace_diag)";
+  let directory = Scratch::new();
+  let path = directory.0.join("diagnostic.csv");
+  fs::write(&path, SOURCE).unwrap();
+
+  let mut first = Session::new();
+  run(&mut first, &format!("use {:?}", path.to_str().unwrap()));
+  run(&mut first, "regress y x1 x2");
+  let before = run(&mut first, "status");
+  let ExecutionResult::GaussianImputation(first_result) = run(&mut first, DIAGNOSTICS) else {
+    panic!("expected diagnostic imputation result");
+  };
+  let diagnostics = first_result
+    .diagnostics
+    .as_ref()
+    .expect("diagnostics request must produce a report");
+  assert_eq!(diagnostics.chains, 4);
+  assert_eq!(diagnostics.draws_per_chain, 100);
+  assert_eq!(diagnostics.variables, ["y", "x1", "x2"]);
+  assert_eq!(diagnostics.parameter_names[0], "mean_y");
+  assert_eq!(diagnostics.parameter_names[8], "cor_x1_x2");
+  assert_eq!(diagnostics.trace.row_count, 400);
+  assert_eq!(
+    diagnostics
+      .trace
+      .columns
+      .iter()
+      .map(|column| (column.name.as_str(), column.data_type.as_str()))
+      .collect::<Vec<_>>(),
+    vec![
+      ("chain", "BIGINT"),
+      ("sweep", "BIGINT"),
+      ("mean_y", "DOUBLE"),
+      ("mean_x1", "DOUBLE"),
+      ("mean_x2", "DOUBLE"),
+      ("sd_y", "DOUBLE"),
+      ("sd_x1", "DOUBLE"),
+      ("sd_x2", "DOUBLE"),
+      ("cor_y_x1", "DOUBLE"),
+      ("cor_y_x2", "DOUBLE"),
+      ("cor_x1_x2", "DOUBLE"),
+    ]
+  );
+  let after = run(&mut first, "status");
+  let tabdat_domain::ExecutionResult::Status(after_status) = &after else {
+    panic!("expected post-publication status");
+  };
+  let tabdat_domain::ExecutionResult::Status(before_status) = &before else {
+    panic!("expected pre-publication status");
+  };
+  assert_eq!(after_status.linear_model, before_status.linear_model);
+  assert_eq!(
+    after_status.active_table_name.as_deref(),
+    Some("completed_diag")
+  );
+  assert!(
+    after_status
+      .named_tables
+      .iter()
+      .any(|name| name == "trace_diag")
+  );
+  let ExecutionResult::Table(first_trace) = run(
+    &mut first,
+    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM trace_diag ORDER BY chain, sweep",
+  ) else {
+    panic!("expected trace table");
+  };
+  assert_eq!(first_trace.rows.len(), 400);
+  assert_eq!(
+    first_trace.rows[0][0],
+    tabdat_domain::CellValue::SignedInteger(1)
+  );
+  assert_eq!(
+    first_trace.rows[0][1],
+    tabdat_domain::CellValue::SignedInteger(3)
+  );
+  assert_eq!(
+    first_trace.rows[100][0],
+    tabdat_domain::CellValue::SignedInteger(2)
+  );
+
+  let mut second = Session::new();
+  run(&mut second, &format!("use {:?}", path.to_str().unwrap()));
+  let ExecutionResult::GaussianImputation(second_result) = run(
+    &mut second,
+    "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(3) burnin(2) thin(3) diagnostics(100) into(completed_again summaries_again trace_again)",
+  ) else {
+    panic!("expected deterministic diagnostic result");
+  };
+  assert_eq!(
+    first_result.diagnostics.as_ref().unwrap().metrics,
+    second_result.diagnostics.as_ref().unwrap().metrics
+  );
+  let ExecutionResult::Table(second_trace) = run(
+    &mut second,
+    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM trace_again ORDER BY chain, sweep",
+  ) else {
+    panic!("expected second trace table");
+  };
+  assert_eq!(first_trace.rows, second_trace.rows);
+
+  let mut occupied = Session::new();
+  run(&mut occupied, &format!("use {:?}", path.to_str().unwrap()));
+  run(
+    &mut occupied,
+    "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(3) burnin(2) thin(3) diagnostics(100) into(completed_occupied summaries_occupied trace_diag)",
+  );
+  run(&mut occupied, &format!("use {:?}", path.to_str().unwrap()));
+  let occupied_before = run(&mut occupied, "status");
+  let error = occupied
+    .execute(parse_command(DIAGNOSTICS).unwrap())
+    .unwrap_err()
+    .to_string();
+  assert!(error.contains("fresh named tables"), "{error}");
+  assert_eq!(run(&mut occupied, "status"), occupied_before);
 }
 
 #[test]
