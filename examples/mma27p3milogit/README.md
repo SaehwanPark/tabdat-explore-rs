@@ -1,5 +1,8 @@
 # Chapter 27 case-1 logit after multiple imputation
 
+For the author's complete-case and mean-fill comparisons on all four inputs,
+see the [logit baseline workflow](baseline.md).
+
 This workflow follows §27.8.2 and case 1 of Table 27.5 column 5. The published
 generated sample has 1,000 rows, 394 events, 100 missing values per predictor
 and 813 complete rows. Thirteen rows are missing both predictors. All outcomes
