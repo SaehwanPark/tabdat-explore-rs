@@ -45,7 +45,7 @@ the author's printed precision. The separate [P4 composition](ar1_gee.md)
 uses G/(G−1), giving an adjusted SE of 0.03717640044, comparable to the
 historical log. A [separate whole-person bootstrap](ar1_gee_bootstrap.md)
 implements 500 refits with explicit time keys. The historical omission of
-the time key and mixed reporting are tracked in the [companion inventory](gls_inventory.md).
+the time key and bootstrap-vector reporting are tracked in the [companion inventory](gls_inventory.md).
 
 ## Reproduce and verify
 

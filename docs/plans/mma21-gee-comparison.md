@@ -17,3 +17,6 @@ and historical parity requirements remain in the source inventory.
 Validate the original cohort, every stored coefficient/SE and full covariance
 matrix and all original prediction rows against independent dense R references.
 Exercise guard failure, export collision and readability of both table formats.
+
+The [comparison workflow](../../examples/mma21p1panel/gee_comparison.md)
+records the native estimates and reproduction steps.

@@ -2622,7 +2622,7 @@ injected convergence and unit-variance failure and retained pooled OLS are teste
 The historical bootstrap command omits `t(year)`; its execution semantics
 remain open. The period-standardized
 unstructured extension below is executable, but its formula/output differ from
-the source's current Stata definition; exact parity, full mixed reporting and
+the source's current Stata definition; exact parity, historical bootstrap reporting and
 remaining book inventory stay open.
 
 The [native AR(1) `xtgee` workflow](../../examples/mma21p1panel/native_ar1_gee.md)
@@ -2636,8 +2636,14 @@ checks cover exact integer times, keyed order, duplicates, missing rows and
 fit-state preservation. The [explicit-time B500 bootstrap](../../examples/mma21p1panel/ar1_gee_bootstrap.md)
 refits coefficients, Pearson scale and rho under distinct-copy sampling.
 It independently checks all 500 refits, 266,000 ordered indices and all
-original predictions. The historical time-option omission, historical draws,
-and mixed report remain open.
+original predictions. The historical time-option omission and draw
+semantics remain open.
+
+The [native four-fit comparison](../../examples/mma21p1panel/gee_comparison.md)
+validates eight named working/raw-entity-sandwich covariance reports in
+the two P4 coefficient-table orders. It checks all 5,320 source rows and
+both prediction columns from each fit against independent Base R references.
+The full historical table and bootstrap output remain separate requirements.
 
 ### MMA-PANEL exchangeable-working GEE companion
 
@@ -2651,7 +2657,7 @@ six export-collision tests preserve original four exports and retained OLS state
 Unresolved-zero-score and exhausted-iteration tests inject the relevant failure;
 they are not observed original-sample failures. Bootstrap source reports72 of
 500 requested replications; AR1 bootstrap, exact Stata unstructured
-formula/output parity, mixed reporting and remaining book inventory remain
+formula/output parity, historical bootstrap reporting and remaining book inventory remain
 required.
 
 ### MMA-PANEL independent-working Gaussian GEE companion

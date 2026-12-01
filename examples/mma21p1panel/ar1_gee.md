@@ -122,5 +122,5 @@ time keys and treats each repeated draw as a distinct copy. The source
 bootstrap omits `t(year)`, and historical draw and ID behavior remain open.
 A bounded [unstructured `xtgee` command](unstructured_gee.md) now exists
 with its own period-standardized formula; exact Stata formula/output parity,
-full mixed reporting, exact historical iteration and remaining chapter/book
+historical bootstrap reporting, exact historical iteration and remaining chapter/book
 illustrations also remain required.
