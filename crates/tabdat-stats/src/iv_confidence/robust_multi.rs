@@ -89,13 +89,21 @@ fn polynomial_scale(polynomial: &[f64], scale: f64) -> Polynomial {
 }
 
 fn polynomial_multiply(left: &[f64], right: &[f64]) -> Polynomial {
-  let mut result = vec![0.0; left.len() + right.len() - 1];
-  for (left_index, left_value) in left.iter().enumerate() {
-    for (right_index, right_value) in right.iter().enumerate() {
-      result[left_index + right_index] += left_value * right_value;
+  let mut result = Vec::new();
+  polynomial_multiply_into(&mut result, left, right);
+  result
+}
+
+fn polynomial_multiply_into(result: &mut Polynomial, left: &[f64], right: &[f64]) {
+  result.clear();
+  result.resize(left.len() + right.len() - 1, 0.0);
+  // Visit contiguous coefficient ranges while keeping contributions to each
+  // coefficient in ascending order of the left factor's degree.
+  for (power, right_value) in right.iter().enumerate().rev() {
+    for (coefficient, left_value) in result[power..power + left.len()].iter_mut().zip(left) {
+      *coefficient += left_value * right_value;
     }
   }
-  result
 }
 
 fn bivariate_trim(polynomial: &mut BivariatePolynomial) {
@@ -558,13 +566,13 @@ fn polynomial_matrix_determinant(matrix: &[Vec<Polynomial>]) -> Polynomial {
   }
 
   // Reuse each signed partial minor instead of enumerating all size! terms.
-  // Keep only one row of subset states live: at q=21, the augmented boundary
-  // matrix has 2^22 masks, and retaining every polynomial at once uses about a
-  // gigabyte. Sorting each layer preserves the original mask accumulation order.
+  // Drop old polynomials as soon as they are consumed and write each new
+  // product into one scratch vector. Sort the masks to fix the order of sums.
   let state_count = 1usize << size;
   let mut partial = vec![None::<Polynomial>; state_count];
   let mut masks = vec![0usize];
   let mut next_masks = Vec::new();
+  let mut term = Vec::new();
   partial[0] = Some(vec![1.0]);
   for matrix_row in matrix {
     for mask in masks.drain(..) {
@@ -578,16 +586,20 @@ fn polynomial_matrix_determinant(matrix: &[Vec<Polynomial>]) -> Polynomial {
         }
         let inversions = (mask >> (column + 1)).count_ones();
         let next_mask = mask | bit;
-        let term = polynomial_multiply(&product, matrix_entry);
-        let signed = if inversions % 2 == 0 {
-          term
-        } else {
-          polynomial_scale(&term, -1.0)
-        };
+        polynomial_multiply_into(&mut term, &product, matrix_entry);
+        let sign = if inversions % 2 == 0 { 1.0 } else { -1.0 };
         if let Some(existing) = &mut partial[next_mask] {
-          *existing = polynomial_add(existing, &signed);
+          existing.resize(existing.len().max(term.len()), 0.0);
+          // Preserve the accumulator's zero initialization, including the
+          // sign of a zero coefficient when the next terms also vanish.
+          for (sum, contribution) in existing.iter_mut().zip(&term) {
+            *sum = (0.0 + *sum) + sign * contribution;
+          }
+          for sum in existing.iter_mut().skip(term.len()) {
+            *sum += 0.0;
+          }
         } else {
-          partial[next_mask] = Some(signed);
+          partial[next_mask] = Some(term.iter().map(|coefficient| sign * coefficient).collect());
           next_masks.push(next_mask);
         }
       }
@@ -2378,6 +2390,19 @@ pub fn robust_projected_anderson_rubin_confidence_set(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn bordered_determinant_preserves_all_signed_coefficients() {
+    let matrix = [
+      vec![vec![2.0, 0.0, 1.0], vec![0.0, 1.0], vec![1.0, 1.0]],
+      vec![vec![0.0, 1.0], vec![3.0, -1.0, 1.0], vec![2.0, -1.0]],
+      vec![vec![1.0, 1.0], vec![2.0, -1.0], vec![0.0]],
+    ];
+    assert_eq!(
+      polynomial_matrix_determinant(&matrix),
+      [-11.0, 7.0, -6.0, 1.0, -2.0]
+    );
+  }
 
   fn polynomial_with_roots(roots: &[f64], leading: f64) -> Polynomial {
     roots.iter().fold(vec![leading], |polynomial, root| {

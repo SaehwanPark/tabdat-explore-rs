@@ -941,6 +941,13 @@ resolvable. Regenerate fixtures and reference from the repository root:
     cmp examples/robust-ar/robust_ar_twenty_five_ci_secondary_data.csv "$work/robust_ar_twenty_five_ci_secondary_data.csv"
     cmp crates/tabdat-stats/tests/fixtures/robust_ar_twenty_five_ci_reference.csv "$work/robust_ar_twenty_five_ci_reference.csv"
 
+For the 600-row `multiple` HC1 script, reusing the determinant's polynomial
+storage reduced CPU time from 308.15 s to 92.13 s in a local before/after run
+with `tabdat-stats` built at optimization level 3. The complete JSON output
+matched byte for byte. The subset calculation still grows exponentially
+with the number of instruments and reached 8.13 GB maximum resident memory in
+the measured run.
+
 Twenty-six or more excluded instruments, robust projection outside the bounded
 two-endogenous/two-instrument slice, larger endogenous systems, HAC/survey
 covariance and few-cluster inference remain unsupported.
