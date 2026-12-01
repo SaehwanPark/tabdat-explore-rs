@@ -19,6 +19,7 @@ mod estimates;
 mod fixed_effects;
 mod gaussian_gee;
 mod grouped_poisson;
+mod imputation;
 mod maximum_score;
 mod multinomial;
 mod nested_logit;
@@ -166,6 +167,7 @@ impl Session {
         self.execute_random_effects(&command)
       }
       Command::Bootstrap { command } => self.execute_bootstrap(&command),
+      Command::GaussianImputation { command } => self.execute_gaussian_imputation(&command),
       Command::PoissonBootstrap { command } => self.execute_poisson_bootstrap(&command),
       Command::ConditionalPoissonBootstrap { command } => {
         self.execute_conditional_poisson_bootstrap(&command)

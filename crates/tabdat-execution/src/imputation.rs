@@ -1,0 +1,177 @@
+use crate::*;
+use tabdat_data::ImputationSummaryRow;
+use tabdat_stats::{
+  EstimationProblem, GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions,
+  MAX_GAUSSIAN_IMPUTATION_ROWS, fit_least_squares, impute_joint_gaussian,
+};
+
+fn failed(message: impl Into<String>) -> RuntimeError {
+  RuntimeError::GaussianImputationFailed(message.into())
+}
+
+impl Session {
+  pub(crate) fn execute_gaussian_imputation(
+    &mut self,
+    command: &GaussianImputationCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let source = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command: "mi" })?;
+    let table_names = [
+      command.completed_table.as_str(),
+      command.estimates_table.as_str(),
+    ];
+    if table_names[0] == table_names[1]
+      || table_names.iter().any(|name| {
+        tabdat_language::validate_named_table_name(name).is_err()
+          || self.named_tables.contains_key(*name)
+      })
+    {
+      return Err(failed("into() requires two fresh named tables"));
+    }
+    let variables = [
+      command.id.as_str(),
+      command.outcome.as_str(),
+      command.predictors[0].as_str(),
+      command.predictors[1].as_str(),
+    ];
+    let id_column = source
+      .columns
+      .iter()
+      .find(|column| column.name == command.id);
+    if id_column.is_none_or(|column| column.data_type != "BIGINT") {
+      return Err(failed("id() requires an existing BIGINT column"));
+    }
+    if variables[1..]
+      .iter()
+      .any(|name| !source.columns.iter().any(|column| column.name == *name))
+    {
+      return Err(failed(
+        "outcome and predictor columns must exist in the active dataset",
+      ));
+    }
+    let backend = self
+      .backend
+      .as_mut()
+      .ok_or(RuntimeError::BackendInitialization)?;
+    let fields = variables.map(quote_identifier).join(", ");
+    let query = format!(
+      "SELECT {fields} FROM {ACTIVE_TABLE} ORDER BY {} LIMIT {}",
+      quote_identifier(variables[0]),
+      MAX_GAUSSIAN_IMPUTATION_ROWS + 1,
+    );
+    let mut ids = Vec::new();
+    let mut observations = Vec::new();
+    backend.visit_rows(
+      &query,
+      |row| {
+        let id = match row.cell(0) {
+          Ok(CellValue::SignedInteger(id)) => i64::try_from(*id)
+            .map_err(|_| failed("id() values must be nonmissing BIGINT values"))?,
+          _ => return Err(failed("id() values must be nonmissing BIGINT values")),
+        };
+        if ids.last() == Some(&id) {
+          return Err(failed("id() values must be unique"));
+        }
+        let mut values = [None; 3];
+        for (index, value) in values.iter_mut().enumerate() {
+          match row.cell(index + 1) {
+            Ok(CellValue::Null) => {}
+            Ok(cell) => {
+              *value = Some(
+                cell_to_f64(cell)
+                  .ok_or_else(|| failed("outcome and predictors must be numeric"))?,
+              );
+            }
+            Err(_) => return Err(failed("outcome and predictors must be numeric")),
+          }
+        }
+        ids.push(id);
+        observations.push(values);
+        Ok(())
+      },
+      failed,
+    )?;
+    let sampled = impute_joint_gaussian(
+      &observations,
+      GaussianImputationOptions {
+        seed: command.seed,
+        imputations: command.imputations,
+        burnin: command.burnin,
+        thin: command.thin,
+      },
+    )
+    .map_err(|error| failed(error.to_string()))?;
+
+    let mut summaries = Vec::with_capacity(sampled.datasets.len() * 3);
+    let complete_df = (ids.len() - 3) as i64;
+    for (index, draw) in sampled.datasets.iter().enumerate() {
+      let problem = EstimationProblem::new(
+        &command.outcome,
+        command.predictors.to_vec(),
+        draw.iter().map(|row| row[0]).collect(),
+        draw.iter().map(|row| vec![row[1], row[2]]).collect(),
+      );
+      let fit = problem
+        .and_then(|problem| fit_least_squares(&problem))
+        .map_err(|error| failed(format!("OLS on imputation {} failed: {error}", index + 1)))?;
+      for coefficient in fit.coefficients {
+        let standard_error = coefficient
+          .standard_error
+          .filter(|se| se.is_finite() && *se > 0.0)
+          .ok_or_else(|| {
+            failed(format!(
+              "OLS on imputation {} has an unresolved standard error",
+              index + 1
+            ))
+          })?;
+        if !coefficient.value.is_finite() {
+          return Err(failed(format!(
+            "OLS on imputation {} has a nonfinite estimate",
+            index + 1
+          )));
+        }
+        summaries.push(ImputationSummaryRow {
+          imputation: (index + 1) as i64,
+          parameter: coefficient.name,
+          estimate: coefficient.value,
+          standard_error,
+          complete_df,
+        });
+      }
+    }
+    let (completed, estimates) = backend
+      .create_imputation_tables(table_names, variables, &ids, &sampled.datasets, &summaries)
+      .map_err(|_| failed("could not publish the completed datasets and estimates"))?;
+    self.label_metadata = LabelMetadata::default();
+    self.active_dataset = Some(completed.clone());
+    self.active_table_name = Some(command.completed_table.clone());
+    self
+      .named_tables
+      .insert(command.completed_table.clone(), completed.clone());
+    self
+      .named_tables
+      .insert(command.estimates_table.clone(), estimates.clone());
+    Ok(ExecutionResult::GaussianImputation(
+      GaussianImputationResult {
+        completed,
+        estimates,
+        input_rows: observations.len(),
+        complete_cases: sampled.complete_cases,
+        missing_first_predictor: observations.iter().filter(|row| row[1].is_none()).count(),
+        missing_second_predictor: observations.iter().filter(|row| row[2].is_none()).count(),
+        missing_both_predictors: observations
+          .iter()
+          .filter(|row| row[1].is_none() && row[2].is_none())
+          .count(),
+        imputations: command.imputations,
+        burnin: command.burnin,
+        thin: command.thin,
+        sweeps: sampled.sweeps,
+        seed: command.seed,
+        rng: GAUSSIAN_IMPUTATION_RNG.to_owned(),
+      },
+    ))
+  }
+}

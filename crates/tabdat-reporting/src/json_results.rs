@@ -74,6 +74,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     }
     Command::XtReg { .. } => true,
     Command::Status
+    | Command::GaussianImputation { .. }
     | Command::RegressQuery { .. }
     | Command::CountQuery { .. }
     | Command::Assert { .. }
@@ -519,6 +520,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       "StatusResult",
     ),
     ExecutionResult::Load(load) => (load_result_data(load), "LoadResult"),
+    ExecutionResult::GaussianImputation(result) => {
+      let mut data = json!(result);
+      data["completed"] = dataset_info_data(&result.completed);
+      data["estimates"] = dataset_info_data(&result.estimates);
+      data["seed"] = json!(result.seed.to_string());
+      (data, "GaussianImputationResult")
+    }
     ExecutionResult::SqlCreate(result) => (
       json!({"table_name": result.table_name, "dataset": dataset_info_data(&result.dataset)}),
       "SqlCreateResult",

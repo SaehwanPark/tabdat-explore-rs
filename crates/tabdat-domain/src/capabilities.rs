@@ -144,6 +144,7 @@ impl Command {
       Command::Cvelasticnet { .. } => "cvelasticnet",
       Command::Bayes { .. } => "bayes",
       Command::BayesPrefix { .. } => "bayes",
+      Command::GaussianImputation { .. } => "mi",
       Command::Predict { .. } => "predict",
     }
   }
@@ -268,6 +269,7 @@ impl Command {
       Command::Cvelasticnet { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Bayes { .. } => &[CommandEffect::Read],
       Command::BayesPrefix { .. } => &[CommandEffect::Read],
+      Command::GaussianImputation { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Predict { .. } => &[CommandEffect::Read, CommandEffect::Write],
     }
   }

@@ -9,8 +9,10 @@ not empirical subjects. This is an instructive baseline, **not multiple
 imputation**. The separate author SAS program uses10 normal-MCMC imputations,
 500 burn-in iterations,1000 iterations between imputations and `MIANALYZE`
 ([SAS `NITER`/`NBITER` documentation](https://support.sas.com/documentation/cdl/en/statug/63347/HTML/default/statug_mi_sect002.htm));
-see the [original Rubin](rubin_pooling.md) and [finite-complete-data Barnard–Rubin](barnard_rubin_pooling.md)
-reports for pooling the supplied fits. MCMC generation and diagnostics remain open.
+the [case-1 joint-normal workflow](normal_mi.md) generates native imputations
+and estimates. The [original Rubin](rubin_pooling.md) and
+[finite-complete-data Barnard–Rubin](barnard_rubin_pooling.md) reports also work
+with the supplied author fits.
 
 Single mean filling reduces variance and can distort associations. The displayed
 OLS t/SE/95% intervals after filling **treat the estimated fill means as fixed**
@@ -124,6 +126,7 @@ inference, duplicate keys, output collisions, retained-model predictions, JSON/t
 source/fill/prediction fields and shared-wrong source data. Python and R are
 development-only; production has no dependency on them.
 
-The author's full-data comparison, MCMC multiple-imputation model, between/within
-variance pooling/finite-df inference, imputation diagnostics, logit comparison,
-other chapter examples and full textbook inventory remain required.
+The [case-1 joint-normal multiple-imputation example](normal_mi.md) reports
+separate OLS fits and pooled inference. The original full-data comparison,
+convergence diagnostics, additional imputation cases, the logit illustration
+and the rest of the textbook inventory remain open.

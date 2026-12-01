@@ -102,5 +102,6 @@ blocks, extraction/export collisions, unbalanced/duplicate keys and decimal keys
 that would round to integers, bad SEs, excessive DF/t, source/JSON/report
 forgeries, preservation of a prior OLS model,
 and text/JSON parity. R and Python are reference/audit tools only, not production
-dependencies. The author MCMC generation, completed-data fits, cross-covariance
-and the full textbook inventory remain open.
+dependencies. The [case-1 joint-normal workflow](normal_mi.md) generates
+native imputations and completed-data fits. Exact author MCMC output,
+cross-parameter covariance and the remaining textbook inventory stay open.

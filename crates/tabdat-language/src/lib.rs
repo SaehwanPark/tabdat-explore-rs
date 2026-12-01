@@ -343,6 +343,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "status" => parse_status_command(body),
     "estimates" => parse_estimates_command(body),
     "bootstrap" => parse_bootstrap_command(body),
+    "mi" => parse_gaussian_imputation_command(body),
     "describe" => {
       if body.is_empty() {
         Ok(Command::Describe)
@@ -571,6 +572,7 @@ fn parse_status_command(body: &str) -> Result<Command, ParseError> {
 #[derive(Debug)]
 struct SimpleArgument {
   text: String,
+  quoted: bool,
   backtick_quoted: bool,
 }
 
@@ -2903,6 +2905,224 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new("contrast requires quantiles(values)"));
   }
   Ok(Command::Bootstrap { command })
+}
+
+fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "mi gaussian expects syntax: mi gaussian y x1 x2, id(source_row) seed(integer) imputations(integer) burnin(integer) thin(integer) into(completed estimates)";
+  let Some(comma) = first_top_level_comma(body) else {
+    return Err(ParseError::new(syntax));
+  };
+  let option_body = body[comma + 1..].trim_matches(is_command_whitespace);
+  if option_body.contains('`') {
+    return Err(ParseError::new(syntax));
+  }
+  let parts = parse_simple_body(&body[..comma], false)?;
+  if parts.has_condition
+    || parts.has_options
+    || parts.has_assignment
+    || parts.missing_condition_expression
+    || parts.arguments.len() != 4
+    || !parts.arguments[0].text.eq_ignore_ascii_case("gaussian")
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let [gaussian, outcome, first_predictor, second_predictor] = &parts.arguments[..] else {
+    return Err(ParseError::new(syntax));
+  };
+  if gaussian.quoted || outcome.quoted || first_predictor.quoted || second_predictor.quoted {
+    return Err(ParseError::new(syntax));
+  }
+  let options = parse_use_options(option_body)?;
+  let allowed = ["id", "seed", "imputations", "burnin", "thin", "into"];
+  for option in &options {
+    if !allowed.contains(&option.name.as_str()) {
+      return Err(ParseError::new(format!(
+        "mi gaussian unsupported option: {}",
+        option.name
+      )));
+    }
+    if options
+      .iter()
+      .filter(|candidate| candidate.name == option.name)
+      .count()
+      != 1
+    {
+      return Err(ParseError::new(format!(
+        "mi gaussian option {} may only be supplied once",
+        option.name
+      )));
+    }
+  }
+  let identifiers = |name: &str| -> Result<Vec<String>, ParseError> {
+    let option = options
+      .iter()
+      .find(|option| option.name == name)
+      .ok_or_else(|| ParseError::new(format!("mi gaussian requires {name}()")))?;
+    let UseOptionValue::Identifiers(values) = &option.value else {
+      return Err(ParseError::new(format!(
+        "mi gaussian {name}() expects identifiers"
+      )));
+    };
+    Ok(values.clone())
+  };
+  let id_values = identifiers("id")?;
+  if id_values.len() != 1 {
+    return Err(ParseError::new("mi gaussian id() expects one identifier"));
+  }
+  if !is_plain_identifier(&id_values[0])
+    || !is_plain_identifier(&outcome.text)
+    || !is_plain_identifier(&first_predictor.text)
+    || !is_plain_identifier(&second_predictor.text)
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let into_values = identifiers("into")?;
+  if into_values.len() != 2 {
+    return Err(ParseError::new(
+      "mi gaussian into() expects completed and estimates table identifiers",
+    ));
+  }
+  validate_named_table_name(&into_values[0])?;
+  validate_named_table_name(&into_values[1])?;
+  if into_values[0].eq_ignore_ascii_case(&into_values[1]) {
+    return Err(ParseError::new(
+      "mi gaussian into() table identifiers must be distinct",
+    ));
+  }
+  let numeric = |name: &str| -> Result<String, ParseError> {
+    let option = options
+      .iter()
+      .find(|option| option.name == name)
+      .ok_or_else(|| ParseError::new(format!("mi gaussian requires {name}()")))?;
+    let UseOptionValue::Number(value) = &option.value else {
+      return Err(ParseError::new(format!(
+        "mi gaussian {name}() expects an integer"
+      )));
+    };
+    if !gaussian_numeric_option_is_strict(option_body, name)
+      || value.is_empty()
+      || !value.bytes().all(|byte| byte.is_ascii_digit())
+    {
+      return Err(ParseError::new(format!(
+        "mi gaussian {name}() expects an integer"
+      )));
+    }
+    Ok(value.clone())
+  };
+  let seed_text = numeric("seed")?;
+  let seed = seed_text
+    .parse::<u64>()
+    .map_err(|_| ParseError::new("mi gaussian seed() expects an unsigned integer"))?;
+  let imputations = numeric("imputations")?
+    .parse::<usize>()
+    .ok()
+    .filter(|value| (2..=100).contains(value))
+    .ok_or_else(|| ParseError::new("mi gaussian imputations() must be from 2 to 100"))?;
+  let burnin = numeric("burnin")?
+    .parse::<usize>()
+    .ok()
+    .filter(|value| *value <= 10_000)
+    .ok_or_else(|| ParseError::new("mi gaussian burnin() must be from 0 to 10000"))?;
+  let thin = numeric("thin")?
+    .parse::<usize>()
+    .ok()
+    .filter(|value| (1..=10_000).contains(value))
+    .ok_or_else(|| ParseError::new("mi gaussian thin() must be from 1 to 10000"))?;
+  let names = [
+    outcome.text.as_str(),
+    first_predictor.text.as_str(),
+    second_predictor.text.as_str(),
+    id_values[0].as_str(),
+  ];
+  if names
+    .iter()
+    .any(|name| name.eq_ignore_ascii_case("imputation"))
+  {
+    return Err(ParseError::new(
+      "mi gaussian variable name imputation is reserved for generated output",
+    ));
+  }
+  if first_predictor.text.eq_ignore_ascii_case("intercept")
+    || second_predictor.text.eq_ignore_ascii_case("intercept")
+  {
+    return Err(ParseError::new(
+      "mi gaussian predictor name intercept is reserved for fit summaries",
+    ));
+  }
+  if names.iter().enumerate().any(|(index, name)| {
+    names[..index]
+      .iter()
+      .any(|previous| previous.eq_ignore_ascii_case(name))
+  }) {
+    return Err(ParseError::new(
+      "mi gaussian outcome, predictors, and id must be distinct",
+    ));
+  }
+  Ok(Command::GaussianImputation {
+    command: GaussianImputationCommand {
+      outcome: outcome.text.clone(),
+      predictors: [first_predictor.text.clone(), second_predictor.text.clone()],
+      id: id_values[0].clone(),
+      seed,
+      imputations,
+      burnin,
+      thin,
+      completed_table: into_values[0].clone(),
+      estimates_table: into_values[1].clone(),
+    },
+  })
+}
+
+fn is_plain_identifier(text: &str) -> bool {
+  let mut characters = text.chars();
+  characters
+    .next()
+    .is_some_and(|character| character.is_alphabetic() || character == '_')
+    && characters.all(|character| character.is_alphanumeric() || character == '_')
+}
+
+fn gaussian_numeric_option_is_strict(option_body: &str, name: &str) -> bool {
+  let Ok(tokens) = tokenize_use_options(option_body) else {
+    return false;
+  };
+  let mut index = 0;
+  while index < tokens.len() {
+    if !matches!(
+      tokens[index].kind,
+      UseTokenKind::Identifier { quoted: false }
+    ) || tokens[index].text != name
+    {
+      index += 1;
+      continue;
+    }
+    if tokens
+      .get(index + 1)
+      .is_none_or(|token| token.kind != UseTokenKind::Symbol || token.text != "(")
+    {
+      index += 1;
+      continue;
+    }
+    let mut close = index + 2;
+    let mut depth = 1;
+    while close < tokens.len() && depth > 0 {
+      if tokens[close].kind == UseTokenKind::Symbol {
+        if tokens[close].text == "(" {
+          depth += 1;
+        } else if tokens[close].text == ")" {
+          depth -= 1;
+        }
+      }
+      close += 1;
+    }
+    if depth != 0 {
+      return false;
+    }
+    let values = &tokens[index + 2..close - 1];
+    return values.len() == 1
+      && matches!(values[0].kind, UseTokenKind::Number)
+      && values[0].text.bytes().all(|byte| byte.is_ascii_digit());
+  }
+  false
 }
 
 fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
@@ -10131,6 +10351,7 @@ fn parse_use_parenthesized_value(
       | "tune"
       | "chains"
       | "thin"
+      | "imputations"
       | "jitter"
       | "max"
   ) {
@@ -10751,6 +10972,7 @@ fn parse_simple_body_with_factor_terms(
           }
           parts.arguments.push(SimpleArgument {
             text,
+            quoted,
             backtick_quoted,
           });
         }
@@ -10851,13 +11073,14 @@ mod tests {
     BarCommand, BayesCommand, BayesPlotCommand, BayesPlotKind, BayesPrefixCommand, ByCommand,
     CfRegressCommand, Command, CvelasticnetCommand, CvelasticnetL1Ratio, CvlassoCommand,
     CvridgeCommand, DataSource, DidCommand, DmlCommand, DrDidCommand, DrDidMethod,
-    ElasticnetCommand, ExecutionMode, GenerateBinaryOperator, GenerateExpression, HeckmanCommand,
-    HistogramCommand, LassoCommand, LazyEngine, LincomCommand, LogitCommand, LowessCommand,
-    NbregCommand, NlCommand, ParseError, PoissonCommand, PostlassoCommand, PredictCommand,
-    PredictKind, ProbitCommand, QregCommand, RegressCommand, RegressEstimator, RidgeCommand,
-    RowLimit, ScatterCommand, SettingName, SortKey, SpregressCommand, SpregressContiguity,
-    SpregressModelType, SqlCommand, StregCommand, StregDistribution, TabulateCommand, TestCommand,
-    TobitCommand, XtLogitCommand, ZinbCommand, ZipCommand, parse_command,
+    ElasticnetCommand, ExecutionMode, GaussianImputationCommand, GenerateBinaryOperator,
+    GenerateExpression, HeckmanCommand, HistogramCommand, LassoCommand, LazyEngine, LincomCommand,
+    LogitCommand, LowessCommand, NbregCommand, NlCommand, ParseError, PoissonCommand,
+    PostlassoCommand, PredictCommand, PredictKind, ProbitCommand, QregCommand, RegressCommand,
+    RegressEstimator, RidgeCommand, RowLimit, ScatterCommand, SettingName, SortKey,
+    SpregressCommand, SpregressContiguity, SpregressModelType, SqlCommand, StregCommand,
+    StregDistribution, TabulateCommand, TestCommand, TobitCommand, XtLogitCommand, ZinbCommand,
+    ZipCommand, parse_command,
   };
 
   #[test]
@@ -15235,6 +15458,99 @@ mod tests {
         },
       }
     );
+  }
+
+  #[test]
+  fn parses_gaussian_multiple_imputation_command_with_options_in_any_order() {
+    let command = parse_command(
+      "mi gaussian y x1 x2, thin(1000) into(completed summaries) id(source_row) burnin(500) seed(1401) imputations(10)",
+    )
+    .unwrap();
+    assert_eq!(
+      command,
+      Command::GaussianImputation {
+        command: GaussianImputationCommand {
+          outcome: "y".to_string(),
+          predictors: ["x1".to_string(), "x2".to_string()],
+          id: "source_row".to_string(),
+          seed: 1401,
+          imputations: 10,
+          burnin: 500,
+          thin: 1000,
+          completed_table: "completed".to_string(),
+          estimates_table: "summaries".to_string(),
+        },
+      }
+    );
+  }
+
+  #[test]
+  fn rejects_invalid_gaussian_multiple_imputation_scope() {
+    let valid_options =
+      "id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)";
+    let cases = [
+      (
+        "mi gaussian y x1 x2",
+        "mi gaussian expects syntax: mi gaussian y x1 x2, id(source_row) seed(integer) imputations(integer) burnin(integer) thin(integer) into(completed estimates)",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(1) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian imputations() must be from 2 to 100",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(10001) thin(1000) into(completed summaries)",
+        "mi gaussian burnin() must be from 0 to 10000",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(0) into(completed summaries)",
+        "mi gaussian thin() must be from 1 to 10000",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1.0) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian seed() expects an integer",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1 401) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian seed() expects an integer",
+      ),
+      (
+        "mi gaussian y x1 x2, id(imputation) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian variable name imputation is reserved for generated output",
+      ),
+      (
+        "mi gaussian y intercept x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian predictor name intercept is reserved for fit summaries",
+      ),
+      (
+        "mi gaussian y x1 x1, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian outcome, predictors, and id must be distinct",
+      ),
+      (
+        "mi gaussian 1 x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)",
+        "mi gaussian expects syntax: mi gaussian y x1 x2, id(source_row) seed(integer) imputations(integer) burnin(integer) thin(integer) into(completed estimates)",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed completed)",
+        "mi gaussian into() table identifiers must be distinct",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000)",
+        "mi gaussian requires into()",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(active summaries)",
+        "sql into cannot use reserved table name: active",
+      ),
+    ];
+    for (input, expected) in cases {
+      assert_eq!(
+        parse_command(input).unwrap_err().to_string(),
+        expected,
+        "{input:?}"
+      );
+    }
+
+    assert!(parse_command(&format!("mi gaussian y x1 x2, {valid_options}")).is_ok());
   }
 
   #[test]
