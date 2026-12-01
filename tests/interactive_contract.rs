@@ -318,21 +318,27 @@ fn model_fixture() -> Fixture {
 #[test]
 fn packaged_predict_examples_execute_through_inspection_and_export() {
   let fixture = model_fixture();
+  fs::write(
+    fixture.0.join("charter.csv"),
+    "charter,lnrelp\n0,-2\n0,-1\n1,1\n1,2\n0,\n",
+  )
+  .unwrap();
   let topic = include_str!("../crates/tabdat-reporting/src/help/topics/predict.md");
-  // model.csv supplies x/y; the count block has its own executable CLI fixture.
-  let examples: Vec<_> = topic
-    .split("Count example:")
-    .next()
-    .unwrap()
-    .lines()
-    .filter_map(|line| line.strip_circumfix("- `", '`'))
-    .collect();
-  assert_eq!(examples.len(), 6);
+  let (linear, remaining) = topic.split_once("## Maximum-score example\n").unwrap();
+  let (maximum_score, _) = remaining.split_once("Count example:").unwrap();
+  let commands = |section: &str| {
+    section
+      .lines()
+      .filter_map(|line| line.strip_circumfix("- `", '`'))
+      .collect::<Vec<_>>()
+      .join("\n")
+  };
+  let examples = commands(linear);
+  let classification = commands(maximum_score);
   let output = run(
     &fixture,
     format!(
-      "use model.csv\nhelp PREDICT\n?predict\n{}\nexit\n",
-      examples.join("\n")
+      "use model.csv\nhelp PREDICT\n?predict\n{examples}\nuse charter.csv\n{classification}\nexit\n"
     )
     .as_bytes(),
   );
@@ -346,6 +352,9 @@ fn packaged_predict_examples_execute_through_inspection_and_export() {
   assert_eq!(text.matches(topic).count(), 2);
   assert_eq!(text.matches("Predicted: 8 rows,").count(), 3);
   assert!(text.contains("x\ty\tfitted\tfitted_explicit\tresidual\n"));
+  assert!(text.contains("charter\tlnrelp\tpredicted_charter\n"));
+  assert!(text.contains("0\t-2\t0\n"));
+  assert!(text.contains("1\t2\t1\n"));
   // Reuse the independently validated OLS predictions, with the documented
   // outcome-minus-xb residual definition; row 6 has x but no observed outcome.
   let reference: serde_json::Value =

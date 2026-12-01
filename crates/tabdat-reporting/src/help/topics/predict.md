@@ -108,8 +108,14 @@ Example (after loading numeric x/y):
 - `predict residual, residuals`
 - `head 8`
 - `export predictions.csv`
+
+## Maximum-score example
+
+Load data with a binary `charter` outcome and a numeric `lnrelp` predictor.
+
 - `maxscore charter lnrelp`
 - `predict predicted_charter, class`
+- `head 5`
 
 Count example:
 - `poisson visits age income, robust`
