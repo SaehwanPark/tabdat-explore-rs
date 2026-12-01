@@ -205,7 +205,10 @@ fn binary_factor_fit_diagnostic_prediction_and_report_run_in_cli_json_and_text()
   assert!(text.contains("region_North"));
   assert!(text.contains("East"));
   assert!(text.contains("Logit continuous average partial effects"));
-  assert!(text.contains("Original continuous predictor derivatives only"));
+  assert!(text.contains("Original-variable derivatives include the product rule for c.x#c.z"));
+  assert!(
+    text.contains("Factor levels and other covariates stay at their observed retained-row values")
+  );
   assert!(text.contains("Logit average factor probability contrasts"));
   assert!(text.contains("region: North vs East"));
   assert!(text.contains("Hosmer-Lemeshow grouped goodness-of-fit test"));
