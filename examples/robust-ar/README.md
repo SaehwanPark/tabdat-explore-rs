@@ -792,8 +792,13 @@ six additional probes per design/covariance. Rust matches HC1 endpoints within
 3e-8, verifies the empty CR1 sets, metadata, corrections, rescaling, retained
 state and JSON/text output. The synthetic degree-42 boundary test covers all 42
 simple real roots and twenty-two accepted components within 1e-6; the
-design-reference endpoint tolerance remains 3e-8. Regenerate fixtures and
-reference from the repository root:
+design-reference endpoint tolerance remains 3e-8. The scalar solver uses a
+power-of-two enclosing radius so rescaling preserves the stored coefficients
+without additional significand rounding. Python Decimal bisection of the
+rounded degree-42 input locates the root near `-17/32` at
+`-0.5312499705195911`. The regression test checks this reference within
+`1e-7` alongside the existing all-endpoint comparison. Regenerate fixtures
+and reference from the repository root:
 
     work=$(mktemp -d)
     Rscript crates/tabdat-stats/tests/fixtures/robust_ar_twenty_one_ci_reference.R "$work" > "$work/robust_ar_twenty_one_ci_reference.csv"

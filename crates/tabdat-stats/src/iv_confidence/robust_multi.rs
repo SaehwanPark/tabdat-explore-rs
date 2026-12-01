@@ -694,6 +694,12 @@ fn roots_on_unit_interval(polynomial: &[f64]) -> Result<Vec<f64>, StatsError> {
   roots_on_unit_interval_with_policy(polynomial, false)
 }
 
+fn normal_binary_exponent(value: f64) -> i32 {
+  // Clamp subnormal inputs to the exponent of the smallest normal value.
+  let biased = ((value.to_bits() >> 52) & 0x7ff) as i32;
+  biased.max(1) - 1023
+}
+
 fn roots_on_unit_interval_with_policy(
   polynomial: &[f64],
   strict_tangencies: bool,
@@ -712,8 +718,13 @@ fn roots_on_unit_interval_with_policy(
   if maximum == 0.0 || polynomial.len() == 1 {
     return Ok(Vec::new());
   }
+  let magnitude = if strict_tangencies {
+    maximum
+  } else {
+    2.0_f64.powi(normal_binary_exponent(maximum))
+  };
   for coefficient in &mut polynomial {
-    *coefficient /= maximum;
+    *coefficient /= magnitude;
   }
   if polynomial.len() == 2 {
     let root = -polynomial[0] / polynomial[1];
@@ -795,9 +806,11 @@ fn roots_on_unit_interval_with_policy(
   Ok(distinct)
 }
 
-/// Scale a real polynomial to [-1, 1] with a Fujiwara root bound. Logarithmic
-/// coefficient scaling avoids overflow while preserving all finite roots.
-fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError> {
+/// Scale a real polynomial to [-1, 1] with a Fujiwara root bound.
+fn scaled_polynomial(
+  polynomial: &[f64],
+  strict_tangencies: bool,
+) -> Result<(Polynomial, f64), StatsError> {
   let mut polynomial = polynomial.to_vec();
   while polynomial.len() > 1 && polynomial.last() == Some(&0.0) {
     polynomial.pop();
@@ -815,8 +828,10 @@ fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError
   if maximum == 0.0 {
     return Ok((vec![0.0], 1.0));
   }
-  for coefficient in &mut polynomial {
-    *coefficient /= maximum;
+  if strict_tangencies {
+    for coefficient in &mut polynomial {
+      *coefficient /= maximum;
+    }
   }
   let degree = polynomial.len() - 1;
   if degree == 0 {
@@ -836,7 +851,12 @@ fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError
   let leading = bound_polynomial[bound_degree].abs();
   // The logarithmic root bound handles small normal coefficients; zero or
   // subnormal leading terms cannot reliably establish the polynomial degree.
-  if leading < f64::MIN_POSITIVE {
+  let relative_leading = if strict_tangencies {
+    leading
+  } else {
+    leading / maximum
+  };
+  if relative_leading < f64::MIN_POSITIVE {
     return Err(invalid("robust AR root degree is numerically ambiguous"));
   }
   let leading_log = leading.ln();
@@ -851,6 +871,7 @@ fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError
   if log_bound == f64::NEG_INFINITY {
     // A monomial has the repeated real root zero (unless it is linear).
     // Preserve it so callers can report singularity/repeated-root explicitly.
+    polynomial[degree] = polynomial[degree].signum();
     return Ok((polynomial, 1.0));
   }
   // Degree-fourteen, degree-sixteen, and degree-forty-six, forty-eight, and
@@ -874,17 +895,52 @@ fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError
       "robust AR confidence-set roots exceed the finite numerical range",
     ));
   }
-  let scale = log_scale.exp();
-  let term_logs = polynomial
+  if strict_tangencies {
+    // Projection's conservative stationary-point guard uses a residual
+    // floor at the edge of the unit interval. Keep its calibrated domain.
+    let mut log_terms = polynomial
+      .iter()
+      .enumerate()
+      .map(|(power, coefficient)| coefficient.abs().ln() + power as f64 * log_scale)
+      .collect::<Vec<_>>();
+    let maximum_log = log_terms.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    if log_terms
+      .iter()
+      .any(|term| term.is_finite() && maximum_log - term > 650.0)
+    {
+      return Err(invalid(
+        "robust AR confidence-set roots exceed polynomial scaling resolution",
+      ));
+    }
+    for (term, coefficient) in log_terms.iter_mut().zip(polynomial) {
+      *term = if coefficient == 0.0 {
+        0.0
+      } else {
+        coefficient.signum() * (*term - maximum_log).exp()
+      };
+    }
+    return Ok((log_terms, log_scale.exp()));
+  }
+  // Applying the scale in log space perturbs each coefficient differently.
+  // At high degree those perturbations can move otherwise resolvable roots.
+  // Round the enclosing radius up to a binary power and rescale exactly.
+  let scale_exponent = ((log_scale / std::f64::consts::LN_2).ceil() as i32).max(-1022);
+  let scale = 2.0_f64.powi(scale_exponent);
+  // Keep the previous roughly exp(650) coefficient range. This also leaves
+  // room for the significand of a subnormal input to lose up to 52 powers.
+  const MAX_EXPONENT_SPREAD: i32 = 937;
+  let term_exponents = polynomial
     .iter()
     .enumerate()
     .filter(|(_, coefficient)| **coefficient != 0.0)
-    .map(|(power, coefficient)| coefficient.abs().ln() + power as f64 * log_scale)
+    .map(|(power, coefficient)| {
+      normal_binary_exponent(*coefficient) + power as i32 * scale_exponent
+    })
     .collect::<Vec<_>>();
-  let maximum_log = term_logs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-  if term_logs
+  let maximum_exponent = *term_exponents.iter().max().unwrap();
+  if term_exponents
     .iter()
-    .any(|term_log| maximum_log - term_log > 650.0)
+    .any(|exponent| maximum_exponent - exponent > MAX_EXPONENT_SPREAD)
   {
     return Err(invalid(
       "robust AR confidence-set roots exceed polynomial scaling resolution",
@@ -897,8 +953,9 @@ fn scaled_polynomial(polynomial: &[f64]) -> Result<(Polynomial, f64), StatsError
       if *coefficient == 0.0 {
         0.0
       } else {
-        coefficient.signum()
-          * (coefficient.abs().ln() + power as f64 * log_scale - maximum_log).exp()
+        let exponent = normal_binary_exponent(*coefficient);
+        let significand = coefficient / 2.0_f64.powi(exponent);
+        significand * 2.0_f64.powi(exponent + power as i32 * scale_exponent - maximum_exponent)
       }
     })
     .collect::<Vec<_>>();
@@ -924,7 +981,7 @@ fn real_polynomial_roots_with_policy(
   require_simple_roots: bool,
   strict_tangencies: bool,
 ) -> Result<Vec<f64>, StatsError> {
-  let (scaled, scale) = scaled_polynomial(polynomial)?;
+  let (scaled, scale) = scaled_polynomial(polynomial, strict_tangencies)?;
   let roots = roots_on_unit_interval_with_policy(&scaled, strict_tangencies)?;
   if require_simple_roots {
     let derivative = polynomial_derivative(&scaled);
@@ -963,8 +1020,7 @@ fn confidence_set_from_boundary(
   if maximum == 0.0 {
     return Ok((ArConfidenceSetShape::AllReal, vec![interval(None, None)]));
   }
-  let normalized = polynomial_scale(polynomial, 1.0 / maximum);
-  let (scaled, variable_scale) = scaled_polynomial(&normalized)?;
+  let (scaled, variable_scale) = scaled_polynomial(polynomial, false)?;
   let roots_in_scale = roots_on_unit_interval(&scaled)?;
   if roots_in_scale.len() > 50 {
     return Err(invalid("robust AR boundary has more than fifty real roots"));
@@ -2866,6 +2922,14 @@ mod tests {
     // Applied HC1/CR1 endpoints are checked separately against direct
     // independent-reference Wald inversion.
     assert_intervals_close_with_tolerance(&intervals, &expected, 1e-6);
+    // A 90-digit Decimal solve of the rounded coefficient vector puts this
+    // root just above -17/32. The earlier log/exp rescaling moved it by >1e-6.
+    let rounded_root = -0.531_249_970_519_591_1;
+    let endpoint = intervals[2].upper.unwrap();
+    assert!(
+      (endpoint - rounded_root).abs() < 1e-7,
+      "{endpoint} vs {rounded_root}"
+    );
   }
 
   #[test]
@@ -2933,7 +2997,7 @@ mod tests {
       let mut polynomial = vec![0.0; degree + 1];
       polynomial[0] = constant;
       polynomial[degree] = 1.0;
-      let (_, scale) = scaled_polynomial(&polynomial).unwrap();
+      let (_, scale) = scaled_polynomial(&polynomial, false).unwrap();
       // In t=x², t^(degree/2) + 10^(degree/2) has roots at |x|=sqrt(10).
       // The reduced degree must keep the x scale outside that root radius.
       assert!(scale > 10.0_f64.sqrt(), "degree {degree}");
