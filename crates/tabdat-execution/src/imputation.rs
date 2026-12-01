@@ -1,5 +1,5 @@
 use crate::*;
-use tabdat_data::{ImputationSummaryRow, ImputationTraceRow};
+use tabdat_data::{ImputationSummaryRow, ImputationTrace, ImputationTraceRow};
 use tabdat_stats::{
   EstimationProblem, GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT, GAUSSIAN_DIAGNOSTIC_PARAMETERS,
   GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, ImputationFitMoments,
@@ -259,18 +259,17 @@ impl Session {
     } else {
       Vec::new()
     };
-    let diagnostic_metrics = chain_diagnostics
-      .as_ref()
-      .map(|diagnostics| diagnostics.metrics.clone());
     let (completed, estimates, trace) = backend
       .create_imputation_tables_with_trace(
         table_names,
-        trace_name,
         variables,
         &ids,
         &sampled.datasets,
         &summaries,
-        &trace_rows,
+        trace_name.map(|name| ImputationTrace {
+          name,
+          rows: &trace_rows,
+        }),
       )
       .map_err(|_| failed("could not publish the completed datasets and estimates"))?;
     self.label_metadata = LabelMetadata::default();
@@ -282,37 +281,28 @@ impl Session {
     self
       .named_tables
       .insert(command.estimates_table.clone(), estimates.clone());
-    let diagnostics = if let Some(request) = command.diagnostics.as_ref() {
-      let trace = trace.expect("diagnostic publication must return its trace metadata");
-      let metrics = diagnostic_metrics.expect("diagnostic publication must return its metrics");
-      Some(GaussianImputationDiagnosticsResult {
-        trace,
-        chains: GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT,
-        draws_per_chain: request.draws,
-        variables: [
-          command.outcome.clone(),
-          command.predictors[0].clone(),
-          command.predictors[1].clone(),
-        ],
-        parameter_names: std::array::from_fn(|index| {
-          GAUSSIAN_DIAGNOSTIC_PARAMETERS[index].to_owned()
-        }),
-        metrics,
-      })
-    } else {
-      None
-    };
-    if let Some(diagnostics) = &diagnostics {
-      self.named_tables.insert(
-        command
-          .diagnostics
-          .as_ref()
-          .expect("diagnostics metadata must accompany a trace")
-          .trace_table
-          .clone(),
-        diagnostics.trace.clone(),
-      );
-    }
+    let diagnostics = command
+      .diagnostics
+      .as_ref()
+      .zip(trace)
+      .zip(chain_diagnostics)
+      .map(|((request, trace), diagnostics)| {
+        self
+          .named_tables
+          .insert(request.trace_table.clone(), trace.clone());
+        Box::new(GaussianImputationDiagnosticsResult {
+          trace,
+          chains: GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT,
+          draws_per_chain: request.draws,
+          variables: [
+            command.outcome.clone(),
+            command.predictors[0].clone(),
+            command.predictors[1].clone(),
+          ],
+          parameter_names: GAUSSIAN_DIAGNOSTIC_PARAMETERS.map(str::to_owned),
+          metrics: diagnostics.metrics,
+        })
+      });
     Ok(ExecutionResult::GaussianImputation(
       GaussianImputationResult {
         completed,

@@ -478,6 +478,23 @@ mod tests {
   }
 
   #[test]
+  fn diagnostic_work_limit_counts_the_primary_and_all_four_chains() {
+    let rows = vec![[Some(1.0); 3]; 10_000];
+    let error = impute_joint_gaussian_with_diagnostics(
+      &rows,
+      GaussianImputationOptions {
+        seed: 1401,
+        imputations: 2,
+        burnin: 0,
+        thin: 3_000,
+      },
+      2_000,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("100000000 row-sweeps"));
+  }
+
+  #[test]
   fn all_missingness_patterns_match_reference_at_each_saved_sweep() {
     let rows = [
       [Some(0.0), Some(0.0), Some(1.0)],

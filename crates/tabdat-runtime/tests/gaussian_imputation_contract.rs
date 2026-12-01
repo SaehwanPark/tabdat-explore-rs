@@ -39,7 +39,9 @@ impl Drop for Scratch {
 }
 
 fn run(session: &mut Session, command: &str) -> ExecutionResult {
-  session.execute(parse_command(command).unwrap()).unwrap()
+  session
+    .execute(parse_command(command).unwrap())
+    .unwrap_or_else(|error| panic!("{command}: {error}"))
 }
 
 #[test]
@@ -139,9 +141,10 @@ fn diagnostics_publish_typed_trace_deterministically_and_preserve_state() {
       .iter()
       .any(|name| name == "trace_diag")
   );
+  run(&mut first, "use trace_diag");
   let ExecutionResult::Table(first_trace) = run(
     &mut first,
-    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM trace_diag ORDER BY chain, sweep",
+    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM active ORDER BY chain, sweep",
   ) else {
     panic!("expected trace table");
   };
@@ -171,9 +174,10 @@ fn diagnostics_publish_typed_trace_deterministically_and_preserve_state() {
     first_result.diagnostics.as_ref().unwrap().metrics,
     second_result.diagnostics.as_ref().unwrap().metrics
   );
+  run(&mut second, "use trace_again");
   let ExecutionResult::Table(second_trace) = run(
     &mut second,
-    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM trace_again ORDER BY chain, sweep",
+    "sql SELECT chain, sweep, mean_y, cor_x1_x2 FROM active ORDER BY chain, sweep",
   ) else {
     panic!("expected second trace table");
   };

@@ -16,6 +16,12 @@ pub struct ImputationTraceRow {
   pub parameters: [f64; 9],
 }
 
+/// Optional trace output bundled for atomic imputation publication.
+pub struct ImputationTrace<'a> {
+  pub name: &'a str,
+  pub rows: &'a [ImputationTraceRow],
+}
+
 impl DuckDbBackend {
   /// Publish both named tables and a new active copy in one transaction.
   pub fn create_imputation_tables(
@@ -28,12 +34,11 @@ impl DuckDbBackend {
   ) -> Result<(DatasetInfo, DatasetInfo), DataError> {
     let (completed, estimates, _) = self.create_imputation_tables_with_trace(
       table_names,
-      None,
       variables,
       ids,
       datasets,
       summaries,
-      &[],
+      None,
     )?;
     Ok((completed, estimates))
   }
@@ -44,18 +49,16 @@ impl DuckDbBackend {
   pub fn create_imputation_tables_with_trace(
     &mut self,
     table_names: [&str; 2],
-    trace_name: Option<&str>,
     variables: [&str; 4],
     ids: &[i64],
     datasets: &[Vec<[f64; 3]>],
     summaries: &[ImputationSummaryRow],
-    traces: &[ImputationTraceRow],
+    trace: Option<ImputationTrace<'_>>,
   ) -> Result<(DatasetInfo, DatasetInfo, Option<DatasetInfo>), DataError> {
+    let (trace_name, traces) =
+      trace.map_or((None, &[][..]), |trace| (Some(trace.name), trace.rows));
     if datasets.iter().any(|draw| draw.len() != ids.len()) || summaries.len() != datasets.len() * 3
     {
-      return Err(DataError);
-    }
-    if trace_name.is_none() && !traces.is_empty() {
       return Err(DataError);
     }
     if traces.iter().any(|row| {
@@ -243,5 +246,62 @@ mod tests {
       29
     );
     assert!(backend.table_columns(&planned).is_err());
+  }
+
+  #[test]
+  fn trace_collision_rolls_back_all_outputs_and_keeps_active() {
+    let mut backend = DuckDbBackend::new().unwrap();
+    let taken = named_table_identifier("taken_trace");
+    let planned = named_table_identifier("planned_trace");
+    let estimates = named_table_identifier("estimates_trace");
+    backend
+      .execute_batch(&format!(
+        "CREATE TEMP TABLE {ACTIVE_TABLE} AS SELECT 17::BIGINT AS owner;
+         CREATE TEMP TABLE {taken} AS SELECT 29::BIGINT AS owner;"
+      ))
+      .unwrap();
+    let summaries = (0..3)
+      .map(|index| ImputationSummaryRow {
+        imputation: 1,
+        parameter: format!("term{index}"),
+        estimate: 1.0,
+        standard_error: 0.5,
+        complete_df: Some(2),
+      })
+      .collect::<Vec<_>>();
+    let trace = [ImputationTraceRow {
+      chain: 1,
+      sweep: 1,
+      parameters: [0.0; 9],
+    }];
+    assert!(
+      backend
+        .create_imputation_tables_with_trace(
+          ["planned_trace", "estimates_trace"],
+          ["source_row", "y", "x1", "x2"],
+          &[1],
+          &[vec![[1.0, 2.0, 3.0]]],
+          &summaries,
+          Some(ImputationTrace {
+            name: "taken_trace",
+            rows: &trace,
+          }),
+        )
+        .is_err()
+    );
+    assert_eq!(
+      backend
+        .query_i64(&format!("SELECT owner FROM {ACTIVE_TABLE}"))
+        .unwrap(),
+      17
+    );
+    assert_eq!(
+      backend
+        .query_i64(&format!("SELECT owner FROM {taken}"))
+        .unwrap(),
+      29
+    );
+    assert!(backend.table_columns(&planned).is_err());
+    assert!(backend.table_columns(&estimates).is_err());
   }
 }

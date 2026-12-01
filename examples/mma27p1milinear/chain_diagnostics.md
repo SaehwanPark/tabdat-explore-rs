@@ -38,3 +38,25 @@ positive and monotone autocorrelation sequences and the antithetic correction.
 An undefined metric appears as `null` in JSON. R-hat near one and larger ESS
 give evidence about sampler mixing and precision under the assumed model.
 [Vehtari et al. (2021)](https://doi.org/10.1214/20-BA1221)
+
+## Verify the published cases
+
+With R and the `posterior` package installed, run this command from the
+repository root. The output directory must be fresh.
+
+```sh
+python3 examples/mma27p1milinear/check_diagnostics.py \
+  target/debug/tabdat-explore-rs /path/to/pinned-inputs /path/to/fresh-output
+```
+
+The eight input hashes, 32,000 `(chain,sweep)` keys and 216 diagnostics were
+checked against `posterior` 1.8.1. The largest scaled difference was
+`5.38e-15`. Across these runs, R-hat ranged from `0.99972` to `1.00349`, bulk
+ESS from `1433` to `4251`, and tail ESS from `2464` to `4122`. Text and JSON
+exports match byte for byte, including completed datasets and fit summaries
+from the primary imputation without diagnostics.
+
+The verifier converts the exported decimal floats to binary64 and passes
+the exact values to R as hexadecimal floats. The ordinary decimal reader
+can round a value one bit differently. That can change a folded rank near
+the median. The numerical checks use the same trace values in both tools.
