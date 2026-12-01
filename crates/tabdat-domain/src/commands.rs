@@ -345,6 +345,25 @@ pub struct GaussianImputationCommand {
   pub thin: usize,
   pub completed_table: String,
   pub estimates_table: String,
+  #[serde(default)]
+  pub analysis: GaussianImputationAnalysis,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GaussianImputationAnalysis {
+  #[default]
+  Ols,
+  Logit,
+}
+
+impl GaussianImputationAnalysis {
+  pub fn name(self) -> &'static str {
+    match self {
+      Self::Ols => "OLS",
+      Self::Logit => "logit",
+    }
+  }
 }
 
 /// The bounded SQL command AST representation.

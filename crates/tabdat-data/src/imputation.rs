@@ -5,7 +5,7 @@ pub struct ImputationSummaryRow {
   pub parameter: String,
   pub estimate: f64,
   pub standard_error: f64,
-  pub complete_df: i64,
+  pub complete_df: Option<i64>,
 }
 
 impl DuckDbBackend {
@@ -135,7 +135,7 @@ mod tests {
         parameter: format!("term{index}"),
         estimate: 1.0,
         standard_error: 0.5,
-        complete_df: 2,
+        complete_df: Some(2),
       })
       .collect::<Vec<_>>();
     assert!(

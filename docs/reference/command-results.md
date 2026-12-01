@@ -228,13 +228,14 @@ two named tables. `input_rows`, `complete_cases`,
 `missing_both_predictors` describe the source sample. `imputations`,
 `burnin`, `thin` and `sweeps` describe the chain schedule. `seed` is a decimal
 string so all 64 bits survive JSON consumers. `rng` identifies the native
-stream and variate transforms.
+stream and variate transforms. `analysis` is `ols` or `logit`.
 
 The completed table becomes active and has columns `imputation` and the
 supplied key as BIGINT, followed by the outcome and predictors as DOUBLE.
 It is ordered by imputation and key. The second table is ordered by
-imputation and OLS coefficient order and has `imputation`, `parameter`,
-`estimate`, `standard_error` and `complete_df`. Both tables and activation
+imputation and coefficient order and has `imputation`, `parameter`,
+`estimate`, `standard_error` and `complete_df`. The latter is the OLS
+residual DF and is NULL for logit. Both tables and activation
 publish together after every fit succeeds. Prior retained estimates are
 preserved. See the [case-1 workflow](../../examples/mma27p1milinear/normal_mi.md)
 for the statistical assumptions and independent reference.

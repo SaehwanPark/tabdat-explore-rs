@@ -2,7 +2,7 @@ use crate::*;
 use tabdat_data::ImputationSummaryRow;
 use tabdat_stats::{
   EstimationProblem, GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions,
-  MAX_GAUSSIAN_IMPUTATION_ROWS, fit_least_squares, impute_joint_gaussian,
+  MAX_GAUSSIAN_IMPUTATION_ROWS, fit_binary_logit, fit_least_squares, impute_joint_gaussian,
 };
 
 fn failed(message: impl Into<String>) -> RuntimeError {
@@ -93,6 +93,18 @@ impl Session {
       },
       failed,
     )?;
+    if command.analysis == GaussianImputationAnalysis::Logit
+      && (observations
+        .iter()
+        .any(|row| !matches!(row[0], Some(0.0 | 1.0)))
+        || [0.0, 1.0]
+          .iter()
+          .any(|y| !observations.iter().any(|row| row[0] == Some(*y))))
+    {
+      return Err(failed(
+        "logit requires a fully observed 0/1 outcome with both values",
+      ));
+    }
     let sampled = impute_joint_gaussian(
       &observations,
       GaussianImputationOptions {
@@ -105,7 +117,9 @@ impl Session {
     .map_err(|error| failed(error.to_string()))?;
 
     let mut summaries = Vec::with_capacity(sampled.datasets.len() * 3);
-    let complete_df = (ids.len() - 3) as i64;
+    let analysis = command.analysis;
+    let complete_df =
+      (analysis == GaussianImputationAnalysis::Ols).then_some((ids.len() - 3) as i64);
     for (index, draw) in sampled.datasets.iter().enumerate() {
       let problem = EstimationProblem::new(
         &command.outcome,
@@ -113,29 +127,51 @@ impl Session {
         draw.iter().map(|row| row[0]).collect(),
         draw.iter().map(|row| vec![row[1], row[2]]).collect(),
       );
-      let fit = problem
-        .and_then(|problem| fit_least_squares(&problem))
-        .map_err(|error| failed(format!("OLS on imputation {} failed: {error}", index + 1)))?;
-      for coefficient in fit.coefficients {
-        let standard_error = coefficient
-          .standard_error
+      let coefficients = problem
+        .and_then(|problem| match analysis {
+          GaussianImputationAnalysis::Ols => fit_least_squares(&problem).map(|fit| {
+            fit
+              .coefficients
+              .into_iter()
+              .map(|c| (c.name, c.value, c.standard_error))
+              .collect::<Vec<_>>()
+          }),
+          GaussianImputationAnalysis::Logit => fit_binary_logit(&problem).map(|fit| {
+            fit
+              .coefficients
+              .into_iter()
+              .map(|c| (c.name, c.value, Some(c.standard_error)))
+              .collect()
+          }),
+        })
+        .map_err(|error| {
+          failed(format!(
+            "{} on imputation {} failed: {error}",
+            analysis.name(),
+            index + 1
+          ))
+        })?;
+      for (parameter, estimate, standard_error) in coefficients {
+        let standard_error = standard_error
           .filter(|se| se.is_finite() && *se > 0.0)
           .ok_or_else(|| {
             failed(format!(
-              "OLS on imputation {} has an unresolved standard error",
+              "{} on imputation {} has an unresolved standard error",
+              analysis.name(),
               index + 1
             ))
           })?;
-        if !coefficient.value.is_finite() {
+        if !estimate.is_finite() {
           return Err(failed(format!(
-            "OLS on imputation {} has a nonfinite estimate",
+            "{} on imputation {} has a nonfinite estimate",
+            analysis.name(),
             index + 1
           )));
         }
         summaries.push(ImputationSummaryRow {
           imputation: (index + 1) as i64,
-          parameter: coefficient.name,
-          estimate: coefficient.value,
+          parameter,
+          estimate,
           standard_error,
           complete_df,
         });
@@ -171,6 +207,7 @@ impl Session {
         sweeps: sampled.sweeps,
         seed: command.seed,
         rng: GAUSSIAN_IMPUTATION_RNG.to_owned(),
+        analysis,
       },
     ))
   }

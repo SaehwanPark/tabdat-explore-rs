@@ -61,6 +61,8 @@ pub struct GaussianImputationResult {
   pub sweeps: usize,
   pub seed: u64,
   pub rng: String,
+  #[serde(default)]
+  pub analysis: crate::GaussianImputationAnalysis,
 }
 
 /// The owned result returned after projecting columns with `keep`.
