@@ -10,7 +10,7 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    if command.independent || command.time_variable.is_some() {
+    if command.independent || command.ar1 || command.time_variable.is_some() {
       return Err(error(
         "Poisson GEE supports only exchangeable correlation without a time variable",
       ));

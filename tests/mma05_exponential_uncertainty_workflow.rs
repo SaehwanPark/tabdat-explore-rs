@@ -41,7 +41,7 @@ fn exponential_effect_intervals_match_independent_profile_and_preserve_export() 
   // Base R profile-likelihood fit and central numerical delta gradients.
   let references = [
     (0.7701924350951258, 0.6851982307344401),
-    (0.9899217234710385, 0.9958050033095290),
+    (0.9899217234710385, 0.995_805_003_309_529),
     (0.5603547567466023, 0.3594079324494844),
   ];
   for (row, (estimate, se)) in rows.iter().zip(references) {

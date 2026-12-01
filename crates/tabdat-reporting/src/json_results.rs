@@ -883,8 +883,27 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .extend(metadata.as_object().unwrap().clone());
       (data, "GaussianGeeResult")
     }
-    ExecutionResult::GaussianGeeUnstructured(r) => {
-      let mut data = serde_json::to_value(r).expect("finite unstructured Gaussian GEE result");
+    ExecutionResult::GaussianGeeUnstructured(_) | ExecutionResult::GaussianGeeAr1(_) => {
+      let (r, ar1, label, estimator, scale, correlation) = match result {
+        ExecutionResult::GaussianGeeUnstructured(r) => (
+          r.as_ref(),
+          None,
+          "UnstructuredGaussianGeeResult",
+          "gaussian_identity_unstructured_gee",
+          "pearson_rss_over_n_minus_parameters",
+          "balanced_unstructured_period_standardized_residual_moments",
+        ),
+        ExecutionResult::GaussianGeeAr1(r) => (
+          &r.fit,
+          Some(r.as_ref()),
+          "Ar1GaussianGeeResult",
+          "gaussian_identity_ar1_gee",
+          "pearson_rss_over_n",
+          "balanced_ar1_adjacent_pair_pearson",
+        ),
+        _ => unreachable!(),
+      };
+      let mut data = serde_json::to_value(r).expect("finite time-keyed Gaussian GEE result");
       data.as_object_mut().unwrap().remove("fitted_means");
       data["predictors"] = data
         .as_object_mut()
@@ -892,9 +911,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .remove("predictor_names")
         .unwrap();
       data["sample"] = json!({"total_observations":r.sample.total_observations,"dropped_observations":r.sample.dropped_observations});
+      if let Some(ar1) = ar1 {
+        data["rho"] = json!(ar1.rho);
+        data["adjacent_pair_count"] = json!(ar1.adjacent_pair_count);
+      }
       let metadata = json!({
-        "estimator":"gaussian_identity_unstructured_gee","include_intercept":true,
-        "scale":"pearson_rss_over_n_minus_parameters","correlation":"balanced_unstructured_period_standardized_residual_moments",
+        "estimator":estimator,"include_intercept":true,
+        "scale":scale,"correlation":correlation,
         "working_covariance":"scale_times_inverse_gee_bread","sandwich_covariance":"uncorrected_panel_cluster_sandwich",
         "covariance_correction":1.0,"independent_unit":"entity","reference_distribution":"asymptotic_standard_normal",
         "joint_test_reference":"asymptotic_chi_square","confidence_level":95,
@@ -905,7 +928,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .as_object_mut()
         .unwrap()
         .extend(metadata.as_object().unwrap().clone());
-      (data, "UnstructuredGaussianGeeResult")
+      (data, label)
     }
     ExecutionResult::NormalPoisson(r) => {
       let mut data = serde_json::to_value(r).expect("finite normal RE result");

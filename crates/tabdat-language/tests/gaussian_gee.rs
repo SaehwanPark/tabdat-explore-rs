@@ -59,6 +59,19 @@ fn gaussian_identity_unstructured_requires_one_time_variable() {
 }
 
 #[test]
+fn gaussian_identity_ar1_requires_one_time_variable() {
+  let Command::XtGee { command } =
+    parse_command("xtgee y x, id(person) time(year) corr(AR1) link(identity) family(gaussian)")
+      .unwrap()
+  else {
+    panic!("expected Gaussian GEE");
+  };
+  assert!(command.ar1);
+  assert!(!command.independent);
+  assert_eq!(command.time_variable.as_deref(), Some("year"));
+}
+
+#[test]
 fn incomplete_or_unsupported_gee_forms_are_rejected() {
   for text in [
     "xtgee y x",
@@ -77,6 +90,9 @@ fn incomplete_or_unsupported_gee_forms_are_rejected() {
     "xtgee y x, family(gaussian) link(identity) corr(unstructured) id(i) time(t u)",
     "xtgee y x, family(gaussian) link(identity) corr(unstructured) id(i) time(t) time(u)",
     "xtgee y x, family(poisson) link(log) corr(unstructured) id(i) time(t)",
+    "xtgee y x, family(gaussian) link(identity) corr(ar1) id(i)",
+    "xtgee y x, family(gaussian) link(identity) corr(ar1) id(i) time(t u)",
+    "xtgee y x, family(poisson) link(log) corr(ar1) id(i) time(t)",
     "xtgee y x if z>0, family(gaussian) link(identity) corr(exchangeable) id(i)",
   ] {
     assert!(parse_command(text).is_err(), "accepted {text}");

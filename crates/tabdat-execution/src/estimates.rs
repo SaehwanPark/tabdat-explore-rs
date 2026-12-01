@@ -71,7 +71,9 @@ fn snapshot(
   if selection.is_some()
     && !matches!(
       state,
-      EstimationState::GaussianGee(_) | EstimationState::GaussianGeeUnstructured(_)
+      EstimationState::GaussianGee(_)
+        | EstimationState::GaussianGeeUnstructured(_)
+        | EstimationState::GaussianGeeAr1(_)
     )
   {
     return Err(failure(
@@ -759,12 +761,21 @@ fn snapshot(
         df_residual: None,
       }
     }
-    EstimationState::GaussianGeeUnstructured(result) => {
+    EstimationState::GaussianGeeUnstructured(_) | EstimationState::GaussianGeeAr1(_) => {
+      let (result, estimator, working_label) = match state {
+        EstimationState::GaussianGeeUnstructured(result) => (
+          result.as_ref(),
+          "gaussian_period_standardized_unstructured_gee",
+          "working_gaussian_unstructured",
+        ),
+        EstimationState::GaussianGeeAr1(result) => {
+          (&result.fit, "gaussian_ar1_gee", "working_gaussian_ar1")
+        }
+        _ => unreachable!(),
+      };
       let selected = selection.ok_or_else(|| failure("Gaussian GEE has two covariance inferences; use estimates store NAME, covariance(working) or covariance(sandwich)"))?;
       let (inference, covariance, clustered) = match selected {
-        GaussianGeeReportCovariance::Working => {
-          (&result.working, "working_gaussian_unstructured", false)
-        }
+        GaussianGeeReportCovariance::Working => (&result.working, working_label, false),
         GaussianGeeReportCovariance::Sandwich => {
           (&result.sandwich, "unit_sandwich_uncorrected", true)
         }
@@ -798,7 +809,7 @@ fn snapshot(
           intercept_convention: "population_mean_intercept".into(),
         }),
         name: name.into(),
-        estimator: "gaussian_period_standardized_unstructured_gee".into(),
+        estimator: estimator.into(),
         outcome: result.outcome.clone(),
         linear_design_terms: Vec::new(),
         nls_model: None,
@@ -1064,7 +1075,9 @@ mod tests {
   fn request(state: &EstimationState) -> EstimatesCommand {
     if matches!(
       state,
-      EstimationState::GaussianGee(_) | EstimationState::GaussianGeeUnstructured(_)
+      EstimationState::GaussianGee(_)
+        | EstimationState::GaussianGeeUnstructured(_)
+        | EstimationState::GaussianGeeAr1(_)
     ) {
       EstimatesCommand::StoreGaussianGee {
         name: "owned".into(),

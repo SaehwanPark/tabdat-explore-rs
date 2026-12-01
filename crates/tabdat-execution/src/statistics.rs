@@ -1760,7 +1760,11 @@ impl Session {
     }
     if matches!(
       self.estimation,
-      Some(EstimationState::GaussianGee(_) | EstimationState::GaussianGeeUnstructured(_))
+      Some(
+        EstimationState::GaussianGee(_)
+          | EstimationState::GaussianGeeUnstructured(_)
+          | EstimationState::GaussianGeeAr1(_)
+      )
     ) {
       return self.execute_gaussian_gee_prediction(command);
     }

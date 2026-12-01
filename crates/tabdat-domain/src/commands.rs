@@ -600,6 +600,9 @@ pub struct XtGeeCommand {
   /// exchangeable (or time-keyed unstructured) command wire.
   #[serde(default, skip_serializing_if = "is_false")]
   pub independent: bool,
+  /// Distinguishes AR(1) from the legacy time-keyed unstructured form.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub ar1: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub time_variable: Option<String>,
 }

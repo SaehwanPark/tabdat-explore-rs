@@ -1,5 +1,5 @@
 use tabdat_stats::{
-  EstimationProblem, EstimationSample, UnstructuredGaussianGeeOptions,
+  EstimationProblem, EstimationSample, UnstructuredGaussianGeeOptions, fit_ar1_gaussian_gee,
   fit_unstructured_gaussian_gee,
 };
 
@@ -35,6 +35,26 @@ fn synthetic(period_count: usize, group_count: usize) -> (EstimationProblem, Vec
       .map(|period| period as f64 + 2000.0)
       .collect(),
   )
+}
+
+#[test]
+fn ar1_rejects_both_singular_correlation_endpoints() {
+  let (mut problem, periods, time_values) = synthetic(2, 15);
+  for sign in [1.0_f64, -1.0] {
+    for (index, &period) in periods.iter().enumerate() {
+      let group = (index / 2) as f64 - 7.0;
+      problem.design_matrix[index][0] = group;
+      problem.response[index] =
+        3.0 + 0.4 * group + sign.powi(period as i32) * (group * group - 56.0 / 3.0);
+    }
+    let error = fit_ar1_gaussian_gee(&problem, "id", "year", &time_values, &periods)
+      .unwrap_err()
+      .to_string();
+    assert!(
+      error.contains("singular or out of range"),
+      "{sign}: {error}"
+    );
+  }
 }
 
 #[test]

@@ -12,8 +12,8 @@ serial-correlation test or correct-mean/few-cluster guarantee is implied.
 
 The script composes native SQL, pooled OLS, predictions, named tables and
 exports; it does not retain its own AR1 GEE state. The separate native `xtgee`
-command retains bounded independent, exchangeable and period-standardized
-unstructured Gaussian GEE fits, documented in the
+command retains [native AR(1)](native_ar1_gee.md), independent, exchangeable and
+period-standardized unstructured Gaussian GEE fits, documented in the
 [independent](native_independent_gee.md) and
 [unstructured](unstructured_gee.md) workflows. This script's
 retained model remains **pooled OLS**, so later generic `predict` is pooled OLS,

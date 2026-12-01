@@ -81,21 +81,25 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.ar1 && command.time_variable.is_none() {
+      return Err(error("corr(ar1) requires a time variable"));
+    }
     if let Some(time_variable) = &command.time_variable {
       if command.independent {
         return Err(error(
           "independent working correlation does not use a time variable",
         ));
       }
+      let correlation = if command.ar1 { "ar1" } else { "unstructured" };
       let problem = self.prepare_gee_problem(command)?;
       let sample = problem
         .sample
         .as_ref()
         .ok_or_else(|| error("sample provenance unavailable"))?;
       if sample.dropped_observations > 0 {
-        return Err(error(
-          "corr(unstructured) requires complete outcome, predictor and entity rows",
-        ));
+        return Err(error(format!(
+          "corr({correlation}) requires complete outcome, predictor and entity rows",
+        )));
       }
       let dataset = self
         .active_dataset
@@ -107,7 +111,9 @@ impl Session {
         .find(|column| column.name == *time_variable)
         .ok_or_else(|| error("unknown time variable"))?;
       if !is_numeric_data_type(&time_column.data_type) {
-        return Err(error("unstructured time variable must be numeric"));
+        return Err(error(format!(
+          "{correlation} time variable must be numeric"
+        )));
       }
       let query = format!(
         "SELECT {} FROM {ACTIVE_TABLE}",
@@ -130,9 +136,17 @@ impl Session {
               .cell(0)
               .map_err(|_| error("could not read time value"))
               .and_then(|cell| {
-                cell_to_f64(cell)
-                  .filter(|value| value.is_finite())
-                  .ok_or_else(|| error("unstructured time values must be finite and nonmissing"))
+                if command.ar1 {
+                  exact_integer_code(cell)
+                    .map(|value| value as f64)
+                    .ok_or_else(|| {
+                      error("AR(1) time values must be finite, nonmissing exact integers")
+                    })
+                } else {
+                  cell_to_f64(cell)
+                    .filter(|value| value.is_finite())
+                    .ok_or_else(|| error("unstructured time values must be finite and nonmissing"))
+                }
               })?;
             // Numeric equality treats -0 and +0 as one period; canonicalize
             // before total-order sorting and binary-searching the shared grid.
@@ -148,9 +162,9 @@ impl Session {
       time_values.sort_by(f64::total_cmp);
       time_values.dedup_by(|left, right| *left == *right);
       if !(2..=10).contains(&time_values.len()) {
-        return Err(error(
-          "corr(unstructured) requires 2..10 shared time values",
-        ));
+        return Err(error(format!(
+          "corr({correlation}) requires 2..10 shared time values"
+        )));
       }
       let period_indices = sample
         .retained_indices
@@ -162,6 +176,18 @@ impl Session {
             .map_err(|_| error("could not map time value to its sorted period"))
         })
         .collect::<Result<Vec<_>, _>>()?;
+      if command.ar1 {
+        let result = tabdat_stats::fit_ar1_gaussian_gee(
+          &problem,
+          &command.entity_variable,
+          time_variable,
+          &time_values,
+          &period_indices,
+        )
+        .map_err(|e| error(e.to_string()))?;
+        self.estimation = Some(EstimationState::GaussianGeeAr1(Box::new(result.clone())));
+        return Ok(ExecutionResult::GaussianGeeAr1(Box::new(result)));
+      }
       let result = tabdat_stats::fit_unstructured_gaussian_gee(
         &problem,
         &command.entity_variable,
@@ -206,29 +232,25 @@ impl Session {
         "supports marginal mean/xb or residuals only; no intervals, std, count or saved draws",
       ));
     }
-    let (predictor_names, outcome, beta) = match self.estimation.as_ref() {
-      Some(EstimationState::GaussianGee(result)) => (
-        result.predictor_names.clone(),
-        result.outcome.clone(),
-        result
-          .working
-          .coefficients
-          .iter()
-          .map(|coefficient| coefficient.value)
-          .collect::<Vec<_>>(),
-      ),
-      Some(EstimationState::GaussianGeeUnstructured(result)) => (
-        result.predictor_names.clone(),
-        result.outcome.clone(),
-        result
-          .working
-          .coefficients
-          .iter()
-          .map(|coefficient| coefficient.value)
-          .collect::<Vec<_>>(),
+    let (predictor_names, outcome, working) = match self.estimation.as_ref() {
+      Some(EstimationState::GaussianGee(result)) => {
+        (&result.predictor_names, &result.outcome, &result.working)
+      }
+      Some(EstimationState::GaussianGeeUnstructured(result)) => {
+        (&result.predictor_names, &result.outcome, &result.working)
+      }
+      Some(EstimationState::GaussianGeeAr1(result)) => (
+        &result.fit.predictor_names,
+        &result.fit.outcome,
+        &result.fit.working,
       ),
       _ => return Err(RuntimeError::PredictRequiresPriorRegression),
     };
+    let beta = working
+      .coefficients
+      .iter()
+      .map(|coefficient| coefficient.value)
+      .collect::<Vec<_>>();
     let dataset = self
       .active_dataset
       .as_ref()
@@ -244,9 +266,9 @@ impl Session {
       });
     }
     let residual = command.kind == PredictKind::Residuals;
-    let mut required = predictor_names;
+    let mut required = predictor_names.clone();
     if residual {
-      required.push(outcome);
+      required.push(outcome.clone());
     }
     let types: HashMap<_, _> = dataset
       .columns

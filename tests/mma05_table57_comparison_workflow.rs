@@ -51,7 +51,7 @@ fn four_fits_match_independent_reference_and_protect_export() {
     ),
     (
       [0.5745177920466601, -0.4825999205518615],
-      [0.18268118357128549, 0.04832905588939825],
+      [0.182_681_183_571_285_5, 0.04832905588939825],
     ),
   ];
   for ((fit, (beta, se)), covariance) in fits.iter().zip(expected).zip([
