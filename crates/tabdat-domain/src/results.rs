@@ -65,6 +65,8 @@ pub struct GaussianImputationResult {
   pub analysis: crate::GaussianImputationAnalysis,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub joint: Option<GaussianImputationJointResult>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub diagnostics: Option<Box<GaussianImputationDiagnosticsResult>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,6 +74,16 @@ pub struct GaussianImputationJointResult {
   pub parameter_names: [String; 3],
   #[serde(flatten)]
   pub moments: tabdat_stats::PooledImputationMoments,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GaussianImputationDiagnosticsResult {
+  pub trace: DatasetInfo,
+  pub chains: usize,
+  pub draws_per_chain: usize,
+  pub variables: [String; 3],
+  pub parameter_names: [String; 9],
+  pub metrics: [tabdat_stats::GaussianDiagnosticMetrics; 9],
 }
 
 /// The owned result returned after projecting columns with `keep`.

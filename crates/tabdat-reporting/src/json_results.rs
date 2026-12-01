@@ -525,6 +525,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["completed"] = dataset_info_data(&result.completed);
       data["estimates"] = dataset_info_data(&result.estimates);
       data["seed"] = json!(result.seed.to_string());
+      if let Some(diagnostics) = &result.diagnostics {
+        data["diagnostics"] = json!({
+          "trace": dataset_info_data(&diagnostics.trace),
+          "chains": diagnostics.chains,
+          "draws_per_chain": diagnostics.draws_per_chain,
+          "variables": diagnostics.variables,
+          "parameter_names": diagnostics.parameter_names,
+          "metrics": diagnostics.metrics,
+        });
+      }
       (data, "GaussianImputationResult")
     }
     ExecutionResult::SqlCreate(result) => (

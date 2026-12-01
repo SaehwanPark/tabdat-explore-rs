@@ -1,5 +1,8 @@
 # Chapter 27 case-1 Gaussian multiple imputation
 
+Optional [chain diagnostics](chain_diagnostics.md) report R-hat and ESS and
+publish the exact posterior trace.
+
 This workflow starts from the 1,000 observed rows for §27.8.1 and generates
 ten completed datasets. Case 1 has 100 missing values in each predictor,
 including 12 rows missing both. The 812 complete rows supply the starting

@@ -58,7 +58,7 @@ use scalars::*;
 pub use scalars::{python_float_hex, validate_sql_query};
 mod imputation;
 mod inspection;
-pub use imputation::ImputationSummaryRow;
+pub use imputation::{ImputationSummaryRow, ImputationTrace, ImputationTraceRow};
 mod labels;
 mod loading;
 mod prediction_values;

@@ -1,9 +1,10 @@
 use crate::*;
-use tabdat_data::ImputationSummaryRow;
+use tabdat_data::{ImputationSummaryRow, ImputationTrace, ImputationTraceRow};
 use tabdat_stats::{
-  EstimationProblem, GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, ImputationFitMoments,
+  EstimationProblem, GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT, GAUSSIAN_DIAGNOSTIC_PARAMETERS,
+  GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, ImputationFitMoments,
   MAX_GAUSSIAN_IMPUTATION_ROWS, fit_binary_logit, fit_least_squares, impute_joint_gaussian,
-  pool_imputation_moments,
+  impute_joint_gaussian_with_diagnostics, pool_imputation_moments,
 };
 
 fn failed(message: impl Into<String>) -> RuntimeError {
@@ -23,13 +24,26 @@ impl Session {
       command.completed_table.as_str(),
       command.estimates_table.as_str(),
     ];
+    let trace_name = command
+      .diagnostics
+      .as_ref()
+      .map(|diagnostics| diagnostics.trace_table.as_str());
     if table_names[0] == table_names[1]
       || table_names.iter().any(|name| {
         tabdat_language::validate_named_table_name(name).is_err()
           || self.named_tables.contains_key(*name)
       })
+      || trace_name.is_some_and(|name| {
+        table_names.contains(&name)
+          || tabdat_language::validate_named_table_name(name).is_err()
+          || self.named_tables.contains_key(name)
+      })
     {
-      return Err(failed("into() requires two fresh named tables"));
+      return Err(failed(if trace_name.is_some() {
+        "into() requires three fresh named tables"
+      } else {
+        "into() requires two fresh named tables"
+      }));
     }
     let variables = [
       command.id.as_str(),
@@ -106,16 +120,23 @@ impl Session {
         "logit requires a fully observed 0/1 outcome with both values",
       ));
     }
-    let sampled = impute_joint_gaussian(
-      &observations,
-      GaussianImputationOptions {
-        seed: command.seed,
-        imputations: command.imputations,
-        burnin: command.burnin,
-        thin: command.thin,
-      },
-    )
-    .map_err(|error| failed(error.to_string()))?;
+    let options = GaussianImputationOptions {
+      seed: command.seed,
+      imputations: command.imputations,
+      burnin: command.burnin,
+      thin: command.thin,
+    };
+    let (sampled, chain_diagnostics) = if let Some(request) = command.diagnostics.as_ref() {
+      let (sampled, diagnostics) =
+        impute_joint_gaussian_with_diagnostics(&observations, options, request.draws)
+          .map_err(|error| failed(error.to_string()))?;
+      (sampled, Some(diagnostics))
+    } else {
+      (
+        impute_joint_gaussian(&observations, options).map_err(|error| failed(error.to_string()))?,
+        None,
+      )
+    };
 
     let mut summaries = Vec::with_capacity(sampled.datasets.len() * 3);
     let mut joint_fits = command
@@ -206,8 +227,50 @@ impl Session {
     } else {
       None
     };
-    let (completed, estimates) = backend
-      .create_imputation_tables(table_names, variables, &ids, &sampled.datasets, &summaries)
+    let trace_rows = if let (Some(request), Some(diagnostics)) =
+      (command.diagnostics.as_ref(), chain_diagnostics.as_ref())
+    {
+      if diagnostics.traces.len() != GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT
+        || diagnostics
+          .traces
+          .iter()
+          .any(|trace| trace.len() != request.draws)
+      {
+        return Err(failed(
+          "diagnostic chains returned an unexpected draw count",
+        ));
+      }
+      diagnostics
+        .traces
+        .iter()
+        .enumerate()
+        .flat_map(|(chain, trace)| {
+          trace.iter().enumerate().map(move |(draw, parameters)| {
+            Ok(ImputationTraceRow {
+              chain: i64::try_from(chain + 1)
+                .map_err(|_| failed("diagnostic chain index overflowed"))?,
+              sweep: i64::try_from(command.burnin + draw + 1)
+                .map_err(|_| failed("diagnostic sweep index overflowed"))?,
+              parameters: *parameters,
+            })
+          })
+        })
+        .collect::<Result<Vec<_>, RuntimeError>>()?
+    } else {
+      Vec::new()
+    };
+    let (completed, estimates, trace) = backend
+      .create_imputation_tables_with_trace(
+        table_names,
+        variables,
+        &ids,
+        &sampled.datasets,
+        &summaries,
+        trace_name.map(|name| ImputationTrace {
+          name,
+          rows: &trace_rows,
+        }),
+      )
       .map_err(|_| failed("could not publish the completed datasets and estimates"))?;
     self.label_metadata = LabelMetadata::default();
     self.active_dataset = Some(completed.clone());
@@ -218,6 +281,28 @@ impl Session {
     self
       .named_tables
       .insert(command.estimates_table.clone(), estimates.clone());
+    let diagnostics = command
+      .diagnostics
+      .as_ref()
+      .zip(trace)
+      .zip(chain_diagnostics)
+      .map(|((request, trace), diagnostics)| {
+        self
+          .named_tables
+          .insert(request.trace_table.clone(), trace.clone());
+        Box::new(GaussianImputationDiagnosticsResult {
+          trace,
+          chains: GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT,
+          draws_per_chain: request.draws,
+          variables: [
+            command.outcome.clone(),
+            command.predictors[0].clone(),
+            command.predictors[1].clone(),
+          ],
+          parameter_names: GAUSSIAN_DIAGNOSTIC_PARAMETERS.map(str::to_owned),
+          metrics: diagnostics.metrics,
+        })
+      });
     Ok(ExecutionResult::GaussianImputation(
       GaussianImputationResult {
         completed,
@@ -238,6 +323,7 @@ impl Session {
         rng: GAUSSIAN_IMPUTATION_RNG.to_owned(),
         analysis,
         joint,
+        diagnostics,
       },
     ))
   }

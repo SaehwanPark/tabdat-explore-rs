@@ -2942,6 +2942,7 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     "into",
     "analysis",
     "joint",
+    "diagnostics",
   ];
   for option in &options {
     if !allowed.contains(&option.name.as_str()) {
@@ -3010,15 +3011,24 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
   {
     return Err(ParseError::new(syntax));
   }
+  let diagnostics_requested = options.iter().any(|option| option.name == "diagnostics");
   let into_values = identifiers("into")?;
-  if into_values.len() != 2 {
-    return Err(ParseError::new(
-      "mi gaussian into() expects completed and estimates table identifiers",
-    ));
+  let expected_into_names = if diagnostics_requested { 3 } else { 2 };
+  if into_values.len() != expected_into_names {
+    return Err(ParseError::new(if diagnostics_requested {
+      "mi gaussian diagnostics requires into(completed estimates trace)"
+    } else {
+      "mi gaussian into() expects completed and estimates table identifiers"
+    }));
   }
-  validate_named_table_name(&into_values[0])?;
-  validate_named_table_name(&into_values[1])?;
-  if into_values[0].eq_ignore_ascii_case(&into_values[1]) {
+  for table_name in &into_values {
+    validate_named_table_name(table_name)?;
+  }
+  if into_values.iter().enumerate().any(|(index, name)| {
+    into_values[..index]
+      .iter()
+      .any(|previous| previous.eq_ignore_ascii_case(name))
+  }) {
     return Err(ParseError::new(
       "mi gaussian into() table identifiers must be distinct",
     ));
@@ -3062,6 +3072,19 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     .ok()
     .filter(|value| (1..=10_000).contains(value))
     .ok_or_else(|| ParseError::new("mi gaussian thin() must be from 1 to 10000"))?;
+  let diagnostics = if diagnostics_requested {
+    let draws = numeric("diagnostics")?
+      .parse::<usize>()
+      .ok()
+      .filter(|value| (100..=2_000).contains(value))
+      .ok_or_else(|| ParseError::new("mi gaussian diagnostics() must be from 100 to 2000"))?;
+    Some(tabdat_domain::GaussianImputationDiagnosticsRequest {
+      draws,
+      trace_table: into_values[2].clone(),
+    })
+  } else {
+    None
+  };
   let names = [
     outcome.text.as_str(),
     first_predictor.text.as_str(),
@@ -3105,6 +3128,7 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
       estimates_table: into_values[1].clone(),
       analysis,
       joint,
+      diagnostics,
     },
   })
 }
@@ -10388,6 +10412,7 @@ fn parse_use_parenthesized_value(
       | "chains"
       | "thin"
       | "imputations"
+      | "diagnostics"
       | "jitter"
       | "max"
   ) {
@@ -11109,14 +11134,15 @@ mod tests {
     BarCommand, BayesCommand, BayesPlotCommand, BayesPlotKind, BayesPrefixCommand, ByCommand,
     CfRegressCommand, Command, CvelasticnetCommand, CvelasticnetL1Ratio, CvlassoCommand,
     CvridgeCommand, DataSource, DidCommand, DmlCommand, DrDidCommand, DrDidMethod,
-    ElasticnetCommand, ExecutionMode, GaussianImputationCommand, GenerateBinaryOperator,
-    GenerateExpression, HeckmanCommand, HistogramCommand, LassoCommand, LazyEngine, LincomCommand,
-    LogitCommand, LowessCommand, NbregCommand, NlCommand, ParseError, PoissonCommand,
-    PostlassoCommand, PredictCommand, PredictKind, ProbitCommand, QregCommand, RegressCommand,
-    RegressEstimator, RidgeCommand, RowLimit, ScatterCommand, SettingName, SortKey,
-    SpregressCommand, SpregressContiguity, SpregressModelType, SqlCommand, StregCommand,
-    StregDistribution, TabulateCommand, TestCommand, TobitCommand, XtLogitCommand, ZinbCommand,
-    ZipCommand, parse_command,
+    ElasticnetCommand, ExecutionMode, GaussianImputationCommand,
+    GaussianImputationDiagnosticsRequest, GenerateBinaryOperator, GenerateExpression,
+    HeckmanCommand, HistogramCommand, LassoCommand, LazyEngine, LincomCommand, LogitCommand,
+    LowessCommand, NbregCommand, NlCommand, ParseError, PoissonCommand, PostlassoCommand,
+    PredictCommand, PredictKind, ProbitCommand, QregCommand, RegressCommand, RegressEstimator,
+    RidgeCommand, RowLimit, ScatterCommand, SettingName, SortKey, SpregressCommand,
+    SpregressContiguity, SpregressModelType, SqlCommand, StregCommand, StregDistribution,
+    TabulateCommand, TestCommand, TobitCommand, XtLogitCommand, ZinbCommand, ZipCommand,
+    parse_command,
   };
 
   #[test]
@@ -15517,6 +15543,7 @@ mod tests {
           estimates_table: "summaries".to_string(),
           analysis: tabdat_domain::GaussianImputationAnalysis::Ols,
           joint: false,
+          diagnostics: None,
         },
       }
     );
@@ -15532,6 +15559,21 @@ mod tests {
       tabdat_domain::GaussianImputationAnalysis::Logit
     );
     assert!(command.joint);
+
+    let diagnostics = parse_command(
+      "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries trace) analysis(logit) joint diagnostics(1000)",
+    )
+    .unwrap();
+    let Command::GaussianImputation { command } = diagnostics else {
+      panic!("expected imputation command");
+    };
+    assert_eq!(
+      command.diagnostics,
+      Some(GaussianImputationDiagnosticsRequest {
+        draws: 1000,
+        trace_table: "trace".to_owned(),
+      })
+    );
   }
 
   #[test]
@@ -15594,6 +15636,22 @@ mod tests {
       (
         "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000)",
         "mi gaussian requires into()",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) diagnostics(1000) into(completed summaries)",
+        "mi gaussian diagnostics requires into(completed estimates trace)",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries trace)",
+        "mi gaussian into() expects completed and estimates table identifiers",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) diagnostics(99) into(completed summaries trace)",
+        "mi gaussian diagnostics() must be from 100 to 2000",
+      ),
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) diagnostics(2001) into(completed summaries trace)",
+        "mi gaussian diagnostics() must be from 100 to 2000",
       ),
       (
         "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(active summaries)",

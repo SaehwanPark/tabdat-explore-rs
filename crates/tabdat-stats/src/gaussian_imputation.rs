@@ -5,6 +5,9 @@ use rand_xoshiro::{
   rand_core::{RngCore, SeedableRng},
 };
 
+use super::gaussian_diagnostics::{
+  GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT, GaussianImputationDiagnostics, summarize_traces,
+};
 use crate::{StatsError, matrix::add_compensated};
 
 pub const GAUSSIAN_IMPUTATION_RNG: &str =
@@ -32,6 +35,12 @@ pub struct GaussianImputations {
 
 type Vector = [f64; 3];
 type Matrix = [[f64; 3]; 3];
+
+struct InitialState {
+  mean: Vector,
+  scatter: Matrix,
+  complete_cases: usize,
+}
 
 fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("Gaussian multiple imputation: {message}"))
@@ -240,6 +249,79 @@ pub fn impute_joint_gaussian(
   rows: &[[Option<f64>; 3]],
   options: GaussianImputationOptions,
 ) -> Result<GaussianImputations, StatsError> {
+  sample_primary(rows, options, 0).map(|(imputations, _)| imputations)
+}
+
+/// Run four diagnostic streams after the standard imputation. These streams
+/// use successive Xoshiro jumps from the primary seed, and draw different
+/// initial parameters from the complete-case posterior.
+pub fn impute_joint_gaussian_with_diagnostics(
+  rows: &[[Option<f64>; 3]],
+  options: GaussianImputationOptions,
+  draws: usize,
+) -> Result<(GaussianImputations, GaussianImputationDiagnostics), StatsError> {
+  if !(100..=2000).contains(&draws) || options.burnin > MAX_GAUSSIAN_IMPUTATION_SWEEP_OPTION {
+    return Err(invalid(
+      "requires 100 through 2000 diagnostic draws per chain and burnin 0..10000",
+    ));
+  }
+  let sweeps = options.burnin + draws;
+  let (imputations, initial) =
+    sample_primary(rows, options, GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT * sweeps)?;
+  let mut stream = Xoshiro256PlusPlus::seed_from_u64(options.seed);
+  let mut traces = Vec::with_capacity(GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT);
+  for _ in 0..GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT {
+    stream.jump();
+    let mut variates = Variates {
+      rng: stream.clone(),
+      spare: None,
+    };
+    let state = draw_posterior(
+      initial.mean,
+      &initial.scatter,
+      initial.complete_cases,
+      &mut variates,
+    )?;
+    let mut chain = Vec::with_capacity(draws);
+    run_chain(
+      rows,
+      state,
+      sweeps,
+      &mut variates,
+      |iteration, _, mean, covariance| {
+        if iteration > options.burnin {
+          let sd = std::array::from_fn::<_, 3, _>(|i| covariance[i][i].sqrt());
+          chain.push([
+            mean[0],
+            mean[1],
+            mean[2],
+            sd[0],
+            sd[1],
+            sd[2],
+            covariance[0][1] / (sd[0] * sd[1]),
+            covariance[0][2] / (sd[0] * sd[2]),
+            covariance[1][2] / (sd[1] * sd[2]),
+          ]);
+        }
+      },
+    )?;
+    if chain.iter().flatten().any(|value| !value.is_finite()) {
+      return Err(invalid("diagnostic chain produced a nonfinite parameter"));
+    }
+    traces.push(chain);
+  }
+  let metrics = summarize_traces(&traces);
+  Ok((
+    imputations,
+    GaussianImputationDiagnostics { traces, metrics },
+  ))
+}
+
+fn sample_primary(
+  rows: &[[Option<f64>; 3]],
+  options: GaussianImputationOptions,
+  diagnostic_sweeps: usize,
+) -> Result<(GaussianImputations, InitialState), StatsError> {
   let GaussianImputationOptions {
     seed,
     imputations,
@@ -258,7 +340,7 @@ pub fn impute_joint_gaussian(
     ));
   }
   let sweeps = burnin + 1 + (imputations - 1) * thin;
-  if sweeps > MAX_ROW_SWEEPS / rows.len() {
+  if sweeps + diagnostic_sweeps > MAX_ROW_SWEEPS / rows.len() {
     return Err(invalid("requested draws exceed 100000000 row-sweeps"));
   }
   let mut complete = Vec::new();
@@ -283,13 +365,62 @@ pub fn impute_joint_gaussian(
       "requires at least four complete rows for initial covariance",
     ));
   }
-  let (mut mean, scatter) = mean_and_scatter(&complete);
-  let mut covariance = scatter.map(|row| row.map(|value| value / (complete_cases - 1) as f64));
+  let (mean, scatter) = mean_and_scatter(&complete);
+  let covariance = scatter.map(|row| row.map(|value| value / (complete_cases - 1) as f64));
   cholesky(&covariance)?;
 
   let mut variates = Variates::new(seed);
-  let mut completed = Vec::with_capacity(rows.len());
   let mut datasets = Vec::with_capacity(imputations);
+  run_chain(
+    rows,
+    (mean, covariance),
+    sweeps,
+    &mut variates,
+    |iteration, completed, _, _| {
+      if iteration > burnin && (iteration - burnin - 1).is_multiple_of(thin) {
+        datasets.push(completed.to_vec());
+      }
+    },
+  )?;
+  Ok((
+    GaussianImputations {
+      datasets,
+      complete_cases,
+      sweeps,
+    },
+    InitialState {
+      mean,
+      scatter,
+      complete_cases,
+    },
+  ))
+}
+
+fn draw_posterior(
+  center: Vector,
+  scatter: &Matrix,
+  size: usize,
+  variates: &mut Variates,
+) -> Result<(Vector, Matrix), StatsError> {
+  let mut bartlett = [[0.0; 3]; 3];
+  for column in 0..3 {
+    bartlett[column][column] = variates.chi_square(size - 1 - column)?.sqrt();
+    for row in bartlett.iter_mut().skip(column + 1) {
+      row[column] = variates.normal();
+    }
+  }
+  let noise = std::array::from_fn(|_| variates.normal());
+  posterior(center, scatter, &bartlett, noise, size)
+}
+
+fn run_chain(
+  rows: &[[Option<f64>; 3]],
+  (mut mean, mut covariance): (Vector, Matrix),
+  sweeps: usize,
+  variates: &mut Variates,
+  mut capture: impl FnMut(usize, &[Vector], &Vector, &Matrix),
+) -> Result<(), StatsError> {
+  let mut completed = Vec::with_capacity(rows.len());
   for iteration in 1..=sweeps {
     completed.clear();
     let conditional = ConditionalPredictors::new(mean, &covariance)?;
@@ -301,15 +432,7 @@ pub fn impute_joint_gaussian(
       completed.push(row);
     }
     let (center, scatter) = mean_and_scatter(&completed);
-    let mut bartlett = [[0.0; 3]; 3];
-    for column in 0..3 {
-      bartlett[column][column] = variates.chi_square(rows.len() - 1 - column)?.sqrt();
-      for row in bartlett.iter_mut().skip(column + 1) {
-        row[column] = variates.normal();
-      }
-    }
-    let noise = std::array::from_fn(|_| variates.normal());
-    (mean, covariance) = posterior(center, &scatter, &bartlett, noise, rows.len())?;
+    (mean, covariance) = draw_posterior(center, &scatter, rows.len(), variates)?;
     if mean
       .iter()
       .chain(covariance.iter().flatten())
@@ -317,15 +440,9 @@ pub fn impute_joint_gaussian(
     {
       return Err(invalid("posterior step produced a nonfinite parameter"));
     }
-    if iteration > burnin && (iteration - burnin - 1).is_multiple_of(thin) {
-      datasets.push(completed.clone());
-    }
+    capture(iteration, &completed, &mean, &covariance);
   }
-  Ok(GaussianImputations {
-    datasets,
-    complete_cases,
-    sweeps,
-  })
+  Ok(())
 }
 
 #[cfg(test)]
@@ -358,6 +475,23 @@ mod tests {
     {
       assert!((actual - expected).abs() < 1e-13, "{actual} vs {expected}");
     }
+  }
+
+  #[test]
+  fn diagnostic_work_limit_counts_the_primary_and_all_four_chains() {
+    let rows = vec![[Some(1.0); 3]; 10_000];
+    let error = impute_joint_gaussian_with_diagnostics(
+      &rows,
+      GaussianImputationOptions {
+        seed: 1401,
+        imputations: 2,
+        burnin: 0,
+        thin: 3_000,
+      },
+      2_000,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("100000000 row-sweeps"));
   }
 
   #[test]
@@ -419,6 +553,22 @@ mod tests {
     }
     let repeated = impute_joint_gaussian(&rows, options).unwrap();
     assert_eq!(obtained.datasets, repeated.datasets);
+    let (with_diagnostics, diagnostics) =
+      impute_joint_gaussian_with_diagnostics(&rows, options, 101).unwrap();
+    assert_eq!(with_diagnostics.datasets, obtained.datasets);
+    assert_eq!(diagnostics.traces.len(), GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT);
+    assert!(diagnostics.traces.iter().all(|chain| chain.len() == 101));
+    assert!(
+      diagnostics
+        .traces
+        .windows(2)
+        .all(|chains| chains[0][0] != chains[1][0])
+    );
+    let (_, repeated_diagnostics) =
+      impute_joint_gaussian_with_diagnostics(&rows, options, 101).unwrap();
+    assert_eq!(diagnostics.traces, repeated_diagnostics.traces);
+    assert_eq!(diagnostics.metrics, repeated_diagnostics.metrics);
+    assert!(impute_joint_gaussian_with_diagnostics(&rows, options, 99).is_err());
     let changed_seed = impute_joint_gaussian(
       &rows,
       GaussianImputationOptions {

@@ -58,3 +58,5 @@ completed and estimate CSVs byte for byte.
 
 Optional [joint inference](../mma27p1milinear/joint_inference.md) reports the
 full coefficient covariance and D1 test.
+[Chain diagnostics](../mma27p1milinear/chain_diagnostics.md) report R-hat and
+ESS for the Gaussian working model and publish the posterior trace.
