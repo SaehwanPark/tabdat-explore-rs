@@ -22,3 +22,6 @@ R bracket is `1.62e-13`. All four q=24 design/covariance combinations pass
 the unchanged release reference test. The focused small-root regression, 36
 IV confidence unit tests, 12 adjacent stats tests, five packaged CLI cases
 and current workspace doctest compilation pass.
+
+The unchanged q=23 and q=25 release reference tests also pass all of their
+HC1 and CR1 designs. The two tests ran serially in 489.47 seconds.
