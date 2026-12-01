@@ -1,0 +1,4 @@
+"parameter","imputations","complete_df","estimate","within_variance","between_variance","total_variance","standard_error","relative_increase","missing_variance_fraction","observed_df","degrees_freedom","statistic","p_value","confidence_lower","confidence_upper","reference"
+"intercept",2,3,0,0.01,2,3.01,1.73493515728975,300,0.996677740863787,0.00664451827242525,0.00660094909088777,0,1,-8.84389704274023e+195,8.84389704274023e+195,"barnard_rubin_student_t"
+"x1missing",2,3,1.5,0.725,0.5,1.475,1.21449578014911,1.03448275862069,0.508474576271186,0.983050847457627,0.783829427088388,1.23508045438893,0.472821639183873,-28.7143887884028,31.7143887884028,"barnard_rubin_student_t"
+"x2missing",2,3,0.5,0.125,0,0.125,0.353553390593274,0,0,2,2,1.4142135623731,0.292893218813453,-1.02121746114833,2.02121746114833,"barnard_rubin_student_t"

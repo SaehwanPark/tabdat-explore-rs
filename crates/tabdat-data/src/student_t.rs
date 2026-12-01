@@ -32,7 +32,7 @@ fn signature() -> Vec<ArrowFunctionSignature> {
 }
 
 fn valid_df(df: f64) -> bool {
-  df.is_finite() && (1.0..=1_000_000.0).contains(&df)
+  df > 0.0 && df <= 1_000_000.0
 }
 
 impl VArrowScalar for StudentTPvalue {
@@ -101,6 +101,11 @@ mod tests {
   fn fractional_df_and_tails_match_r() {
     // R 4.6.2 qt(.975, df), 2*pt(-8.41, df); relative tolerance on tails.
     let cases = [
+      (0.00425, 4.351_370_036_573_527e304, 0.9766832825085164),
+      (0.005, 5.693_035_232_566_775e258, 0.9730221018910037),
+      (0.01, 6.364_181_928_399_587e128, 0.9500781187590379),
+      (0.125, 4.743_866_553_532_362e9, 0.6206713279311689),
+      (0.65, 48.573599653203786, 0.156038741186904),
       (1.0, 12.706204736174692, 0.07534419205759384),
       (3.0, 3.1824463052837078, 0.003527018840424672),
       (
@@ -120,7 +125,10 @@ mod tests {
           |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap();
-      assert!((q - quantile).abs() <= 1e-9, "df={df}: q {q} vs {quantile}");
+      assert!(
+        (q - quantile).abs() <= 1e-9 * quantile.max(1.0),
+        "df={df}: q {q} vs {quantile}"
+      );
       assert!((p - tail).abs() <= 1e-8 * tail, "df={df}: p {p} vs {tail}");
       assert_eq!(p, neg);
     }
@@ -141,7 +149,7 @@ mod tests {
     ).unwrap();
     assert_eq!(count, 6001);
     let all_null: bool = connection.query_row(
-      "SELECT tabdat_t_pvalue(NULL::DOUBLE, 3.0) IS NULL AND tabdat_t_pvalue(1.0, NULL::DOUBLE) IS NULL AND tabdat_t_pvalue('NaN'::DOUBLE,3.0) IS NULL AND tabdat_t_pvalue(1.0,0.999) IS NULL AND tabdat_t_pvalue(1000001.0,3.0) IS NULL AND tabdat_t_pvalue(1.0,1000001.0) IS NULL AND tabdat_t_quantile(.024,3.0) IS NULL AND tabdat_t_quantile(.976,3.0) IS NULL AND tabdat_t_quantile(.975,'Infinity'::DOUBLE) IS NULL",[],|r|r.get(0)
+      "SELECT tabdat_t_pvalue(NULL::DOUBLE, 3.0) IS NULL AND tabdat_t_pvalue(1.0, NULL::DOUBLE) IS NULL AND tabdat_t_pvalue('NaN'::DOUBLE,3.0) IS NULL AND tabdat_t_pvalue(1.0,0.0) IS NULL AND tabdat_t_pvalue(1.0,-0.1) IS NULL AND tabdat_t_pvalue(1000001.0,3.0) IS NULL AND tabdat_t_pvalue(1.0,1000001.0) IS NULL AND tabdat_t_quantile(.024,3.0) IS NULL AND tabdat_t_quantile(.976,3.0) IS NULL AND tabdat_t_quantile(.975,'Infinity'::DOUBLE) IS NULL AND tabdat_t_quantile(.975,0.004) IS NULL",[],|r|r.get(0)
     ).unwrap();
     assert!(all_null);
   }

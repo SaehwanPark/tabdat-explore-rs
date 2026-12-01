@@ -661,14 +661,39 @@ pub fn f_distribution_survival_probability(
 
 /// Two-tailed p-value for Student's t distribution with `df` degrees of freedom.
 pub fn student_t_pvalue(t: f64, df: f64) -> f64 {
-  if df <= 0.0 || t.is_nan() {
+  if !df.is_finite() || df <= 0.0 || t.is_nan() {
     return f64::NAN;
   }
   if t == 0.0 {
     return 1.0;
   }
+  if t.is_infinite() {
+    return 0.0;
+  }
+  let a = df / 2.0;
+  if a == 0.0 {
+    return 1.0;
+  }
   let x = df / (df + t * t);
-  regularized_incomplete_beta(df / 2.0, 0.5, x)
+  if x >= f64::MIN_POSITIVE {
+    return regularized_incomplete_beta(a, 0.5, x);
+  }
+
+  // For small fractional df, a finite quantile can have an overflowing
+  // square or an unrepresentable beta argument.
+  let log_ratio = 2.0 * t.abs().ln() - df.ln();
+  let log_x = if log_ratio > 0.0 {
+    -log_ratio - (-log_ratio).exp().ln_1p()
+  } else {
+    -log_ratio.exp().ln_1p()
+  };
+  let x = log_x.exp();
+  if x >= f64::MIN_POSITIVE {
+    return regularized_incomplete_beta(a, 0.5, x);
+  }
+  // The leading lower-tail beta term suffices when x is subnormal.
+  let ln_beta = lgamma(a) + lgamma(0.5) - lgamma(a + 0.5);
+  (a * log_x - a.ln() - ln_beta).exp().clamp(0.0, 1.0)
 }
 
 /// Quantile of Student's t distribution at `probability` and `df` degrees of freedom.
@@ -688,18 +713,24 @@ pub fn student_t_quantile(probability: f64, df: f64) -> f64 {
   if probability == 0.5 {
     return 0.0;
   }
-  if probability < 0.5 {
-    return -student_t_quantile(1.0 - probability, df);
-  }
-
+  let tail = 2.0 * probability.min(1.0 - probability);
   let mut lower = 0.0;
   let mut upper = 1.0;
-  while student_t_cdf(upper, df) < probability {
+  let mut upper_tail = student_t_pvalue(upper, df);
+  while upper_tail > tail && upper < f64::MAX {
     lower = upper;
-    upper *= 2.0;
-    if !upper.is_finite() {
-      return f64::INFINITY;
-    }
+    upper = (upper * 2.0).min(f64::MAX);
+    upper_tail = student_t_pvalue(upper, df);
+  }
+  if upper_tail.is_nan() {
+    return f64::NAN;
+  }
+  if upper_tail > tail {
+    return if probability < 0.5 {
+      f64::NEG_INFINITY
+    } else {
+      f64::INFINITY
+    };
   }
 
   for _ in 0..128 {
@@ -707,19 +738,16 @@ pub fn student_t_quantile(probability: f64, df: f64) -> f64 {
     if midpoint == lower || midpoint == upper {
       break;
     }
-    if student_t_cdf(midpoint, df) < probability {
+    if student_t_pvalue(midpoint, df) > tail {
       lower = midpoint;
     } else {
       upper = midpoint;
     }
   }
-  lower + (upper - lower) / 2.0
-}
-
-fn student_t_cdf(t: f64, df: f64) -> f64 {
-  if t >= 0.0 {
-    1.0 - student_t_pvalue(t, df) / 2.0
+  let quantile = lower + (upper - lower) / 2.0;
+  if probability < 0.5 {
+    -quantile
   } else {
-    student_t_pvalue(-t, df) / 2.0
+    quantile
   }
 }
