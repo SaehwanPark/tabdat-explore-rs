@@ -27,12 +27,15 @@ fn test_directories_are_isolated_and_cleaned_up() {
 
 #[test]
 fn cli_version_flag() {
+  let version = include_str!("../VERSION").trim();
+  assert_eq!(version, env!("CARGO_PKG_VERSION"));
+  let expected = format!("tabdat {version}\n");
   let output = tabdat_bin()
     .arg("-v")
     .output()
     .expect("binary should execute");
   assert!(output.status.success());
-  assert_eq!(output.stdout, b"tabdat 0.1.0\n");
+  assert_eq!(output.stdout, expected.as_bytes());
   assert!(output.stderr.is_empty());
 
   let output2 = tabdat_bin()
@@ -40,7 +43,7 @@ fn cli_version_flag() {
     .output()
     .expect("binary should execute");
   assert!(output2.status.success());
-  assert_eq!(output2.stdout, b"tabdat 0.1.0\n");
+  assert_eq!(output2.stdout, expected.as_bytes());
   assert!(output2.stderr.is_empty());
 }
 
