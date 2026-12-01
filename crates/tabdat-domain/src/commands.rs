@@ -163,6 +163,8 @@ pub enum Command {
   GammaPoissonBootstrap { command: PoissonBootstrapCommand },
   /// Read-only whole-group pairs-bootstrap normal-log-effect Poisson RE report.
   NormalPoissonBootstrap { command: PoissonBootstrapCommand },
+  /// Read-only whole-entity pairs-bootstrap Gaussian AR(1) report.
+  Ar1GeeBootstrap { command: Ar1GeeBootstrapCommand },
   /// Read-only joint IID pairs-bootstrap quantiles, sharing draws across quantiles.
   QuantileBootstrap { command: QuantileBootstrapCommand },
   /// Fit a fixed- or random-effects panel model (execution is deferred).
@@ -1081,6 +1083,16 @@ pub struct PoissonBootstrapCommand {
   pub outcome: String,
   pub predictors: Vec<String>,
   pub cluster_variable: String,
+  pub replications: usize,
+  pub seed: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ar1GeeBootstrapCommand {
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub entity_variable: String,
+  pub time_variable: String,
   pub replications: usize,
   pub seed: u64,
 }

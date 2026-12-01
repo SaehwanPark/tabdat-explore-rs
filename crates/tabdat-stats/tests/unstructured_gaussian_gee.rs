@@ -1,6 +1,6 @@
 use tabdat_stats::{
-  EstimationProblem, EstimationSample, UnstructuredGaussianGeeOptions, fit_ar1_gaussian_gee,
-  fit_unstructured_gaussian_gee,
+  EstimationProblem, EstimationSample, UnstructuredGaussianGeeOptions, bootstrap_ar1_gaussian_gee,
+  fit_ar1_gaussian_gee, fit_unstructured_gaussian_gee,
 };
 
 fn synthetic(period_count: usize, group_count: usize) -> (EstimationProblem, Vec<usize>, Vec<f64>) {
@@ -55,6 +55,64 @@ fn ar1_rejects_both_singular_correlation_endpoints() {
       "{sign}: {error}"
     );
   }
+}
+
+#[test]
+fn ar1_bootstrap_repeated_groups_match_explicit_distinct_copies() {
+  let (problem, periods, time_values) = synthetic(4, 80);
+  let bootstrap =
+    bootstrap_ar1_gaussian_gee(&problem, "id", "year", &time_values, &periods, 3, 10001).unwrap();
+  let draws = &bootstrap.replicate_cluster_indices[0];
+  assert!(
+    draws
+      .iter()
+      .collect::<std::collections::BTreeSet<_>>()
+      .len()
+      < 80
+  );
+  let mut design = Vec::new();
+  let mut response = Vec::new();
+  let mut labels = Vec::new();
+  for (copy, &group) in draws.iter().enumerate() {
+    for period in 0..4 {
+      let row = group * 4 + period;
+      design.push(problem.design_matrix[row].clone());
+      response.push(problem.response[row]);
+      labels.push(format!("{copy:03}"));
+    }
+  }
+  let n = response.len();
+  let sample = EstimationSample::new((0..n).collect(), n, 0, None, Some(labels)).unwrap();
+  let expanded = EstimationProblem::new("y", vec!["x".into()], response, design)
+    .unwrap()
+    .with_intercept_name("_cons")
+    .with_sample(sample);
+  let direct = fit_ar1_gaussian_gee(&expanded, "id", "year", &time_values, &periods).unwrap();
+  assert!((direct.rho - bootstrap.replicate_rhos[0]).abs() < 1e-13);
+  assert!((direct.fit.phi - bootstrap.replicate_phis[0]).abs() < 1e-13);
+  for (coefficient, estimate) in direct
+    .fit
+    .working
+    .coefficients
+    .iter()
+    .zip(&bootstrap.replicate_coefficients[0])
+  {
+    assert!((coefficient.value - estimate).abs() < 1e-13);
+  }
+}
+
+#[test]
+fn ar1_bootstrap_aborts_an_unidentified_replicate_without_redraw() {
+  let (mut problem, periods, time_values) = synthetic(4, 3);
+  for (index, row) in problem.design_matrix.iter_mut().enumerate() {
+    row[0] = (index / 4) as f64;
+  }
+  // For seed 7 the independent Xoshiro oracle draws group 2 three times.
+  // Its constant design is unidentified, although the pooled design has rank.
+  let error = bootstrap_ar1_gaussian_gee(&problem, "id", "year", &time_values, &periods, 2, 7)
+    .unwrap_err()
+    .to_string();
+  assert!(error.contains("replicate 1 failed"), "{error}");
 }
 
 #[test]

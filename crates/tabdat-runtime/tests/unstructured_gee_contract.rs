@@ -264,3 +264,48 @@ fn ar1_orders_time_within_entity_and_retains_a_distinct_fit() {
   rejected(&mut session, "predict mean, xb", "already exists");
   assert_eq!(session.state().estimation, Some(state));
 }
+
+#[test]
+fn ar1_bootstrap_is_read_only_with_requested_order_and_invalid_sample() {
+  const FIT: &str = "xtgee y x, family(gaussian) link(identity) corr(ar1) id(id) time(year)";
+  const BOOT: &str =
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(year) seed(10001) reps(4)";
+  let fixture = Fixture::new();
+  let mut session = Session::new();
+  run(
+    &mut session,
+    &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+  );
+  run(
+    &mut session,
+    "sql SELECT * FROM active ORDER BY year DESC, id DESC into reordered",
+  );
+  run(&mut session, FIT);
+  run(&mut session, "estimates store point, covariance(working)");
+  let before = session.state();
+  let ExecutionResult::Ar1GeeBootstrap(result) = run(&mut session, BOOT) else {
+    panic!("expected an AR(1) bootstrap report");
+  };
+  assert_eq!(result.cluster_labels[0], "79");
+  assert_eq!(result.cluster_labels[79], "0");
+  assert_eq!(result.replicate_coefficients.len(), 4);
+  assert_eq!(result.replicate_cluster_indices[0].len(), 80);
+  assert!(
+    result
+      .replicate_rhos
+      .iter()
+      .any(|rho| (rho - result.original_rho).abs() > 1e-4)
+  );
+  assert_eq!(session.state(), before);
+  run(&mut session, "predict after_boot, xb");
+  rejected(
+    &mut session,
+    "bootstrap y `i.id`, model(gaussian_ar1_gee) cluster(id) time(year) seed(10001) reps(4)",
+    "without factors or interactions",
+  );
+  run(
+    &mut session,
+    "sql SELECT * FROM active WHERE NOT (id=0 AND year=0) into incomplete",
+  );
+  rejected(&mut session, BOOT, "exactly once");
+}

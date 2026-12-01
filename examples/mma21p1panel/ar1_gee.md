@@ -117,9 +117,10 @@ six numeric forgeries and a shared-wrong source forgery. Injected failures are
 not claims of natural nonconvergence or unresolved variance in original MOM.
 Neither R nor Python is a production dependency.
 
-The separate source AR1 B500 bootstrap omits `t(year)` in its bootstrap command;
-resampling/refitting, duplicate-ID, RNG and historical exact behavior remain
-open. A bounded [unstructured `xtgee` command](unstructured_gee.md) now exists
+The separate [native B500 bootstrap](ar1_gee_bootstrap.md) uses explicit
+time keys and treats each repeated draw as a distinct copy. The source
+bootstrap omits `t(year)`, and historical draw and ID behavior remain open.
+A bounded [unstructured `xtgee` command](unstructured_gee.md) now exists
 with its own period-standardized formula; exact Stata formula/output parity,
 full mixed reporting, exact historical iteration and remaining chapter/book
 illustrations also remain required.

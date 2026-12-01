@@ -72,6 +72,35 @@ fn gaussian_identity_ar1_requires_one_time_variable() {
 }
 
 #[test]
+fn ar1_group_bootstrap_requires_explicit_keys_and_seed() {
+  let Command::Ar1GeeBootstrap { command } = parse_command(
+    "bootstrap y x, time(period) model(GAUSSIAN_AR1_GEE) cluster(person) seed(18446744073709551615) reps(500)",
+  )
+  .unwrap() else {
+    panic!("expected Gaussian AR(1) bootstrap");
+  };
+  assert_eq!(command.entity_variable, "person");
+  assert_eq!(command.time_variable, "period");
+  assert_eq!(command.seed, u64::MAX);
+  assert_eq!(command.replications, 500);
+  assert_eq!(command.predictors, ["x"]);
+  for input in [
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) seed(1)",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t u) seed(1)",
+    "bootstrap y x, model(gaussian_ar1_gee) time(t) seed(1)",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t)",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t) seed(1) reps(501)",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t) seed(1) noconstant",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t) seed(1) quantiles(.5)",
+    "bootstrap y x, model(gaussian_ar1_gee) cluster(id) time(t) seed(1) contrast(x)",
+    "bootstrap y x, model(normal_poisson_re) cluster(id) time(t) seed(1)",
+    "bootstrap y x, cluster(id) time(t) seed(1)",
+  ] {
+    assert!(parse_command(input).is_err(), "{input}");
+  }
+}
+
+#[test]
 fn incomplete_or_unsupported_gee_forms_are_rejected() {
   for text in [
     "xtgee y x",

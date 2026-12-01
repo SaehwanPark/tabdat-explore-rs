@@ -20,3 +20,6 @@ B−1 coefficient covariance, bias, SE and type-7 percentile 95% intervals.
 Validate the 500 MOM refits against independent dense R calculations and all
 266,000 ordered draw indices against an independent RNG implementation. Use
 synthetic tests for duplicate copies, sample/time failure, state, and CLI output.
+
+The [implemented example and reproduction steps](../../examples/mma21p1panel/ar1_gee_bootstrap.md)
+record the MOM and interleaved-control comparisons and the historical limits.

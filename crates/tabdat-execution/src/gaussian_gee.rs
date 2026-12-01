@@ -1,3 +1,4 @@
+use crate::regress_design::{RegressTerm, parse_regress_terms};
 use crate::*;
 
 fn error(message: impl Into<String>) -> RuntimeError {
@@ -8,12 +9,21 @@ fn error(message: impl Into<String>) -> RuntimeError {
 
 impl Session {
   pub(crate) fn prepare_gee_problem(
-    &mut self,
+    &self,
     command: &XtGeeCommand,
   ) -> Result<tabdat_stats::EstimationProblem, RuntimeError> {
     let k = command.predictors.len() + 1;
     if !(2..=33).contains(&k) {
       return Err(error("requires1..32 numeric predictors"));
+    }
+    if parse_regress_terms(&command.predictors)
+      .map_err(|e| error(e.to_string()))?
+      .iter()
+      .any(|term| !matches!(term, RegressTerm::Continuous { .. }))
+    {
+      return Err(error(
+        "requires numeric predictors without factors or interactions",
+      ));
     }
     let dataset = self
       .active_dataset
@@ -77,6 +87,100 @@ impl Session {
     Ok(problem)
   }
 
+  fn prepare_timed_gee_problem(
+    &self,
+    command: &XtGeeCommand,
+    time_variable: &str,
+  ) -> Result<(tabdat_stats::EstimationProblem, Vec<f64>, Vec<usize>), RuntimeError> {
+    let correlation = if command.ar1 { "ar1" } else { "unstructured" };
+    let problem = self.prepare_gee_problem(command)?;
+    let sample = problem
+      .sample
+      .as_ref()
+      .ok_or_else(|| error("sample provenance unavailable"))?;
+    if sample.dropped_observations > 0 {
+      return Err(error(format!(
+        "corr({correlation}) requires complete outcome, predictor and entity rows",
+      )));
+    }
+    let dataset = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command: "xtgee" })?;
+    let time_column = dataset
+      .columns
+      .iter()
+      .find(|column| column.name == time_variable)
+      .ok_or_else(|| error("unknown time variable"))?;
+    if !is_numeric_data_type(&time_column.data_type) {
+      return Err(error(format!(
+        "{correlation} time variable must be numeric"
+      )));
+    }
+    let query = format!(
+      "SELECT {} FROM {ACTIVE_TABLE}",
+      quote_identifier(time_variable)
+    );
+    // Regression preparation and this projection share DuckDB's preserved
+    // insertion order, so sample row indices align with the corresponding times.
+    let mut all_times = Vec::with_capacity(sample.total_observations);
+    self
+      .backend
+      .as_ref()
+      .ok_or_else(|| error("data backend unavailable"))?
+      .visit_rows(
+        &query,
+        |row| {
+          if all_times.len() >= 40000 {
+            return Err(error("candidate rows<=40000 required"));
+          }
+          let value = row
+            .cell(0)
+            .map_err(|_| error("could not read time value"))
+            .and_then(|cell| {
+              if command.ar1 {
+                exact_integer_code(cell)
+                  .map(|value| value as f64)
+                  .ok_or_else(|| {
+                    error("AR(1) time values must be finite, nonmissing exact integers")
+                  })
+              } else {
+                cell_to_f64(cell)
+                  .filter(|value| value.is_finite())
+                  .ok_or_else(|| error("unstructured time values must be finite and nonmissing"))
+              }
+            })?;
+          // Numeric equality treats -0 and +0 as one period; canonicalize
+          // before total-order sorting and binary-searching the shared grid.
+          all_times.push(if value == 0.0 { 0.0 } else { value });
+          Ok(())
+        },
+        error,
+      )?;
+    if all_times.len() != sample.total_observations {
+      return Err(error("time rows do not align with the active dataset"));
+    }
+    let mut time_values = all_times.clone();
+    time_values.sort_by(f64::total_cmp);
+    time_values.dedup_by(|left, right| *left == *right);
+    if !(2..=10).contains(&time_values.len()) {
+      return Err(error(format!(
+        "corr({correlation}) requires 2..10 shared time values"
+      )));
+    }
+    let period_indices = sample
+      .retained_indices
+      .iter()
+      .map(|&source_row| {
+        let value = all_times[source_row];
+        time_values
+          .binary_search_by(|candidate| candidate.total_cmp(&value))
+          .map_err(|_| error("could not map time value to its sorted period"))
+      })
+      .collect::<Result<Vec<_>, _>>()?;
+    Ok((problem, time_values, period_indices))
+  }
+
   pub(crate) fn execute_xtgee(
     &mut self,
     command: &XtGeeCommand,
@@ -90,92 +194,8 @@ impl Session {
           "independent working correlation does not use a time variable",
         ));
       }
-      let correlation = if command.ar1 { "ar1" } else { "unstructured" };
-      let problem = self.prepare_gee_problem(command)?;
-      let sample = problem
-        .sample
-        .as_ref()
-        .ok_or_else(|| error("sample provenance unavailable"))?;
-      if sample.dropped_observations > 0 {
-        return Err(error(format!(
-          "corr({correlation}) requires complete outcome, predictor and entity rows",
-        )));
-      }
-      let dataset = self
-        .active_dataset
-        .as_ref()
-        .ok_or(RuntimeError::NoActiveDataset { command: "xtgee" })?;
-      let time_column = dataset
-        .columns
-        .iter()
-        .find(|column| column.name == *time_variable)
-        .ok_or_else(|| error("unknown time variable"))?;
-      if !is_numeric_data_type(&time_column.data_type) {
-        return Err(error(format!(
-          "{correlation} time variable must be numeric"
-        )));
-      }
-      let query = format!(
-        "SELECT {} FROM {ACTIVE_TABLE}",
-        quote_identifier(time_variable)
-      );
-      // Regression preparation and this projection share DuckDB's preserved
-      // insertion order, so sample row indices align with the corresponding times.
-      let mut all_times = Vec::with_capacity(sample.total_observations);
-      self
-        .backend
-        .as_ref()
-        .ok_or_else(|| error("data backend unavailable"))?
-        .visit_rows(
-          &query,
-          |row| {
-            if all_times.len() >= 40000 {
-              return Err(error("candidate rows<=40000 required"));
-            }
-            let value = row
-              .cell(0)
-              .map_err(|_| error("could not read time value"))
-              .and_then(|cell| {
-                if command.ar1 {
-                  exact_integer_code(cell)
-                    .map(|value| value as f64)
-                    .ok_or_else(|| {
-                      error("AR(1) time values must be finite, nonmissing exact integers")
-                    })
-                } else {
-                  cell_to_f64(cell)
-                    .filter(|value| value.is_finite())
-                    .ok_or_else(|| error("unstructured time values must be finite and nonmissing"))
-                }
-              })?;
-            // Numeric equality treats -0 and +0 as one period; canonicalize
-            // before total-order sorting and binary-searching the shared grid.
-            all_times.push(if value == 0.0 { 0.0 } else { value });
-            Ok(())
-          },
-          error,
-        )?;
-      if all_times.len() != sample.total_observations {
-        return Err(error("time rows do not align with the active dataset"));
-      }
-      let mut time_values = all_times.clone();
-      time_values.sort_by(f64::total_cmp);
-      time_values.dedup_by(|left, right| *left == *right);
-      if !(2..=10).contains(&time_values.len()) {
-        return Err(error(format!(
-          "corr({correlation}) requires 2..10 shared time values"
-        )));
-      }
-      let period_indices = sample
-        .retained_indices
-        .iter()
-        .map(|&source_row| {
-          let value = all_times[source_row];
-          time_values
-            .binary_search_by(|candidate| candidate.total_cmp(&value))
-            .map_err(|_| error("could not map time value to its sorted period"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+      let (problem, time_values, period_indices) =
+        self.prepare_timed_gee_problem(command, time_variable)?;
       if command.ar1 {
         let result = tabdat_stats::fit_ar1_gaussian_gee(
           &problem,
@@ -216,6 +236,34 @@ impl Session {
     // Replace state only after all data, numerical and inference checks succeed.
     self.estimation = Some(EstimationState::GaussianGee(Box::new(result.clone())));
     Ok(ExecutionResult::GaussianGee(Box::new(result)))
+  }
+
+  pub(crate) fn execute_ar1_gee_bootstrap(
+    &self,
+    command: &Ar1GeeBootstrapCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let fit = XtGeeCommand {
+      outcome: command.outcome.clone(),
+      predictors: command.predictors.clone(),
+      entity_variable: command.entity_variable.clone(),
+      time_variable: Some(command.time_variable.clone()),
+      independent: false,
+      ar1: true,
+    };
+    let (problem, time_values, period_indices) = self
+      .prepare_timed_gee_problem(&fit, &command.time_variable)
+      .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    let result = tabdat_stats::bootstrap_ar1_gaussian_gee(
+      &problem,
+      &command.entity_variable,
+      &command.time_variable,
+      &time_values,
+      &period_indices,
+      command.replications,
+      command.seed,
+    )
+    .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    Ok(ExecutionResult::Ar1GeeBootstrap(Box::new(result)))
   }
 
   pub(crate) fn execute_gaussian_gee_prediction(
