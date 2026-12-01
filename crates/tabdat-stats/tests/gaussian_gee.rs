@@ -4,7 +4,8 @@ use std::{
   path::{Path, PathBuf},
 };
 use tabdat_stats::{
-  EstimationProblem, EstimationSample, GaussianGeeCorrelation, GaussianGeeOptions, fit_gaussian_gee,
+  EstimationProblem, EstimationSample, GaussianGeeCorrelation, GaussianGeeOptions,
+  bootstrap_exchangeable_gaussian_gee, fit_gaussian_gee,
 };
 
 const PREDICTORS: [&str; 6] = ["lnhhexp", "age", "sex", "hhsize", "farm", "educ"];
@@ -172,6 +173,102 @@ fn independently_validated_positive_and_negative_exchangeable_panels() {
   if let Some(root) = std::env::var_os("TABDAT_GAUSSIAN_GEE_REFERENCE_ROOT") {
     audit(Path::new(&root));
   }
+}
+
+#[test]
+fn exchangeable_bootstrap_keeps_complete_case_groups_and_copied_sample_sizes() {
+  let (problem, _) = problem(&fixture("positive"));
+  let result = bootstrap_exchangeable_gaussian_gee(&problem, "commune", 4, 10001).unwrap();
+  let keys = problem
+    .sample
+    .as_ref()
+    .unwrap()
+    .cluster_groups
+    .as_ref()
+    .unwrap();
+  assert_eq!(result.cluster_labels[0], keys[0]);
+  assert_eq!(result.observation_count, problem.observation_count());
+  assert_eq!(result.sample, *problem.sample.as_ref().unwrap());
+  assert_eq!(
+    result.cluster_sizes.iter().sum::<usize>(),
+    result.observation_count
+  );
+  assert!(result.cluster_sizes.contains(&1));
+  assert!(
+    result
+      .replicate_observation_counts
+      .iter()
+      .any(|&n| n != result.observation_count)
+  );
+  let draws = &result.replicate_cluster_indices[0];
+  let n = result.replicate_observation_counts[0];
+  assert_eq!(
+    n,
+    draws
+      .iter()
+      .map(|&draw| result.cluster_sizes[draw])
+      .sum::<usize>()
+  );
+  assert!(
+    draws
+      .iter()
+      .collect::<std::collections::BTreeSet<_>>()
+      .len()
+      < draws.len()
+  );
+
+  let mut y = Vec::new();
+  let mut x = Vec::new();
+  let mut copied_keys = Vec::new();
+  for (copy, &draw) in draws.iter().enumerate() {
+    for (row, key) in keys.iter().enumerate() {
+      if *key == result.cluster_labels[draw] {
+        y.push(problem.response[row]);
+        x.push(problem.design_matrix[row].clone());
+        copied_keys.push(format!("{copy:05}"));
+      }
+    }
+  }
+  let sample = EstimationSample::new((0..n).collect(), n, 0, None, Some(copied_keys)).unwrap();
+  let copied = EstimationProblem::new(&problem.outcome, problem.predictor_names.clone(), y, x)
+    .unwrap()
+    .with_intercept_name(&problem.intercept_name)
+    .with_sample(sample);
+  let replay = fit_gaussian_gee(&copied, "commune", &Default::default()).unwrap();
+  close(result.replicate_rhos[0], replay.rho, "copied rho");
+  close(result.replicate_phis[0], replay.phi, "copied scale");
+  for (&actual, expected) in result.replicate_coefficients[0]
+    .iter()
+    .zip(replay.working.coefficients)
+  {
+    close(actual, expected.value, "copied coefficient");
+  }
+}
+
+#[test]
+fn exchangeable_bootstrap_reports_the_first_unidentified_draw() {
+  let mut y = Vec::new();
+  let mut x = Vec::new();
+  let mut keys = Vec::new();
+  for group in 0..3 {
+    for t in 0..4 {
+      let g = group as f64;
+      x.push(vec![g]);
+      y.push(3.0 + 0.4 * g + 0.5 * (g - 1.0).powi(2) + 0.1 * ((t * 2 + group) as f64).sin());
+      keys.push(group.to_string());
+    }
+  }
+  let n = y.len();
+  let sample = EstimationSample::new((0..n).collect(), n, 0, None, Some(keys)).unwrap();
+  let problem = EstimationProblem::new("y", vec!["x".into()], y, x)
+    .unwrap()
+    .with_sample(sample);
+  // With seed 7, the oracle draws the third entity in all three positions.
+  // Its constant predictor is collinear with the intercept in that draw.
+  let error = bootstrap_exchangeable_gaussian_gee(&problem, "person", 2, 7)
+    .unwrap_err()
+    .to_string();
+  assert!(error.contains("replicate 1 failed"), "{error}");
 }
 #[test]
 fn rejects_unbalanced_non_positive_definite_correlation() {

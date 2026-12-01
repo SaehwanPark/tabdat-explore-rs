@@ -41,7 +41,9 @@ covariances and all source/prediction rows against R gee/dense matrices. The
 checks its uncorrected sandwich, working inference and predictions against
 the same dense R reference. The [explicit-time AR(1) bootstrap](ar1_gee_bootstrap.md)
 also validates 500 distinct-copy refits, the draw stream, covariance and
-percentile intervals. The [native four-fit comparison](gee_comparison.md)
+percentile intervals. A separate [exchangeable bootstrap](exchangeable_gee_bootstrap.md)
+refits coefficients, scale and exchangeable correlation on every draw.
+The [native four-fit comparison](gee_comparison.md)
 assembles eight named covariance reports on the common source cohort and
 exports predictions from all four fitted models. The source-specific SQL
 compositions retain pooled OLS.

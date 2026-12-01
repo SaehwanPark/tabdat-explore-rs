@@ -212,6 +212,13 @@ zero-based indices into those labels. Coefficient vectors are ordered by
 with the same draws. The report supplies B−1 coefficient covariance and
 type-7 percentile intervals. See the [B500 example](../../examples/mma21p1panel/ar1_gee_bootstrap.md).
 
+`bootstrap ..., model(gaussian_exchangeable_gee)` returns
+`ExchangeableGaussianGeeBootstrapResult` with the same draw, coefficient
+and covariance conventions. `replicate_observation_counts` records the
+number of copied rows in each draw, including unequal-size groups.
+Exchangeable results use no period key. See the
+[exchangeable B500 example](../../examples/mma21p1panel/exchangeable_gee_bootstrap.md).
+
 ## Multinomial logit and continuous marginal effects
 
 `mlogit y [xvars] [, baseoutcome(integer) noconstant]` fits unweighted,

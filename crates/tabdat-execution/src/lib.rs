@@ -175,6 +175,9 @@ impl Session {
         self.execute_normal_poisson_bootstrap(&command)
       }
       Command::Ar1GeeBootstrap { command } => self.execute_ar1_gee_bootstrap(&command),
+      Command::ExchangeableGeeBootstrap { command } => {
+        self.execute_exchangeable_gee_bootstrap(&command)
+      }
       Command::QuantileBootstrap { command } => self.execute_quantile_bootstrap(&command),
       Command::Logit { command } => self.execute_logit(&command),
       Command::Probit { command } => self.execute_probit(&command),

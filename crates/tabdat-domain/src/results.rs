@@ -1041,6 +1041,7 @@ pub enum ExecutionResult {
   GammaPoissonBootstrap(Box<tabdat_stats::GammaPoissonBootstrapResult>),
   NormalPoissonBootstrap(Box<tabdat_stats::NormalPoissonBootstrapResult>),
   Ar1GeeBootstrap(Box<tabdat_stats::Ar1GaussianGeeBootstrapResult>),
+  ExchangeableGeeBootstrap(Box<tabdat_stats::ExchangeableGaussianGeeBootstrapResult>),
   /// Scalar homoskedastic AR confidence set, including unbounded or empty sets.
   AndersonRubinConfidenceSet(tabdat_stats::AndersonRubinConfidenceSet),
   /// HC1/CR1 scalar AR confidence set for one endogenous regressor and one instrument.

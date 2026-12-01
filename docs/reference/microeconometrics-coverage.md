@@ -2660,6 +2660,11 @@ they are not observed original-sample failures. Bootstrap source reports72 of
 formula/output parity, historical bootstrap reporting and remaining book inventory remain
 required.
 
+The [native exchangeable B500 adaptation](../../examples/mma21p1panel/exchangeable_gee_bootstrap.md)
+refits each distinct-copy whole-person draw. It reports empirical covariance,
+percentile intervals and per-draw coefficients, scale, rho and observation
+counts. The 72-of-500 historical log discrepancy remains open.
+
 ### MMA-PANEL independent-working Gaussian GEE companion
 
 [Source-pinned GLS inventory](../../examples/mma21p1panel/gls_inventory.md) and

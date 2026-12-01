@@ -1679,6 +1679,32 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("The refit estimates scale and correlation for each draw; any failed draw aborts the report.\n");
       text
     }
+    ExecutionResult::ExchangeableGeeBootstrap(result) => {
+      let mut text = format!(
+        "Whole-entity pairs bootstrap, Gaussian exchangeable GEE: {}\nN = {}; entities = {}; replications = {}; seed = {}; RNG = {}\nOriginal rho = {}; original Pearson scale = {}\nB-1 covariance and 95% percentile intervals (R type7).\n",
+        result.outcome.escape_debug(),
+        result.observation_count,
+        result.cluster_labels.len(),
+        result.replications,
+        result.seed,
+        result.rng,
+        inference_number(result.original_rho),
+        inference_number(result.original_phi),
+      );
+      for coefficient in &result.coefficients {
+        writeln!(text, "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]",
+          coefficient.name.escape_debug(),
+          inference_number(coefficient.estimate),
+          inference_number(coefficient.bootstrap_mean),
+          inference_number(coefficient.bias),
+          inference_number(coefficient.standard_error),
+          inference_number(coefficient.ci_lower),
+          inference_number(coefficient.ci_upper),
+        ).unwrap();
+      }
+      text.push_str("The refit estimates scale, correlation and coefficients for each draw; any failed draw aborts the report without redraw. Unbalanced entities and singletons are retained when the point-fit pair and group-count guards pass. No time key is used. Data, reports and the retained fit are unchanged.\n");
+      text
+    }
     ExecutionResult::NormalPoissonBootstrap(result) => {
       let mut text = format!(
         "Whole-group pairs-bootstrap normal-log-effect Poisson RE: {}\nN = {}; groups = {}; zero-total groups = {}; singleton groups = {}; replications = {}; seed = {}; RNG = {}\n95% percentile intervals (R type7); no analytic t/normal p-values\nOriginal quadrature = {:?}; copied-refit quadrature = {:?}; initializer = {}\n",

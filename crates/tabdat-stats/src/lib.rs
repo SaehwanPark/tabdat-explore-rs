@@ -34,6 +34,10 @@ pub use gaussian_gee::{
   GaussianGeeCorrelation, GaussianGeeInference, GaussianGeeOptions, GaussianGeeResult,
   fit_gaussian_gee,
 };
+mod exchangeable_gaussian_gee_bootstrap;
+pub use exchangeable_gaussian_gee_bootstrap::{
+  ExchangeableGaussianGeeBootstrapResult, bootstrap_exchangeable_gaussian_gee,
+};
 mod timed_gaussian_gee;
 pub use timed_gaussian_gee::{
   Ar1GaussianGeeBootstrapResult, Ar1GaussianGeeResult, TimedGaussianGeeResult,

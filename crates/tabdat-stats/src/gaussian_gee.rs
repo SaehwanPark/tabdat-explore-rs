@@ -365,14 +365,19 @@ pub(crate) fn inference(
   })
 }
 
-/// Fit jointly finite, sample-aligned rows; callers select missing cases first.
-/// Requires an intercept, explicit group keys and no weights. Both working and
-/// uncorrected unit-sandwich normal inference are always returned.
-pub fn fit_gaussian_gee(
-  problem: &EstimationProblem,
+struct GaussianGeeDesign<'a> {
+  x: Vec<Vec<f64>>,
+  groups: Vec<Vec<usize>>,
+  scales: Vec<f64>,
+  sample: &'a EstimationSample,
+  ordered_pairs: usize,
+}
+
+fn gaussian_gee_design<'a>(
+  problem: &'a EstimationProblem,
   entity_variable: &str,
-  options: &GaussianGeeOptions,
-) -> Result<GaussianGeeResult, StatsError> {
+  max_iterations: usize,
+) -> Result<GaussianGeeDesign<'a>, StatsError> {
   problem.validate()?;
   let n = problem.response.len();
   let slopes = problem.predictor_names.len();
@@ -380,8 +385,8 @@ pub fn fit_gaussian_gee(
   if !problem.include_intercept
     || problem.weights.is_some()
     || entity_variable.trim().is_empty()
-    || options.max_iterations == 0
-    || options.max_iterations > 100
+    || max_iterations == 0
+    || max_iterations > 100
     || !(1..=32).contains(&slopes)
     || problem
       .predictor_names
@@ -438,15 +443,10 @@ pub fn fit_gaussian_gee(
       "requires at most10000 groups and G>parameter count",
     ));
   }
-  let min_size = groups.iter().map(Vec::len).min().unwrap();
-  let max_size = groups.iter().map(Vec::len).max().unwrap();
-  let pairs = groups
+  let ordered_pairs = groups
     .iter()
     .map(|group| group.len() * (group.len() - 1))
     .sum::<usize>();
-  if pairs == 0 && options.correlation == GaussianGeeCorrelation::Exchangeable {
-    return Err(invalid("requires at least one within-group pair"));
-  }
   let x = problem
     .design_matrix
     .iter()
@@ -462,24 +462,46 @@ pub fn fit_gaussian_gee(
   if scales.iter().any(|v| !v.is_finite() || *v == 0.0) {
     return Err(invalid("zero or nonfinite design column"));
   }
-  if options.correlation == GaussianGeeCorrelation::Independent {
-    return fit_independent(
-      problem,
-      entity_variable,
-      &x,
-      &groups,
-      &scales,
-      (min_size, max_size),
-      sample,
-    );
+  Ok(GaussianGeeDesign {
+    x,
+    groups,
+    scales,
+    sample,
+    ordered_pairs,
+  })
+}
+
+pub(crate) struct ExchangeableGaussianGeePoint {
+  pub(crate) beta: Vec<f64>,
+  pub(crate) phi: f64,
+  pub(crate) rho: f64,
+  residual: Vec<f64>,
+  working: Vec<Vec<f64>>,
+  iterations: usize,
+  max_scaled_score: f64,
+}
+
+fn exchangeable_gaussian_gee_point(
+  design: &GaussianGeeDesign<'_>,
+  y: &[f64],
+  max_iterations: usize,
+) -> Result<ExchangeableGaussianGeePoint, StatsError> {
+  let GaussianGeeDesign {
+    x,
+    groups,
+    scales,
+    ordered_pairs: pairs,
+    ..
+  } = design;
+  if *pairs == 0 {
+    return Err(invalid("requires at least one within-group pair"));
   }
-  let y = &problem.response;
-  let (mut b, _) = whiten_and_solve(&x, y, &groups, &scales, 1.0, 0.0)?;
+  let (mut b, _) = whiten_and_solve(x, y, groups, scales, 1.0, 0.0)?;
   let mut iterations = 0;
   let mut converged = false;
-  while iterations < options.max_iterations {
-    let (_, phi, rho) = moments(y, &x, &groups, &b, pairs)?;
-    let (next, _) = whiten_and_solve(&x, y, &groups, &scales, phi, rho)?;
+  while iterations < max_iterations {
+    let (_, phi, rho) = moments(y, x, groups, &b, *pairs)?;
+    let (next, _) = whiten_and_solve(x, y, groups, scales, phi, rho)?;
     iterations += 1;
     let relative = next
       .iter()
@@ -492,13 +514,13 @@ pub fn fit_gaussian_gee(
       break;
     }
   }
-  if !converged || iterations >= options.max_iterations {
+  if !converged || iterations >= max_iterations {
     return Err(failed(
       "coefficient iteration did not converge strictly before iteration limit",
     ));
   }
-  let (residual, phi, rho) = moments(y, &x, &groups, &b, pairs)?;
-  let (step_fit, working) = whiten_and_solve(&x, y, &groups, &scales, phi, rho)?;
+  let (residual, phi, rho) = moments(y, x, groups, &b, *pairs)?;
+  let (step_fit, working) = whiten_and_solve(x, y, groups, scales, phi, rho)?;
   let max_scaled_score = step_fit
     .iter()
     .zip(&b)
@@ -509,8 +531,68 @@ pub fn fit_gaussian_gee(
       "final inverse-bread-scaled score failed convergence guard",
     ));
   }
+  Ok(ExchangeableGaussianGeePoint {
+    beta: b,
+    phi,
+    rho,
+    residual,
+    working,
+    iterations,
+    max_scaled_score,
+  })
+}
+
+/// Estimate the marginal point for a bootstrap sample before analytic inference.
+pub(crate) fn fit_exchangeable_gaussian_gee_point(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+) -> Result<ExchangeableGaussianGeePoint, StatsError> {
+  let max_iterations = GaussianGeeOptions::default().max_iterations;
+  let design = gaussian_gee_design(problem, entity_variable, max_iterations)?;
+  exchangeable_gaussian_gee_point(&design, &problem.response, max_iterations)
+}
+
+/// Fit jointly finite, sample-aligned rows; callers select missing cases first.
+/// Requires an intercept, explicit group keys and no weights. Both working and
+/// uncorrected unit-sandwich normal inference are always returned.
+pub fn fit_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  options: &GaussianGeeOptions,
+) -> Result<GaussianGeeResult, StatsError> {
+  let design = gaussian_gee_design(problem, entity_variable, options.max_iterations)?;
+  let GaussianGeeDesign {
+    x,
+    groups,
+    scales,
+    sample,
+    ordered_pairs: pairs,
+  } = &design;
+  let min_size = groups.iter().map(Vec::len).min().unwrap();
+  let max_size = groups.iter().map(Vec::len).max().unwrap();
+  if options.correlation == GaussianGeeCorrelation::Independent {
+    return fit_independent(
+      problem,
+      entity_variable,
+      x,
+      groups,
+      scales,
+      (min_size, max_size),
+      sample,
+    );
+  }
+  let ExchangeableGaussianGeePoint {
+    beta: b,
+    phi,
+    rho,
+    residual,
+    working,
+    iterations,
+    max_scaled_score,
+  } = exchangeable_gaussian_gee_point(&design, &problem.response, options.max_iterations)?;
+  let k = b.len();
   let mut meat = vec![vec![0.0; k]; k];
-  for group in &groups {
+  for group in groups {
     let size = group.len() as f64;
     let adjustment = rho / (1.0 + (size - 1.0) * rho);
     let sum = group.iter().map(|&i| residual[i]).sum::<f64>();
@@ -545,12 +627,12 @@ pub fn fit_gaussian_gee(
     outcome: problem.outcome.clone(),
     predictor_names: problem.predictor_names.clone(),
     entity_variable: entity_variable.into(),
-    observation_count: n,
-    group_count: g,
+    observation_count: problem.observation_count(),
+    group_count: groups.len(),
     minimum_group_size: min_size,
     maximum_group_size: max_size,
     singleton_group_count: groups.iter().filter(|group| group.len() == 1).count(),
-    ordered_pair_count: pairs,
+    ordered_pair_count: *pairs,
     phi,
     rho,
     working,
@@ -558,6 +640,6 @@ pub fn fit_gaussian_gee(
     iterations,
     max_abs_scaled_score: max_scaled_score,
     fitted_means,
-    sample: sample.clone(),
+    sample: (*sample).clone(),
   })
 }
