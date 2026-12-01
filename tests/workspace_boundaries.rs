@@ -136,68 +136,38 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
   let mut actual =
     serde_json::to_value(tabdat_reporting::catalog::command_effect_catalog_result()).unwrap();
   let entries = actual["commands"].as_array_mut().unwrap();
-  let extension: Vec<_> = entries
-    .iter()
-    .filter(|entry| {
-      matches!(
-        entry["name"].as_str(),
-        Some(
-          "estimates"
-            | "bootstrap"
-            | "clogit"
-            | "mlogit"
-            | "nlogit"
-            | "qregplot"
-            | "stcox"
-            | "truncreg"
-            | "xtdes"
-            | "xtdescribe"
-            | "xtgee"
-            | "xtpoisson"
-            | "xtsum"
-        )
-      )
-    })
-    .collect();
-  assert_eq!(
-    extension,
-    vec![
-      &serde_json::json!({"name":"bootstrap","effects":["read"]}),
-      &serde_json::json!({"name":"clogit","effects":["read"]}),
-      &serde_json::json!({"name":"estimates","effects":["read","control"]}),
-      &serde_json::json!({"name":"mlogit","effects":["read"]}),
-      &serde_json::json!({"name":"nlogit","effects":["read"]}),
-      &serde_json::json!({"name":"qregplot","effects":["read","plot"]}),
-      &serde_json::json!({"name":"stcox","effects":["read"]}),
-      &serde_json::json!({"name":"truncreg","effects":["read"]}),
-      &serde_json::json!({"name":"xtdes","effects":["read"]}),
-      &serde_json::json!({"name":"xtdescribe","effects":["read"]}),
-      &serde_json::json!({"name":"xtgee","effects":["read"]}),
-      &serde_json::json!({"name":"xtpoisson","effects":["read"]}),
-      &serde_json::json!({"name":"xtsum","effects":["read"]})
-    ]
-  );
-  // Native extensions preserve the immutable Python entries.
+  let expected_extensions = serde_json::json!([
+    {"name":"bootstrap","effects":["read"]},
+    {"name":"clogit","effects":["read"]},
+    {"name":"estimates","effects":["read","control"]},
+    {"name":"maxscore","effects":["read"]},
+    {"name":"mi","effects":["read","write"]},
+    {"name":"mlogit","effects":["read"]},
+    {"name":"nlogit","effects":["read"]},
+    {"name":"qregplot","effects":["read","plot"]},
+    {"name":"stcox","effects":["read"]},
+    {"name":"truncreg","effects":["read"]},
+    {"name":"xtdes","effects":["read"]},
+    {"name":"xtdescribe","effects":["read"]},
+    {"name":"xtgee","effects":["read"]},
+    {"name":"xtpoisson","effects":["read"]},
+    {"name":"xtsum","effects":["read"]}
+  ]);
+  let expected_extensions = expected_extensions.as_array().unwrap();
+  let mut extensions = Vec::new();
   entries.retain(|entry| {
-    !matches!(
-      entry["name"].as_str(),
-      Some(
-        "estimates"
-          | "bootstrap"
-          | "clogit"
-          | "mlogit"
-          | "nlogit"
-          | "qregplot"
-          | "stcox"
-          | "truncreg"
-          | "xtdes"
-          | "xtdescribe"
-          | "xtgee"
-          | "xtpoisson"
-          | "xtsum"
-      )
-    )
+    if expected_extensions
+      .iter()
+      .any(|expected| entry["name"] == expected["name"])
+    {
+      extensions.push(entry.clone());
+      false
+    } else {
+      true
+    }
   });
+  assert_eq!(&extensions, expected_extensions);
+  // Everything outside the explicit native additions matches the pinned Python entries.
   assert_eq!(actual, oracle["data"]);
 }
 
