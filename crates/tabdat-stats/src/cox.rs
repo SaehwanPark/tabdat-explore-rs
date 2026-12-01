@@ -15,6 +15,9 @@ pub const MAX_COX_PARAMETERS: usize = 64;
 pub const MAX_COX_WORK: usize = 20_000_000;
 const NORMAL_95: f64 = 1.959963984540054;
 
+mod kp;
+pub use kp::CoxKpBaselineStep;
+
 /// Unlike a location-model EstimationProblem, Cox admits zero predictors and
 /// forbids an intercept. These owned values are the already retained finite sample.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,6 +82,8 @@ pub struct CoxResult {
   /// Baseline reference is ALL retained predictor means, including binary means.
   pub baseline_reference_values: Vec<f64>,
   pub baseline: Vec<CoxBaselineStep>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub kp_baseline: Option<Vec<CoxKpBaselineStep>>,
   pub log_likelihood: f64,
   pub null_log_likelihood: f64,
   pub likelihood_ratio: f64,
@@ -99,6 +104,7 @@ pub enum CoxPredictionKind {
   Xb,
   CumulativeHazard,
   Survival,
+  KpSurvival,
 }
 
 fn invalid(message: &str) -> StatsError {
@@ -127,6 +133,9 @@ fn survival(log_h: f64) -> f64 {
 }
 fn log_add(a: f64, b: f64) -> f64 {
   let m = a.max(b);
+  if m == f64::NEG_INFINITY {
+    return m;
+  }
   m + ((a - m).exp() + (b - m).exp()).ln()
 }
 fn inference(name: String, value: f64, variance: f64) -> Result<CoxEstimate, StatsError> {
@@ -357,6 +366,22 @@ fn efficient_score(
 /// Fit Cox/Breslow with an unspecified baseline and no intercept. Missingness is
 /// resolved by the caller before this explicit retained-sample support validation.
 pub fn fit_cox(problem: &CoxProblem, options: &CoxOptions) -> Result<CoxResult, StatsError> {
+  fit_cox_internal(problem, options, false)
+}
+
+/// Fit the same Cox/Breslow model and also retain the product-limit survivor.
+pub fn fit_cox_with_kp(
+  problem: &CoxProblem,
+  options: &CoxOptions,
+) -> Result<CoxResult, StatsError> {
+  fit_cox_internal(problem, options, true)
+}
+
+fn fit_cox_internal(
+  problem: &CoxProblem,
+  options: &CoxOptions,
+  product_limit: bool,
+) -> Result<CoxResult, StatsError> {
   let n = problem.time.len();
   let k = problem.predictor_names.len();
   if n == 0
@@ -493,6 +518,9 @@ pub fn fit_cox(problem: &CoxProblem, options: &CoxOptions) -> Result<CoxResult, 
     .map(|(b, s)| b / s)
     .collect();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, &solution.theta)).collect();
+  let kp_baseline = product_limit
+    .then(|| kp::baseline(&problem.time, &problem.events, &eta, &order))
+    .transpose()?;
   let correction = if options.robust {
     n as f64 / (n - 1) as f64
   } else {
@@ -567,6 +595,7 @@ pub fn fit_cox(problem: &CoxProblem, options: &CoxOptions) -> Result<CoxResult, 
     covariance_correction: correction,
     baseline_reference_values: center,
     baseline: reported,
+    kp_baseline,
     log_likelihood: ll,
     null_log_likelihood: null,
     likelihood_ratio: lr,
@@ -620,27 +649,45 @@ pub fn cox_predict_row(
   let t = time
     .filter(|t| t.is_finite() && *t >= 0.0)
     .ok_or_else(|| invalid("current prediction time must be finite and nonnegative"))?;
-  let end = result.baseline.partition_point(|b| b.time <= t);
-  if end == 0 {
-    return Ok(if kind == CoxPredictionKind::Survival {
-      1.0
-    } else {
-      0.0
-    });
-  }
+  let baseline_log_h = if kind == CoxPredictionKind::KpSurvival {
+    let steps = result.kp_baseline.as_ref().ok_or_else(|| {
+      invalid("Kalbfleisch–Prentice prediction requires a retained product-limit baseline")
+    })?;
+    let end = steps.partition_point(|b| b.time <= t);
+    if end == 0 {
+      return Ok(1.0);
+    }
+    let Some(log_h) = steps[end - 1].log_negative_log_survival else {
+      return Ok(0.0);
+    };
+    log_h
+  } else {
+    let end = result.baseline.partition_point(|b| b.time <= t);
+    if end == 0 {
+      return Ok(if kind == CoxPredictionKind::Survival {
+        1.0
+      } else {
+        0.0
+      });
+    }
+    result.baseline[end - 1].log_cumulative_hazard
+  };
   let centered: Vec<f64> = predictors
     .iter()
     .zip(&result.baseline_reference_values)
     .map(|(x, m)| x - m)
     .collect();
   let eta = dot(&centered, &beta);
-  let log_h = result.baseline[end - 1].log_cumulative_hazard + eta;
+  let log_h = baseline_log_h + eta;
   if !eta.is_finite() || !log_h.is_finite() {
     return Err(failed(
       "unrepresentable current centered PH index/log hazard",
     ));
   }
-  if kind == CoxPredictionKind::Survival {
+  if matches!(
+    kind,
+    CoxPredictionKind::Survival | CoxPredictionKind::KpSurvival
+  ) {
     Ok(survival(log_h))
   } else {
     finite_exp(log_h).ok_or_else(|| failed("unrepresentable current cumulative hazard"))
