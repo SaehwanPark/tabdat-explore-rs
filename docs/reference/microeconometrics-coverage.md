@@ -2605,9 +2605,14 @@ large-complete-DF Rubin within/between/total variance and scalar t inference
 against R on ten rounded per-imputation marginal estimates/SEs from the case1 SAS
 log (48 fields, max absolute3.35e-10; all30 displayed source pairs bound). Exact
 zero-between normal limits and small-DF synthetic controls are also tested.
-Completed imputed data are not published; this is not imputation generation,
-per-data fitting, joint inference, finite-complete-df correction or completed
-MI/chapter coverage.
+A [Barnard–Rubin sensitivity report](../../examples/mma27p1milinear/barnard_rubin_pooling.md)
+uses the common residual DF 997 shown for each regression to compute adjusted
+Student-t inference (45 fields, maximum absolute difference `6.82e-13` from
+Base R). The author MIANALYZE call omits EDF. A separate two-imputation
+control checks below-one DF with a finite heavy-tailed interval and the
+zero-between-variance limit. Completed imputed datasets are unpublished.
+Imputation generation, per-data fitting, joint inference and the remaining
+MI/chapter coverage are open.
 
 ### MMA-PANEL AR1-working Gaussian GEE companion
 
