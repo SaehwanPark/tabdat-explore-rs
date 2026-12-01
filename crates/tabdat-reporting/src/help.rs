@@ -48,6 +48,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "logit",
   "lowess",
   "maxscore",
+  "mi",
   "missing",
   "mlogit",
   "nbreg",
@@ -154,6 +155,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "clogit" => Some(include_str!("help/topics/clogit.md")),
     "nlogit" => Some(include_str!("help/topics/nlogit.md")),
     "lowess" => Some(include_str!("help/topics/lowess.md")),
+    "mi" => Some(include_str!("help/topics/mi.md")),
     "missing" => Some(include_str!("help/topics/missing.md")),
     "nbreg" => Some(include_str!("help/topics/nbreg.md")),
     "nl" => Some(include_str!("help/topics/nl.md")),
@@ -210,8 +212,9 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 96);
+    assert_eq!(available_help_topics().len(), 97);
     assert!(available_help_topics().contains(&"maxscore"));
+    assert!(available_help_topics().contains(&"mi"));
     assert!(available_help_topics().contains(&"xtgee"));
     assert!(available_help_topics().contains(&"xtpoisson"));
     assert!(available_help_topics().contains(&"stcox"));

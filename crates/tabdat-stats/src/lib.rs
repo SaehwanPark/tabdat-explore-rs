@@ -47,7 +47,13 @@ pub use timed_gaussian_gee::{
 mod poisson_gee;
 pub use poisson_gee::{PoissonGeeInference, PoissonGeeOptions, PoissonGeeResult, fit_poisson_gee};
 mod conditional_poisson_bootstrap;
+mod gaussian_imputation;
 mod gaussian_mle;
+pub use gaussian_imputation::{
+  GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, GaussianImputations,
+  MAX_GAUSSIAN_IMPUTATION_ROWS, MAX_GAUSSIAN_IMPUTATION_SWEEP_OPTION, MAX_GAUSSIAN_IMPUTATIONS,
+  impute_joint_gaussian,
+};
 mod gompertz;
 mod heckman;
 mod heckman_ml;

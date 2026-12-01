@@ -219,6 +219,26 @@ number of copied rows in each draw, including unequal-size groups.
 Exchangeable results use no period key. See the
 [exchangeable B500 example](../../examples/mma21p1panel/exchangeable_gee_bootstrap.md).
 
+## Joint-normal multiple imputation
+
+`mi gaussian` emits `GaussianImputationResult` in the CLI-v1 envelope.
+`completed` and `estimates` contain the standard dataset metadata for the
+two named tables. `input_rows`, `complete_cases`,
+`missing_first_predictor`, `missing_second_predictor` and
+`missing_both_predictors` describe the source sample. `imputations`,
+`burnin`, `thin` and `sweeps` describe the chain schedule. `seed` is a decimal
+string so all 64 bits survive JSON consumers. `rng` identifies the native
+stream and variate transforms.
+
+The completed table becomes active and has columns `imputation` and the
+supplied key as BIGINT, followed by the outcome and predictors as DOUBLE.
+It is ordered by imputation and key. The second table is ordered by
+imputation and OLS coefficient order and has `imputation`, `parameter`,
+`estimate`, `standard_error` and `complete_df`. Both tables and activation
+publish together after every fit succeeds. Prior retained estimates are
+preserved. See the [case-1 workflow](../../examples/mma27p1milinear/normal_mi.md)
+for the statistical assumptions and independent reference.
+
 ## Multinomial logit and continuous marginal effects
 
 `mlogit y [xvars] [, baseoutcome(integer) noconstant]` fits unweighted,

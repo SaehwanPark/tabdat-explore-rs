@@ -1,0 +1,29 @@
+# mi gaussian
+
+`mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates)`
+
+Draw completed datasets under a joint Gaussian model for the fully observed
+outcome and two partly observed numeric predictors. Use a unique, nonmissing
+BIGINT key. The original outcome and observed predictor values are copied as
+DOUBLE. Rows are ordered by imputation number and input key. Every option is
+required. Supply a nonnegative 64-bit seed, 2–100 imputations, 0–10,000 burn-in
+sweeps and 1–10,000 sweeps between saved datasets.
+
+The complete cases initialize the mean and sample covariance. Each sweep draws
+missing values from their conditional normal distributions, then draws the
+mean and covariance from their posterior under the noninformative
+normal-model prior. The first saved dataset follows `burnin+1` sweeps. At least
+four complete cases, a resolved covariance and 5–10,000 input rows are
+required. The work limit is 100 million row-sweeps. Observed values must be
+finite with magnitude at most one million.
+
+The first named table contains the completed rows and becomes active. Use
+`use estimates` to open the second named table with one OLS estimate and
+homoskedastic standard error per coefficient and imputation. Its
+`complete_df` is the completed sample size minus three. Both names must be
+available. If generation, a fit or publication fails, the command leaves the
+active dataset and named tables as they were. Prior retained fits remain
+available. The completed-data estimates can be pooled in a separate report.
+
+See the [Chapter 27 example](https://github.com/SaehwanPark/tabdat-explore-rs/blob/main/examples/mma27p1milinear/normal_mi.md)
+for the original source workflow and independent reference checks.

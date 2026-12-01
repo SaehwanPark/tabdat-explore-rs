@@ -49,6 +49,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "logit",
   "lowess",
   "maxscore",
+  "mi",
   "missing",
   "mlogit",
   "nbreg",
@@ -312,6 +313,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "maxscore".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Write],
+      name: "mi".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1339,6 +1344,19 @@ fn get_command_schema(
         required: false,
       }],
       syntax: "lowess y x, gen(newvar) [bandwidth=<0,1>]".to_string(),
+    }),
+    "mi" => Ok(CommandSchemaResult {
+      arguments: ["y", "x1", "x2"]
+        .into_iter()
+        .map(|name| ArgumentDescriptor { name: name.into(), required: true })
+        .collect(),
+      help_topic,
+      name: "mi".to_string(),
+      options: ["id", "seed", "imputations", "burnin", "thin", "into"]
+        .into_iter()
+        .map(|name| OptionDescriptor { name: name.into(), required: true })
+        .collect(),
+      syntax: "mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates)".into(),
     }),
     "missing" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

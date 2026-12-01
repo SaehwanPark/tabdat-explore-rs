@@ -34,9 +34,10 @@ and `Qbar ± qt(0.975,nu)*sqrt(T)` for the pointwise 95% interval.
 
 The inputs must come from proper imputations on compatible models. Use the
 report for marginal inference. Assess the missing-data assumptions and the
-quality of the supplied imputations before interpreting the intervals. Imputation
-generation, completed-data regression, cross-parameter covariance and pooling
-of predictions require separate work.
+quality of the supplied imputations before interpreting the intervals. See the
+[joint-normal case-1 workflow](normal_mi.md) for imputation generation and
+completed-data regression. Cross-parameter covariance and pooling of
+predictions remain open.
 
 ## Run and verify
 

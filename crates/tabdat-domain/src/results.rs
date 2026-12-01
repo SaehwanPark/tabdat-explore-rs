@@ -46,6 +46,23 @@ pub struct LoadResult {
   pub dataset: DatasetInfo,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GaussianImputationResult {
+  pub completed: DatasetInfo,
+  pub estimates: DatasetInfo,
+  pub input_rows: usize,
+  pub complete_cases: usize,
+  pub missing_first_predictor: usize,
+  pub missing_second_predictor: usize,
+  pub missing_both_predictors: usize,
+  pub imputations: usize,
+  pub burnin: usize,
+  pub thin: usize,
+  pub sweeps: usize,
+  pub seed: u64,
+  pub rng: String,
+}
+
 /// The owned result returned after projecting columns with `keep`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeepResult {
@@ -854,6 +871,7 @@ pub struct MaximumScoreFit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "payload", rename_all = "snake_case")]
 pub enum ExecutionResult {
+  GaussianImputation(GaussianImputationResult),
   EstimateStore(crate::EstimateStoreResult),
   EstimateTable(crate::EstimateTableResult),
   EstimateDrop(crate::EstimateDropResult),

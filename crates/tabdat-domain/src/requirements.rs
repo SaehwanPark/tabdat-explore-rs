@@ -35,6 +35,9 @@ impl Command {
         required.extend(command.command.requirements());
         required.insert(Bayesian);
       }
+      Self::GaussianImputation { .. } => {
+        required.extend([Data, LinearStatistics, Bayesian]);
+      }
       Self::By { command } => {
         required.extend(command.command.requirements());
         required.insert(Data);

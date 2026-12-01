@@ -308,6 +308,8 @@ pub enum Command {
   Bayes { command: BayesCommand },
   /// Run a Bayesian estimation model using MCMC sampling (execution is deferred).
   BayesPrefix { command: BayesPrefixCommand },
+  /// Generate joint-normal multiple imputations and marginal fit summaries.
+  GaussianImputation { command: GaussianImputationCommand },
   /// Predict post-estimation values (execution is deferred).
   Predict { command: PredictCommand },
 }
@@ -329,6 +331,20 @@ pub struct BayesPrefixCommand {
   pub seed: Option<i64>,
   /// The custom prior distribution specifications as `(variable, distribution)`.
   pub priors: Vec<(String, String)>,
+}
+
+/// Native joint-normal multiple-imputation command for the Chapter 27 workflow.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GaussianImputationCommand {
+  pub outcome: String,
+  pub predictors: [String; 2],
+  pub id: String,
+  pub seed: u64,
+  pub imputations: usize,
+  pub burnin: usize,
+  pub thin: usize,
+  pub completed_table: String,
+  pub estimates_table: String,
 }
 
 /// The bounded SQL command AST representation.

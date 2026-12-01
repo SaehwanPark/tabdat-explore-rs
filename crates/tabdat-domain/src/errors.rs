@@ -615,6 +615,8 @@ pub enum RuntimeError {
   NlogitFailed { message: String },
   /// Normalized common-scale nested-choice fitting or prediction failed.
   NlogitCommonFailed(String),
+  /// Gaussian multiple imputation could not be completed.
+  GaussianImputationFailed(String),
 }
 
 impl fmt::Display for RuntimeError {
@@ -1220,6 +1222,7 @@ impl fmt::Display for RuntimeError {
         formatter.write_str("regress requires positive sigma values")
       }
       Self::RegressFailed { message } => write!(formatter, "regress failed: {message}"),
+      Self::GaussianImputationFailed(message) => write!(formatter, "mi gaussian failed: {message}"),
       Self::RandomEffectsFailed { message } => write!(formatter, "xtreg random-effects failed: {message}"),
       Self::RandomEffectsPredictionFailed { message } => write!(formatter, "predict after xtreg random-effects failed: {message}"),
       Self::FixedEffectsFailed { message } => write!(formatter, "xtreg fe failed: {message}"),
