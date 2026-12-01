@@ -2324,7 +2324,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::GaussianImputation(result) => format!(
       "Generated {} joint-normal imputations of {} rows in {} sweeps (seed {}).\n\
        {} complete rows. Predictors missing in {} and {} rows, both in {}.\n\
-       Active completed table {:?}. OLS estimates and standard errors in {:?}.\n",
+       Active completed table {:?}. {} estimates and standard errors in {:?}.\n",
       result.imputations,
       result.input_rows,
       result.sweeps,
@@ -2334,6 +2334,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.missing_second_predictor,
       result.missing_both_predictors,
       result.completed.source,
+      result.analysis.name(),
       result.estimates.source,
     ),
     ExecutionResult::Activate(result) => dataset_outcome(

@@ -2933,7 +2933,15 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     return Err(ParseError::new(syntax));
   }
   let options = parse_use_options(option_body)?;
-  let allowed = ["id", "seed", "imputations", "burnin", "thin", "into"];
+  let allowed = [
+    "id",
+    "seed",
+    "imputations",
+    "burnin",
+    "thin",
+    "into",
+    "analysis",
+  ];
   for option in &options {
     if !allowed.contains(&option.name.as_str()) {
       return Err(ParseError::new(format!(
@@ -2966,6 +2974,22 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
     Ok(values.clone())
   };
   let id_values = identifiers("id")?;
+  let analysis = if options.iter().any(|option| option.name == "analysis") {
+    let values = identifiers("analysis")?;
+    match values.as_slice() {
+      [name] if name.eq_ignore_ascii_case("ols") => tabdat_domain::GaussianImputationAnalysis::Ols,
+      [name] if name.eq_ignore_ascii_case("logit") => {
+        tabdat_domain::GaussianImputationAnalysis::Logit
+      }
+      _ => {
+        return Err(ParseError::new(
+          "mi gaussian analysis() expects ols or logit",
+        ));
+      }
+    }
+  } else {
+    tabdat_domain::GaussianImputationAnalysis::Ols
+  };
   if id_values.len() != 1 {
     return Err(ParseError::new("mi gaussian id() expects one identifier"));
   }
@@ -3069,6 +3093,7 @@ fn parse_gaussian_imputation_command(body: &str) -> Result<Command, ParseError> 
       thin,
       completed_table: into_values[0].clone(),
       estimates_table: into_values[1].clone(),
+      analysis,
     },
   })
 }
@@ -15479,8 +15504,20 @@ mod tests {
           thin: 1000,
           completed_table: "completed".to_string(),
           estimates_table: "summaries".to_string(),
+          analysis: tabdat_domain::GaussianImputationAnalysis::Ols,
         },
       }
+    );
+    let parsed = parse_command(
+      "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) analysis(logit)",
+    )
+    .unwrap();
+    let Command::GaussianImputation { command } = parsed else {
+      panic!("expected imputation command");
+    };
+    assert_eq!(
+      command.analysis,
+      tabdat_domain::GaussianImputationAnalysis::Logit
     );
   }
 
@@ -15489,6 +15526,10 @@ mod tests {
     let valid_options =
       "id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries)";
     let cases = [
+      (
+        "mi gaussian y x1 x2, id(source_row) seed(1401) imputations(10) burnin(500) thin(1000) into(completed summaries) analysis(probit)",
+        "mi gaussian analysis() expects ols or logit",
+      ),
       (
         "mi gaussian y x1 x2",
         "mi gaussian expects syntax: mi gaussian y x1 x2, id(source_row) seed(integer) imputations(integer) burnin(integer) thin(integer) into(completed estimates)",

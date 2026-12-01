@@ -35,8 +35,12 @@ impl Command {
         required.extend(command.command.requirements());
         required.insert(Bayesian);
       }
-      Self::GaussianImputation { .. } => {
-        required.extend([Data, LinearStatistics, Bayesian]);
+      Self::GaussianImputation { command } => {
+        required.extend([Data, Bayesian]);
+        required.insert(match command.analysis {
+          crate::GaussianImputationAnalysis::Ols => LinearStatistics,
+          crate::GaussianImputationAnalysis::Logit => ClassicalStatistics,
+        });
       }
       Self::By { command } => {
         required.extend(command.command.requirements());

@@ -104,3 +104,52 @@ fn row_key_and_design_refusals_leave_the_active_data_and_tables_as_they_were() {
     assert_eq!(run(&mut session, "status"), before);
   }
 }
+
+#[test]
+fn logit_publishes_asymptotic_summaries_and_refuses_invalid_or_separated_draws() {
+  let mixed =
+    "source_row,y,x1,x2\n1,0,0,0\n2,1,0,0\n3,0,1,0\n4,1,1,0\n5,0,0,1\n6,1,0,1\n7,0,,1\n8,1,0,\n";
+  let separated =
+    "source_row,y,x1,x2\n1,0,-3,1\n2,0,-2,-1\n3,0,-1,2\n4,1,1,-2\n5,1,2,2\n6,1,3,-1\n";
+  let command = format!("{MI} analysis(logit)");
+  let directory = Scratch::new();
+  for (index, (source, expected_error)) in [
+    (mixed.to_owned(), None),
+    (mixed.replacen("1,0,0,0", "1,2,0,0", 1), Some("0/1 outcome")),
+    (separated.to_owned(), Some("logit on imputation")),
+  ]
+  .into_iter()
+  .enumerate()
+  {
+    let path = directory.0.join(format!("logit{index}.csv"));
+    fs::write(&path, source).unwrap();
+    let mut session = Session::new();
+    run(&mut session, &format!("use {:?}", path.to_str().unwrap()));
+    let before = run(&mut session, "status");
+    let outcome = session.execute(parse_command(&command).unwrap());
+    if let Some(expected_error) = expected_error {
+      let error = outcome.unwrap_err().to_string();
+      assert!(error.contains(expected_error), "{error}");
+      assert_eq!(run(&mut session, "status"), before);
+    } else {
+      let ExecutionResult::GaussianImputation(result) = outcome.unwrap() else {
+        panic!("expected imputation result");
+      };
+      assert_eq!(
+        result.analysis,
+        tabdat_domain::GaussianImputationAnalysis::Logit
+      );
+      run(&mut session, "use summaries");
+      let ExecutionResult::Table(table) = run(
+        &mut session,
+        "sql SELECT COUNT(*) FROM active WHERE complete_df IS NULL",
+      ) else {
+        panic!("expected count table");
+      };
+      assert_eq!(
+        table.rows,
+        vec![vec![tabdat_domain::CellValue::SignedInteger(9)]]
+      );
+    }
+  }
+}

@@ -74,5 +74,6 @@ independent Python innovations and Base R Gaussian conditional and posterior
 calculations. It exercises all three missingness patterns. Other controls
 check exact wide integer keys, replay, rank errors and rollback.
 
-Convergence diagnostics, joint pooling, the logit illustration, other cases
-and exact published SAS output remain open.
+The [case-1 logit workflow](../mma27p3milogit/README.md) uses the same
+imputation path with model-based Bernoulli fits. Convergence diagnostics,
+joint pooling, further cases and exact published SAS output remain open.
