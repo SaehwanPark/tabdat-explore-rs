@@ -240,6 +240,16 @@ publish together after every fit succeeds. Prior retained estimates are
 preserved. See the [case-1 workflow](../../examples/mma27p1milinear/normal_mi.md)
 for the statistical assumptions and independent reference.
 
+With the `joint` flag, `joint` contains `parameter_names` and
+`pooled_estimates` in intercept/predictor order. The `within_covariance`,
+`between_covariance` and `total_covariance` matrices use that order on both
+axes. `d1` reports the two-slope joint null with an unrestricted intercept.
+Its fields are `statistic` on the F scale, `numerator_df` of 2,
+`denominator_df`, `relative_increase`, `p_value` and `reference`.
+`f_large_complete_df` labels the usual F test. In the infinite-denominator
+limit, the denominator is NULL and `chi_square_2_infinite_df` labels the test
+of twice the reported statistic. [Joint reference](../../examples/mma27p1milinear/joint_inference.md)
+
 ## Multinomial logit and continuous marginal effects
 
 `mlogit y [xvars] [, baseoutcome(integer) noconstant]` fits unweighted,

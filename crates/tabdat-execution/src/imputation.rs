@@ -1,8 +1,9 @@
 use crate::*;
 use tabdat_data::ImputationSummaryRow;
 use tabdat_stats::{
-  EstimationProblem, GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions,
+  EstimationProblem, GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, ImputationFitMoments,
   MAX_GAUSSIAN_IMPUTATION_ROWS, fit_binary_logit, fit_least_squares, impute_joint_gaussian,
+  pool_imputation_moments,
 };
 
 fn failed(message: impl Into<String>) -> RuntimeError {
@@ -117,6 +118,9 @@ impl Session {
     .map_err(|error| failed(error.to_string()))?;
 
     let mut summaries = Vec::with_capacity(sampled.datasets.len() * 3);
+    let mut joint_fits = command
+      .joint
+      .then(|| Vec::with_capacity(sampled.datasets.len()));
     let analysis = command.analysis;
     let complete_df =
       (analysis == GaussianImputationAnalysis::Ols).then_some((ids.len() - 3) as i64);
@@ -127,21 +131,23 @@ impl Session {
         draw.iter().map(|row| row[0]).collect(),
         draw.iter().map(|row| vec![row[1], row[2]]).collect(),
       );
-      let coefficients = problem
+      let (coefficients, covariance) = problem
         .and_then(|problem| match analysis {
           GaussianImputationAnalysis::Ols => fit_least_squares(&problem).map(|fit| {
-            fit
+            let coefficients = fit
               .coefficients
               .into_iter()
               .map(|c| (c.name, c.value, c.standard_error))
-              .collect::<Vec<_>>()
+              .collect::<Vec<_>>();
+            (coefficients, fit.covariance.matrix)
           }),
           GaussianImputationAnalysis::Logit => fit_binary_logit(&problem).map(|fit| {
-            fit
+            let coefficients = fit
               .coefficients
               .into_iter()
               .map(|c| (c.name, c.value, Some(c.standard_error)))
-              .collect()
+              .collect();
+            (coefficients, fit.covariance)
           }),
         })
         .map_err(|error| {
@@ -151,6 +157,20 @@ impl Session {
             index + 1
           ))
         })?;
+      if let Some(fits) = &mut joint_fits {
+        if coefficients.len() != 3
+          || covariance.len() != 3
+          || covariance.iter().any(|row| row.len() != 3)
+        {
+          return Err(failed(
+            "joint pooling requires three coefficients and their covariance",
+          ));
+        }
+        fits.push(ImputationFitMoments {
+          estimates: std::array::from_fn(|i| coefficients[i].1),
+          covariance: std::array::from_fn(|i| std::array::from_fn(|j| covariance[i][j])),
+        });
+      }
       for (parameter, estimate, standard_error) in coefficients {
         let standard_error = standard_error
           .filter(|se| se.is_finite() && *se > 0.0)
@@ -177,6 +197,15 @@ impl Session {
         });
       }
     }
+    let joint = if let Some(fits) = joint_fits {
+      let [first, second] = command.predictors.clone();
+      Some(GaussianImputationJointResult {
+        parameter_names: ["intercept".to_owned(), first, second],
+        moments: pool_imputation_moments(&fits).map_err(|error| failed(error.to_string()))?,
+      })
+    } else {
+      None
+    };
     let (completed, estimates) = backend
       .create_imputation_tables(table_names, variables, &ids, &sampled.datasets, &summaries)
       .map_err(|_| failed("could not publish the completed datasets and estimates"))?;
@@ -208,6 +237,7 @@ impl Session {
         seed: command.seed,
         rng: GAUSSIAN_IMPUTATION_RNG.to_owned(),
         analysis,
+        joint,
       },
     ))
   }

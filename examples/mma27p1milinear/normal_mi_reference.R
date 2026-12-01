@@ -6,11 +6,13 @@
 # and delegates marginal pooling to the selected Rubin reference.
 
 args <- commandArgs(trailingOnly = TRUE)
+joint_report <- "--joint" %in% args
+args <- args[args != "--joint"]
 if (length(args) < 3L || length(args) > 5L) {
   stop(
     paste0(
       "usage: Rscript normal_mi_reference.R missing.csv completed.csv ",
-      "fresh_reference_directory [native_estimates.csv [ols|logit]]"
+      "fresh_reference_directory [native_estimates.csv [ols|logit]] [--joint]"
     ),
     call. = FALSE
   )
@@ -132,6 +134,7 @@ complete_df <- n - length(parameter)
 if (complete_df < 1L) fail("completed tables must have positive complete-data degrees of freedom")
 
 estimate_rows <- vector("list", m)
+if (joint_report) covariance_rows <- vector("list", m)
 for (imputation in imputation_ids) {
   rows <- ((imputation - 1L) * n + 1L):(imputation * n)
   design <- cbind(
@@ -185,6 +188,7 @@ for (imputation in imputation_ids) {
     fail("imputation ", imputation, " has invalid standard errors")
   }
 
+  if (joint_report) covariance_rows[[imputation]] <- covariance
   estimate_rows[[imputation]] <- data.frame(
     imputation = rep.int(imputation, length(parameter)),
     parameter = parameter,
@@ -195,6 +199,111 @@ for (imputation in imputation_ids) {
 }
 estimates <- do.call(rbind, estimate_rows)
 if (analysis == "ols") estimates$complete_df <- complete_df
+
+if (joint_report) {
+  # Pool the full per-imputation covariance matrices independently of the
+  # scalar marginal oracle.  Rows are imputation-major and columns follow the
+  # same intercept/x1missing/x2missing order as each completed-data fit.
+  estimate_matrix <- do.call(rbind, lapply(estimate_rows, function(row) row$estimate))
+  pooled_estimate <- colMeans(estimate_matrix)
+  within_covariance <- Reduce("+", covariance_rows) / m
+  centered_estimate <- sweep(estimate_matrix, 2L, pooled_estimate, "-")
+  between_covariance <- crossprod(centered_estimate) / (m - 1)
+  total_covariance <- within_covariance + (1 + 1 / m) * between_covariance
+  for (matrix in list(within_covariance, between_covariance, total_covariance)) {
+    if (any(!is.finite(matrix))) fail("joint covariance contains nonfinite values")
+  }
+
+  slopes <- 2:3
+  within_slopes <- within_covariance[slopes, slopes, drop = FALSE]
+  between_slopes <- between_covariance[slopes, slopes, drop = FALSE]
+  pooled_slopes <- pooled_estimate[slopes]
+  inverse_within_slopes <- tryCatch(
+    solve(within_slopes),
+    error = function(error) {
+      fail("joint slope within covariance is not invertible: ", conditionMessage(error))
+    }
+  )
+  relative_increase <-
+    (1 + 1 / m) * sum(diag(between_slopes %*% inverse_within_slopes)) / length(slopes)
+  zero_between <- all(between_slopes == 0)
+  if (!zero_between && (!is.finite(relative_increase) || relative_increase <= 0)) {
+    fail("joint slope relative variance increase must be positive")
+  }
+  if (!is.finite(relative_increase) || relative_increase < 0) {
+    fail("joint slope relative variance increase is invalid")
+  }
+  joint_d1_statistic <- if (zero_between) {
+    as.numeric(crossprod(pooled_slopes, solve(within_slopes, pooled_slopes)) / length(slopes))
+  } else {
+    as.numeric(
+      crossprod(
+        pooled_slopes,
+        solve((1 + relative_increase) * within_slopes, pooled_slopes)
+      ) / length(slopes)
+    )
+  }
+  if (!is.finite(joint_d1_statistic) || joint_d1_statistic < 0) {
+    fail("joint D1 statistic is invalid")
+  }
+
+  if (zero_between) {
+    denominator_df <- NA_real_
+    joint_p_value <- pchisq(2 * joint_d1_statistic, length(slopes), lower.tail = FALSE)
+    joint_reference <- "chi_square_2_infinite_df"
+  } else {
+    a <- 2 * (m - 1)
+    denominator_df <- if (a > 4) {
+      4 + (a - 4) * (1 + (1 - 2 / a) / relative_increase)^2
+    } else {
+      a * (1 + 1 / 2) * (1 + 1 / relative_increase)^2 / 2
+    }
+    if (!is.finite(denominator_df) || denominator_df <= 0) {
+      fail("joint D1 denominator degrees of freedom are invalid")
+    }
+    joint_p_value <- pf(
+      joint_d1_statistic,
+      df1 = length(slopes),
+      df2 = denominator_df,
+      lower.tail = FALSE
+    )
+    joint_reference <- "f_large_complete_df"
+  }
+  if (!is.finite(joint_p_value) || joint_p_value < 0 || joint_p_value > 1) {
+    fail("joint D1 p-value is invalid")
+  }
+
+  joint_covariance_rows <- vector("list", length(parameter)^2)
+  cell <- 1L
+  for (i in seq_along(parameter)) {
+    for (j in seq_along(parameter)) {
+      joint_covariance_rows[[cell]] <- data.frame(
+        parameter_a = parameter[[i]],
+        parameter_b = parameter[[j]],
+        within = within_covariance[i, j],
+        between = between_covariance[i, j],
+        total = total_covariance[i, j],
+        stringsAsFactors = FALSE
+      )
+      cell <- cell + 1L
+    }
+  }
+  joint_covariance <- do.call(rbind, joint_covariance_rows)
+  joint_means <- data.frame(
+    parameter = parameter,
+    estimate = as.numeric(pooled_estimate),
+    stringsAsFactors = FALSE
+  )
+  joint_d1 <- data.frame(
+    statistic = joint_d1_statistic,
+    numerator_df = length(slopes),
+    denominator_df = denominator_df,
+    relative_increase = relative_increase,
+    p_value = joint_p_value,
+    reference = joint_reference,
+    stringsAsFactors = FALSE
+  )
+}
 
 if (length(args) >= 4L) {
   classes <- c("integer", "character", "numeric", "numeric")
@@ -224,6 +333,11 @@ if (!dir.create(output_dir, recursive = TRUE, showWarnings = FALSE) || !dir.exis
 options(digits = 17)
 estimates_path <- file.path(output_dir, "estimates.csv")
 write.csv(estimates, estimates_path, row.names = FALSE, na = "")
+if (joint_report) {
+  write.csv(joint_covariance, file.path(output_dir, "joint_covariance.csv"), row.names = FALSE, na = "")
+  write.csv(joint_means, file.path(output_dir, "joint_means.csv"), row.names = FALSE, na = "")
+  write.csv(joint_d1, file.path(output_dir, "joint_d1.csv"), row.names = FALSE, na = "")
+}
 
 script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
 script_dir <- if (length(script_arg) == 1L) {

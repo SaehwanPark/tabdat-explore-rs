@@ -1355,9 +1355,12 @@ fn get_command_schema(
       options: ["id", "seed", "imputations", "burnin", "thin", "into"]
         .into_iter()
         .map(|name| OptionDescriptor { name: name.into(), required: true })
-        .chain([OptionDescriptor { name: "analysis".into(), required: false }])
+        .chain([
+          OptionDescriptor { name: "analysis".into(), required: false },
+          OptionDescriptor { name: "joint".into(), required: false },
+        ])
         .collect(),
-      syntax: "mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates) [analysis(ols|logit)]".into(),
+      syntax: "mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates) [analysis(ols|logit) joint]".into(),
     }),
     "missing" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

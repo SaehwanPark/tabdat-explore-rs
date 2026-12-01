@@ -52,3 +52,6 @@ values moves the intercept's large Rubin DF by `5.52e-8` (relative
 modes produce identical completed, estimate and pooled CSVs. Separation
 and nonbinary outcomes abort publication. The OLS path retains its prior
 completed and estimate CSVs byte for byte.
+
+Optional [joint inference](../mma27p1milinear/joint_inference.md) reports the
+full coefficient covariance and D1 test.

@@ -77,5 +77,6 @@ check exact wide integer keys, replay, rank errors and rollback.
 The [case-1 logit workflow](../mma27p3milogit/README.md) uses the same
 imputation path with model-based Bernoulli fits. The
 [eight-case verification](imputation_cases.md) covers the other published
-linear and logit inputs. Convergence diagnostics, joint pooling and exact
+linear and logit inputs. The [joint report](joint_inference.md) supplies
+full covariance and a two-slope test. Convergence diagnostics and exact
 published SAS output remain open.

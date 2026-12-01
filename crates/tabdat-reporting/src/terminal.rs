@@ -2321,22 +2321,71 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       &format!("Created and activated table {:?}", result.table_name),
       &result.dataset,
     ),
-    ExecutionResult::GaussianImputation(result) => format!(
-      "Generated {} joint-normal imputations of {} rows in {} sweeps (seed {}).\n\
-       {} complete rows. Predictors missing in {} and {} rows, both in {}.\n\
-       Active completed table {:?}. {} estimates and standard errors in {:?}.\n",
-      result.imputations,
-      result.input_rows,
-      result.sweeps,
-      result.seed,
-      result.complete_cases,
-      result.missing_first_predictor,
-      result.missing_second_predictor,
-      result.missing_both_predictors,
-      result.completed.source,
-      result.analysis.name(),
-      result.estimates.source,
-    ),
+    ExecutionResult::GaussianImputation(result) => {
+      let mut output = format!(
+        "Generated {} joint-normal imputations of {} rows in {} sweeps (seed {}).\n\
+         {} complete rows. Predictors missing in {} and {} rows, both in {}.\n\
+         Active completed table {:?}. {} estimates and standard errors in {:?}.\n",
+        result.imputations,
+        result.input_rows,
+        result.sweeps,
+        result.seed,
+        result.complete_cases,
+        result.missing_first_predictor,
+        result.missing_second_predictor,
+        result.missing_both_predictors,
+        result.completed.source,
+        result.analysis.name(),
+        result.estimates.source,
+      );
+      if let Some(joint) = &result.joint {
+        let means = joint
+          .parameter_names
+          .iter()
+          .zip(joint.moments.pooled_estimates)
+          .map(|(name, value)| vec![CellValue::Text(name.clone()), CellValue::Float(value)])
+          .collect::<Vec<_>>();
+        output.push_str(&table(
+          &["Parameter", "Pooled estimate"].map(str::to_owned),
+          &means,
+        ));
+        let rows = joint
+          .parameter_names
+          .iter()
+          .enumerate()
+          .flat_map(|(i, row)| {
+            joint
+              .parameter_names
+              .iter()
+              .enumerate()
+              .map(move |(j, column)| {
+                vec![
+                  CellValue::Text(row.clone()),
+                  CellValue::Text(column.clone()),
+                  CellValue::Float(joint.moments.within_covariance[i][j]),
+                  CellValue::Float(joint.moments.between_covariance[i][j]),
+                  CellValue::Float(joint.moments.total_covariance[i][j]),
+                ]
+              })
+          })
+          .collect::<Vec<_>>();
+        let headers = ["Row", "Column", "Within", "Between", "Total"].map(str::to_owned);
+        output.push_str("Pooled coefficient covariance\n");
+        output.push_str(&table(&headers, &rows));
+        let d1 = &joint.moments.d1;
+        let [_, first, second] = &joint.parameter_names;
+        let statistic = if let Some(df) = d1.denominator_df {
+          format!("F(2, {df:.6}) = {:.6}", d1.statistic)
+        } else {
+          format!("chi-square(2) = {:.6}", 2.0 * d1.statistic)
+        };
+        output.push_str(&format!(
+          "D1 test of {first} = {second} = 0 (large complete-data DF)\n{statistic}, p = {:.6e}\n",
+          d1.p_value
+        ));
+      }
+      output
+    }
     ExecutionResult::Activate(result) => dataset_outcome(
       &format!("Activated table {:?}", result.table_name),
       &result.dataset,

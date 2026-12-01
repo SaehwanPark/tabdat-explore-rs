@@ -46,7 +46,7 @@ pub struct LoadResult {
   pub dataset: DatasetInfo,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GaussianImputationResult {
   pub completed: DatasetInfo,
   pub estimates: DatasetInfo,
@@ -63,6 +63,15 @@ pub struct GaussianImputationResult {
   pub rng: String,
   #[serde(default)]
   pub analysis: crate::GaussianImputationAnalysis,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub joint: Option<GaussianImputationJointResult>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GaussianImputationJointResult {
+  pub parameter_names: [String; 3],
+  #[serde(flatten)]
+  pub moments: tabdat_stats::PooledImputationMoments,
 }
 
 /// The owned result returned after projecting columns with `keep`.

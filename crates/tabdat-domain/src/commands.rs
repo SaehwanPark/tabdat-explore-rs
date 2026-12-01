@@ -347,6 +347,8 @@ pub struct GaussianImputationCommand {
   pub estimates_table: String,
   #[serde(default)]
   pub analysis: GaussianImputationAnalysis,
+  #[serde(default)]
+  pub joint: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

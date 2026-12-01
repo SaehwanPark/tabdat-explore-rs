@@ -37,7 +37,9 @@ fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("Gaussian multiple imputation: {message}"))
 }
 
-fn cholesky<const N: usize>(matrix: &[[f64; N]; N]) -> Result<[[f64; N]; N], StatsError> {
+pub(super) fn cholesky<const N: usize>(
+  matrix: &[[f64; N]; N],
+) -> Result<[[f64; N]; N], StatsError> {
   let mut lower = [[0.0; N]; N];
   for i in 0..N {
     for j in 0..=i {
@@ -58,7 +60,7 @@ fn cholesky<const N: usize>(matrix: &[[f64; N]; N]) -> Result<[[f64; N]; N], Sta
   Ok(lower)
 }
 
-fn mean_and_scatter(rows: &[Vector]) -> (Vector, Matrix) {
+pub(super) fn mean_and_scatter(rows: &[Vector]) -> (Vector, Matrix) {
   let mean = std::array::from_fn(|axis| {
     let anchor = rows[0][axis];
     let (mut sum, mut correction) = (0.0, 0.0);
