@@ -156,6 +156,43 @@ fn prediction_rejects_non_finite_values_and_retained_results_round_trip() {
 }
 
 #[test]
+fn persisted_rules_preserve_kind_and_adjacent_bounds() {
+  let lower = 1.0_f64;
+  let upper = lower.next_up();
+  let encoded = r#"{"lower":1.0,"upper":1.0000000000000002,"threshold":1.0,"direction":"increasing","kind":"threshold"}"#;
+  let expected = MaximumScoreRule::Threshold {
+    direction: MaximumScoreDirection::Increasing,
+    lower,
+    upper,
+    threshold: lower,
+  };
+  let rule: MaximumScoreRule = serde_json::from_str(encoded).unwrap();
+  assert_eq!(rule, expected);
+  assert!(!maximum_score_predict(&rule, lower).unwrap());
+  assert!(maximum_score_predict(&rule, upper).unwrap());
+  let value = serde_json::to_value(&rule).unwrap();
+  assert_eq!(
+    value,
+    serde_json::from_str::<serde_json::Value>(encoded).unwrap()
+  );
+  assert_eq!(
+    serde_json::from_value::<MaximumScoreRule>(value).unwrap(),
+    expected
+  );
+  assert_eq!(
+    serde_json::from_str::<MaximumScoreRule>(r#"{"kind":"constant","class":false}"#).unwrap(),
+    MaximumScoreRule::Constant { class: false }
+  );
+  assert!(serde_json::from_str::<MaximumScoreRule>(r#"{"kind":"constant"}"#).is_err());
+  assert!(
+    serde_json::from_str::<MaximumScoreRule>(
+      r#"{"kind":"threshold","direction":"increasing","lower":1.0,"upper":2.0}"#
+    )
+    .is_err()
+  );
+}
+
+#[test]
 fn invalid_samples_fail_with_specific_categories() {
   assert_eq!(
     fit_binary_maximum_score(&[], &[]),

@@ -14,7 +14,7 @@ pub enum MaximumScoreDirection {
   Decreasing,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MaximumScoreRule {
   Constant {
@@ -29,6 +29,54 @@ pub enum MaximumScoreRule {
     /// Deterministic representative of the open interval `(lower, upper)`.
     threshold: f64,
   },
+}
+
+impl<'de> Deserialize<'de> for MaximumScoreRule {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    use serde::de::Error;
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Kind {
+      Constant,
+      Threshold,
+    }
+
+    // Read bounds as typed numbers. Serde's internally tagged enum buffers
+    // arbitrary-precision JSON numbers as maps before reaching the f64 fields.
+    #[derive(Deserialize)]
+    struct Fields {
+      kind: Kind,
+      class: Option<bool>,
+      direction: Option<MaximumScoreDirection>,
+      lower: Option<f64>,
+      upper: Option<f64>,
+      threshold: Option<f64>,
+    }
+
+    let fields = Fields::deserialize(deserializer)?;
+    Ok(match fields.kind {
+      Kind::Constant => Self::Constant {
+        class: fields
+          .class
+          .ok_or_else(|| D::Error::missing_field("class"))?,
+      },
+      Kind::Threshold => Self::Threshold {
+        direction: fields
+          .direction
+          .ok_or_else(|| D::Error::missing_field("direction"))?,
+        lower: fields
+          .lower
+          .ok_or_else(|| D::Error::missing_field("lower"))?,
+        upper: fields
+          .upper
+          .ok_or_else(|| D::Error::missing_field("upper"))?,
+        threshold: fields
+          .threshold
+          .ok_or_else(|| D::Error::missing_field("threshold"))?,
+      },
+    })
+  }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
