@@ -37,6 +37,10 @@ fn batch_and_script_share_bounded_command_admission() {
     ("help", false),
     ("logit y x", true),
     (
+      "xtgee y x, family(gaussian) link(identity) corr(ar1) id(id) time(year)",
+      true,
+    ),
+    (
       "xtgee y x, family(gaussian) link(identity) corr(unstructured) id(id) time(year)",
       true,
     ),

@@ -36,8 +36,10 @@ and normal inference against R. The [P4 exchangeable report](exchangeable_p4.md)
 adds the source-specific G/(G-1) person sandwich and normal/chi-square inference,
 validated against R gee/dense matrices and25 printed facts. The separate [AR1
 GEE composition](ar1_gee.md) validates keyed annual pairs, full working/unit
-covariances and all source/prediction rows against R gee/dense matrices. These
-source-specific compositions retain pooled OLS rather than their own GEE fits.
+covariances and all source/prediction rows against R gee/dense matrices. The
+[native AR(1) workflow](native_ar1_gee.md) retains a fitted GEE model and
+checks its uncorrected sandwich, working inference and predictions against
+the same dense R reference. The source-specific SQL compositions retain pooled OLS.
 The separate native [independent `xtgee` workflow](native_independent_gee.md)
 keeps the raw uncorrected group-score sandwich distinct from the SQL P4
 composition's `G/(G-1)` adjustment and independently checks the original MOM
@@ -79,8 +81,8 @@ Pearson exchangeable correlation/RSS-N scale, full working and uncorrected
 unit-sandwich covariance/normal95, all5,320 predictions/532 unit scores and12
 printed author facts against R gee/dense matrices. Positive and negative
 correlation controls pass. This source-specific composition retains pooled
-OLS; the separate native `xtgee` command owns independent, exchangeable and
-bounded period-standardized unstructured fits, with the independent and
+OLS; the separate native `xtgee` command owns independent, exchangeable, AR(1)
+and bounded period-standardized unstructured fits, with the independent and
 unstructured estimators documented in [their workflows](native_independent_gee.md)
 and [this workflow](unstructured_gee.md). The original report has no p-values, while
 the P4 extension above supplies them. Explicit GEE prediction columns and

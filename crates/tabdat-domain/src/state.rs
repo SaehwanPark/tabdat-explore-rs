@@ -373,6 +373,7 @@ pub enum EstimationState {
   GaussianGee(Box<tabdat_stats::GaussianGeeResult>),
   /// Owned balanced unstructured Gaussian population-averaged fit.
   GaussianGeeUnstructured(Box<tabdat_stats::UnstructuredGaussianGeeResult>),
+  GaussianGeeAr1(Box<tabdat_stats::Ar1GaussianGeeResult>),
   PoissonGee(Box<tabdat_stats::PoissonGeeResult>),
   /// Legacy normalized placeholder, not an installed fit.
   NegativeBinomial(ModelState),
@@ -443,7 +444,7 @@ impl EstimationState {
       Self::GammaPoisson(..) => EstimationFamily::GammaPoisson,
       Self::NormalPoisson(..) => EstimationFamily::NormalPoisson,
       Self::GaussianGee(..) => EstimationFamily::GaussianGee,
-      Self::GaussianGeeUnstructured(..) => EstimationFamily::GaussianGee,
+      Self::GaussianGeeUnstructured(..) | Self::GaussianGeeAr1(..) => EstimationFamily::GaussianGee,
       Self::PoissonGee(..) => EstimationFamily::PoissonGee,
       Self::NonNormalizedNestedLogit(..) => EstimationFamily::NonNormalizedNestedLogit,
       Self::NormalizedCommonNestedLogit(..) => EstimationFamily::NormalizedCommonNestedLogit,

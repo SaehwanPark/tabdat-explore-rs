@@ -1,8 +1,10 @@
 #!/usr/bin/env Rscript
 # Independent dense AR1 covariance/score iteration, cross-checked against R gee.
 args <- commandArgs(trailingOnly=TRUE)
-if(length(args)!=2) stop('usage: Rscript ar1_gee_reference.R MOM.dat fresh_reference_directory')
-stopifnot(requireNamespace('gee',quietly=TRUE),packageVersion('gee')==package_version('4.13.30'),!file.exists(args[2]))
+dense_only <- length(args)==3 && args[3]=='--dense-only'
+if(length(args)!=2 && !dense_only) stop('usage: Rscript ar1_gee_reference.R MOM.dat fresh_reference_directory [--dense-only]')
+stopifnot(!file.exists(args[2]))
+if(!dense_only) stopifnot(requireNamespace('gee',quietly=TRUE),packageVersion('gee')==package_version('4.13.30'))
 d <- read.table(args[1],col.names=c('lnhr','lnwg','kids','ageh','agesq','disab','id','year'))
 stopifnot(nrow(d)>0,nrow(d)<=5320,all(is.finite(as.matrix(d))),!anyDuplicated(d[c('id','year')]),
  all(d$id==floor(d$id) & d$id>=1 & d$id<=532),all(d$year==floor(d$year) & d$year>=1979 & d$year<=1988),
@@ -33,11 +35,13 @@ stopifnot(converged,i<100)
 final<-evaluate(beta);stopifnot(max(abs(final$step)/(1+abs(beta)))<=1e-10,
  all(diag(final$C)>128*.Machine$double.eps*diag(final$W)))
 # Separate package fit: failed package iterates are never treated as evidence.
-capture.output(model<-gee::gee(lnhr~lnwg,id=id,data=sorted,family=gaussian(),corstr='AR-M',Mv=1,
- b=start,scale.fix=FALSE,v4.4compat=TRUE,tol=1e-12,maxiter=100,silent=TRUE))
-stopifnot(model$error==0,model$iterations<100,max(abs(unname(coef(model))-beta))<1e-9,
- abs(model$scale-final$phi)<1e-9,abs(model$working.correlation[1,2]-final$rho)<1e-9,
- max(abs(model$naive.variance-final$W))<1e-9,max(abs(G/(G-1)*model$robust.variance-final$C))<1e-9)
+if(!dense_only) {
+ capture.output(model<-gee::gee(lnhr~lnwg,id=id,data=sorted,family=gaussian(),corstr='AR-M',Mv=1,
+  b=start,scale.fix=FALSE,v4.4compat=TRUE,tol=1e-12,maxiter=100,silent=TRUE))
+ stopifnot(model$error==0,model$iterations<100,max(abs(unname(coef(model))-beta))<1e-9,
+  abs(model$scale-final$phi)<1e-9,abs(model$working.correlation[1,2]-final$rho)<1e-9,
+  max(abs(model$naive.variance-final$W))<1e-9,max(abs(G/(G-1)*model$robust.variance-final$C))<1e-9)
+}
 fit<-data.frame(observations=N,people=G,years_per_person=10,intercept=beta[1],slope=beta[2],rss=final$rss,
  scale=final$phi,working_correlation=final$rho,working_covariance_aa=final$W[1,1],working_covariance_ab=final$W[1,2],
  working_covariance_bb=final$W[2,2],unit_multiplier=G/(G-1),unit_covariance_aa=final$C[1,1],
@@ -59,4 +63,8 @@ write_precise<-function(frame,name) {
  write.table(text,file.path(out,name),sep=',',quote=FALSE,row.names=FALSE,col.names=TRUE,na='')
 }
 write_precise(fit,'fit.csv');write_precise(coefs,'coefficients.csv');write_precise(d,'predictions.csv');write_precise(units,'unit_scores.csv')
-cat(R.version.string,'gee',as.character(packageVersion('gee')),'N',N,'G',G,'dense iterations',i,'package iterations',model$iterations,'rho',final$rho,'\n')
+if(dense_only) {
+ cat(R.version.string,'N',N,'G',G,'dense iterations',i,'rho',final$rho,'\n')
+} else {
+ cat(R.version.string,'gee',as.character(packageVersion('gee')),'N',N,'G',G,'dense iterations',i,'package iterations',model$iterations,'rho',final$rho,'\n')
+}

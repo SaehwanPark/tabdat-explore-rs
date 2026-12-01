@@ -60,7 +60,9 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 94);
+  assert_eq!(commands.len(), 95);
+  let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
+  assert_eq!(maxscore["help_topic"], "maxscore");
   let xtgee = commands.iter().find(|c| c["name"] == "xtgee").unwrap();
   assert_eq!(xtgee["help_topic"], "xtgee");
   let xtpoisson = commands.iter().find(|c| c["name"] == "xtpoisson").unwrap();
@@ -140,7 +142,9 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 94);
+  assert_eq!(commands.len(), 95);
+  let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
+  assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
   let names: Vec<&str> = commands
     .iter()
     .map(|entry| entry["name"].as_str().unwrap())
@@ -275,7 +279,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     ("count", "count [if expr]", serde_json::json!([]), vec![]),
     (
       "xtgee",
-      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(unstructured) id(group) time(timevar) | family(poisson) link(log) corr(exchangeable) id(group)",
+      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(ar1|unstructured) id(group) time(timevar) | family(poisson) link(log) corr(exchangeable) id(group)",
       serde_json::json!([{"name":"outcome","required":true},{"name":"predictors","required":true}]),
       vec!["family", "link", "corr", "id", "time"],
     ),
@@ -868,7 +872,8 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   let topic = include_str!("../crates/tabdat-reporting/src/help/topics/predict.md");
   assert_eq!(envelope["data"]["text"], topic);
   assert!(topic.contains("Probit: pr (Gaussian probability)"));
-  assert!(topic.contains("Explicit Heckman two-step: xb (latent X beta)"));
+  assert!(topic.contains("Heckman ML or explicit two-step: xb (latent X beta)"));
+  assert!(topic.contains("Maximum score: `class` writes 0/1 values"));
   assert!(topic.contains("Poisson and NB2: n (conditional mean exp(xb))"));
   assert!(topic.contains("Bare predict remains xb"));
   assert!(topic.contains("Not installed for the other families: binary residuals, spatial_lag"));

@@ -23,3 +23,7 @@ an independent dense R reference. Cover signed rho and invalid time/group
 layouts, and verify named reports, current-row prediction and serialization.
 The separate B500 refit/bootstrap and mixed report remain tracked by the
 inventory.
+
+Implemented and tested through the native command, named reports and
+current-row predictions. The [reproduction note](../../examples/mma21p1panel/native_ar1_gee.md)
+records the original-sample and signed-correlation reference checks.

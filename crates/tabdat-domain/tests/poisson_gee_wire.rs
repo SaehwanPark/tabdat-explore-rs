@@ -14,6 +14,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       predictors: vec!["x".into()],
       entity_variable: "id".into(),
       independent: false,
+      ar1: false,
       time_variable: Some("year".into()),
     },
   };
@@ -35,6 +36,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       predictors: vec!["x".into()],
       entity_variable: "id".into(),
       independent: true,
+      ar1: false,
       time_variable: None,
     },
   };
@@ -56,6 +58,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       predictors: vec!["x".into()],
       entity_variable: "id".into(),
       independent: false,
+      ar1: false,
       time_variable: None,
     },
   };
@@ -72,4 +75,15 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
     serde_json::to_value(tabdat_domain::EstimationFamily::PoissonGee).unwrap(),
     json!("poisson_gee")
   );
+}
+
+#[test]
+fn ar1_command_keeps_a_distinct_opt_in_on_the_gaussian_wire() {
+  let wire = json!({
+    "kind":"xt_gee",
+    "payload":{"command":{"outcome":"y","predictors":["x"],"entity_variable":"id","time_variable":"year","ar1":true}}
+  });
+  let command: Command = serde_json::from_value(wire.clone()).unwrap();
+  assert!(matches!(&command, Command::XtGee { command } if command.ar1 && !command.independent));
+  assert_eq!(serde_json::to_value(&command).unwrap(), wire);
 }

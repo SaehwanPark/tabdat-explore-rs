@@ -34,9 +34,10 @@ pub use gaussian_gee::{
   GaussianGeeCorrelation, GaussianGeeInference, GaussianGeeOptions, GaussianGeeResult,
   fit_gaussian_gee,
 };
-mod unstructured_gaussian_gee;
-pub use unstructured_gaussian_gee::{
-  UnstructuredGaussianGeeOptions, UnstructuredGaussianGeeResult, fit_unstructured_gaussian_gee,
+mod timed_gaussian_gee;
+pub use timed_gaussian_gee::{
+  Ar1GaussianGeeResult, TimedGaussianGeeResult, UnstructuredGaussianGeeOptions,
+  UnstructuredGaussianGeeResult, fit_ar1_gaussian_gee, fit_unstructured_gaussian_gee,
 };
 mod poisson_gee;
 pub use poisson_gee::{PoissonGeeInference, PoissonGeeOptions, PoissonGeeResult, fit_poisson_gee};

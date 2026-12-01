@@ -1,4 +1,4 @@
-//! Balanced Gaussian identity-link GEE with period-standardized unstructured R.
+//! Balanced time-keyed Gaussian identity-link GEE.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,12 @@ use crate::{EstimationProblem, EstimationSample, GaussianGeeInference, StatsErro
 const COEFFICIENT_TOLERANCE: f64 = 1e-6;
 const SCORE_TOLERANCE: f64 = 1e-6;
 const MAX_PERIODS: usize = 10;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WorkingCorrelation {
+  Unstructured,
+  Ar1,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnstructuredGaussianGeeOptions {
@@ -25,9 +31,9 @@ impl Default for UnstructuredGaussianGeeOptions {
   }
 }
 
-/// Owned fit and inference for a balanced Gaussian unstructured GEE.
+/// Owned marginal fit and inference on a balanced time grid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct UnstructuredGaussianGeeResult {
+pub struct TimedGaussianGeeResult {
   pub outcome: String,
   pub predictor_names: Vec<String>,
   pub entity_variable: String,
@@ -36,10 +42,9 @@ pub struct UnstructuredGaussianGeeResult {
   pub observation_count: usize,
   pub group_count: usize,
   pub period_count: usize,
-  /// Scale estimated as Pearson RSS divided by N minus the parameter count.
+  /// Pearson scale. The divisor is N-K for unstructured and N for AR(1).
   pub phi: f64,
-  /// Symmetric working correlation with per-period standardized residual
-  /// moments and unit diagonal. This differs from Stata's pooled denominator.
+  /// Symmetric working correlation with unit diagonal.
   pub correlation_matrix: Vec<Vec<f64>>,
   pub working: GaussianGeeInference,
   /// Uncorrected panel-cluster sandwich covariance, matching xtgee vce(robust).
@@ -48,6 +53,18 @@ pub struct UnstructuredGaussianGeeResult {
   pub max_abs_scaled_score: f64,
   pub fitted_means: Vec<f64>,
   pub sample: EstimationSample,
+}
+
+/// The unstructured fit uses period-standardized residual correlation moments.
+pub type UnstructuredGaussianGeeResult = TimedGaussianGeeResult;
+
+/// Owned balanced AR(1) fit, including the lag-one Pearson moment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ar1GaussianGeeResult {
+  pub rho: f64,
+  pub adjacent_pair_count: usize,
+  #[serde(flatten)]
+  pub fit: TimedGaussianGeeResult,
 }
 
 fn invalid(message: &str) -> StatsError {
@@ -119,6 +136,53 @@ fn pearson_correlation(
   Ok(correlation)
 }
 
+fn ar1_correlation(
+  residual: &[f64],
+  groups: &[Vec<usize>],
+  period_count: usize,
+) -> Result<Vec<Vec<f64>>, StatsError> {
+  let phi = residual.iter().map(|value| value * value).sum::<f64>() / residual.len() as f64;
+  if !phi.is_finite() || phi <= 0.0 {
+    return Err(failed("nonfinite or numerically zero Gaussian scale"));
+  }
+  let pair_count = groups.len() * (period_count - 1);
+  let rho = groups
+    .iter()
+    .flat_map(|group| group.windows(2))
+    .map(|pair| residual[pair[0]] * residual[pair[1]])
+    .sum::<f64>()
+    / pair_count as f64
+    / phi;
+  if !rho.is_finite() || rho.abs() >= 1.0 || 1.0 - rho * rho <= 1e-10 {
+    return Err(failed(
+      "AR(1) Pearson working correlation is singular or out of range",
+    ));
+  }
+  Ok(
+    (0..period_count)
+      .map(|row| {
+        (0..period_count)
+          .map(|column| rho.powi(row.abs_diff(column) as i32))
+          .collect()
+      })
+      .collect(),
+  )
+}
+
+impl WorkingCorrelation {
+  fn estimate(
+    self,
+    residual: &[f64],
+    groups: &[Vec<usize>],
+    period_count: usize,
+  ) -> Result<Vec<Vec<f64>>, StatsError> {
+    match self {
+      Self::Unstructured => pearson_correlation(residual, groups, period_count),
+      Self::Ar1 => ar1_correlation(residual, groups, period_count),
+    }
+  }
+}
+
 fn cholesky(correlation: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, StatsError> {
   let size = correlation.len();
   let mut lower = vec![vec![0.0; size]; size];
@@ -134,7 +198,7 @@ fn cholesky(correlation: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, StatsError> {
       if row == column {
         if !value.is_finite() || value <= 1e-12 {
           return Err(failed(
-            "unstructured Pearson working correlation is not numerically positive definite",
+            "Pearson working correlation is not numerically positive definite",
           ));
         }
         lower[row][column] = value.sqrt();
@@ -281,6 +345,53 @@ pub fn fit_unstructured_gaussian_gee(
   period_indices: &[usize],
   options: &UnstructuredGaussianGeeOptions,
 ) -> Result<UnstructuredGaussianGeeResult, StatsError> {
+  fit_timed_gaussian_gee(
+    problem,
+    entity_variable,
+    time_variable,
+    time_values,
+    period_indices,
+    options.max_iterations,
+    WorkingCorrelation::Unstructured,
+  )
+}
+
+/// Fit complete, balanced Gaussian AR(1) GEE on consecutive integer periods.
+/// The time and design indices follow the same contract as unstructured GEE.
+pub fn fit_ar1_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  time_variable: &str,
+  time_values: &[f64],
+  period_indices: &[usize],
+) -> Result<Ar1GaussianGeeResult, StatsError> {
+  let fit = fit_timed_gaussian_gee(
+    problem,
+    entity_variable,
+    time_variable,
+    time_values,
+    period_indices,
+    100,
+    WorkingCorrelation::Ar1,
+  )?;
+  let rho = fit.correlation_matrix[0][1];
+  let adjacent_pair_count = fit.observation_count - fit.group_count;
+  Ok(Ar1GaussianGeeResult {
+    rho,
+    adjacent_pair_count,
+    fit,
+  })
+}
+
+fn fit_timed_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  time_variable: &str,
+  time_values: &[f64],
+  period_indices: &[usize],
+  max_iterations: usize,
+  structure: WorkingCorrelation,
+) -> Result<TimedGaussianGeeResult, StatsError> {
   problem.validate()?;
   let n = problem.response.len();
   let slopes = problem.predictor_names.len();
@@ -289,8 +400,8 @@ pub fn fit_unstructured_gaussian_gee(
     || problem.weights.is_some()
     || entity_variable.trim().is_empty()
     || time_variable.trim().is_empty()
-    || options.max_iterations == 0
-    || options.max_iterations > 100
+    || max_iterations == 0
+    || max_iterations > 100
     || !(1..=32).contains(&slopes)
     || problem
       .predictor_names
@@ -318,6 +429,17 @@ pub fn fit_unstructured_gaussian_gee(
       "requires 2..10 finite ascending shared time values",
     ));
   }
+  let ar1 = structure == WorkingCorrelation::Ar1;
+  if ar1
+    && (time_values
+      .iter()
+      .any(|value| value.fract() != 0.0 || value.abs() > 9_007_199_254_740_991.0)
+      || time_values.windows(2).any(|pair| pair[1] - pair[0] != 1.0))
+  {
+    return Err(invalid(
+      "AR(1) requires consecutive exact integer time values",
+    ));
+  }
   let sample = problem
     .sample
     .as_ref()
@@ -328,6 +450,7 @@ pub fn fit_unstructured_gaussian_gee(
     .ok_or_else(|| invalid("requires sample-aligned entity keys"))?;
   if sample.weights.is_some()
     || keys.len() != n
+    || (ar1 && sample.dropped_observations != 0)
     || n.checked_add(sample.dropped_observations) != Some(sample.total_observations)
     || sample.total_observations > 40000
     || sample.total_observations.saturating_mul(k * k) > 20_000_000
@@ -399,23 +522,27 @@ pub fn fit_unstructured_gaussian_gee(
     row[period] = 1.0;
   }
   let (mut beta, _) = gls_solve(&x, &problem.response, &groups, &correlation, &scales)?;
+  let (coefficient_tolerance, score_tolerance) = match structure {
+    WorkingCorrelation::Unstructured => (COEFFICIENT_TOLERANCE, SCORE_TOLERANCE),
+    WorkingCorrelation::Ar1 => (1e-12, 1e-10),
+  };
   let mut iterations = 0;
   let mut converged = false;
-  while iterations < options.max_iterations {
+  while iterations < max_iterations {
     let residual = residuals(&x, &problem.response, &beta);
-    correlation = pearson_correlation(&residual, &groups, period_count)?;
+    correlation = structure.estimate(&residual, &groups, period_count)?;
     let (next, _) = gls_solve(&x, &problem.response, &groups, &correlation, &scales)?;
     let change = max_scaled_difference(&next, &beta);
     beta = next;
     iterations += 1;
-    if change <= COEFFICIENT_TOLERANCE {
+    if change <= coefficient_tolerance {
       converged = true;
       break;
     }
   }
   if !converged {
     return Err(failed(
-      "unstructured GLS iteration did not converge before iteration limit",
+      "GLS iteration did not converge before iteration limit",
     ));
   }
 
@@ -426,7 +553,8 @@ pub fn fit_unstructured_gaussian_gee(
     .iter()
     .map(|value| value.abs())
     .fold(0.0_f64, f64::max);
-  let phi = residual_ss / (n - k) as f64;
+  let scale_divisor = if ar1 { n } else { n - k };
+  let phi = residual_ss / scale_divisor as f64;
   if !residual_ss.is_finite()
     || residual_ss.sqrt() <= 128.0 * f64::EPSILON * response_scale
     || !phi.is_finite()
@@ -434,17 +562,37 @@ pub fn fit_unstructured_gaussian_gee(
   {
     return Err(failed("nonfinite or numerically zero Gaussian scale"));
   }
-  correlation = pearson_correlation(&residual, &groups, period_count)?;
-  let (score_step, bread) = gls_solve(&x, &problem.response, &groups, &correlation, &scales)?;
-  let max_abs_scaled_score = max_scaled_difference(&score_step, &beta);
-  if !max_abs_scaled_score.is_finite() || max_abs_scaled_score > SCORE_TOLERANCE {
+  correlation = structure.estimate(&residual, &groups, period_count)?;
+  let (step, bread) = gls_solve(
+    &x,
+    if ar1 { &residual } else { &problem.response },
+    &groups,
+    &correlation,
+    &scales,
+  )?;
+  let max_abs_scaled_score = if ar1 {
+    // Solving on residuals gives the inverse-bread score without subtracting two fits.
+    step
+      .iter()
+      .zip(&beta)
+      .map(|(step, coefficient)| step.abs() / (1.0 + coefficient.abs()))
+      .fold(0.0, f64::max)
+  } else {
+    max_scaled_difference(&step, &beta)
+  };
+  if !max_abs_scaled_score.is_finite() || max_abs_scaled_score > score_tolerance {
     return Err(failed(
-      "final unstructured inverse-bread-scaled score failed convergence guard",
+      "final inverse-bread-scaled score failed convergence guard",
     ));
   }
   let working_covariance = crate::matrix::scale(&bread, phi);
   let meat = cluster_meat(&x, &residual, &groups, &correlation)?;
   let sandwich_covariance = crate::matrix::sandwich(&bread, &meat)?;
+  if ar1
+    && (0..k).any(|i| sandwich_covariance[i][i] <= 128.0 * f64::EPSILON * working_covariance[i][i])
+  {
+    return Err(failed("AR(1) panel sandwich variance is numerically zero"));
+  }
   let names = problem.parameter_names();
   let working = crate::gaussian_gee::inference(&names, &beta, working_covariance)?;
   let sandwich = crate::gaussian_gee::inference(&names, &beta, sandwich_covariance)?;
@@ -455,7 +603,7 @@ pub fn fit_unstructured_gaussian_gee(
   if fitted_means.iter().any(|value| !value.is_finite()) {
     return Err(failed("nonfinite fitted means"));
   }
-  Ok(UnstructuredGaussianGeeResult {
+  Ok(TimedGaussianGeeResult {
     outcome: problem.outcome.clone(),
     predictor_names: problem.predictor_names.clone(),
     entity_variable: entity_variable.to_owned(),

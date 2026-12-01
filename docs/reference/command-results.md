@@ -193,6 +193,16 @@ uses estimator tag `gaussian_period_standardized_unstructured_gee`, and retains
 the time-variable provenance. JSON and terminal results do not
 claim parity with the historical Stata coefficient or uncertainty values.
 
+`corr(ar1)` returns the CLI-v1 `Ar1GaussianGeeResult` with the same common
+time-keyed fields, plus `rho` and `adjacent_pair_count`. Its distinct metadata
+tags are `gaussian_identity_ar1_gee`, `pearson_rss_over_n` and
+`balanced_ar1_adjacent_pair_pearson`. The output carries the full
+`rho^abs(t-s)` matrix, uses a compact complete-sample summary, and omits
+`fitted_means`. Reports retain time-key provenance and use estimator
+`gaussian_ar1_gee`, with `working_gaussian_ar1` or
+`unit_sandwich_uncorrected` according to the explicit covariance choice.
+See the [MOM workflow and numerical reference](../../examples/mma21p1panel/native_ar1_gee.md).
+
 ## Multinomial logit and continuous marginal effects
 
 `mlogit y [xvars] [, baseoutcome(integer) noconstant]` fits unweighted,

@@ -995,6 +995,7 @@ pub enum ExecutionResult {
   GaussianGee(Box<tabdat_stats::GaussianGeeResult>),
   /// Balanced Gaussian unstructured GEE with working and unit-sandwich inference.
   GaussianGeeUnstructured(Box<tabdat_stats::UnstructuredGaussianGeeResult>),
+  GaussianGeeAr1(Box<tabdat_stats::Ar1GaussianGeeResult>),
   PoissonGee(Box<tabdat_stats::PoissonGeeResult>),
   /// Continuous retained-X derivatives with selected-covariance delta inference.
   PoissonMarginalEffects(Box<PoissonMarginalEffects>),

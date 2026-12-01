@@ -5,8 +5,8 @@
 Fits bounded, unweighted Gaussian identity-link population-averaged GEE models
 with independent or exchangeable within-group working correlation. All four
 options are required; apart from the bounded Poisson/log case below, other
-families/links are not supported. Unstructured Gaussian correlation has its
-separate time-keyed form below. Other correlations, weights, offsets, factors
+families/links are not supported. AR(1) and unstructured Gaussian correlation
+have time-keyed forms below. Other correlations, weights, offsets, factors
 and survey design are not supported. No time variable is needed for independent
 or exchangeable correlation. Complete finite outcome, predictor and group rows
 are used; singletons remain. Up to40,000 candidate rows,32 numeric slopes,
@@ -46,6 +46,29 @@ Independent results identify `correlation_structure: independent`,
 `correlation: fixed_identity` and working covariance
 `rss_over_n_times_inverse_x_prime_x`. Named reports distinguish
 `working_gaussian_independent` from `unit_sandwich_uncorrected`.
+
+## Gaussian identity-link: AR(1) correlation
+
+`xtgee y xvars, family(gaussian) link(identity) corr(ar1) id(group) time(timevar)`
+
+Every entity must have one complete row for each of the same 2–10 consecutive
+integer time values. Time is checked before conversion to floating point.
+There must be more entities than coefficients, including the intercept. The
+other Gaussian candidate and parameter limits apply.
+
+The estimator orders periods by time within entity, permits either sign of
+lag-one rho, and estimates it from adjacent residual products divided by the
+pair count and Pearson RSS/N scale. The working matrix has entries
+`rho^abs(t-s)`. Success requires an estimable GLS design, positive scale,
+nonsingular working correlation, estimable sandwich inference and a converged
+score. Failed fits preserve the data and retained model.
+
+The report gives working and uncorrected entity-score covariance, normal95
+intervals and slope Wald chi-square inference. Use
+`estimates store NAME, covariance(working|sandwich)` to choose one covariance
+report. The model supports current-row marginal means/index and residuals
+and uses no time or entity keys for those predictions. The Chapter 21
+historical-comparison composition applies a G/(G−1) sandwich multiplier.
 
 ## Gaussian identity-link: unstructured correlation
 

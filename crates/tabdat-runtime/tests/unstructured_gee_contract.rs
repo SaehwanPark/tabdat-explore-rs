@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use tabdat_domain::{EstimationFamily, EstimationState, ExecutionResult};
+use tabdat_domain::{CellValue, EstimationFamily, EstimationState, ExecutionResult};
 use tabdat_language::parse_command;
 use tabdat_runtime::Session;
 
@@ -46,7 +46,9 @@ impl Drop for Fixture {
 }
 
 fn run(session: &mut Session, text: &str) -> ExecutionResult {
-  session.execute(parse_command(text).unwrap()).unwrap()
+  session
+    .execute(parse_command(text).unwrap())
+    .unwrap_or_else(|error| panic!("{text}: {error}"))
 }
 
 fn rejected(session: &mut Session, text: &str, expected: &str) {
@@ -144,4 +146,121 @@ fn exchangeable_fit_wire_stays_separate_and_unstructured_failures_keep_state() {
     "unknown time variable",
   );
   assert_eq!(session.state().estimation, exchangeable);
+}
+
+#[test]
+fn ar1_orders_time_within_entity_and_retains_a_distinct_fit() {
+  const FIT: &str = "xtgee y x, family(gaussian) link(identity) corr(ar1) id(id) time(year)";
+  let fixture = Fixture::new();
+  let mut session = Session::new();
+  run(
+    &mut session,
+    &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+  );
+  let ExecutionResult::GaussianGeeAr1(original) = run(&mut session, FIT) else {
+    panic!("expected AR(1) fit");
+  };
+  run(
+    &mut session,
+    "sql SELECT * FROM active ORDER BY year DESC, id DESC into reordered",
+  );
+  let ExecutionResult::GaussianGeeAr1(permuted) = run(&mut session, FIT) else {
+    panic!("expected AR(1) fit");
+  };
+  assert_eq!(
+    (permuted.fit.observation_count, permuted.fit.group_count),
+    (320, 80)
+  );
+  assert_eq!(permuted.fit.time_values, [0.0, 1.0, 2.0, 3.0]);
+  assert_eq!(permuted.fit.time_values[0].to_bits(), 0.0_f64.to_bits());
+  assert!((permuted.rho - original.rho).abs() < 1e-12);
+  for (new_index, mean) in permuted.fit.fitted_means.iter().enumerate() {
+    let period = 3 - new_index / 80;
+    let group = 79 - new_index % 80;
+    assert!((mean - original.fit.fitted_means[group * 4 + period]).abs() < 1e-12);
+  }
+  let state = session.state().estimation.unwrap();
+  assert_eq!(state.family(), EstimationFamily::GaussianGee);
+  let wire = serde_json::to_value(&state).unwrap();
+  assert_eq!(
+    serde_json::from_value::<EstimationState>(wire).unwrap(),
+    state
+  );
+  rejected(&mut session, "estimates store ambiguous", "covariance");
+  run(
+    &mut session,
+    "estimates store ar_working, covariance(working)",
+  );
+  run(&mut session, "estimates store ar_raw, covariance(sandwich)");
+  let reports = session.state().stored_estimates;
+  assert_eq!(reports["ar_working"].estimator, "gaussian_ar1_gee");
+  assert_eq!(reports["ar_working"].covariance, "working_gaussian_ar1");
+  assert_eq!(reports["ar_raw"].covariance, "unit_sandwich_uncorrected");
+  assert_eq!(
+    reports["ar_raw"]
+      .panel
+      .as_ref()
+      .unwrap()
+      .time_variable
+      .as_deref(),
+    Some("year")
+  );
+
+  for (query, expect) in [
+    (
+      "SELECT * REPLACE (2 * year AS year) FROM active",
+      "consecutive",
+    ),
+    (
+      "SELECT * REPLACE (NULL::DOUBLE AS year) FROM active",
+      "exact integers",
+    ),
+    (
+      "SELECT * REPLACE (CASE WHEN year = 1 THEN 1.0000000000000000001::DECIMAL(30,19) ELSE year::DECIMAL(30,19) END AS year) FROM active",
+      "exact integers",
+    ),
+    (
+      "SELECT * REPLACE (CAST(year AS BIGINT) + 9007199254740991 AS year) FROM active",
+      "exact integers",
+    ),
+    (
+      "SELECT * REPLACE (CASE WHEN id=0 AND year=0 THEN 1 ELSE year END AS year) FROM active",
+      "exactly once",
+    ),
+    (
+      "SELECT * FROM active WHERE NOT (id=0 AND year=0)",
+      "exactly once",
+    ),
+    (
+      "SELECT * REPLACE (CASE WHEN id=0 AND year=0 THEN NULL ELSE x END AS x) FROM active",
+      "requires complete",
+    ),
+  ] {
+    run(&mut session, "use reordered");
+    run(&mut session, &format!("sql {query} into invalid_ar1"));
+    rejected(&mut session, FIT, expect);
+    assert_eq!(session.state().estimation.as_ref(), Some(&state));
+  }
+  run(&mut session, "use reordered");
+  run(
+    &mut session,
+    "sql SELECT y, CASE WHEN id=0 THEN NULL ELSE x END AS x FROM active into new_rows",
+  );
+  run(&mut session, "predict mean");
+  run(&mut session, "predict error, residuals");
+  let ExecutionResult::Table(summary) = run(
+    &mut session,
+    "sql SELECT count(mean), count(error) FROM active WHERE x IS NULL",
+  ) else {
+    panic!("expected prediction summary");
+  };
+  assert_eq!(
+    summary.rows,
+    [vec![
+      CellValue::SignedInteger(0),
+      CellValue::SignedInteger(0)
+    ]]
+  );
+  rejected(&mut session, "predict mean, xb", "already exists");
+  assert_eq!(session.state().estimation, Some(state));
 }

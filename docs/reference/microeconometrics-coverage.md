@@ -2624,6 +2624,16 @@ unstructured extension below is executable, but its formula/output differ from
 the source's current Stata definition; exact parity, full mixed reporting and
 remaining book inventory stay open.
 
+The [native AR(1) `xtgee` workflow](../../examples/mma21p1panel/native_ar1_gee.md)
+retains the marginal fit for current-row prediction and separately stores both
+covariance reports. Dense Base R 4.6.2 validates all 5,320 source/prediction
+rows, 100 correlation entries, both full covariance matrices and 28 inference
+quantities. The native sandwich sums the outer products of 532 independent R
+unit influences without the historical-comparison G/(G−1) multiplier. Two
+interleaved 32-person controls exercise positive and negative rho. Runtime
+checks cover exact integer times, keyed order, duplicates, missing rows and
+fit-state preservation. The B500 AR(1) refit and the mixed report remain open.
+
 ### MMA-PANEL exchangeable-working GEE companion
 
 [Source-specific composition](../../examples/mma21p1panel/exchangeable_p4.md)

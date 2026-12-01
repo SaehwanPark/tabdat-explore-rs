@@ -3104,7 +3104,7 @@ fn parse_category_code(value: &UseOptionValue, context: &str) -> Result<i64, Par
 }
 
 fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(unstructured) id(group) time(timevar); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
+  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
   let Some(i) = first_unquoted_comma(body) else {
     return Err(ParseError::new(syntax));
   };
@@ -3144,11 +3144,11 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
     }
     values.push(value[0].to_ascii_lowercase());
   }
-  let (poisson, independent, unstructured) =
+  let (poisson, independent, needs_time) =
     match (values[0].as_str(), values[1].as_str(), values[2].as_str()) {
       ("gaussian", "identity", "exchangeable") => (false, false, false),
       ("gaussian", "identity", "independent") => (false, true, false),
-      ("gaussian", "identity", "unstructured") => (false, false, true),
+      ("gaussian", "identity", "ar1" | "unstructured") => (false, false, true),
       ("poisson", "log", "exchangeable") => (true, false, false),
       _ => return Err(ParseError::new(syntax)),
     };
@@ -3158,7 +3158,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new(syntax));
   }
   let time = parse_identifier_option("xtgee", &options, "time")?;
-  let time_variable = match (unstructured, time) {
+  let time_variable = match (needs_time, time) {
     (true, Some(values)) if values.len() == 1 => Some(values[0].clone()),
     (false, None) => None,
     _ => return Err(ParseError::new(syntax)),
@@ -3171,6 +3171,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
       .collect(),
     entity_variable: keys[0].clone(),
     independent,
+    ar1: values[2] == "ar1",
     time_variable,
   };
   Ok(if poisson {
