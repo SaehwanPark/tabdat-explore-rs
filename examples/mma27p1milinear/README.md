@@ -128,6 +128,6 @@ development-only; production has no dependency on them.
 
 The [case-1 joint-normal multiple-imputation example](normal_mi.md) reports
 separate OLS fits and pooled inference. The original full-data comparison,
-convergence diagnostics, additional imputation cases and the rest of the
-textbook inventory remain open. The [case-1 logit workflow](../mma27p3milogit/README.md)
-uses the companion binary-outcome source.
+convergence diagnostics and the rest of the textbook inventory remain open.
+The [eight-case verification](imputation_cases.md) covers all published
+linear and binary-outcome inputs with native imputation.

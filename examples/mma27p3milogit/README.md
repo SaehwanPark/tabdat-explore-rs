@@ -2,7 +2,9 @@
 
 This workflow follows §27.8.2 and case 1 of Table 27.5 column 5. The published
 generated sample has 1,000 rows, 394 events, 100 missing values per predictor
-and 800 complete rows. All outcomes are observed.
+and 813 complete rows. Thirteen rows are missing both predictors. All outcomes
+are observed. The same workflow runs on the other three
+[published logit cases](../mma27p1milinear/imputation_cases.md).
 [Author SAS program](https://cameron.econ.ucdavis.edu/mmabook/mma27p4milogit.sas)
 
 The [native joint-normal chain](../mma27p1milinear/normal_mi.md) conditions
