@@ -41,7 +41,10 @@ covariances and all source/prediction rows against R gee/dense matrices. The
 checks its uncorrected sandwich, working inference and predictions against
 the same dense R reference. The [explicit-time AR(1) bootstrap](ar1_gee_bootstrap.md)
 also validates 500 distinct-copy refits, the draw stream, covariance and
-percentile intervals. The source-specific SQL compositions retain pooled OLS.
+percentile intervals. The [native four-fit comparison](gee_comparison.md)
+assembles eight named covariance reports on the common source cohort and
+exports predictions from all four fitted models. The source-specific SQL
+compositions retain pooled OLS.
 The separate native [independent `xtgee` workflow](native_independent_gee.md)
 keeps the raw uncorrected group-score sandwich distinct from the SQL P4
 composition's `G/(G-1)` adjustment and independently checks the original MOM
@@ -50,8 +53,7 @@ sample, full covariance matrices, inference and predictions. The native
 period-standardized fit for prediction and named reporting, with full Base-R
 calculation checks. That method differs from the current Stata formula and the
 historical author output, so exact Stata unstructured parity, the historical
-72-of-500 discrepancy, historical AR(1) bootstrap parity and full mixed
-reporting remain open.
+72-of-500 discrepancy and historical bootstrap reporting remain open.
 The [manual-program inventory](manual_inventory.md) now
 separates29 auxiliary-OLS/reporting requirements, resolves the actual companion
 filenames, and records the source/log GLS-HC1 row stored under an ML label.

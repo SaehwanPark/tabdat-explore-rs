@@ -2543,7 +2543,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       if r.correlation == tabdat_stats::GaussianGeeCorrelation::Independent =>
     {
       format!(
-        "Gaussian identity-link independent GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\nWorking covariance is RSS/N times inverse X'X; group-score sandwich is uncorrected; normal95 coefficient inference; no finite-sample correction.\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.",
+        "Gaussian identity-link independent GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\nWorking covariance is RSS/N times inverse X'X; group-score sandwich is uncorrected; normal95 coefficient inference; no finite-sample correction.\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
         r.outcome.escape_debug(),
         r.observation_count,
         r.group_count,
@@ -2563,7 +2563,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       )
     }
     ExecutionResult::GaussianGee(r) => format!(
-      "Gaussian identity-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\nWorking and uncorrected group sandwich covariance; normal95 coefficient inference; no finite-sample correction.\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.",
+      "Gaussian identity-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\nWorking and uncorrected group sandwich covariance; normal95 coefficient inference; no finite-sample correction.\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
       r.outcome.escape_debug(),
       r.observation_count,
       r.group_count,
