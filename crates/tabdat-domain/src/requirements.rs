@@ -70,6 +70,7 @@ impl Command {
       | Self::ConditionalPoissonBootstrap { .. }
       | Self::GammaPoissonBootstrap { .. }
       | Self::NormalPoissonBootstrap { .. }
+      | Self::Ar1GeeBootstrap { .. }
       | Self::XtReg { .. }
       | Self::XtAbond { .. }
       | Self::XtLogit { .. }

@@ -2619,7 +2619,8 @@ matrix/score iteration check17 fit and26 inference quantities/all5,320x13
 source/prediction and532x6 score cells;25 author facts match printed precision.
 Positive/negative/zero-correlation controls, actual singular rho=±1, key/rank/IO,
 injected convergence and unit-variance failure and retained pooled OLS are tested.
-AR1 bootstrap source omits `t(year)` and remains open. The period-standardized
+The historical bootstrap command omits `t(year)`; its execution semantics
+remain open. The period-standardized
 unstructured extension below is executable, but its formula/output differ from
 the source's current Stata definition; exact parity, full mixed reporting and
 remaining book inventory stay open.
@@ -2632,7 +2633,11 @@ quantities. The native sandwich sums the outer products of 532 independent R
 unit influences without the historical-comparison G/(G−1) multiplier. Two
 interleaved 32-person controls exercise positive and negative rho. Runtime
 checks cover exact integer times, keyed order, duplicates, missing rows and
-fit-state preservation. The B500 AR(1) refit and the mixed report remain open.
+fit-state preservation. The [explicit-time B500 bootstrap](../../examples/mma21p1panel/ar1_gee_bootstrap.md)
+refits coefficients, Pearson scale and rho under distinct-copy sampling.
+It independently checks all 500 refits, 266,000 ordered indices and all
+original predictions. The historical time-option omission, historical draws,
+and mixed report remain open.
 
 ### MMA-PANEL exchangeable-working GEE companion
 

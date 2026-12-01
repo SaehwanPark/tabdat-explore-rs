@@ -186,6 +186,25 @@ joint refits/full covariance and raw-score/RNG/empirical identities validate
 all three parameters, including nuisance ln(alpha). Historical RNG/SE/interval
 parity is not claimed.
 
+## Whole-entity Gaussian AR(1) GEE
+
+`bootstrap y xvars, model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)]`
+
+Resample complete entities from the current unweighted, balanced panel on
+2–10 consecutive exact integer periods. The intercept and all slopes are
+included. Each draw samples the original number of entities in first-seen
+entity order. Each copy keeps the original period grid and contributes
+separately to the GLS and Pearson moments. The intercept, slopes, working
+rho and scale are re-estimated in each replicate.
+
+The report gives B−1 coefficient covariance and type-7 percentile 95% intervals.
+CLI-v1 also includes every ordered draw index, coefficient vector, rho and
+scale. The command accepts 2–500 replications, with
+`rows * replications * (slopes + 1)^2 <= 50000000`, and uses the other
+AR(1) sample and solver bounds in `help xtgee`. A failed point fit aborts
+the report at the offending replication without redraw. The active data,
+retained fit and named reports are preserved.
+
 ## Whole-group normal-log-effect Poisson RE
 
 `bootstrap y xvars, model(normal_poisson_re) cluster(unit) seed(integer) [reps(200)]`

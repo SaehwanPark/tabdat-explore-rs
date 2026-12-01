@@ -69,6 +69,7 @@ intervals and slope Wald chi-square inference. Use
 report. The model supports current-row marginal means/index and residuals
 and uses no time or entity keys for those predictions. The Chapter 21
 historical-comparison composition applies a G/(G−1) sandwich multiplier.
+Use `help bootstrap` for a whole-entity pairs bootstrap that refits rho.
 
 ## Gaussian identity-link: unstructured correlation
 

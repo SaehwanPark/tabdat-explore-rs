@@ -118,6 +118,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::ConditionalPoissonBootstrap { .. }
     | Command::GammaPoissonBootstrap { .. }
     | Command::NormalPoissonBootstrap { .. }
+    | Command::Ar1GeeBootstrap { .. }
     | Command::QuantileBootstrap { .. }
     | Command::Logit { .. }
     | Command::Probit { .. }
@@ -244,6 +245,17 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       };
       data["simultaneous_coverage"] = json!(false);
       (data, "QuantileBootstrapResult")
+    }
+    ExecutionResult::Ar1GeeBootstrap(result) => {
+      let mut data = serde_json::to_value(result).expect("finite AR(1) GEE bootstrap result");
+      data["estimator"] = json!("cluster_pairs_bootstrap_gaussian_ar1_gee");
+      data["seed"] = json!(result.seed.to_string());
+      data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
+      data["cluster_count"] = json!(result.cluster_labels.len());
+      data["cluster_order"] = json!("first_seen_complete_case");
+      data["cluster_index_base"] = json!(0);
+      data["covariance_convention"] = json!("whole_cluster_pairs_b_minus_1");
+      (data, "Ar1GaussianGeeBootstrapResult")
     }
     ExecutionResult::NormalPoissonBootstrap(result) => {
       let mut data = serde_json::to_value(result).expect("finite normal Poisson bootstrap result");

@@ -203,6 +203,15 @@ tags are `gaussian_identity_ar1_gee`, `pearson_rss_over_n` and
 `unit_sandwich_uncorrected` according to the explicit covariance choice.
 See the [MOM workflow and numerical reference](../../examples/mma21p1panel/native_ar1_gee.md).
 
+`bootstrap ..., model(gaussian_ar1_gee)` returns a CLI-v1
+`Ar1GaussianGeeBootstrapResult`. It records the exact seed as decimal text,
+the shared `time_values`, a compact complete-sample summary and the
+`cluster_labels` in first-seen order. `replicate_cluster_indices` contains
+zero-based indices into those labels. Coefficient vectors are ordered by
+`covariance_parameter_names`; `replicate_rhos` and `replicate_phis` align
+with the same draws. The report supplies B−1 coefficient covariance and
+type-7 percentile intervals. See the [B500 example](../../examples/mma21p1panel/ar1_gee_bootstrap.md).
+
 ## Multinomial logit and continuous marginal effects
 
 `mlogit y [xvars] [, baseoutcome(integer) noconstant]` fits unweighted,

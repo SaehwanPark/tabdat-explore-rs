@@ -2669,7 +2669,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   for option in &options {
     if !matches!(
       option.name.as_str(),
-      "seed" | "reps" | "noconstant" | "cluster" | "quantiles" | "contrast" | "model"
+      "seed" | "reps" | "noconstant" | "cluster" | "quantiles" | "contrast" | "model" | "time"
     ) {
       return Err(ParseError::new(format!(
         "bootstrap unsupported option: {}",
@@ -2714,7 +2714,52 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new("bootstrap cluster expects one variable"));
   }
   let cluster_variable = cluster_values.and_then(|mut v| v.pop());
-  if let Some(model) = parse_identifier_option("bootstrap", &options, "model")? {
+  let time = parse_identifier_option("bootstrap", &options, "time")?;
+  let model = parse_identifier_option("bootstrap", &options, "model")?;
+  if matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_ar1_gee")) {
+    let time_variable = match time {
+      Some(values) if values.len() == 1 => values[0].clone(),
+      _ => {
+        return Err(ParseError::new(
+          "Gaussian AR(1) bootstrap requires time(variable)",
+        ));
+      }
+    };
+    let entity_variable = cluster_variable
+      .ok_or_else(|| ParseError::new("Gaussian AR(1) bootstrap requires cluster(variable)"))?;
+    if options
+      .iter()
+      .any(|o| matches!(o.name.as_str(), "noconstant" | "quantiles" | "contrast"))
+    {
+      return Err(ParseError::new(
+        "Gaussian AR(1) bootstrap requires an intercept and does not support quantiles or contrast",
+      ));
+    }
+    if reps > 500 {
+      return Err(ParseError::new(
+        "Gaussian AR(1) bootstrap reps must be from 2 to 500",
+      ));
+    }
+    return Ok(Command::Ar1GeeBootstrap {
+      command: tabdat_domain::Ar1GeeBootstrapCommand {
+        outcome: parts.arguments[0].text.clone(),
+        predictors: parts.arguments[1..]
+          .iter()
+          .map(|arg| arg.text.clone())
+          .collect(),
+        entity_variable,
+        time_variable,
+        replications: reps as usize,
+        seed,
+      },
+    });
+  }
+  if time.is_some() {
+    return Err(ParseError::new(
+      "bootstrap time() requires model(gaussian_ar1_gee)",
+    ));
+  }
+  if let Some(model) = model {
     if model.len() != 1
       || !(model[0].eq_ignore_ascii_case("poisson")
         || model[0].eq_ignore_ascii_case("conditional_poisson")
@@ -2722,7 +2767,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
         || model[0].eq_ignore_ascii_case("normal_poisson_re"))
     {
       return Err(ParseError::new(
-        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re or normal_poisson_re",
+        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re or gaussian_ar1_gee",
       ));
     }
     if options

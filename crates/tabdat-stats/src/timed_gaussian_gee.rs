@@ -3,8 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use rand_xoshiro::{Xoshiro256PlusPlus, rand_core::SeedableRng};
 use serde::{Deserialize, Serialize};
 
+use crate::bootstrap::{BOOTSTRAP_RNG, BootstrapCoefficient, draw_index, summarize_pairs};
 use crate::matrix::{qr_decompose_with_response, solve_upper_triangular, xtx_inverse_from_r};
 use crate::{EstimationProblem, EstimationSample, GaussianGeeInference, StatsError};
 
@@ -67,6 +69,35 @@ pub struct Ar1GaussianGeeResult {
   pub fit: TimedGaussianGeeResult,
 }
 
+/// Read-only whole-entity pairs bootstrap of the Gaussian AR(1) point fit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ar1GaussianGeeBootstrapResult {
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub entity_variable: String,
+  pub time_variable: String,
+  pub time_values: Vec<f64>,
+  pub observation_count: usize,
+  pub replications: usize,
+  pub seed: u64,
+  pub rng: String,
+  pub confidence_level: f64,
+  pub interval_method: String,
+  pub cluster_labels: Vec<String>,
+  pub cluster_sizes: Vec<usize>,
+  /// Zero-based first-seen group indices, in draw order.
+  pub replicate_cluster_indices: Vec<Vec<usize>>,
+  pub replicate_coefficients: Vec<Vec<f64>>,
+  pub original_rho: f64,
+  pub original_phi: f64,
+  pub replicate_rhos: Vec<f64>,
+  pub replicate_phis: Vec<f64>,
+  pub coefficients: Vec<BootstrapCoefficient>,
+  pub covariance_parameter_names: Vec<String>,
+  pub covariance_matrix: Vec<Vec<f64>>,
+  pub sample: EstimationSample,
+}
+
 fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("xtgee: {message}"))
 }
@@ -92,7 +123,7 @@ fn max_scaled_difference(left: &[f64], right: &[f64]) -> f64 {
 
 fn pearson_correlation(
   residual: &[f64],
-  groups: &[Vec<usize>],
+  groups: &[&[usize]],
   period_count: usize,
 ) -> Result<Vec<Vec<f64>>, StatsError> {
   let mut moment_covariance = vec![vec![0.0; period_count]; period_count];
@@ -138,10 +169,11 @@ fn pearson_correlation(
 
 fn ar1_correlation(
   residual: &[f64],
-  groups: &[Vec<usize>],
+  groups: &[&[usize]],
   period_count: usize,
 ) -> Result<Vec<Vec<f64>>, StatsError> {
-  let phi = residual.iter().map(|value| value * value).sum::<f64>() / residual.len() as f64;
+  let observation_count = groups.len() * period_count;
+  let phi = grouped_rss(residual, groups) / observation_count as f64;
   if !phi.is_finite() || phi <= 0.0 {
     return Err(failed("nonfinite or numerically zero Gaussian scale"));
   }
@@ -173,7 +205,7 @@ impl WorkingCorrelation {
   fn estimate(
     self,
     residual: &[f64],
-    groups: &[Vec<usize>],
+    groups: &[&[usize]],
     period_count: usize,
   ) -> Result<Vec<Vec<f64>>, StatsError> {
     match self {
@@ -181,6 +213,14 @@ impl WorkingCorrelation {
       Self::Ar1 => ar1_correlation(residual, groups, period_count),
     }
   }
+}
+
+fn grouped_rss(residual: &[f64], groups: &[&[usize]]) -> f64 {
+  groups
+    .iter()
+    .flat_map(|group| group.iter())
+    .map(|&index| residual[index] * residual[index])
+    .sum()
 }
 
 fn cholesky(correlation: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, StatsError> {
@@ -235,7 +275,7 @@ fn solve_upper_from_lower(lower: &[Vec<f64>], rhs: &[f64]) -> Vec<f64> {
 fn gls_solve(
   x: &[Vec<f64>],
   y: &[f64],
-  groups: &[Vec<usize>],
+  groups: &[&[usize]],
   correlation: &[Vec<f64>],
   scales: &[f64],
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>), StatsError> {
@@ -243,7 +283,7 @@ fn gls_solve(
   let k = scales.len();
   let mut whitened_x = Vec::with_capacity(x.len());
   let mut whitened_y = Vec::with_capacity(y.len());
-  for group in groups {
+  for &group in groups {
     let mut prior_x = Vec::<Vec<f64>>::with_capacity(group.len());
     let mut prior_y = Vec::<f64>::with_capacity(group.len());
     for &index in group {
@@ -259,7 +299,7 @@ fn gls_solve(
         .map(|period| lower[prior_y.len()][period] * prior_y[period])
         .sum::<f64>();
       let response = (y[index] - correction) / lower[prior_y.len()][prior_y.len()];
-      prior_x.push(row.clone());
+      prior_x.push(row);
       prior_y.push(response);
     }
     whitened_x.extend(prior_x);
@@ -300,7 +340,7 @@ fn gls_solve(
 fn cluster_meat(
   x: &[Vec<f64>],
   residual: &[f64],
-  groups: &[Vec<usize>],
+  groups: &[&[usize]],
   correlation: &[Vec<f64>],
 ) -> Result<Vec<Vec<f64>>, StatsError> {
   let lower = cholesky(correlation)?;
@@ -383,15 +423,20 @@ pub fn fit_ar1_gaussian_gee(
   })
 }
 
-fn fit_timed_gaussian_gee(
-  problem: &EstimationProblem,
+struct TimedGeeDesign<'a> {
+  x: Vec<Vec<f64>>,
+  groups: BTreeMap<&'a str, Vec<usize>>,
+  sample: &'a EstimationSample,
+}
+
+fn timed_gee_design<'a>(
+  problem: &'a EstimationProblem,
   entity_variable: &str,
   time_variable: &str,
   time_values: &[f64],
   period_indices: &[usize],
-  max_iterations: usize,
   structure: WorkingCorrelation,
-) -> Result<TimedGaussianGeeResult, StatsError> {
+) -> Result<TimedGeeDesign<'a>, StatsError> {
   problem.validate()?;
   let n = problem.response.len();
   let slopes = problem.predictor_names.len();
@@ -400,8 +445,6 @@ fn fit_timed_gaussian_gee(
     || problem.weights.is_some()
     || entity_variable.trim().is_empty()
     || time_variable.trim().is_empty()
-    || max_iterations == 0
-    || max_iterations > 100
     || !(1..=32).contains(&slopes)
     || problem
       .predictor_names
@@ -415,7 +458,7 @@ fn fit_timed_gaussian_gee(
       .any(|name| name == &problem.intercept_name)
   {
     return Err(invalid(
-      "requires intercept, unique K1..32 slopes, entity/time names, no weights and iteration bound1..100",
+      "requires intercept, unique K1..32 slopes, entity/time names and no weights",
     ));
   }
   let period_count = time_values.len();
@@ -470,12 +513,11 @@ fn fit_timed_gaussian_gee(
       "invalid sample mapping, weights, entity alignment or resource bound",
     ));
   }
-  let mut grouped = BTreeMap::<&str, Vec<usize>>::new();
+  let mut groups = BTreeMap::<&str, Vec<usize>>::new();
   for (index, key) in keys.iter().enumerate() {
-    grouped.entry(key).or_default().push(index);
+    groups.entry(key).or_default().push(index);
   }
-  let mut groups = grouped.into_values().collect::<Vec<_>>();
-  for group in &mut groups {
+  for group in groups.values_mut() {
     group.sort_by_key(|&index| period_indices[index]);
     if group.len() != period_count
       || group
@@ -503,10 +545,36 @@ fn fit_timed_gaussian_gee(
         .collect::<Vec<_>>()
     })
     .collect::<Vec<_>>();
+  Ok(TimedGeeDesign { x, groups, sample })
+}
+
+struct TimedGeePoint {
+  beta: Vec<f64>,
+  bread: Vec<Vec<f64>>,
+  correlation: Vec<Vec<f64>>,
+  residual: Vec<f64>,
+  phi: f64,
+  iterations: usize,
+  max_abs_scaled_score: f64,
+}
+
+fn timed_gee_point(
+  x: &[Vec<f64>],
+  y: &[f64],
+  groups: &[&[usize]],
+  period_count: usize,
+  max_iterations: usize,
+  structure: WorkingCorrelation,
+) -> Result<TimedGeePoint, StatsError> {
+  let n = groups.len() * period_count;
+  let k = x[0].len();
+  let ar1 = structure == WorkingCorrelation::Ar1;
   let scales = (0..k)
     .map(|column| {
-      x.iter()
-        .map(|row| row[column].abs())
+      groups
+        .iter()
+        .flat_map(|group| group.iter())
+        .map(|&index| x[index][column].abs())
         .fold(0.0_f64, f64::max)
     })
     .collect::<Vec<_>>();
@@ -521,7 +589,7 @@ fn fit_timed_gaussian_gee(
   for (period, row) in correlation.iter_mut().enumerate() {
     row[period] = 1.0;
   }
-  let (mut beta, _) = gls_solve(&x, &problem.response, &groups, &correlation, &scales)?;
+  let (mut beta, _) = gls_solve(x, y, groups, &correlation, &scales)?;
   let (coefficient_tolerance, score_tolerance) = match structure {
     WorkingCorrelation::Unstructured => (COEFFICIENT_TOLERANCE, SCORE_TOLERANCE),
     WorkingCorrelation::Ar1 => (1e-12, 1e-10),
@@ -529,9 +597,9 @@ fn fit_timed_gaussian_gee(
   let mut iterations = 0;
   let mut converged = false;
   while iterations < max_iterations {
-    let residual = residuals(&x, &problem.response, &beta);
-    correlation = structure.estimate(&residual, &groups, period_count)?;
-    let (next, _) = gls_solve(&x, &problem.response, &groups, &correlation, &scales)?;
+    let residual = residuals(x, y, &beta);
+    correlation = structure.estimate(&residual, groups, period_count)?;
+    let (next, _) = gls_solve(x, y, groups, &correlation, &scales)?;
     let change = max_scaled_difference(&next, &beta);
     beta = next;
     iterations += 1;
@@ -546,12 +614,16 @@ fn fit_timed_gaussian_gee(
     ));
   }
 
-  let residual = residuals(&x, &problem.response, &beta);
-  let residual_ss = residual.iter().map(|value| value * value).sum::<f64>();
-  let response_scale = problem
-    .response
+  let residual = residuals(x, y, &beta);
+  let residual_ss = if ar1 {
+    grouped_rss(&residual, groups)
+  } else {
+    residual.iter().map(|value| value * value).sum::<f64>()
+  };
+  let response_scale = groups
     .iter()
-    .map(|value| value.abs())
+    .flat_map(|group| group.iter())
+    .map(|&index| y[index].abs())
     .fold(0.0_f64, f64::max);
   let scale_divisor = if ar1 { n } else { n - k };
   let phi = residual_ss / scale_divisor as f64;
@@ -562,11 +634,11 @@ fn fit_timed_gaussian_gee(
   {
     return Err(failed("nonfinite or numerically zero Gaussian scale"));
   }
-  correlation = structure.estimate(&residual, &groups, period_count)?;
+  correlation = structure.estimate(&residual, groups, period_count)?;
   let (step, bread) = gls_solve(
-    &x,
-    if ar1 { &residual } else { &problem.response },
-    &groups,
+    x,
+    if ar1 { &residual } else { y },
+    groups,
     &correlation,
     &scales,
   )?;
@@ -585,11 +657,66 @@ fn fit_timed_gaussian_gee(
       "final inverse-bread-scaled score failed convergence guard",
     ));
   }
+  Ok(TimedGeePoint {
+    beta,
+    bread,
+    correlation,
+    residual,
+    phi,
+    iterations,
+    max_abs_scaled_score,
+  })
+}
+
+fn fit_timed_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  time_variable: &str,
+  time_values: &[f64],
+  period_indices: &[usize],
+  max_iterations: usize,
+  structure: WorkingCorrelation,
+) -> Result<TimedGaussianGeeResult, StatsError> {
+  if !(1..=100).contains(&max_iterations) {
+    return Err(invalid("requires an iteration bound from 1 to 100"));
+  }
+  let design = timed_gee_design(
+    problem,
+    entity_variable,
+    time_variable,
+    time_values,
+    period_indices,
+    structure,
+  )?;
+  let x = &design.x;
+  let groups = design
+    .groups
+    .values()
+    .map(Vec::as_slice)
+    .collect::<Vec<_>>();
+  let period_count = time_values.len();
+  let TimedGeePoint {
+    beta,
+    bread,
+    correlation,
+    residual,
+    phi,
+    iterations,
+    max_abs_scaled_score,
+  } = timed_gee_point(
+    x,
+    &problem.response,
+    &groups,
+    period_count,
+    max_iterations,
+    structure,
+  )?;
   let working_covariance = crate::matrix::scale(&bread, phi);
-  let meat = cluster_meat(&x, &residual, &groups, &correlation)?;
+  let meat = cluster_meat(x, &residual, &groups, &correlation)?;
   let sandwich_covariance = crate::matrix::sandwich(&bread, &meat)?;
-  if ar1
-    && (0..k).any(|i| sandwich_covariance[i][i] <= 128.0 * f64::EPSILON * working_covariance[i][i])
+  if structure == WorkingCorrelation::Ar1
+    && (0..beta.len())
+      .any(|i| sandwich_covariance[i][i] <= 128.0 * f64::EPSILON * working_covariance[i][i])
   {
     return Err(failed("AR(1) panel sandwich variance is numerically zero"));
   }
@@ -609,8 +736,8 @@ fn fit_timed_gaussian_gee(
     entity_variable: entity_variable.to_owned(),
     time_variable: time_variable.to_owned(),
     time_values: time_values.to_vec(),
-    observation_count: n,
-    group_count,
+    observation_count: problem.observation_count(),
+    group_count: groups.len(),
     period_count,
     phi,
     correlation_matrix: correlation,
@@ -619,6 +746,129 @@ fn fit_timed_gaussian_gee(
     iterations,
     max_abs_scaled_score,
     fitted_means,
-    sample: sample.clone(),
+    sample: design.sample.clone(),
+  })
+}
+
+/// Draw the original number of groups with replacement and refit the slope,
+/// intercept, Pearson scale and AR(1) correlation on each sampled panel.
+/// Copies have distinct positions even when they borrow the same source rows.
+/// Analytic covariance is outside the point-refit contract.
+pub fn bootstrap_ar1_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  time_variable: &str,
+  time_values: &[f64],
+  period_indices: &[usize],
+  replications: usize,
+  seed: u64,
+) -> Result<Ar1GaussianGeeBootstrapResult, StatsError> {
+  if !(2..=500).contains(&replications) {
+    return Err(invalid("AR(1) bootstrap requires 2 to 500 replications"));
+  }
+  let n = problem.observation_count();
+  let k = problem.parameter_count();
+  if n
+    .saturating_mul(k)
+    .saturating_mul(k)
+    .saturating_mul(replications)
+    > 50_000_000
+  {
+    return Err(invalid(
+      "AR(1) bootstrap requires rows*K^2*replications<=50000000",
+    ));
+  }
+  let structure = WorkingCorrelation::Ar1;
+  let design = timed_gee_design(
+    problem,
+    entity_variable,
+    time_variable,
+    time_values,
+    period_indices,
+    structure,
+  )?;
+  let mut seen = BTreeSet::new();
+  let labels = design
+    .sample
+    .cluster_groups
+    .as_ref()
+    .expect("timed design requires cluster keys")
+    .iter()
+    .filter(|key| seen.insert(key.as_str()))
+    .cloned()
+    .collect::<Vec<_>>();
+  let by_label = labels
+    .iter()
+    .map(|label| design.groups[label.as_str()].as_slice())
+    .collect::<Vec<_>>();
+  let original_groups = design
+    .groups
+    .values()
+    .map(Vec::as_slice)
+    .collect::<Vec<_>>();
+  let fit = |groups: &[&[usize]]| {
+    timed_gee_point(
+      &design.x,
+      &problem.response,
+      groups,
+      time_values.len(),
+      100,
+      structure,
+    )
+  };
+  let original = fit(&original_groups).map_err(|e| {
+    StatsError::EstimationFailed(format!("AR(1) bootstrap original fit failed: {e}"))
+  })?;
+  let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
+  let mut replicate_cluster_indices = Vec::with_capacity(replications);
+  let mut replicate_coefficients = Vec::with_capacity(replications);
+  let mut replicate_rhos = Vec::with_capacity(replications);
+  let mut replicate_phis = Vec::with_capacity(replications);
+  let mut by_parameter = vec![Vec::with_capacity(replications); k];
+  for replicate in 1..=replications {
+    let draws = (0..labels.len())
+      .map(|_| draw_index(&mut rng, labels.len()))
+      .collect::<Vec<_>>();
+    let groups = draws
+      .iter()
+      .map(|&index| by_label[index])
+      .collect::<Vec<_>>();
+    let result = fit(&groups).map_err(|e| {
+      StatsError::EstimationFailed(format!("AR(1) bootstrap replicate {replicate} failed: {e}"))
+    })?;
+    for (parameter, &value) in by_parameter.iter_mut().zip(&result.beta) {
+      parameter.push(value);
+    }
+    replicate_cluster_indices.push(draws);
+    replicate_coefficients.push(result.beta);
+    replicate_rhos.push(result.correlation[0][1]);
+    replicate_phis.push(result.phi);
+  }
+  let names = problem.parameter_names();
+  let (coefficients, covariance_matrix) = summarize_pairs(&names, &original.beta, by_parameter)?;
+  Ok(Ar1GaussianGeeBootstrapResult {
+    outcome: problem.outcome.clone(),
+    predictors: problem.predictor_names.clone(),
+    entity_variable: entity_variable.to_owned(),
+    time_variable: time_variable.to_owned(),
+    time_values: time_values.to_vec(),
+    observation_count: n,
+    replications,
+    seed,
+    rng: BOOTSTRAP_RNG.to_owned(),
+    confidence_level: 0.95,
+    interval_method: "type7_percentile_95".into(),
+    cluster_sizes: vec![time_values.len(); labels.len()],
+    cluster_labels: labels,
+    replicate_cluster_indices,
+    replicate_coefficients,
+    original_rho: original.correlation[0][1],
+    original_phi: original.phi,
+    replicate_rhos,
+    replicate_phis,
+    coefficients,
+    covariance_parameter_names: names,
+    covariance_matrix,
+    sample: design.sample.clone(),
   })
 }
