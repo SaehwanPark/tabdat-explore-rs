@@ -75,5 +75,7 @@ calculations. It exercises all three missingness patterns. Other controls
 check exact wide integer keys, replay, rank errors and rollback.
 
 The [case-1 logit workflow](../mma27p3milogit/README.md) uses the same
-imputation path with model-based Bernoulli fits. Convergence diagnostics,
-joint pooling, further cases and exact published SAS output remain open.
+imputation path with model-based Bernoulli fits. The
+[eight-case verification](imputation_cases.md) covers the other published
+linear and logit inputs. Convergence diagnostics, joint pooling and exact
+published SAS output remain open.
