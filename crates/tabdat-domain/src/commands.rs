@@ -349,6 +349,17 @@ pub struct GaussianImputationCommand {
   pub analysis: GaussianImputationAnalysis,
   #[serde(default)]
   pub joint: bool,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub diagnostics: Option<GaussianImputationDiagnosticsRequest>,
+}
+
+/// Optional posterior-chain diagnostics requested by `mi gaussian`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GaussianImputationDiagnosticsRequest {
+  /// Number of consecutive post-burn-in draws per diagnostic chain.
+  pub draws: usize,
+  /// Named table receiving the ordered posterior trace.
+  pub trace_table: String,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

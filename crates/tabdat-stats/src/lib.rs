@@ -47,7 +47,12 @@ pub use timed_gaussian_gee::{
 mod poisson_gee;
 pub use poisson_gee::{PoissonGeeInference, PoissonGeeOptions, PoissonGeeResult, fit_poisson_gee};
 mod conditional_poisson_bootstrap;
+mod gaussian_diagnostics;
 mod gaussian_imputation;
+pub use gaussian_diagnostics::{
+  GAUSSIAN_DIAGNOSTIC_CHAIN_COUNT, GAUSSIAN_DIAGNOSTIC_PARAMETERS, GaussianDiagnosticMetrics,
+  GaussianImputationDiagnostics,
+};
 mod imputation_pool;
 pub use imputation_pool::{
   ImputationD1Reference, ImputationD1Test, ImputationFitMoments, PooledImputationMoments,
@@ -57,7 +62,7 @@ mod gaussian_mle;
 pub use gaussian_imputation::{
   GAUSSIAN_IMPUTATION_RNG, GaussianImputationOptions, GaussianImputations,
   MAX_GAUSSIAN_IMPUTATION_ROWS, MAX_GAUSSIAN_IMPUTATION_SWEEP_OPTION, MAX_GAUSSIAN_IMPUTATIONS,
-  impute_joint_gaussian,
+  impute_joint_gaussian, impute_joint_gaussian_with_diagnostics,
 };
 mod gompertz;
 mod heckman;
