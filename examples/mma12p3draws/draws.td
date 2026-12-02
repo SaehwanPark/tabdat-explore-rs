@@ -37,7 +37,7 @@ sql """SELECT x, cdf FROM active WHERE i <= 100 ORDER BY i""" into inverse_grid
 export inverse_grid.csv
 use inverse_plot
 label variable x "Random variable x"
-label variable probability "Transformed draw"
+label variable probability "Cumulative probability"
 label variable cdf "Standard exponential CDF"
 label variable uniform_guide "Uniform draw"
 label variable quantile_guide "Exponential quantile"
@@ -60,7 +60,7 @@ SELECT *, CASE WHEN row_number() OVER (ORDER BY x) = 1 THEN target_density END A
 FROM active ORDER BY x
 """ into envelope_plot
 label variable x "Random variable x"
-label variable density "Density at first grid point"
+label variable density "Density"
 label variable target_density "Target density"
 label variable envelope "Envelope"
 scatter density x, lines(target_density envelope) title("Accept-reject method") saving("figure_12_3.svg") noopen
