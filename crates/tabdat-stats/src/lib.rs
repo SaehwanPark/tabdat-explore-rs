@@ -91,6 +91,10 @@ pub use normal_poisson_bootstrap::{
   NormalPoissonBootstrapResult, bootstrap_normal_poisson_clustered,
 };
 mod normalized_common_nested_logit;
+mod simulated_location;
+pub use simulated_location::{
+  MAX_SIMULATED_LOCATION_ROWS, SimulatedLocationFit, SimulatedLocationRow, fit_simulated_location,
+};
 mod poisson;
 mod poisson_bootstrap;
 pub mod post_estimation;
