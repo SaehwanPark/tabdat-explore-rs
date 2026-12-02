@@ -1,9 +1,13 @@
 # Development-only independent reference; no native/runtime dependency.
-# Rscript weibull_reference.R duration.csv NEW_DIRECTORY [original_DTA_or_-] [noconstant]
+# Rscript weibull_reference.R duration.csv NEW_DIRECTORY [original_DTA_or_-] [censor1|censor2|censor3] [noconstant]
 args<-commandArgs(TRUE)
-stopifnot(length(args)%in%2:4,!file.exists(args[2]))
-no_intercept<-length(args)==4
-if(no_intercept)stopifnot(args[4]=="noconstant")
+stopifnot(length(args)%in%2:5,!file.exists(args[2]))
+extra<-if(length(args)>3)args[4:length(args)]else character()
+stopifnot(length(extra)<=2,all(extra%in%c("noconstant",paste0("censor",1:3))),!anyDuplicated(extra))
+no_intercept<-"noconstant"%in%extra
+event_arg<-extra[grepl("^censor[1-3]$",extra)]
+stopifnot(length(event_arg)<=1)
+failure<-if(length(event_arg))event_arg else "censor1"
 library(survival)
 if(length(args)>=3 && args[3]!="-") {
   library(foreign)
@@ -17,12 +21,13 @@ stopifnot(nrow(d)>42,all(is.finite(as.matrix(d))),all(d$spell>0),
   all(as.matrix(d[paste0("censor",1:4)])%in%c(0,1)),
   all(rowSums(d[paste0("censor",1:4)])<=1),sum(d$censor1)>0,
   all(d$ui%in%c(0,1)),!anyDuplicated(d$source_row))
-f<-as.formula(paste("Surv(spell,censor1)~",paste(x,collapse="+"),if(no_intercept)"-1"else""))
+if(failure!="censor1")stopifnot(sum(d[[failure]])>0)
+f<-if(failure=="censor1")as.formula(paste("Surv(spell,censor1)~",paste(x,collapse="+"),if(no_intercept)"-1"else""))else as.formula(paste("Surv(spell,",failure,")~",paste(x,collapse="+"),if(no_intercept)"-1"else""))
 s<-survreg(f,d,dist="weibull",robust=TRUE,
   control=survreg.control(maxiter=100,rel.tolerance=1e-12))
 n<-nrow(d);k<-length(coef(s));a<-1/s$scale;beta<- -coef(s)*a
 if(!no_intercept)names(beta)[1]<-"intercept"
-q<-log(a);z95<-qnorm(.975);lnt<-log(d$spell);D<-d$censor1
+q<-log(a);z95<-qnorm(.975);lnt<-log(d$spell);D<-d[[failure]]
 X<-model.matrix(f,d);eta<-drop(X%*%beta);H<-exp(eta+a*lnt)
 h<-exp(log(a)+eta+(a-1)*lnt);S<-exp(-H)
 # The beta/lnsigma cross block is essential: beta=-b*exp(-lnsigma).
@@ -57,8 +62,14 @@ if(no_intercept) {
   null_shape<-uniroot(null_score,c(lo,hi),tol=1e-13,maxiter=1000)$root
   null_ll<-sum(D*(log(null_shape)+(null_shape-1)*lnt)-exp(null_shape*lnt))
 } else {
-  null<-survreg(Surv(spell,censor1)~1,d,dist="weibull",
-    control=survreg.control(maxiter=100,rel.tolerance=1e-12))
+  if(failure=="censor1"){
+    null<-survreg(Surv(spell,censor1)~1,d,dist="weibull",
+      control=survreg.control(maxiter=100,rel.tolerance=1e-12))
+  } else {
+    null_f<-as.formula(paste("Surv(spell,",failure,")~1"))
+    null<-survreg(null_f,d,dist="weibull",
+      control=survreg.control(maxiter=100,rel.tolerance=1e-12))
+  }
   null_ll<-as.numeric(logLik(null))
 }
 slope<-if(no_intercept)seq_len(k)else 2:k
