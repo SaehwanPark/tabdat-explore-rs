@@ -14,4 +14,15 @@ also has counts of 177 and 125, but its corresponding means are
 produces 2.184977 and 2.172332. The historical mapping remains unresolved.
 
 The independent R result matches all 100 kernel evaluations. The largest
-absolute difference across both exported tables was `2.71e-13`.
+absolute difference across both exported tables was `2.71e-13`. The
+replication uses the same PSID preparation as the
+[Figure 9.1 histogram](histogram.md). Run `neighborhoods.td` in the
+prepared analysis directory to write both CSVs and both SVGs.
+
+```sh
+python3 examples/mma09p1np/verify_neighborhoods.py \
+  target/debug/tabdat-explore-rs author-files neighborhoods-audit
+```
+
+The CSV replay and SVGs are byte-identical in text and JSON mode. A
+pre-existing first CSV is preserved and the other outputs are skipped.
