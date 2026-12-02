@@ -89,3 +89,6 @@ R's `survfit` direct survivor agrees with the independent roots to
 `1.14e-10`. The previous predictions, cumulative-hazard CSV and Figure 19.2
 retain their exact bytes. The final zero-profile survivors at 28 two-week
 intervals are `0.6361694`, `0.00007455705` and `0.007092195`, in table order.
+
+The [cause-specific Weibull example](weibull.md) covers the three
+no-frailty Weibull columns in the same table.
