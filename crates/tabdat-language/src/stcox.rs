@@ -13,11 +13,11 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.arguments.is_empty()
   {
     return Err(ParseError::new(
-      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [robust]",
+      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [robust] [kp]",
     ));
   }
   for option in &options {
-    if !matches!(option.name.as_str(), "failure" | "robust") {
+    if !matches!(option.name.as_str(), "failure" | "robust" | "kp") {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
         option.name
@@ -27,6 +27,9 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       return Err(ParseError::new(
         "stcox option robust does not accept a value",
       ));
+    }
+    if option.name == "kp" && option.value != UseOptionValue::Flag {
+      return Err(ParseError::new("stcox option kp does not accept a value"));
     }
   }
   let failures: Vec<_> = options.iter().filter(|o| o.name == "failure").collect();
@@ -46,6 +49,9 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       "stcox option robust may only be supplied once",
     ));
   }
+  if options.iter().filter(|o| o.name == "kp").count() > 1 {
+    return Err(ParseError::new("stcox option kp may only be supplied once"));
+  }
   Ok(Command::Stcox {
     command: StcoxCommand {
       time_variable: parts.arguments[0].text.clone(),
@@ -55,6 +61,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
         .collect(),
       failure_variable: names[0].clone(),
       robust: options.iter().any(|o| o.name == "robust"),
+      kp: options.iter().any(|o| o.name == "kp"),
     },
   })
 }
@@ -73,12 +80,22 @@ mod tests {
       };
       assert_eq!(command.time_variable, "t");
       assert_eq!(command.failure_variable, "d");
+      assert!(!command.kp);
       if command.robust {
         assert_eq!(command.predictors, ["x one", "z"]);
       } else {
         assert!(command.predictors.is_empty());
       }
     }
+  }
+
+  #[test]
+  fn parses_kalbfleisch_prentice_baseline_request() {
+    let Command::Stcox { command } = parse_command("stcox t x, failure(d) kp").unwrap() else {
+      panic!("stcox")
+    };
+    assert!(command.kp);
+    assert_eq!(command.predictors, ["x"]);
   }
   #[test]
   fn rejects_unsupported_or_ambiguous_cox_requests() {
@@ -90,6 +107,8 @@ mod tests {
       "stcox t, failure(d) failure(e)",
       "stcox t, failure(d) robust robust",
       "stcox t, failure(d) robust=true",
+      "stcox t, failure(d) kp=true",
+      "stcox t, failure(d) kp kp",
       "stcox t, failure(d) noconstant",
       "stcox t, failure(d) cluster(id)",
       "stcox t, failure(d) ties(efron)",

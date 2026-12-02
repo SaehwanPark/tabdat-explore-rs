@@ -1651,6 +1651,13 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.kind == PredictKind::KpSurvival
+      && !matches!(self.estimation, Some(EstimationState::CoxFit(_)))
+    {
+      return Err(RuntimeError::StcoxFailed(
+        "predict kpsurvival requires a prior stcox ..., kp fit".into(),
+      ));
+    }
     if matches!(self.estimation, Some(EstimationState::MaximumScoreFit(_)))
       || command.kind == PredictKind::MaximumScoreClass
     {

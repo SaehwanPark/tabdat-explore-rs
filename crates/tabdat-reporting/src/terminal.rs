@@ -3110,6 +3110,21 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         )
         .unwrap();
       }
+      if let Some(steps) = &r.kp_baseline {
+        baseline.push_str(
+          "Kalbfleisch–Prentice product-limit baseline (all retained covariate means):\nFailure time\tlog(-log survival)\tNet survival\n",
+        );
+        for step in steps {
+          writeln!(
+            baseline,
+            "{}\t{}\t{}",
+            step.time,
+            optional_number(step.log_negative_log_survival),
+            step.survival
+          )
+          .unwrap();
+        }
+      }
       format!(
         "Cox proportional hazards (Breslow ties; entry-zero, single spell; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}{}Baseline uncertainty unavailable. NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\nxb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation.\nBreslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
         r.time_variable.escape_debug(),

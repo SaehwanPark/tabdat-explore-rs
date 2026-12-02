@@ -73,9 +73,11 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   rows, points only, no auxiliaries; no count n/binary pr/mean/residual semantics.
   Net survival is not all-cause survival or competing-risk incidence. See help streg.
 - Native Cox stcox: xb (raw PH X beta), cumhaz (Breslow cumulative hazard),
-  survival (net exp(-H)); no instantaneous hazard from baseline jumps. Timed
-  modes use current X/time, never event; xb needs only X. Time0/before-first
-  gives H0/S1; after-last holds its last step, not a validated tail extrapolation.
+  survival (net exp(-H)), and kpsurvival (Kalbfleisch–Prentice product-limit
+  survival, only after `stcox ..., kp`); no instantaneous hazard from baseline
+  jumps. Timed modes use current X/time, never event; xb needs only X.
+  Time0/before-first gives H0/S1; after-last holds its last step, not a
+  validated tail extrapolation. A terminal all-at-risk KP step has survival 0.
   Negative finite time/schema/numerical failures publish nothing; required
   missing/nonfinite inputs yield NULL. Baseline reference is all retained
   predictor means, including dummy means. No baseline/prediction uncertainty,

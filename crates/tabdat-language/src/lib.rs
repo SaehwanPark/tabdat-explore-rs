@@ -5999,6 +5999,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
           | "hazard"
           | "cumhaz"
           | "survival"
+          | "kpsurvival"
           | "pmf"
           | "cdf"
           | "outcome"
@@ -6041,6 +6042,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "hazard"
         | "cumhaz"
         | "survival"
+        | "kpsurvival"
         | "spatial_lag"
         | "posterior_predictive"
         | "interval"
@@ -6075,6 +6077,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "hazard"
         | "cumhaz"
         | "survival"
+        | "kpsurvival"
         | "pmf"
         | "cdf"
         | "spatial_lag"
@@ -6088,9 +6091,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new(
       if kinds_present
         .iter()
-        .any(|k| matches!(*k, "hazard" | "cumhaz" | "survival"))
+        .any(|k| matches!(*k, "hazard" | "cumhaz" | "survival" | "kpsurvival"))
       {
-        "predict hazard, cumhaz and survival cannot be combined with another prediction kind"
+        "predict hazard, cumhaz, survival and kpsurvival cannot be combined with another prediction kind"
       } else if kinds_present.contains(&"xbu") || kinds_present.contains(&"u") {
         "predict cannot combine xbu or u with another prediction kind"
       } else if kinds_present.contains(&"pmf") || kinds_present.contains(&"cdf") {
@@ -6196,6 +6199,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::CumulativeHazard
   } else if options.iter().any(|opt| opt.name == "survival") {
     PredictKind::Survival
+  } else if options.iter().any(|opt| opt.name == "kpsurvival") {
+    PredictKind::KpSurvival
   } else if options.iter().any(|opt| opt.name == "mean") {
     PredictKind::TobitMean
   } else if options.iter().any(|opt| opt.name == "mills") {
@@ -16746,6 +16751,21 @@ mod tests {
     );
 
     assert_eq!(
+      parse_command("predict kp_hat, kpsurvival").unwrap(),
+      Command::Predict {
+        command: PredictCommand {
+          target_variable: "kp_hat".to_string(),
+          kind: PredictKind::KpSurvival,
+          count_cutoff_variable: None,
+          interval: false,
+          level: "95.0".to_string(),
+          std: false,
+          saving: None,
+        },
+      }
+    );
+
+    assert_eq!(
       parse_command("predict spatial_hat, spatial_lag").unwrap(),
       Command::Predict {
         command: PredictCommand {
@@ -17048,6 +17068,10 @@ mod tests {
       (
         "predict cost_hat, residuals posterior_predictive",
         "predict options xb, residuals, pr, spatial_lag, and posterior_predictive cannot be combined",
+      ),
+      (
+        "predict cost_hat, kpsurvival xb",
+        "predict hazard, cumhaz, survival and kpsurvival cannot be combined with another prediction kind",
       ),
       (
         "predict cost_hat, spatial_lag posterior_predictive",
