@@ -108,10 +108,15 @@ pub use probit_bootstrap::{
   bootstrap_probit_pairs,
 };
 mod poisson_likelihood_tests;
+mod poisson_moment_tests;
 pub use poisson_likelihood_tests::{
   MAX_POISSON_LIKELIHOOD_TEST_ROWS, PoissonLikelihoodRestrictionTests, PoissonLikelihoodScoreRow,
   PoissonLikelihoodTestFit, PoissonLikelihoodTestValue, PoissonLikelihoodTests,
   fit_poisson_likelihood_tests,
+};
+pub use poisson_moment_tests::{
+  MAX_POISSON_MOMENT_ROWS, PoissonMomentRow, PoissonMomentTest, PoissonMomentTests,
+  fit_poisson_moment_tests,
 };
 pub mod post_estimation;
 pub mod problem;

@@ -1465,7 +1465,7 @@ dependencies = [
 
 [[package]]
 name = "tabdat-explore-rs"
-version = "0.2.25"
+version = "0.2.26"
 dependencies = [
  "serde_json",
  "tabdat-domain",
@@ -1529,7 +1529,7 @@ dependencies = [
 
 [[package]]
 name = "tabdat-shell"
-version = "0.2.25"
+version = "0.2.26"
 dependencies = [
  "rustyline",
  "serde_json",
