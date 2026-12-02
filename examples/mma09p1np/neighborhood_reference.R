@@ -7,9 +7,9 @@ raw <- read.fwf(args[1], widths = c(4, 3, 2, 2, 6, 4, 1, 2, 1),
 keys <- which(raw$age == 36 & raw$earnings > 0 & raw$educatn %in% 1:97)
 stopifnot(nrow(raw) == 4856L, length(keys) == 177L, all(raw$hours[keys] > 0))
 sample <- raw[keys, ]
-order <- order(sample$educatn, keys)
-x <- sample$educatn[order]
-y <- log(pmin(sample$earnings[order], 100000) / sample$hours[order])
+education_order <- order(sample$educatn, keys)
+x <- sample$educatn[education_order]
+y <- log(pmin(sample$earnings[education_order], 100000) / sample$hours[education_order])
 indices <- seq_along(x)
 window <- function(i, radius) max(1L, i - radius):min(length(x), i + radius)
 local_linear <- function(span) vapply(indices, function(i) {
@@ -22,7 +22,7 @@ local_linear <- function(span) vapply(indices, function(i) {
 }, 0.0)
 neighbors <- vapply(indices, function(i) length(window(i, 26)), 0L)
 running <- vapply(indices, function(i) mean(y[window(i, 26)]), 0.0)
-ranked <- data.frame(source_row = keys[order], educatn = x, lnhwage = y,
+ranked <- data.frame(source_row = keys[education_order], educatn = x, lnhwage = y,
   rank_index = indices, neighbors = neighbors, running_mean = running,
   full_window_mean = ifelse(neighbors == 53, running, NA),
   lowess_30 = local_linear(0.3), lowess_50 = local_linear(0.5))
