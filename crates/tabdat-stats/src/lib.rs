@@ -24,6 +24,11 @@ pub mod diagnostics;
 mod distributions;
 pub mod error;
 pub mod estimates;
+mod exponential_bootstrap;
+pub use exponential_bootstrap::{
+  ExponentialBootstrapDraw, ExponentialExpectedTimeBootstrap, ExponentialExpectedTimeFit,
+  MAX_EXPONENTIAL_BOOTSTRAP_ROWS, bootstrap_exponential_expected_time,
+};
 mod fixed_effects;
 mod gamma_poisson;
 pub use gamma_poisson::{GammaPoissonOptions, GammaPoissonResult, fit_gamma_poisson};
