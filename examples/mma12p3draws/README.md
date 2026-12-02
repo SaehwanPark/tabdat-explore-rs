@@ -43,5 +43,9 @@ python3 examples/mma12p3draws/verify_draws.py \
   target/debug/tabdat-explore-rs /path/to/author-files /path/to/fresh-audit
 ```
 
+The audit checks 608 CSV values against R with a maximum absolute difference
+of `1.11e-16`. It checks all 408 line vertices and both marker coordinates,
+byte-identical reports in JSON and text modes, and input and file failures.
+
 [Author program](https://cameron.econ.ucdavis.edu/mmabook/mma12p3draws.do) ·
 [Author log](https://cameron.econ.ucdavis.edu/mmabook/mma12p3draws.txt)
