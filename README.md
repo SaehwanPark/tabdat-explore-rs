@@ -14,7 +14,7 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   frequency tables and bounded data transformations.
 - Linear, IV, panel, binary and count regression with model-specific inference
   and prediction, including [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
-- SVG scatter plots with optional line overlays from data columns.
+- SVG scatter plots with optional line overlays and count or density histograms.
 - Versioned JSON results for the supported command subset.
 
 **Work in progress:** command discovery and parsing include forms that do not

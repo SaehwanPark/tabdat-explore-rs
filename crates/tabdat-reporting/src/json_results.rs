@@ -102,6 +102,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Save { .. }
     | Command::Export { .. }
     | Command::Scatter { .. }
+    | Command::Histogram { .. }
     | Command::QregPlot { .. }
     | Command::MaximumScore { .. }
     | Command::Estimates { .. }
@@ -554,6 +555,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       "ExportResult",
     ),
     ExecutionResult::Plot(result) => (json!(result), "PlotArtifactResult"),
+    ExecutionResult::Histogram(result) => (json!(result), "HistogramArtifactResult"),
     ExecutionResult::QuantileSlopePlot(result) => {
       let mut data = serde_json::to_value(result).expect("finite quantile slope plot result");
       data["analysis"]["estimator"] = json!("iid_pairs_bootstrap_quantile_slope_bands");

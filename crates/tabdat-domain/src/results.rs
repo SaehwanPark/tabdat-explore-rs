@@ -575,6 +575,31 @@ pub struct PlotArtifactResult {
   pub coordinate_precision: String,
 }
 
+/// Left-closed bin with an exclusive upper edge except at the final bin.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistogramBinResult {
+  pub lower: f64,
+  pub upper: f64,
+  pub count: usize,
+  pub density: f64,
+}
+
+/// The numeric sample and bins represented by a published histogram SVG.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HistogramArtifactResult {
+  pub path: PathBuf,
+  pub format: String,
+  pub width: u32,
+  pub height: u32,
+  pub variable: String,
+  pub candidate_rows: usize,
+  pub finite_rows: usize,
+  pub omitted_rows: usize,
+  /// When true the SVG uses probability density as the vertical scale.
+  pub density: bool,
+  pub bins: Vec<HistogramBinResult>,
+}
+
 /// Joint quantile slope analysis and its atomically published SVG.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuantileSlopePlotResult {
@@ -957,6 +982,7 @@ pub enum ExecutionResult {
   Export(ExportResult),
   /// Publishes a generated SVG without changing data, labels or estimation state.
   Plot(PlotArtifactResult),
+  Histogram(HistogramArtifactResult),
   /// Fits and publishes pointwise quantile-slope bands without changing state.
   QuantileSlopePlot(Box<QuantileSlopePlotResult>),
   /// Projects an explicit ordered set of columns in the active dataset.

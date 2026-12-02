@@ -1329,6 +1329,30 @@ fn plot_artifact(result: &tabdat_domain::PlotArtifactResult) -> String {
   output
 }
 
+fn histogram_artifact(result: &tabdat_domain::HistogramArtifactResult) -> String {
+  let mut output = format!(
+    "SVG histogram saved to {} ({} x {})\n{}: {} finite of {} candidate rows, {} omitted. Vertical scale: {}.\n",
+    result.path.to_string_lossy().escape_debug(),
+    result.width,
+    result.height,
+    result.variable.escape_debug(),
+    result.finite_rows,
+    result.candidate_rows,
+    result.omitted_rows,
+    if result.density { "density" } else { "count" },
+  );
+  output.push_str("Lower edge\tUpper edge\tCount\tDensity\n");
+  for bin in &result.bins {
+    writeln!(
+      output,
+      "{}\t{}\t{}\t{}",
+      bin.lower, bin.upper, bin.count, bin.density
+    )
+    .unwrap();
+  }
+  output
+}
+
 fn quantile_slope_plot(result: &tabdat_domain::QuantileSlopePlotResult) -> String {
   let analysis = &result.analysis;
   let (candidate_rows, dropped_rows) = analysis
@@ -2457,6 +2481,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.path.to_string_lossy().escape_debug()
     ),
     ExecutionResult::Plot(result) => plot_artifact(result),
+    ExecutionResult::Histogram(result) => histogram_artifact(result),
     ExecutionResult::QuantileSlopePlot(result) => quantile_slope_plot(result),
     ExecutionResult::Export(result) => format!(
       "Exported {} rows, {} columns to {}\n",

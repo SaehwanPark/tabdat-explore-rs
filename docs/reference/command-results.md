@@ -1963,6 +1963,28 @@ the completed command. Roundtrips and these failure boundaries are tested;
 no general filesystem rollback or platform guarantee is claimed. See `help save`,
 `help export` and MIG-0008.
 
+## SVG histogram artifacts
+
+`histogram x, saving("figure.svg") noopen [bins=n density]` returns a
+`HistogramArtifactResult` after complete SVG publication. The payload
+contains `path`, `format`, `width`, `height`, `variable`, `candidate_rows`,
+`finite_rows`, `omitted_rows`, `density` and `bins`. Each bin has
+`lower`, `upper`, `count` and numeric `density`. The outer `density`
+flag selects the vertical scale for the SVG. Both numerical summaries
+are included in either mode.
+
+Ten bins are used by default, with an explicit range of 1 through 512
+bins. Finite float64 values determine the range and the denominator.
+The lower edge is inclusive and the upper edge is exclusive, except
+that the final bin also includes its upper edge. Constant samples use
+a symmetric half-width of max(0.5, 0.05 times the absolute value).
+The area of the density bars sums to one. Counts are unweighted.
+
+The command preserves the active data, its order, labels and retained fit.
+Provide a new SVG path on a local hard-link-capable filesystem and include
+`noopen`. As for other native plots, the complete file is published
+without replacing an existing path. The result is additive to CLI-v1.
+
 ## SVG scatter artifacts
 
 `scatter y x, saving("figure.svg") noopen [lines(p1 p2 p3) jitter(number) title("text")]`

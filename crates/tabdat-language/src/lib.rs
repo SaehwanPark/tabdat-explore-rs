@@ -8428,7 +8428,12 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
 
   let mut unsupported = options
     .iter()
-    .filter(|option| !matches!(option.name.as_str(), "bins" | "saving" | "noopen"))
+    .filter(|option| {
+      !matches!(
+        option.name.as_str(),
+        "bins" | "saving" | "noopen" | "density"
+      )
+    })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -8440,11 +8445,24 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
+  if options
+    .iter()
+    .filter(|option| option.name == "density")
+    .count()
+    > 1
+  {
+    return Err(ParseError::new(
+      "histogram option density may only be supplied once",
+    ));
+  }
+
   for option in &options {
-    if option.name == "noopen" && option.value != UseOptionValue::Flag {
-      return Err(ParseError::new(
-        "histogram option noopen does not accept a value",
-      ));
+    if matches!(option.name.as_str(), "noopen" | "density") && option.value != UseOptionValue::Flag
+    {
+      return Err(ParseError::new(format!(
+        "histogram option {} does not accept a value",
+        option.name
+      )));
     }
   }
 
@@ -8528,6 +8546,7 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
   let bins = parse_bins_option()?;
   let saving = parse_saving_option()?;
   let open_artifact = !options.iter().any(|option| option.name == "noopen");
+  let density = options.iter().any(|option| option.name == "density");
 
   let variable = parts.arguments.into_iter().next().unwrap().text;
 
@@ -8537,6 +8556,7 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
       bins,
       saving,
       open_artifact,
+      density,
     },
   })
 }
@@ -19051,6 +19071,19 @@ mod tests {
           bins: None,
           saving: None,
           open_artifact: true,
+          density: false,
+        },
+      }
+    );
+    assert_eq!(
+      parse_command("histogram x, density").unwrap(),
+      Command::Histogram {
+        command: HistogramCommand {
+          variable: "x".into(),
+          bins: None,
+          saving: None,
+          open_artifact: true,
+          density: true,
         },
       }
     );
@@ -19062,6 +19095,7 @@ mod tests {
           bins: Some(20),
           saving: None,
           open_artifact: true,
+          density: false,
         },
       }
     );
@@ -19073,6 +19107,7 @@ mod tests {
           bins: Some(15),
           saving: None,
           open_artifact: true,
+          density: false,
         },
       }
     );
@@ -19084,6 +19119,7 @@ mod tests {
           bins: None,
           saving: Some("plot.png".into()),
           open_artifact: true,
+          density: false,
         },
       }
     );
@@ -19095,6 +19131,7 @@ mod tests {
           bins: None,
           saving: Some("my plot.png".into()),
           open_artifact: true,
+          density: false,
         },
       }
     );
@@ -19106,6 +19143,7 @@ mod tests {
           bins: None,
           saving: None,
           open_artifact: false,
+          density: false,
         },
       }
     );
@@ -19117,6 +19155,7 @@ mod tests {
           bins: Some(25),
           saving: Some("out.png".into()),
           open_artifact: false,
+          density: false,
         },
       }
     );
@@ -19128,6 +19167,7 @@ mod tests {
           bins: Some(10),
           saving: Some("path/to/plot.png".into()),
           open_artifact: false,
+          density: false,
         },
       }
     );
@@ -19142,6 +19182,7 @@ mod tests {
               bins: Some(10),
               saving: None,
               open_artifact: true,
+              density: false,
             },
           }),
         },
@@ -19228,6 +19269,18 @@ mod tests {
       (
         "histogram x, noopen(true)",
         "histogram option noopen does not accept a value",
+      ),
+      (
+        "histogram x, density density",
+        "histogram option density may only be supplied once",
+      ),
+      (
+        "histogram x, density=1",
+        "histogram option density does not accept a value",
+      ),
+      (
+        "histogram x, density(true)",
+        "histogram option density does not accept a value",
       ),
     ];
     for (input, expected) in cases {

@@ -1511,6 +1511,9 @@ pub struct HistogramCommand {
   pub saving: Option<String>,
   /// Whether to open the generated artifact in the browser/viewer (default true).
   pub open_artifact: bool,
+  /// Whether to scale the histogram as a density instead of a count.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub density: bool,
 }
 
 /// Parsed `scatter` visualization specification.
