@@ -15,8 +15,9 @@ when a regular interior variance estimate cannot be established.
 Check numerical derivatives, the zero-variance limit, covariance and
 prediction against independent calculations. Fit the author's complete
 3,343-row designs with a separate R likelihood and compare the printed Stata
-tables and exports. Exercise one failure path that preserves the previous fit
-and one that preserves an existing output file.
+tables and exports. Exercise the existing stale-fit invalidation contract
+on failed estimation, plus preservation of source data and an occupied
+export file.
 
 [Stata survival methods](https://www.stata.com/manuals/ststreg.pdf)
 [Author program](https://cameron.econ.ucdavis.edu/mmabook/mma19p1comprisks.do)

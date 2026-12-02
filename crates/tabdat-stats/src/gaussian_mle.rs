@@ -1,7 +1,8 @@
-//! Shared guarded Newton solve for concave parameterizations.
+//! Shared guarded Newton solve for smooth likelihoods.
 //! Model-specific likelihoods enforce their own support (positive final scale in
-//! Gaussian/Weibull families, unrestricted Cox coefficients/Gompertz gamma). Neither damping
-//! nor a pseudoinverse enters the returned information.
+//! Gaussian/Weibull families, unrestricted Cox coefficients/Gompertz gamma).
+//! Nonconcave fits may damp intermediate steps. Returned inference always uses
+//! the undamped observed information.
 use crate::StatsError;
 use crate::matrix::choice_information_inverse;
 
@@ -19,10 +20,31 @@ pub(crate) struct Solution {
   pub step_bound: f64,
 }
 pub(crate) fn maximize(
+  theta: Vec<f64>,
+  n: usize,
+  max_iterations: usize,
+  family: &str,
+  evaluate: impl Fn(&[f64]) -> Result<Evaluation, StatsError>,
+) -> Result<Solution, StatsError> {
+  maximize_with_curvature(theta, n, max_iterations, family, false, evaluate)
+}
+
+pub(crate) fn maximize_nonconcave(
+  theta: Vec<f64>,
+  n: usize,
+  max_iterations: usize,
+  family: &str,
+  evaluate: impl Fn(&[f64]) -> Result<Evaluation, StatsError>,
+) -> Result<Solution, StatsError> {
+  maximize_with_curvature(theta, n, max_iterations, family, true, evaluate)
+}
+
+fn maximize_with_curvature(
   mut theta: Vec<f64>,
   n: usize,
   max_iterations: usize,
   family: &str,
+  allow_damping: bool,
   evaluate: impl Fn(&[f64]) -> Result<Evaluation, StatsError>,
 ) -> Result<Solution, StatsError> {
   let failed = |message: &str| StatsError::EstimationFailed(format!("{family}: {message}"));
@@ -34,8 +56,19 @@ pub(crate) fn maximize(
       .iter()
       .map(|row| row.iter().map(|v| v / n).collect())
       .collect();
-    let inverse = choice_information_inverse(&average)
-      .map_err(|_| failed("singular or numerically degenerate joint information"))?;
+    let (inverse, damped) = match choice_information_inverse(&average) {
+      Ok(inverse) => (inverse, false),
+      Err(_) if allow_damping => (
+        damped_inverse(average)
+          .ok_or_else(|| failed("unable to find a positive-curvature step"))?,
+        true,
+      ),
+      Err(_) => {
+        return Err(failed(
+          "singular or numerically degenerate joint information",
+        ));
+      }
+    };
     let score: Vec<f64> = e.score.iter().map(|v| v / n).collect();
     let step: Vec<f64> = inverse
       .iter()
@@ -47,7 +80,7 @@ pub(crate) fn maximize(
       .zip(&theta)
       .map(|(d, t)| d.abs() / (1.0 + t.abs()))
       .fold(0.0, f64::max);
-    if score_bound <= 1e-10 && step_bound <= 1e-10 {
+    if !damped && score_bound <= 1e-10 && step_bound <= 1e-10 {
       return Ok(Solution {
         theta,
         evaluation: e,
@@ -82,4 +115,24 @@ pub(crate) fn maximize(
   Err(failed(
     "iteration limit reached without score/step convergence; no finite regular fit established",
   ))
+}
+
+fn damped_inverse(mut information: Vec<Vec<f64>>) -> Option<Vec<Vec<f64>>> {
+  let scale = information
+    .iter()
+    .enumerate()
+    .map(|(i, row)| row[i].abs())
+    .fold(1.0_f64, f64::max);
+  let mut previous = 0.0;
+  for exponent in -8..=4 {
+    let ridge = scale * 10.0_f64.powi(exponent);
+    for (i, row) in information.iter_mut().enumerate() {
+      row[i] += ridge - previous;
+    }
+    if let Ok(inverse) = choice_information_inverse(&information) {
+      return Some(inverse);
+    }
+    previous = ridge;
+  }
+  None
 }
