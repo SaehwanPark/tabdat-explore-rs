@@ -109,7 +109,7 @@ impl Variates {
     }
   }
 
-  fn uniform(&mut self) -> f64 {
+  pub(crate) fn uniform(&mut self) -> f64 {
     // A half-integer at 52 bits is exact and keeps the value strictly inside (0,1).
     ((self.rng.next_u64() >> 12) as f64 + 0.5) * (1.0 / (1_u64 << 52) as f64)
   }
