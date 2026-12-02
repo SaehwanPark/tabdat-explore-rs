@@ -1,9 +1,11 @@
 # Independent development reference: R survival, not native/count implementation.
-# Rscript reference.R duration.csv new_output_directory [original_ema1996.dta]
+# Rscript reference.R duration.csv new_output_directory [original_ema1996.dta] [censor1|censor2|censor3]
 args <- commandArgs(TRUE)
-stopifnot(length(args) %in% c(2,3),!file.exists(args[2]))
+stopifnot(length(args) %in% c(2,3,4),!file.exists(args[2]))
+failure<-if(length(args)==4)args[4]else"censor1"
+if(length(args)==4)stopifnot(failure%in%paste0("censor",1:3))
 library(survival)
-if(length(args)==3) {
+if(length(args)>=3) {
   library(foreign)
   d<-read.dta(args[3],convert.factors=FALSE)
   d<-data.frame(source_row=seq_len(nrow(d)),d,check.names=FALSE)
@@ -12,22 +14,23 @@ raw<-d
 x<-strsplit("reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific"," ")[[1]]
 stopifnot(nrow(d)>41,all(is.finite(as.matrix(d))),all(d$spell>0),
   all(as.matrix(d[paste0("censor",1:4)]) %in% c(0,1)),
-  all(rowSums(d[paste0("censor",1:4)])<=1),sum(d$censor1)>0,
+  all(rowSums(d[paste0("censor",1:4)])<=1),sum(d[[failure]])>0,
   all(d$ui %in% c(0,1)),!anyDuplicated(d$source_row))
 d$rr_ui<-d$reprate*d$ui;d$dr_ui<-d$disrate*d$ui
 d$log_spell<-log(d$spell);d$original_ui<-d$ui
-f<-as.formula(paste("Surv(spell,censor1)~",paste(x,collapse="+")))
+response<-paste0("Surv(spell,",failure,")")
+f<-as.formula(paste(response,"~",paste(x,collapse="+")))
 s<-survreg(f,d,dist="exponential",robust=TRUE,
   control=survreg.control(maxiter=100,rel.tolerance=1e-12))
 n<-nrow(d);beta<- -coef(s);names(beta)[1]<-"intercept"
 v<-s$var*n/(n-1)
 se<-sqrt(diag(v));z<-beta/se;q<-qnorm(.975)
-null<-survreg(Surv(spell,censor1)~1,d,dist="exponential")
-constant<-sum(d$censor1*log(d$spell))
+null<-survreg(as.formula(paste(response,"~ 1")),d,dist="exponential")
+constant<-sum(d[[failure]]*log(d$spell))
 wald<-drop(crossprod(beta[-1],solve(v[-1,-1],beta[-1])))
 gates<-data.frame(path=character(),value=numeric())
 add<-function(path,value) { gates[nrow(gates)+1,]<<-list(path,value) }
-add("/observation_count",n);add("/count_sum",sum(d$censor1))
+add("/observation_count",n);add("/count_sum",sum(d[[failure]]))
 add("/log_likelihood",as.numeric(logLik(s))+constant)
 add("/duration_density_log_likelihood",as.numeric(logLik(s)))
 add("/null_log_likelihood",as.numeric(logLik(null))+constant)
@@ -55,7 +58,7 @@ pred$ui0_cumulative_hazard<-H0;pred$ui1_cumulative_hazard<-H1
 pred$hazard<-H/d$spell;pred$net_survival<-exp(-H);pred$mean_net_duration<-d$spell/H
 pred$ui0_hazard<-H0/d$spell;pred$ui1_hazard<-H1/d$spell;pred$ui_hazard_ratio<-H1/H0
 pred$net_survival_10<-exp(-10*H/d$spell);pred$ui0_net_survival_10<-exp(-10*H0/d$spell)
-pred$ui1_net_survival_10<-exp(-10*H1/d$spell);pred$event_score_residual<-d$censor1-H
+pred$ui1_net_survival_10<-exp(-10*H1/d$spell);pred$event_score_residual<-d[[failure]]-H
 # Only publish the independent artifacts after all fitting/checks finish.
 stopifnot(dir.create(args[2]))
 write_numeric<-function(data,name) write.table(as.data.frame(lapply(data,function(x)
