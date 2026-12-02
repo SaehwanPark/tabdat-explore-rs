@@ -7,7 +7,11 @@ education levels by source row for deterministic evaluation order.
 The Epanechnikov regression uses a bandwidth of three years and 100
 equally spaced education values with a local constant fit.
 
-Compare the three rank-window or local-linear curves and the kernel
-regression against an independent base R calculation. Check historical
-sample counts and published summaries. Document the effect of education
-ties on the historical mapping.
+The native rank convention matches R on all 177 source rows. The
+full-window comparison retains the 125 interior rows. The author log
+also has counts of 177 and 125, but its corresponding means are
+2.180308 and 2.184309. The stable education/source-row convention
+produces 2.184977 and 2.172332. The historical mapping remains unresolved.
+
+The independent R result matches all 100 kernel evaluations. The largest
+absolute difference across both exported tables was `2.71e-13`.
