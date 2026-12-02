@@ -109,6 +109,7 @@ pub use probit_bootstrap::{
 };
 mod poisson_likelihood_tests;
 mod poisson_moment_tests;
+mod poisson_vuong;
 pub use poisson_likelihood_tests::{
   MAX_POISSON_LIKELIHOOD_TEST_ROWS, PoissonLikelihoodRestrictionTests, PoissonLikelihoodScoreRow,
   PoissonLikelihoodTestFit, PoissonLikelihoodTestValue, PoissonLikelihoodTests,
@@ -117,6 +118,9 @@ pub use poisson_likelihood_tests::{
 pub use poisson_moment_tests::{
   MAX_POISSON_MOMENT_ROWS, PoissonMomentRow, PoissonMomentTest, PoissonMomentTests,
   fit_poisson_moment_tests,
+};
+pub use poisson_vuong::{
+  MAX_POISSON_VUONG_ROWS, PoissonVuongComparison, PoissonVuongRow, fit_poisson_vuong,
 };
 pub mod post_estimation;
 pub mod problem;
