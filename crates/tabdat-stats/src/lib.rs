@@ -102,6 +102,11 @@ pub use simulated_location::{
 };
 mod poisson;
 mod poisson_bootstrap;
+mod probit_bootstrap;
+pub use probit_bootstrap::{
+  MAX_PROBIT_BOOTSTRAP_ROWS, ProbitPairsBootstrap, ProbitPairsDraw, ProbitPairsInterval,
+  bootstrap_probit_pairs,
+};
 mod poisson_likelihood_tests;
 pub use poisson_likelihood_tests::{
   MAX_POISSON_LIKELIHOOD_TEST_ROWS, PoissonLikelihoodRestrictionTests, PoissonLikelihoodScoreRow,
