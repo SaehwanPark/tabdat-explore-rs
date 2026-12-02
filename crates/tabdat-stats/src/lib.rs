@@ -46,7 +46,11 @@ pub use timed_gaussian_gee::{
 };
 mod poisson_gee;
 pub use poisson_gee::{PoissonGeeInference, PoissonGeeOptions, PoissonGeeResult, fit_poisson_gee};
+mod bayesian_sur;
 mod conditional_poisson_bootstrap;
+pub use bayesian_sur::{
+  BAYESIAN_SUR_PRIOR_PRECISION_DF, BayesianSurOptions, BayesianSurRow, sample_bayesian_sur,
+};
 mod gaussian_diagnostics;
 mod gaussian_imputation;
 pub use gaussian_diagnostics::{
