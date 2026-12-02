@@ -2689,6 +2689,19 @@ fn histogram_parses_supported_options_and_targets() {
         bins: None,
         saving: None,
         open_artifact: true,
+        density: false,
+      },
+    }
+  );
+  assert_eq!(
+    parse_command("histogram x, density").unwrap(),
+    Command::Histogram {
+      command: HistogramCommand {
+        variable: "x".into(),
+        bins: None,
+        saving: None,
+        open_artifact: true,
+        density: true,
       },
     }
   );
@@ -2700,6 +2713,7 @@ fn histogram_parses_supported_options_and_targets() {
         bins: Some(30),
         saving: None,
         open_artifact: true,
+        density: false,
       },
     }
   );
@@ -2711,6 +2725,7 @@ fn histogram_parses_supported_options_and_targets() {
         bins: None,
         saving: Some("plot.png".into()),
         open_artifact: true,
+        density: false,
       },
     }
   );
@@ -2722,6 +2737,7 @@ fn histogram_parses_supported_options_and_targets() {
         bins: None,
         saving: None,
         open_artifact: false,
+        density: false,
       },
     }
   );
@@ -2733,6 +2749,7 @@ fn histogram_parses_supported_options_and_targets() {
         bins: Some(15),
         saving: Some("out.png".into()),
         open_artifact: false,
+        density: false,
       },
     }
   );
@@ -2747,6 +2764,7 @@ fn histogram_parses_supported_options_and_targets() {
             bins: Some(10),
             saving: None,
             open_artifact: true,
+            density: false,
           },
         }),
       },
@@ -2833,6 +2851,18 @@ fn histogram_preserves_bounded_parser_diagnostics() {
     (
       "histogram x, noopen(true)",
       "histogram option noopen does not accept a value",
+    ),
+    (
+      "histogram x, density density",
+      "histogram option density may only be supplied once",
+    ),
+    (
+      "histogram x, density=1",
+      "histogram option density does not accept a value",
+    ),
+    (
+      "histogram x, density(true)",
+      "histogram option density does not accept a value",
     ),
   ];
 

@@ -29,6 +29,7 @@ mod row_conversion;
 use row_conversion::*;
 mod count;
 mod heckman;
+mod histogram;
 mod inspection;
 mod labels;
 mod lowess;
@@ -145,6 +146,7 @@ impl Session {
       Command::Save { path, replace } => self.execute_save(path, replace),
       Command::Export { path, replace } => self.execute_export(path, replace),
       Command::Scatter { command } => self.execute_scatter(&command),
+      Command::Histogram { command } => self.execute_histogram(&command),
       Command::QregPlot { command } => self.execute_qreg_plot(&command),
       Command::Head { limit } => self.execute_head(limit),
       Command::Tail { limit } => self.execute_tail(limit),
