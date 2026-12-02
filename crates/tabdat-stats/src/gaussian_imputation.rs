@@ -96,13 +96,13 @@ pub(super) fn mean_and_scatter(rows: &[Vector]) -> (Vector, Matrix) {
   (mean, scatter)
 }
 
-struct Variates {
+pub(crate) struct Variates {
   rng: Xoshiro256PlusPlus,
   spare: Option<f64>,
 }
 
 impl Variates {
-  fn new(seed: u64) -> Self {
+  pub(crate) fn new(seed: u64) -> Self {
     Self {
       rng: Xoshiro256PlusPlus::seed_from_u64(seed),
       spare: None,
@@ -114,7 +114,7 @@ impl Variates {
     ((self.rng.next_u64() >> 12) as f64 + 0.5) * (1.0 / (1_u64 << 52) as f64)
   }
 
-  fn normal(&mut self) -> f64 {
+  pub(crate) fn normal(&mut self) -> f64 {
     if let Some(normal) = self.spare.take() {
       return normal;
     }
@@ -124,7 +124,7 @@ impl Variates {
     radius * angle.cos()
   }
 
-  fn chi_square(&mut self, df: usize) -> Result<f64, StatsError> {
+  pub(crate) fn chi_square(&mut self, df: usize) -> Result<f64, StatsError> {
     // Every Bartlett DF is at least two. The gamma shape df/2 is at least one.
     let d = 0.5 * df as f64 - 1.0 / 3.0;
     let c = 1.0 / (9.0 * d).sqrt();
