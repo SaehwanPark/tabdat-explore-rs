@@ -102,6 +102,12 @@ pub use simulated_location::{
 };
 mod poisson;
 mod poisson_bootstrap;
+mod poisson_likelihood_tests;
+pub use poisson_likelihood_tests::{
+  MAX_POISSON_LIKELIHOOD_TEST_ROWS, PoissonLikelihoodRestrictionTests, PoissonLikelihoodScoreRow,
+  PoissonLikelihoodTestFit, PoissonLikelihoodTestValue, PoissonLikelihoodTests,
+  fit_poisson_likelihood_tests,
+};
 pub mod post_estimation;
 pub mod problem;
 mod quantile;
