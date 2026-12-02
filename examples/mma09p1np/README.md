@@ -168,6 +168,7 @@ passes with one job after a parallel timeout. No platform/release/CI claim.
 No new density
 command/parser claim, general KDE API, weights, automatic bandwidth
 selection beyond the declared rule, confidence bands,
-historical Figure 9.3 tied-curve parity, or Figure 9.4 kernel comparison.
+or historical Figure 9.3 tied-curve parity.
+[Figure 9.4](kernels.md) compares four kernels on the same PSID sample.
 [Figures 9.5–9.7](../mma09p2npmore/README.md) have a separate workflow
 on the author's generated sample.
