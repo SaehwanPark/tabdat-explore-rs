@@ -3246,8 +3246,51 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         )
         .unwrap();
       }
+      let has_frailty = r.inverse_gaussian_frailty.is_some();
+      let frailty_note = if has_frailty {
+        "Unshared mean-one inverse-Gaussian frailty. Hazard, cumulative hazard and survival predictions are marginal.\n"
+      } else {
+        ""
+      };
+      let shape_note = if has_frailty {
+        "Shape = 1 defines a constant conditional baseline hazard. The marginal hazard varies with time.\n"
+      } else {
+        "No shape=0 Wald test; shape=1 tests constant hazard within this family, not overall model adequacy.\n"
+      };
+      let covariance_parameters = if has_frailty {
+        "PH beta/lnshape/lnfrailty"
+      } else {
+        "PH beta/lnshape"
+      };
+      let lr_note = if r.robust {
+        " (robust LR reference withheld)"
+      } else if r
+        .inverse_gaussian_frailty
+        .as_ref()
+        .is_some_and(|frailty| frailty.null_variance == 0.0)
+      {
+        " (null frailty variance is on its boundary)"
+      } else {
+        ""
+      };
+      let frailty_summary = r
+        .inverse_gaussian_frailty
+        .as_ref()
+        .map(|frailty| {
+          format!(
+            "Frailty variance = {}; delta SE = {}; log variance = {}; SE(log variance) = {}; positive log-Wald95 interval = [{}, {}]; null variance = {}\n",
+            inference_number(frailty.variance),
+            inference_number(frailty.standard_error),
+            inference_number(frailty.log_variance),
+            inference_number(frailty.log_standard_error),
+            optional_number(frailty.confidence_lower),
+            optional_number(frailty.confidence_upper),
+            inference_number(frailty.null_variance)
+          )
+        })
+        .unwrap_or_default();
       format!(
-        "Weibull proportional-hazards maximum likelihood (entry-zero, single spell)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nDensity log likelihood = {}; Stata-normalized log likelihood = {}\nSame-sample refitted null density log likelihood = {}; normalized = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nFull joint PH beta/lnshape covariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}Shape = {}; delta SE = {}; lnshape = {}; SE(lnshape) = {}; z(shape=1) = {}; p-value = {}; positive log-Wald95 interval = [{}, {}]\nNo shape=0 Wald test; shape=1 tests constant hazard within this family, not overall model adequacy.\nNA = unavailable or unrepresentable; zero SE does not imply exact inference.\nxb is the PH index; hazard/cumhaz/survival use current time and X. Net survival is NOT all-cause joblessness survival or competing-risk incidence; associations are NOT causal effects.\n",
+        "Weibull proportional-hazards maximum likelihood (entry-zero, single spell)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nDensity log likelihood = {}; Stata-normalized log likelihood = {}\nSame-sample refitted null density log likelihood = {}; normalized = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nFull joint {} covariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}{}{}Shape = {}; delta SE = {}; lnshape = {}; SE(lnshape) = {}; z(shape=1) = {}; p-value = {}; positive log-Wald95 interval = [{}, {}]\n{}NA = unavailable or unrepresentable; zero SE does not imply exact inference.\nxb is the PH index; hazard/cumhaz/survival use current time and X. Net survival is NOT all-cause joblessness survival or competing-risk incidence; associations are NOT causal effects.\n",
         r.time_variable.escape_debug(),
         r.failure_variable.escape_debug(),
         r.observation_count,
@@ -3265,11 +3308,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         r.likelihood_ratio_df,
         inference_number(r.likelihood_ratio),
         optional_number(r.likelihood_ratio_p_value),
-        if r.robust {
-          " (robust LR reference withheld)"
-        } else {
-          ""
-        },
+        lr_note,
         r.omnibus_wald.degrees_of_freedom,
         optional_number(r.omnibus_wald.statistic),
         optional_number(r.omnibus_wald.p_value),
@@ -3277,6 +3316,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           .unavailable_reason
           .as_deref()
           .unwrap_or("available"),
+        covariance_parameters,
         if r.robust {
           "independent-spell score sandwich N/(N-1), not OLS HC1"
         } else {
@@ -3284,6 +3324,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         },
         r.covariance_correction,
         coefficients,
+        frailty_note,
+        frailty_summary,
         inference_number(r.shape.value),
         inference_number(r.shape.standard_error),
         inference_number(r.shape.log_value),
@@ -3291,7 +3333,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         optional_number(r.shape.log_statistic),
         optional_number(r.shape.log_p_value),
         optional_number(r.shape.confidence_lower),
-        optional_number(r.shape.confidence_upper)
+        optional_number(r.shape.confidence_upper),
+        shape_note
       )
     }
     ExecutionResult::Tobit(result) => format!(

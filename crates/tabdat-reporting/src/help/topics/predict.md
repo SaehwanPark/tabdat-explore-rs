@@ -71,6 +71,8 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   positive infinite-tail survival mass, not identified causal cure. Genuine
   survival0 is allowed. At most10000
   rows, points only, no auxiliaries; no count n/binary pr/mean/residual semantics.
+  With `streg ..., dist(weibull) frailty(invgauss)`, hazard/cumhaz/survival are
+  marginal population predictions rather than posterior frailty-effect values.
   Net survival is not all-cause survival or competing-risk incidence. See help streg.
 - Native Cox stcox: xb (raw PH X beta), cumhaz (Breslow cumulative hazard),
   survival (net exp(-H)), and kpsurvival (Kalbfleisch–Prentice product-limit

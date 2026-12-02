@@ -926,6 +926,13 @@ pub enum StregDistribution {
   Exponential,
 }
 
+/// Optional frailty distribution for the bounded Weibull extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StregFrailty {
+  InverseGaussian,
+}
+
 /// Parametric survival specification. Native execution currently supports
 /// entry-zero single-spell Weibull/Gompertz, model-based or independent-spell robust;
 /// exponential and cluster variants are parsed but remain unsupported.
@@ -939,6 +946,9 @@ pub struct StregCommand {
   pub failure_variable: String,
   /// The parametric baseline hazard distribution.
   pub distribution: StregDistribution,
+  /// Optional unshared inverse-Gaussian frailty, supported for Weibull only.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub frailty: Option<StregFrailty>,
   /// Request robust covariance in the eventual runtime.
   pub robust: bool,
   /// Optional cluster variable for the eventual runtime.

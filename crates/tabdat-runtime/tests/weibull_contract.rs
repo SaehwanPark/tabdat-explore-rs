@@ -123,6 +123,14 @@ fn rows(s: &mut Session) -> Vec<Vec<CellValue>> {
   };
   h.rows
 }
+fn index(s: &Session, name: &str) -> usize {
+  s.active_dataset()
+    .unwrap()
+    .columns
+    .iter()
+    .position(|column| column.name == name)
+    .unwrap()
+}
 
 #[test]
 fn weibull_joint_missingness_original_positions_and_full_inference_cross_runtime_boundary() {
@@ -443,5 +451,55 @@ fn weibull_failed_fit_clears_only_inference_and_new_modes_never_score_another_fa
   assert!(s.state().estimation.is_none());
   assert_eq!(s.state().active_dataset, before.active_dataset);
   assert_eq!(s.state().labels, before.labels);
+  assert_eq!(run(&mut s, "datasignature"), signature);
+}
+
+#[test]
+fn weibull_inverse_gaussian_frailty_is_opt_in_and_predictions_are_marginal() {
+  let f = Fixture::new();
+  let mut s = f.load();
+  let ExecutionResult::Weibull(r) = run(
+    &mut s,
+    "streg spell reprate age, failure(censor1) dist(weibull) frailty(invgauss)",
+  ) else {
+    panic!("Weibull")
+  };
+  let frailty = r.inverse_gaussian_frailty.as_ref().unwrap();
+  assert!(frailty.variance > 0.0);
+  assert_eq!(r.covariance_matrix.len(), r.coefficients.len() + 2);
+  assert!(r.covariance_matrix.iter().all(|row| {
+    row.len() == r.coefficients.len() + 2 && row.iter().all(|value| value.is_finite())
+  }));
+
+  run(&mut s, "drop censor1");
+  for (target, kind) in [
+    ("marginal_hazard", "hazard"),
+    ("marginal_cumhaz", "cumhaz"),
+    ("marginal_survival", "survival"),
+  ] {
+    run(&mut s, &format!("predict {target}, {kind}"));
+  }
+  let actual = rows(&mut s);
+  for target in ["marginal_hazard", "marginal_cumhaz", "marginal_survival"] {
+    let column = index(&s, target);
+    assert!(
+      actual[1..]
+        .iter()
+        .any(|row| !matches!(row[column], CellValue::Null))
+    );
+    assert!(actual[1..].iter().all(|row| match &row[column] {
+      CellValue::Null => true,
+      cell => numeric(cell).is_finite(),
+    }));
+  }
+  let signature = run(&mut s, "datasignature");
+  assert!(matches!(
+    fail(
+      &mut s,
+      "streg spell reprate age, failure(censor1) dist(weibull) frailty(invgauss)"
+    ),
+    RuntimeError::StregFailed(_)
+  ));
+  assert!(s.state().estimation.is_none());
   assert_eq!(run(&mut s, "datasignature"), signature);
 }

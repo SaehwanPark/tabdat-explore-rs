@@ -91,5 +91,7 @@ retain their exact bytes. The final zero-profile survivors at 28 two-week
 intervals are `0.6361694`, `0.00007455705` and `0.007092195`, in table order.
 
 The [cause-specific Weibull example](weibull.md) covers the three
-no-frailty Weibull columns in the same table. The [cause-specific exponential
-example](exponential.md) covers the first three columns of Table 19.2.
+no-frailty Weibull columns in the same table. The [inverse-Gaussian frailty
+example](weibull_frailty.md) covers its three Weibull frailty columns. The
+[cause-specific exponential example](exponential.md) covers the first three
+columns of Table 19.2.
