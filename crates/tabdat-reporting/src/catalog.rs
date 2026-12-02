@@ -1953,8 +1953,8 @@ fn get_command_schema(
       arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: true }, ArgumentDescriptor { name: "variables".to_string(), required: false }],
       help_topic,
       name: "stcox".to_string(),
-      options: vec![OptionDescriptor { name: "failure".to_string(), required: true }, OptionDescriptor { name: "robust".to_string(), required: false }],
-      syntax: "stcox time [vars], failure(event) [robust]".to_string(),
+      options: vec![OptionDescriptor { name: "failure".to_string(), required: true }, OptionDescriptor { name: "robust".to_string(), required: false }, OptionDescriptor { name: "kp".to_string(), required: false }],
+      syntax: "stcox time [vars], failure(event) [robust] [kp]".to_string(),
     }),
     "streg" => Ok(CommandSchemaResult {
       arguments: vec![

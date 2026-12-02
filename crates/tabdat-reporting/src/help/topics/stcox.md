@@ -1,6 +1,6 @@
 # stcox
 
-`stcox time [xvars], failure(event) [robust]`
+`stcox time [xvars], failure(event) [robust] [kp]`
 
 Unweighted entry-zero single-spell Cox proportional hazards with Breslow ties.
 No intercept; omitting xvars fits a baseline-only Nelson–Aalen cumulative hazard.
@@ -29,7 +29,16 @@ predictor means (including dummy means), in predictor order, not dummy-zero R
 centering. Unrepresentable natural quantities are NA/JSON null; log values remain
 finite. Baseline uncertainty is unavailable.
 
-`predict target [, xb | cumhaz | survival]` uses CURRENT X; cumhaz/survival also
+The optional `kp` flag also retains a Kalbfleisch–Prentice product-limit baseline
+at each failure time. Use `predict target, kpsurvival` after this fit to score
+current X and time (event is never required). The prediction uses the same
+right-continuous step convention and centered reference as the Breslow modes.
+At a terminal all-at-risk failure, survival is exactly zero and
+log(-log(survival)) is unavailable; JSON reports this as null. Without `kp`,
+`kpsurvival` is rejected and ordinary `survival` remains the Breslow
+exp(-H) prediction.
+
+`predict target [, xb | cumhaz | survival | kpsurvival]` uses CURRENT X; cumhaz/survival/kpsurvival also
 use CURRENT time but never event. The retained baseline is right-continuous,
 including ties; time0/before first failure gives H0/S1 and times after the last
 failure hold the final step, not a validated tail extrapolation. Missing/nonfinite

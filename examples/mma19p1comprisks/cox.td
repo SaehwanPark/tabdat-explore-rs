@@ -1,4 +1,4 @@
-# Table 19.3 cause-specific Cox fits and Figure 19.2 cumulative hazards.
+# Table 19.3 cause-specific Cox fits and Figures 19.1 and 19.2.
 use duration.csv
 isid source_row
 sql """
@@ -40,25 +40,28 @@ FROM (SELECT spell FROM active UNION SELECT 0.0) AS times ORDER BY spell
 """ into zero_covariates
 
 use competing_cox_design
-stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor1) robust
+stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor1) robust kp
 predict full_time_xb, xb
 predict full_time_h, cumhaz
 use zero_covariates
 predict full_time, cumhaz
+predict full_survival, kpsurvival
 
 use competing_cox_design
-stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor2) robust
+stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor2) robust kp
 predict part_time_xb, xb
 predict part_time_h, cumhaz
 use zero_covariates
 predict part_time, cumhaz
+predict part_survival, kpsurvival
 
 use competing_cox_design
-stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor3) robust
+stcox spell reprate disrate ui rr_ui dr_ui logwage tenure slack abolpos explose stateur houshead married female child ychild nonwhite age schlt12 schgt12 smsa bluecoll mining constr transp trade fire services pubadmin year85 year87 year89 midatl encen wncen southatl escen wscen mountain pacific, failure(censor3) robust kp
 predict unknown_job_xb, xb
 predict unknown_job_h, cumhaz
 use zero_covariates
 predict unknown_job, cumhaz
+predict unknown_survival, kpsurvival
 
 use competing_cox_design
 sql """
@@ -73,18 +76,33 @@ sql """
 SELECT spell, full_time, part_time, unknown_job FROM active ORDER BY spell
 """ into competing_cox_baselines
 export competing_cox_baselines.csv
+use zero_covariates
+sql """
+SELECT spell, full_survival AS full_time, part_survival AS part_time,
+  unknown_survival AS unknown_job FROM active ORDER BY spell
+""" into competing_cox_survivors
+export competing_cox_survivors.csv
+use zero_covariates
 sql """
 WITH previous AS (
   SELECT *, lag(full_time) OVER (ORDER BY spell) AS prior_full,
     lag(part_time) OVER (ORDER BY spell) AS prior_part,
-    lag(unknown_job) OVER (ORDER BY spell) AS prior_unknown
+    lag(unknown_job) OVER (ORDER BY spell) AS prior_unknown,
+    lag(full_survival) OVER (ORDER BY spell) AS prior_full_survival,
+    lag(part_survival) OVER (ORDER BY spell) AS prior_part_survival,
+    lag(unknown_survival) OVER (ORDER BY spell) AS prior_unknown_survival
   FROM active
 ), steps AS (
   SELECT spell, 0 AS phase, prior_full AS full_time, prior_part AS part_time,
-    prior_unknown AS unknown_job, NULL::DOUBLE AS origin FROM previous WHERE spell > 0
+    prior_unknown AS unknown_job, NULL::DOUBLE AS origin,
+    prior_full_survival AS full_survival, prior_part_survival AS part_survival,
+    prior_unknown_survival AS unknown_survival, NULL::DOUBLE AS survival_origin
+  FROM previous WHERE spell > 0
   UNION ALL
   SELECT spell, 1, full_time, part_time, unknown_job,
-    CASE WHEN spell = 0 THEN 0.0 ELSE NULL END FROM previous
+    CASE WHEN spell = 0 THEN 0.0 ELSE NULL END,
+    full_survival, part_survival, unknown_survival,
+    CASE WHEN spell = 0 THEN 1.0 ELSE NULL END FROM previous
 )
 SELECT * FROM steps ORDER BY spell, phase
 """ into competing_cox_steps
@@ -94,3 +112,8 @@ label variable full_time "Full-time job"
 label variable part_time "Part-time job"
 label variable unknown_job "Unknown job type"
 scatter origin spell, lines(full_time part_time unknown_job) title("Cause-specific Cox baseline cumulative hazards") saving("figure_19_2.svg") noopen
+label variable survival_origin "Baseline survivor at zero covariates"
+label variable full_survival "Full-time job"
+label variable part_survival "Part-time job"
+label variable unknown_survival "Unknown job type"
+scatter survival_origin spell, lines(full_survival part_survival unknown_survival) title("Cause-specific Kalbfleisch–Prentice baseline survivors") saving("figure_19_1.svg") noopen

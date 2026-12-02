@@ -98,21 +98,24 @@ impl Session {
     let sample =
       tabdat_stats::EstimationSample::new(retained, total, total - time.len(), None, None)
         .map_err(|e| cox_error(e.to_string()))?;
-    let result = tabdat_stats::fit_cox(
-      &tabdat_stats::CoxProblem {
-        time_variable: command.time_variable.clone(),
-        failure_variable: command.failure_variable.clone(),
-        predictor_names: command.predictors.clone(),
-        time,
-        events,
-        design_matrix,
-        sample: Some(sample),
-      },
-      &tabdat_stats::CoxOptions {
-        robust: command.robust,
-        ..Default::default()
-      },
-    )
+    let problem = tabdat_stats::CoxProblem {
+      time_variable: command.time_variable.clone(),
+      failure_variable: command.failure_variable.clone(),
+      predictor_names: command.predictors.clone(),
+      time,
+      events,
+      design_matrix,
+      sample: Some(sample),
+    };
+    let options = tabdat_stats::CoxOptions {
+      robust: command.robust,
+      ..Default::default()
+    };
+    let result = if command.kp {
+      tabdat_stats::fit_cox_with_kp(&problem, &options)
+    } else {
+      tabdat_stats::fit_cox(&problem, &options)
+    }
     .map_err(|e| cox_error(e.to_string()))?;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
     Ok(ExecutionResult::Cox(Box::new(result)))
@@ -126,7 +129,8 @@ impl Session {
       PredictKind::Xb => tabdat_stats::CoxPredictionKind::Xb,
       PredictKind::CumulativeHazard => tabdat_stats::CoxPredictionKind::CumulativeHazard,
       PredictKind::Survival => tabdat_stats::CoxPredictionKind::Survival,
-      _ => return Err(cox_error("Cox prediction supports only xb, cumhaz or survival; Breslow jumps do not identify an instantaneous hazard".into())),
+      PredictKind::KpSurvival => tabdat_stats::CoxPredictionKind::KpSurvival,
+      _ => return Err(cox_error("Cox prediction supports only xb, cumhaz, survival or kpsurvival; Breslow jumps do not identify an instantaneous hazard".into())),
     };
     if command.interval
       || command.std
@@ -143,6 +147,11 @@ impl Session {
         "prediction requires a successful stcox fit".into(),
       ));
     };
+    if command.kind == PredictKind::KpSurvival && state.kp_baseline.is_none() {
+      return Err(cox_error(
+        "predict kpsurvival requires stcox ..., kp".into(),
+      ));
+    }
     let dataset = self
       .active_dataset
       .as_ref()

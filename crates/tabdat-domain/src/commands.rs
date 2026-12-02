@@ -910,6 +910,8 @@ pub struct StcoxCommand {
   pub failure_variable: String,
   pub predictors: Vec<String>,
   pub robust: bool,
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub kp: bool,
 }
 
 /// Parsed distributions; entry-zero Weibull and Gompertz have native execution.
@@ -1243,6 +1245,8 @@ pub enum PredictKind {
   CumulativeHazard,
   /// Weibull/Gompertz or Cox net survival exp(-H), not competing-risk incidence.
   Survival,
+  /// Kalbfleisch–Prentice product-limit survival from a requested Cox baseline.
+  KpSurvival,
   /// Predicted spatial lag for spatial models.
   SpatialLag,
   /// Posterior predictive draws for Bayesian models.

@@ -104,8 +104,9 @@ mod truncated_gaussian;
 mod weibull;
 
 pub use cox::{
-  CoxBaselineStep, CoxEstimate, CoxOptions, CoxPredictionKind, CoxProblem, CoxResult,
-  MAX_COX_OBSERVATIONS, MAX_COX_PARAMETERS, MAX_COX_WORK, cox_predict_row, fit_cox,
+  CoxBaselineStep, CoxEstimate, CoxKpBaselineStep, CoxOptions, CoxPredictionKind, CoxProblem,
+  CoxResult, MAX_COX_OBSERVATIONS, MAX_COX_PARAMETERS, MAX_COX_WORK, cox_predict_row, fit_cox,
+  fit_cox_with_kp,
 };
 
 pub use gompertz::{

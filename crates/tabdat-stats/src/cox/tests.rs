@@ -276,6 +276,79 @@ fn cox_baseline_only_is_nelson_aalen_not_kaplan_meier_and_ties_include_censors()
 }
 
 #[test]
+fn product_limit_reduces_to_kaplan_meier_and_preserves_the_breslow_fit() {
+  let problem = CoxProblem {
+    time_variable: "t".into(),
+    failure_variable: "d".into(),
+    predictor_names: vec![],
+    time: vec![1., 1., 2., 3., 3., 3.],
+    events: vec![1., 0., 1., 1., 1., 1.],
+    design_matrix: vec![vec![]; 6],
+    sample: None,
+  };
+  let plain = fit_cox(&problem, &CoxOptions::default()).unwrap();
+  let mut full = fit_cox_with_kp(&problem, &CoxOptions::default()).unwrap();
+  assert!(cox_predict_row(&plain, &[], Some(0.), CoxPredictionKind::KpSurvival).is_err());
+  for (time, expected) in [
+    (0., 1.),
+    (1., 5. / 6.),
+    (2., 0.625),
+    (2.5, 0.625),
+    (3., 0.),
+    (7., 0.),
+  ] {
+    close(
+      cox_predict_row(&full, &[], Some(time), CoxPredictionKind::KpSurvival).unwrap(),
+      expected,
+      "Kaplan–Meier prediction with same-time censor and terminal failures",
+    );
+  }
+  let kp = full.kp_baseline.take().unwrap();
+  assert_eq!(kp.last().unwrap().log_negative_log_survival, None);
+  assert_eq!(kp.last().unwrap().survival, 0.0);
+  assert_eq!(full, plain);
+}
+
+#[test]
+fn product_limit_with_unequal_tied_failures_matches_independent_roots() {
+  let problem = CoxProblem {
+    time_variable: "t".into(),
+    failure_variable: "d".into(),
+    predictor_names: vec!["x".into()],
+    time: vec![1., 1., 1., 2., 3., 3., 4., 4.],
+    events: vec![1., 1., 0., 1., 1., 0., 0., 1.],
+    design_matrix: [-1.25, 1., 0., 2., -1., 0.5, -0.5, 1.5]
+      .into_iter()
+      .map(|x| vec![x])
+      .collect(),
+    sample: None,
+  };
+  let fit = fit_cox_with_kp(&problem, &CoxOptions::default()).unwrap();
+  close(
+    fit.coefficients[0].value,
+    0.09953373228887337,
+    "R Cox coefficient",
+  );
+  // R coxph with Breslow ties, then uniroot on the event equation and the
+  // exact same-time censor in the nonfailure risk mass.
+  let expected = [
+    (1., 0.7585375070293887, 0.7255222464029801),
+    (2., 0.6118226390170832, 0.5652851468981545),
+    (3., 0.4633328389920228, 0.4093497587010098),
+    (4., 0.2330940645148097, 0.1843698342408066),
+  ];
+  for (time, zero, shifted) in expected {
+    for (x, survival) in [(0., zero), (1.5, shifted)] {
+      close(
+        cox_predict_row(&fit, &[x], Some(time), CoxPredictionKind::KpSurvival).unwrap(),
+        survival,
+        "Kalbfleisch–Prentice R root",
+      );
+    }
+  }
+}
+
+#[test]
 fn cox_row_permutation_time_units_and_affine_design_preserve_fit() {
   let p = fixture();
   let r = fit(&p, true);

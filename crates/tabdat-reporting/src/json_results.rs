@@ -1310,6 +1310,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       ] {
         object.remove(key);
       }
+      // Product-limit steps are retained and reported only for an explicit
+      // `stcox ..., kp` fit; keep the historical JSON shape otherwise.
+      if let Some(steps) = &result.kp_baseline {
+        object.insert("kp_baseline".to_string(), json!(steps));
+      } else {
+        object.remove("kp_baseline");
+      }
       data["estimator"] = json!("stcox_breslow");
       data["predictors"] = json!(result.predictor_names);
       data["ties"] = json!("breslow");

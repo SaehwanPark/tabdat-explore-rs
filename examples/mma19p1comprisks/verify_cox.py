@@ -26,6 +26,9 @@ COEFFICIENT_FIELDS = ["value", "standard_error", "statistic", "p_value", "confid
 PREDICTIONS = "competing_cox_predictions.csv"
 BASELINES = "competing_cox_baselines.csv"
 FIGURE = "figure_19_2.svg"
+SURVIVORS = "competing_cox_survivors.csv"
+SURVIVOR_FIGURE = "figure_19_1.svg"
+SURVIVOR_PATHS = ["full_survival", "part_survival", "unknown_survival"]
 
 
 def rows(path):
@@ -170,27 +173,57 @@ def audit_r(fits, work, original):
   return gate_count, curves
 
 
-def audit_svg(path, curves):
+def audit_kp(fits, work, original):
+  ref = work / "kp_reference.csv"
+  subprocess.run(["Rscript", HERE / "kp_reference.R", original, ref], check=True)
+  curves = rows(work / SURVIVORS)
+  reference = rows(ref)
+  labels = [cause for cause, _ in CASES]
+  if (list(curves[0]) != ["spell", *labels] or list(reference[0]) != ["spell", *labels]
+      or [float(row["spell"]) for row in curves] != list(range(29))):
+    raise ValueError("unexpected product-limit output grid")
+  for actual, expected in zip(curves, reference, strict=True):
+    if float(actual["spell"]) != float(expected["spell"]):
+      raise ValueError("reference product-limit grid differs")
+    for name in labels:
+      near(actual[name], expected[name], (name, actual["spell"]), relative=True)
+  for fit, label in zip(fits, labels, strict=True):
+    center_index = math.fsum(coefficient["value"] * value for coefficient, value in
+                             zip(fit["coefficients"], fit["baseline_reference_values"], strict=True))
+    for step, failure in zip(fit["kp_baseline"], fit["baseline"], strict=True):
+      if step["time"] != failure["time"]:
+        raise ValueError(f"{label}: product-limit and Breslow failure times differ")
+      survival_zero = float(reference[int(step["time"])][label])
+      near(step["survival"], survival_zero ** math.exp(center_index), label, relative=True)
+      near(step["log_negative_log_survival"], math.log(-math.log(survival_zero)) + center_index, label)
+  return curves
+
+
+def audit_svg(path, curves, series_names, origin):
   svg = ET.parse(path).getroot()
   ns = "{http://www.w3.org/2000/svg}"
   series = {p.get("data-variable"): p for p in svg.iter(ns + "path") if p.get("class") == "line-series"}
-  if set(series) != {cause for cause, _ in CASES}:
-    raise ValueError("Figure 19.2 must have one path for each cause")
+  if set(series) != set(series_names):
+    raise ValueError(f"{path}: expected one path for each cause")
   left, top, width, height = (float(svg.attrib[f"data-plot-{name}"]) for name in ("left", "top", "width", "height"))
   xmin, xmax, ymin, ymax = (float(svg.attrib[f"data-{name}"]) for name in ("x-min", "x-max", "y-min", "y-max"))
   count = 0
-  for cause, path in series.items():
-    expected = [(0.0, 0.0)]
+  for (cause, _), name in zip(CASES, series_names, strict=True):
+    series_path = series[name]
+    expected = [(0.0, origin)]
     for previous, current in zip(curves, curves[1:]):
       expected.extend([(float(current["spell"]), float(previous[cause])),
                        (float(current["spell"]), float(current[cause]))])
-    xs, ys = ([float(x) for x in path.attrib[f"data-{axis}-values"].split(",")] for axis in ("x", "y"))
+    xs, ys = ([float(x) for x in series_path.attrib[f"data-{axis}-values"].split(",")] for axis in ("x", "y"))
     if list(zip(xs, ys, strict=True)) != expected:
-      raise ValueError(f"Figure 19.2 {cause}: embedded data differ from the audited step values")
-    geometry = re.findall(r"([ML])\s*([-\d.eE+]+)\s+([-\d.eE+]+)", path.attrib["d"])
+      raise ValueError(f"{path} {cause}: embedded data differ from the audited step values")
+    coordinate = r"([ML])\s*([-\d.eE+]+)\s+([-\d.eE+]+)"
+    if re.fullmatch(rf"(?:{coordinate}\s*)+", series_path.attrib["d"]) is None:
+      raise ValueError(f"{path} {cause}: unexpected SVG path commands")
+    geometry = re.findall(coordinate, series_path.attrib["d"])
     for index, ((verb, px, py), (x, y)) in enumerate(zip(geometry, expected, strict=True)):
       if verb != ("M" if index == 0 else "L"):
-        raise ValueError(f"Figure 19.2 {cause}: a step path is disconnected at position {index}")
+        raise ValueError(f"{path} {cause}: a step path is disconnected at position {index}")
       near(px, left + width * (x - xmin) / (xmax - xmin), cause)
       near(py, top + height * (1 - (y - ymin) / (ymax - ymin)), cause)
       count += 1
@@ -218,16 +251,19 @@ def main():
     raise ValueError(f"unexpected author cohort: {summary}")
   printed = audit_author(fits, (author / "mma19p1comprisks.do").read_text(), (author / "mma19p1comprisks.txt").read_text())
   gates, curves = audit_r(fits, out, author / "ema1996.dta")
-  vertices = audit_svg(out / FIGURE, curves)
+  surviving = audit_kp(fits, out, author / "ema1996.dta")
+  vertices = audit_svg(out / FIGURE, curves, [cause for cause, _ in CASES], 0.0)
+  survivor_vertices = audit_svg(out / SURVIVOR_FIGURE, surviving, SURVIVOR_PATHS, 1.0)
   text = out / "text"
   text.mkdir()
   (text / "duration.csv").write_bytes((out / "duration.csv").read_bytes())
   if run_native(args.binary.resolve(), text, "--text").count("Cox proportional hazards") != 3:
     raise ValueError("expected three terminal Cox reports")
-  for name in (PREDICTIONS, BASELINES, FIGURE):
+  for name in (PREDICTIONS, BASELINES, FIGURE, SURVIVORS, SURVIVOR_FIGURE):
     if (out / name).read_bytes() != (text / name).read_bytes():
       raise ValueError(f"output modes produce different {name}")
   print(f"Three Cox fits, {gates} R fields, {3343 * 6} predictions, 87 baseline values, {printed} author facts and {vertices} SVG vertices pass")
+  print(f"Three Kalbfleisch–Prentice baselines, 87 R points and {survivor_vertices} SVG vertices pass")
 
 
 if __name__ == "__main__":

@@ -448,3 +448,49 @@ fn cox_baseline_only_ties_are_nelson_aalen_not_km_and_xb_needs_no_columns() {
     assert_eq!(row[col], CellValue::Float(0.0));
   }
 }
+
+#[test]
+fn cox_kp_is_opt_in_and_predicts_without_current_event() {
+  let f = Fixture::new();
+  fs::write(f.0.join("kp.csv"), "t,d\n1,1\n1,0\n2,1\n3,0\n").unwrap();
+  let mut s = Session::new();
+  run(&mut s, &format!("use \"{}\"", f.0.join("kp.csv").display()));
+
+  let ExecutionResult::Cox(plain) = run(&mut s, "stcox t, failure(d)") else {
+    panic!("Cox")
+  };
+  assert!(plain.kp_baseline.is_none());
+  let before = s.state();
+  assert!(matches!(
+    fail(&mut s, "predict kp, kpsurvival"),
+    RuntimeError::StcoxFailed(_)
+  ));
+  assert_eq!(s.state(), before);
+
+  let ExecutionResult::Cox(kp) = run(&mut s, "stcox t, failure(d) kp") else {
+    panic!("Cox")
+  };
+  let steps = kp.kp_baseline.as_ref().unwrap();
+  assert_eq!(steps.len(), 2);
+  close(steps[0].survival, 0.75);
+  close(steps[1].survival, 0.375);
+  assert!(
+    steps
+      .iter()
+      .all(|step| step.log_negative_log_survival.is_some())
+  );
+
+  // Event is not a current prediction input; only the fitted time column is
+  // required for kpsurvival, and all session state is preserved.
+  run(&mut s, "drop d");
+  run(&mut s, "predict kp_survival, kpsurvival");
+  let col = index(&s, "kp_survival");
+  let actual = rows(&mut s);
+  for (row, expected) in actual.iter().zip([0.75, 0.75, 0.375, 0.375]) {
+    close(numeric(&row[col]), expected);
+  }
+  assert!(matches!(
+    s.state().estimation,
+    Some(EstimationState::CoxFit(_))
+  ));
+}
