@@ -1978,8 +1978,12 @@ fn get_command_schema(
           name: "dist".to_string(),
           required: true,
         },
+        OptionDescriptor {
+          name: "frailty".to_string(),
+          required: false,
+        },
       ],
-      syntax: "streg time vars, failure(var) dist(name)".to_string(),
+      syntax: "streg time vars, failure(var) dist(name) [frailty(invgauss)]".to_string(),
     }),
     "summarize" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

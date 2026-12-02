@@ -11,6 +11,11 @@ impl Session {
   ) -> Result<ExecutionResult, RuntimeError> {
     // A new fit attempt invalidates stale inference, never its source data/labels.
     self.estimation = None;
+    if command.frailty.is_some() && command.distribution != StregDistribution::Weibull {
+      return Err(streg_error(
+        "frailty(invgauss) requires dist(weibull)".into(),
+      ));
+    }
     if command.distribution == StregDistribution::Exponential || command.cluster_variable.is_some()
     {
       return Err(streg_error("only entry-zero single-spell Weibull/Gompertz PH with model-based or independent-spell robust inference is implemented; native exponential and cluster are unavailable".into()));
@@ -26,10 +31,13 @@ impl Session {
       ),
       StregDistribution::Exponential => unreachable!("unsupported distribution checked above"),
     };
-    let p = command.predictors.len() + usize::from(command.include_intercept) + 1;
+    let p = command.predictors.len()
+      + usize::from(command.include_intercept)
+      + 1
+      + usize::from(command.frailty.is_some());
     if p > max_parameters {
       return Err(streg_error(
-        "at most64 joint parameters including shape and any intercept are supported".into(),
+        "at most64 joint parameters including shape, optional frailty and any intercept are supported".into(),
       ));
     }
     let dataset = self
@@ -129,15 +137,20 @@ impl Session {
     .with_sample(sample);
     match command.distribution {
       StregDistribution::Weibull => {
-        let result = tabdat_stats::fit_weibull(
-          &problem,
-          &command.failure_variable,
-          &events,
-          &tabdat_stats::WeibullOptions {
-            robust: command.robust,
-            ..Default::default()
-          },
-        )
+        let options = tabdat_stats::WeibullOptions {
+          robust: command.robust,
+          ..Default::default()
+        };
+        let result = if command.frailty.is_some() {
+          tabdat_stats::fit_weibull_inverse_gaussian(
+            &problem,
+            &command.failure_variable,
+            &events,
+            &options,
+          )
+        } else {
+          tabdat_stats::fit_weibull(&problem, &command.failure_variable, &events, &options)
+        }
         .map_err(|e| streg_error(e.to_string()))?;
         self.estimation = Some(EstimationState::WeibullFit(Box::new(result.clone())));
         Ok(ExecutionResult::Weibull(Box::new(result)))

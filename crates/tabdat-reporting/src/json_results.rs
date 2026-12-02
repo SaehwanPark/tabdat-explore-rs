@@ -1431,6 +1431,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       ] {
         object.remove(key);
       }
+      let mut covariance_parameter_names = result
+        .coefficients
+        .iter()
+        .map(|c| c.name.as_str())
+        .chain(std::iter::once("lnshape"))
+        .collect::<Vec<_>>();
+      let frailty = result.inverse_gaussian_frailty.is_some();
+      if frailty {
+        covariance_parameter_names.push("lnfrailty");
+      }
       data["estimator"] = json!("streg_weibull");
       data["distribution"] = json!("weibull_proportional_hazards_entry_zero_single_spell");
       data["predictors"] = json!(result.predictor_names);
@@ -1440,15 +1450,22 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       } else {
         "model_based_full_joint_observed_information"
       });
-      data["covariance_parameter_names"] = json!(
-        result
-          .coefficients
-          .iter()
-          .map(|c| c.name.as_str())
-          .chain(std::iter::once("lnshape"))
-          .collect::<Vec<_>>()
-      );
-      data["covariance_parameter_order"] = json!("ph_coefficients_then_lnshape");
+      data["covariance_parameter_names"] = json!(covariance_parameter_names);
+      data["covariance_parameter_order"] = json!(if frailty {
+        "ph_coefficients_then_lnshape_then_lnfrailty"
+      } else {
+        "ph_coefficients_then_lnshape"
+      });
+      if frailty {
+        data["frailty"] = json!("inverse_gaussian_unshared_mean_one");
+        data["prediction_scope"] = json!("population_marginal_not_posterior_frailty_effects");
+        data["prediction_labels"] = json!({
+          "xb": "conditional_ph_index",
+          "hazard": "marginal_population_hazard",
+          "cumhaz": "marginal_population_cumulative_hazard",
+          "survival": "marginal_population_survival"
+        });
+      }
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95.0);
       data["shape_interval"] =
@@ -1462,6 +1479,20 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       } else {
         "zero_ph_index_shape_refitted_same_sample"
       });
+      if frailty {
+        data["shape_interval"] = json!(
+          "exponentiated_logshape_normal_wald_95_conditional_baseline_hazard_shape_one_test_not_shape_zero"
+        );
+        data["log_likelihood_convention"] =
+          json!("event_log_marginal_weibull_frailty_density_and_nonevent_marginal_survival");
+        data["normalized_log_likelihood_convention"] =
+          json!("marginal_duration_density_plus_fixed_sum_event_log_time");
+        data["null_model"] = json!(if result.include_intercept {
+          "intercept_shape_frailty_refitted_same_sample"
+        } else {
+          "zero_ph_index_shape_frailty_refitted_same_sample"
+        });
+      }
       data["likelihood_ratio_reference_distribution"] = json!(
         result
           .likelihood_ratio_p_value
@@ -1474,6 +1505,10 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["converged"] = json!(true);
       data["convergence_coordinate_system"] =
         json!("rms_predictors_positive_rescaled_natural_shape");
+      if frailty {
+        data["convergence_coordinate_system"] =
+          json!("rms_predictors_positive_rescaled_natural_shape_lnfrailty");
+      }
       data["convergence_score_normalization"] = json!("per_observation_mean");
       data["convergence_step_normalization"] = json!("1_plus_abs_parameter");
       data["convergence_tolerance"] = json!(1e-10);

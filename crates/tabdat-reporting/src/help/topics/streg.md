@@ -1,7 +1,7 @@
 # streg
 
 Installed syntax:
-`streg time_var xvars, failure(event_var) dist(weibull) [robust noconstant]`
+`streg time_var xvars, failure(event_var) dist(weibull) [robust noconstant] [frailty(invgauss)]`
 or `streg time_var xvars, failure(event_var) dist(gompertz) [robust noconstant]`.
 At least one explicit predictor is required; no syntax-only new family is implied.
 
@@ -32,7 +32,16 @@ implies positive survival mass at infinity: do not force the tail to0 or call it
 identified causal cure. Hazard units are inverse recorded time; gamma rescales
 inversely with time units. Density/normalized likelihood conventions match above.
 
-Limits: N<=10000, P=number of location coefficients+one ancillary parameter<=64, N>P,
+The optional `frailty(invgauss)` form is available only with `dist(weibull)`.
+It fits one unshared mean-one inverse-Gaussian frailty per spell, estimating
+the PH coefficients, log shape and log frailty variance jointly. The `xb`
+prediction uses the conditional PH index. The marginal `hazard`, `cumhaz`
+and `survival` predictions use current X and time.
+Frailty fits report the additional `lnfrailty` covariance parameter after
+`lnshape`. Ordinary Weibull output and prediction labels are unchanged when
+the option is absent.
+
+Limits: N<=10000, P=number of location coefficients+shape+[frailty] parameters<=64, N>P,
 N*P*P<=20000000, full-rank regular information and bounded Newton convergence.
 A failed new runtime fit clears stale inference, not data/labels.
 
@@ -56,7 +65,8 @@ survival is NOT all-cause survival or competing-risk incidence. Conditional UI
 points are not causal effects; independent-spell/model/censoring assumptions apply.
 
 Native exponential/cluster still parse but explicitly fail. No weights, delayed
-entry/left/interval censoring, frailty or generic tests/margins/named storage.
+entry/left/interval censoring, other frailty distributions or generic
+tests/margins/named storage.
 Native Cox/Breslow is a separate `stcox` workflow, not a streg distribution.
 The exponential source workflow uses a separate existing offset-Poisson composition.
 See examples/mma17p4duration/weibull.md for the original Table17.8 full-design

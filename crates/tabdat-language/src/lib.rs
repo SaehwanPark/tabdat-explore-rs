@@ -4910,7 +4910,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "failure" | "dist" | "robust" | "cluster" | "noconstant"
+        "failure" | "dist" | "robust" | "cluster" | "noconstant" | "frailty"
       )
     })
     .map(|option| option.name.as_str())
@@ -4992,6 +4992,40 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     }
   };
 
+  let frailty_matches = options
+    .iter()
+    .filter(|option| option.name == "frailty")
+    .collect::<Vec<_>>();
+  if frailty_matches.len() > 1 {
+    return Err(ParseError::new(
+      "streg option frailty may only be supplied once",
+    ));
+  }
+  let frailty = match frailty_matches.first() {
+    Some(option) => match &option.value {
+      UseOptionValue::Identifiers(values) => {
+        if values.len() != 1 {
+          return Err(ParseError::new("streg option frailty expects one value"));
+        }
+        match values[0].to_ascii_lowercase().as_str() {
+          "invgauss" => Some(StregFrailty::InverseGaussian),
+          _ => {
+            return Err(ParseError::new("streg option frailty must be invgauss"));
+          }
+        }
+      }
+      _ => {
+        return Err(ParseError::new("streg option frailty expects one value"));
+      }
+    },
+    None => None,
+  };
+  if frailty.is_some() && distribution != StregDistribution::Weibull {
+    return Err(ParseError::new(
+      "streg option frailty(invgauss) requires dist(weibull)",
+    ));
+  }
+
   let cluster_matches = options
     .iter()
     .filter(|option| option.name == "cluster")
@@ -5034,6 +5068,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
       predictors,
       failure_variable,
       distribution,
+      frailty,
       robust,
       cluster_variable,
       include_intercept,
@@ -11146,8 +11181,8 @@ mod tests {
     PredictCommand, PredictKind, ProbitCommand, QregCommand, RegressCommand, RegressEstimator,
     RidgeCommand, RowLimit, ScatterCommand, SettingName, SortKey, SpregressCommand,
     SpregressContiguity, SpregressModelType, SqlCommand, StregCommand, StregDistribution,
-    TabulateCommand, TestCommand, TobitCommand, XtLogitCommand, ZinbCommand, ZipCommand,
-    parse_command,
+    StregFrailty, TabulateCommand, TestCommand, TobitCommand, XtLogitCommand, ZinbCommand,
+    ZipCommand, parse_command,
   };
 
   #[test]
@@ -14924,6 +14959,7 @@ mod tests {
           predictors: vec!["age".to_owned(), "income".to_owned()],
           failure_variable: "died".to_owned(),
           distribution: StregDistribution::Weibull,
+          frailty: None,
           robust: false,
           cluster_variable: None,
           include_intercept: true,
@@ -14938,6 +14974,7 @@ mod tests {
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),
           distribution: StregDistribution::Exponential,
+          frailty: None,
           robust: true,
           cluster_variable: None,
           include_intercept: true,
@@ -14953,6 +14990,7 @@ mod tests {
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),
           distribution: StregDistribution::Weibull,
+          frailty: None,
           robust: false,
           cluster_variable: Some("group_id".to_owned()),
           include_intercept: false,
@@ -14967,6 +15005,7 @@ mod tests {
           predictors: vec!["age var".to_owned()],
           failure_variable: "event var".to_owned(),
           distribution: StregDistribution::Weibull,
+          frailty: None,
           robust: false,
           cluster_variable: None,
           include_intercept: true,
@@ -14981,12 +15020,19 @@ mod tests {
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),
           distribution: StregDistribution::Exponential,
+          frailty: None,
           robust: false,
           cluster_variable: None,
           include_intercept: true,
         },
       }
     );
+    let Command::Streg { command } =
+      parse_command("streg time age, failure(died) dist(weibull) frailty(invgauss)").unwrap()
+    else {
+      panic!("streg")
+    };
+    assert_eq!(command.frailty, Some(StregFrailty::InverseGaussian));
   }
 
   #[test]
@@ -15059,6 +15105,18 @@ mod tests {
       (
         "streg time age, failure(event) dist(weibull) cluster(a) cluster(b)",
         "streg option cluster may only be supplied once",
+      ),
+      (
+        "streg time age, failure(event) dist(weibull) frailty(lognormal)",
+        "streg option frailty must be invgauss",
+      ),
+      (
+        "streg time age, failure(event) dist(gompertz) frailty(invgauss)",
+        "streg option frailty(invgauss) requires dist(weibull)",
+      ),
+      (
+        "streg time age, failure(event) dist(weibull) frailty(invgauss) frailty(invgauss)",
+        "streg option frailty may only be supplied once",
       ),
       (
         "streg time age, failure(event) dist(weibull) foo",
