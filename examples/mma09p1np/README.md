@@ -169,6 +169,6 @@ passes with one job after a parallel timeout. No platform/release/CI claim.
 No new density
 command/parser claim, general KDE API, weights, automatic bandwidth
 selection beyond the declared rule, confidence bands, Figure9.1 histogram,
-historical Figure9.3 tied-curve parity/Figure9.4 other kernels, Figures9.5–9.7/generated-data derivatives,
-kNN/kernel regression or whole-Chapter9/book/platform completion. Those required
-analyses remain separate; the full empirical inventory is still incomplete.
+historical Figure 9.3 tied-curve parity, or Figure 9.4 kernel comparison.
+[Figures 9.5–9.7](../mma09p2npmore/README.md) have a separate workflow
+on the author's generated sample.
