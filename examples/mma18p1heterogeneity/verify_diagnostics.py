@@ -127,10 +127,10 @@ def model_reference(root, original):
   return len(native) * len(MODELS), output
 
 
-def audit_curves(root, residual_path):
+def audit_curves(root, residual_path, curve_file=CURVES, models=()):
   reference = root / "independent_curves.csv"
-  subprocess.run(["Rscript", HERE / "km_reference.R", residual_path, reference], check=True)
-  actual = rows(root / CURVES)
+  subprocess.run(["Rscript", HERE / "km_reference.R", residual_path, reference, *models], check=True)
+  actual = rows(root / curve_file)
   for native, independent in zip(actual, rows(reference), strict=True):
     key = native["model_name"], native["residual"]
     for field in ("model_name", "at_risk", "failures", "censored"):

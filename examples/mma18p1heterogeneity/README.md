@@ -55,4 +55,5 @@ table fields and all three logged maximum residuals match the author's
 printed precision. JSON and text produce byte-identical CSVs and SVGs.
 Synthetic controls cover tied events and censors, terminal zero survival,
 invalid residuals, and preservation of an occupied output. The
-exponential-gamma fit and Figure 18.3 remain open.
+[exponential-gamma workflow](exponential_gamma.md) separately covers
+Figure 18.3 and its Table 18.1 column.
