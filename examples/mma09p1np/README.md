@@ -7,9 +7,8 @@ Cameron–Trivedi (2005), §9.2.1 pp.295–297, Figure9.2; March2005
 This required Chapter9 illustration opens a missing analytical family. Reuse
 native SQL/table/export and SVG line composition rather than introduce a new
 estimator API, command or production dependency for a fixed descriptive analysis.
-This density composition is not installed `kdensity`, histogram or whole-Chapter9
-support. The separate [native LOWESS source-data adaptation](lowess.md) below
-shares preparation but has an explicit ordered-row smoothing contract.
+The [Figure 9.1 histogram](histogram.md) and the [Figure 9.3 LOWESS workflow](lowess.md)
+share the same preparation. The three-curve density plot uses a script composition.
 
 Sources: https://cameron.econ.ucdavis.edu/mmabook/mmaprograms.html and
 https://cameron.econ.ucdavis.edu/mmabook/mmadata.html. Original assets remain
@@ -168,7 +167,7 @@ passes with one job after a parallel timeout. No platform/release/CI claim.
 
 No new density
 command/parser claim, general KDE API, weights, automatic bandwidth
-selection beyond the declared rule, confidence bands, Figure9.1 histogram,
+selection beyond the declared rule, confidence bands,
 historical Figure 9.3 tied-curve parity, or Figure 9.4 kernel comparison.
 [Figures 9.5–9.7](../mma09p2npmore/README.md) have a separate workflow
 on the author's generated sample.
