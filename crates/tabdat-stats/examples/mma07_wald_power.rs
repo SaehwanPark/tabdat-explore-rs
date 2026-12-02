@@ -6,16 +6,14 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
-use tabdat_stats::{normal_cdf, normal_quantile};
+#[path = "support/wald_power.rs"]
+mod wald_power;
+
+use tabdat_stats::normal_quantile;
+use wald_power::power;
 
 const USAGE: &str = "Usage: mma07_wald_power OUTPUT_DIRECTORY";
 const LEVELS: [f64; 3] = [0.01, 0.05, 0.10];
-
-fn power(critical_z: f64, noncentrality: f64) -> f64 {
-  // The noncentral chi-square variate with one df is a shifted normal squared.
-  let shift = noncentrality.sqrt();
-  normal_cdf(shift - critical_z) + normal_cdf(-shift - critical_z)
-}
 
 fn main() -> Result<(), Box<dyn Error>> {
   let args: Vec<_> = env::args_os().skip(1).collect();
