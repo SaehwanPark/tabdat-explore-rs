@@ -6,10 +6,10 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
-use rand_xoshiro::{
-  Xoshiro256PlusPlus,
-  rand_core::{RngCore, SeedableRng},
-};
+mod support;
+
+use rand_xoshiro::{Xoshiro256PlusPlus, rand_core::SeedableRng};
+use support::open_uniform;
 use tabdat_stats::{EstimationProblem, fit_binary_logit, normal_quantile};
 
 const RATIOS: [f64; 6] = [0.0, 0.04, 0.25, 1.0, 4.0, 9.0];
@@ -75,11 +75,6 @@ struct Fit {
 struct Replication {
   events: usize,
   fits: [Fit; RATIOS.len()],
-}
-
-fn open_uniform(rng: &mut Xoshiro256PlusPlus) -> f64 {
-  // Exact midpoints of the 52-bit grid avoid both quantile endpoints.
-  ((rng.next_u64() >> 12) as f64 + 0.5) * (1.0 / (1_u64 << 52) as f64)
 }
 
 fn simulate(options: &Options) -> Result<Vec<Replication>, Box<dyn Error>> {
