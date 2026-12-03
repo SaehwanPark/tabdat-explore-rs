@@ -1,6 +1,6 @@
 # xtabond
 
-`xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust]`
+`xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust predetermined(varlist) endogenous(varlist)]`
 
 Estimate a dynamic panel regression by Arellano–Bond difference GMM.
 Panel keys must uniquely identify rows. Time records an integer period;
@@ -11,8 +11,10 @@ Outcome levels at lag two and earlier are instruments. When changing
 `lags(n)`, set `instlag(n)` to a larger lag. `maxlag(n)` optionally ends
 the instrument range. The default separates an instrument by equation
 period and lag. `collapse` combines equation periods within each lag.
-Time-varying covariates are treated as strictly exogenous, differenced
-and used as their own instruments.
+Strictly exogenous covariates use their current differences as instruments.
+`predetermined(varlist)` uses levels from lag one and `endogenous(varlist)`
+uses levels from lag two. These declarations apply to listed regressors.
+`maxlag(n)` limits all lagged-level instruments.
 
 The default uses one-step model-based covariance. Use `robust` for
 unit-level sandwich covariance, `twostep` for the second-step estimate,

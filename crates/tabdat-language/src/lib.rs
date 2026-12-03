@@ -6837,6 +6837,21 @@ fn xtabond_integer_option(
   Ok(Some(parsed))
 }
 
+fn xtabond_predictor_option(options: &[UseOption], name: &str) -> Result<Vec<String>, ParseError> {
+  let Some(values) = parse_identifier_option("xtabond", options, name)? else {
+    return Ok(Vec::new());
+  };
+  let mut seen = std::collections::BTreeSet::new();
+  for value in &values {
+    if !seen.insert(value) {
+      return Err(ParseError::new(format!(
+        "xtabond option {name} contains duplicate predictor: {value}"
+      )));
+    }
+  }
+  Ok(values)
+}
+
 fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
   let syntax = "xtabond expects syntax: xtabond <y> [xvars] [, robust lags(#) instlag(#)]";
   let (argument_body, option_body) = match first_unquoted_comma(body) {
@@ -6862,7 +6877,16 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "robust" | "lags" | "instlag" | "id" | "time" | "maxlag" | "collapse" | "twostep"
+        "robust"
+          | "lags"
+          | "instlag"
+          | "id"
+          | "time"
+          | "maxlag"
+          | "collapse"
+          | "twostep"
+          | "predetermined"
+          | "endogenous"
       )
     })
     .map(|option| option.name.as_str())
@@ -6916,13 +6940,36 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new("xtabond id() and time() must be distinct"));
   }
 
+  let predictors = parts.arguments[1..]
+    .iter()
+    .map(|argument| argument.text.clone())
+    .collect::<Vec<_>>();
+  let predetermined_predictors = xtabond_predictor_option(&options, "predetermined")?;
+  let endogenous_predictors = xtabond_predictor_option(&options, "endogenous")?;
+  for (kind, typed_predictors) in [
+    ("predetermined", &predetermined_predictors),
+    ("endogenous", &endogenous_predictors),
+  ] {
+    for predictor in typed_predictors {
+      if !predictors.contains(predictor) {
+        return Err(ParseError::new(format!(
+          "xtabond {kind} predictor is not in the RHS: {predictor}"
+        )));
+      }
+    }
+  }
+  for predictor in &predetermined_predictors {
+    if endogenous_predictors.contains(predictor) {
+      return Err(ParseError::new(format!(
+        "xtabond predictor appears in both predetermined() and endogenous(): {predictor}"
+      )));
+    }
+  }
+
   Ok(Command::XtAbond {
     command: XtAbondCommand {
       outcome: parts.arguments[0].text.clone(),
-      predictors: parts.arguments[1..]
-        .iter()
-        .map(|argument| argument.text.clone())
-        .collect(),
+      predictors,
       robust: options.iter().any(|option| option.name == "robust"),
       lag_depth,
       instrument_lag_start,
@@ -6931,6 +6978,8 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
       instrument_lag_end,
       collapse: options.iter().any(|option| option.name == "collapse"),
       two_step: options.iter().any(|option| option.name == "twostep"),
+      predetermined_predictors,
+      endogenous_predictors,
     },
   })
 }

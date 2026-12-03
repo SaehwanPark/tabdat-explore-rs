@@ -18,7 +18,51 @@ struct LevelRow {
 }
 
 type PanelLevels = BTreeMap<String, BTreeMap<i64, LevelRow>>;
-type LagInstrument = (Option<i64>, i64);
+
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+struct LagInstrument {
+  level_column: usize,
+  equation_period: Option<i64>,
+  lag: i64,
+}
+
+struct InstrumentDesign {
+  lagged_columns: Vec<(usize, i64)>,
+  differenced_columns: Vec<usize>,
+}
+
+impl InstrumentDesign {
+  fn new(command: &XtAbondCommand) -> Result<Self, RuntimeError> {
+    let timing_names = command
+      .predetermined_predictors
+      .iter()
+      .chain(&command.endogenous_predictors)
+      .collect::<Vec<_>>();
+    if timing_names.iter().copied().collect::<BTreeSet<_>>().len() != timing_names.len()
+      || timing_names
+        .iter()
+        .any(|name| !command.predictors.contains(name))
+    {
+      return Err(failure("each timed covariate must be a distinct predictor"));
+    }
+    let mut lagged_columns = vec![(0, command.instrument_lag_start)];
+    let mut differenced_columns = Vec::new();
+    for (index, predictor) in command.predictors.iter().enumerate() {
+      let column = index + 1;
+      if command.predetermined_predictors.contains(predictor) {
+        lagged_columns.push((column, 1));
+      } else if command.endogenous_predictors.contains(predictor) {
+        lagged_columns.push((column, 2));
+      } else {
+        differenced_columns.push(column);
+      }
+    }
+    Ok(Self {
+      lagged_columns,
+      differenced_columns,
+    })
+  }
+}
 
 struct Equation {
   source_row: usize,
@@ -55,6 +99,7 @@ fn differenced_design(
 fn equations_for_unit(
   levels: &BTreeMap<i64, LevelRow>,
   command: &XtAbondCommand,
+  instruments: &InstrumentDesign,
 ) -> Result<Vec<Equation>, RuntimeError> {
   if command.lag_depth as u64 >= levels.len() as u64 {
     return Ok(Vec::new());
@@ -73,26 +118,39 @@ fn equations_for_unit(
         row.source_row
       )));
     }
-    let Some(latest) = time.checked_sub(command.instrument_lag_start) else {
-      continue;
-    };
     let earliest = command
       .instrument_lag_end
       .and_then(|lag| time.checked_sub(lag))
       .unwrap_or(i64::MIN);
-    let period = (!command.collapse).then_some(time);
-    let lagged_levels = levels
-      .range(earliest..=latest)
-      .rev()
-      .filter_map(|(&previous, level)| {
-        level.values[0].map(|value| ((period, time - previous), value))
-      })
-      .take(MAX_INSTRUMENTS + 1)
-      .collect::<Vec<_>>();
-    if lagged_levels.len() > MAX_INSTRUMENTS {
-      return Err(failure(format!(
-        "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
-      )));
+    let equation_period = (!command.collapse).then_some(time);
+    let mut lagged_levels = Vec::new();
+    for &(level_column, first_lag) in &instruments.lagged_columns {
+      let Some(latest) = time.checked_sub(first_lag) else {
+        break;
+      };
+      let available = levels
+        .range(earliest..=latest)
+        .rev()
+        .filter_map(|(&previous, row)| {
+          let instrument = LagInstrument {
+            level_column,
+            equation_period,
+            lag: time - previous,
+          };
+          row.values[level_column].map(|value| (instrument, value))
+        });
+      let slots = MAX_INSTRUMENTS + 1 - lagged_levels.len();
+      lagged_levels.extend(available.take(slots));
+      if lagged_levels.len() > MAX_INSTRUMENTS {
+        return Err(failure(format!(
+          "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
+        )));
+      }
+      // The first source is the outcome. A retained equation must have an
+      // eligible outcome lag even when other predictors supply instruments.
+      if lagged_levels.is_empty() {
+        break;
+      }
     }
     if !lagged_levels.is_empty() {
       equations.push(Equation {
@@ -111,10 +169,14 @@ fn prepare_blocks(
   panel: &PanelLevels,
   command: &XtAbondCommand,
 ) -> Result<PreparedDesign, RuntimeError> {
+  let instruments = InstrumentDesign::new(command)?;
+  let level_names = std::iter::once(&command.outcome)
+    .chain(&command.predictors)
+    .collect::<Vec<_>>();
   let mut retained = Vec::new();
   let mut lag_columns = BTreeSet::new();
   for (unit, levels) in panel {
-    let equations = equations_for_unit(levels, command)?;
+    let equations = equations_for_unit(levels, command, &instruments)?;
     if equations.is_empty() {
       continue;
     }
@@ -126,7 +188,7 @@ fn prepare_blocks(
           .map(|(instrument, _)| *instrument),
       );
     }
-    if lag_columns.len() + command.predictors.len() > MAX_INSTRUMENTS {
+    if lag_columns.len() + instruments.differenced_columns.len() > MAX_INSTRUMENTS {
       return Err(failure(format!(
         "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
       )));
@@ -145,15 +207,24 @@ fn prepare_blocks(
     .collect::<BTreeMap<_, _>>();
   let instrument_names = lag_columns
     .iter()
-    .map(|(period, lag)| {
-      let term = format!("L{lag}.{}", command.outcome);
-      match period {
+    .map(|instrument| {
+      let term = format!(
+        "L{}.{}",
+        instrument.lag, level_names[instrument.level_column]
+      );
+      match instrument.equation_period {
         Some(time) => format!("{time}:{term}"),
         None => term,
       }
     })
-    .chain(command.predictors.iter().map(|name| format!("D.{name}")))
+    .chain(
+      instruments
+        .differenced_columns
+        .iter()
+        .map(|&column| format!("D.{}", level_names[column])),
+    )
     .collect::<Vec<_>>();
+  let differenced_columns = &instruments.differenced_columns;
   let blocks = retained
     .iter()
     .map(|(_, equations)| DifferenceGmmBlock {
@@ -167,7 +238,12 @@ fn prepare_blocks(
           for (key, value) in &row.lagged_levels {
             instruments[instrument_index[key]] = *value;
           }
-          instruments.extend_from_slice(&row.design[command.lag_depth as usize..]);
+          let lag_depth = command.lag_depth as usize;
+          instruments.extend(
+            differenced_columns
+              .iter()
+              .map(|&column| row.design[lag_depth + column - 1]),
+          );
           instruments
         })
         .collect(),
@@ -342,6 +418,8 @@ impl Session {
       retained_units,
       lag_depth: command.lag_depth,
       predictors: command.predictors.clone(),
+      predetermined_predictors: command.predetermined_predictors.clone(),
+      endogenous_predictors: command.endogenous_predictors.clone(),
       two_step: command.two_step,
       covariance_method: covariance_method.into(),
       coefficients,

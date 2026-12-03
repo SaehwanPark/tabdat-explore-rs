@@ -289,6 +289,12 @@ fn serial_correlation_test(
 ) -> DifferenceGmmSerialTest {
   let p = covariance.len();
   let q = influence.first().map_or(0, Vec::len);
+  let unavailable = |pairs| DifferenceGmmSerialTest {
+    order,
+    pairs,
+    statistic: None,
+    p_value: None,
+  };
   let mut pairs = 0usize;
   let mut numerator = 0.0;
   let mut eve = 0.0;
@@ -331,24 +337,12 @@ fn serial_correlation_test(
     || ex.iter().any(|value| !value.is_finite())
     || zve.iter().any(|value| !value.is_finite())
   {
-    return DifferenceGmmSerialTest {
-      order,
-      pairs,
-      statistic: None,
-      p_value: None,
-    };
+    return unavailable(pairs);
   }
 
   let influence_zve = match multiply_vector(influence, &zve) {
     Ok(value) => value,
-    Err(_) => {
-      return DifferenceGmmSerialTest {
-        order,
-        pairs,
-        statistic: None,
-        p_value: None,
-      };
-    }
+    Err(_) => return unavailable(pairs),
   };
   let cross_term = ex
     .iter()
@@ -357,14 +351,7 @@ fn serial_correlation_test(
     .sum::<f64>();
   let covariance_ex = match multiply_vector(covariance, &ex) {
     Ok(value) => value,
-    Err(_) => {
-      return DifferenceGmmSerialTest {
-        order,
-        pairs,
-        statistic: None,
-        p_value: None,
-      };
-    }
+    Err(_) => return unavailable(pairs),
   };
   let variance_term = ex
     .iter()
