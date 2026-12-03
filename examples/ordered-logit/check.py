@@ -90,6 +90,33 @@ for i, (actual, source, expected) in enumerate(zip(native, design, expected_pred
   assert all(0.0 <= float(actual[key]) <= 1.0 for key in probabilities)
   assert abs(sum(float(actual[key]) for key in probabilities) - 1.0) < 1e-14
 
-print(f"Verified 117 inference quantities, {n} ordered rows and {4 * n} predictions.")
+effect_reports = [record["data"] for record in records
+                  if record["result_type"] == "OrdinalLogitMarginalEffectsResult"]
+assert [report["effect"] for report in effect_reports] == ["continuous_derivative", "discrete_change_0_to_1"]
+assert [report["discrete_predictor"] for report in effect_reports] == [None, "ContHigh"]
+reference_effects = read_csv("effects.csv")
+assert len(reference_effects) == 21
+native_effects = []
+for report in effect_reports:
+  assert report["observation_count"] == n and report["category_levels"] == [1, 2, 3]
+  assert report["sample"] == "retained_estimation_design"
+  assert report["uncertainty"] == "conditional_on_observed_design_delta_method"
+  assert report["covariance"] == fit["covariance"]
+  assert report["reference_distribution"] == "asymptotic_standard_normal"
+  assert report["confidence_level"] == 95.0 and report["covariance_correction"] == 1.0
+  for predictor in {effect["predictor"] for effect in report["effects"]}:
+    selected = [effect for effect in report["effects"] if effect["predictor"] == predictor]
+    assert [effect["category"] for effect in selected] == [1, 2, 3]
+    assert abs(sum(effect["value"] for effect in selected)) < 1e-14
+  native_effects.extend((report["effect"], effect) for effect in report["effects"])
+for (kind, actual), expected in zip(native_effects, reference_effects, strict=True):
+  assert (kind, actual["category"], actual["predictor"]) == (
+    expected["effect"], int(expected["category"]), expected["predictor"]
+  )
+  for key in ("value", "standard_error", "statistic", "p_value", "confidence_lower", "confidence_upper"):
+    tolerance = 2e-8 if key in ("statistic", "p_value") else 1e-10
+    close("effect_" + key, actual[key], expected[key], tolerance, relative=key == "p_value")
+
+print(f"Verified 117 fit and 126 effect quantities, {n} ordered rows and {4 * n} predictions.")
 for quantity, maximum in sorted(maxima.items()):
   print(f"{quantity}: maximum absolute difference {maximum:.3g}")

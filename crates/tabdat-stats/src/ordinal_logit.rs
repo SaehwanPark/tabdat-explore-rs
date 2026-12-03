@@ -6,6 +6,11 @@ use crate::{EstimationProblem, EstimationSample, LogitEstimate, StatsError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+mod margins;
+pub use margins::{
+  OrdinalLogitEffect, OrdinalLogitMarginalEffects, ordinal_logit_marginal_effects,
+};
+
 pub const MAX_ORDINAL_LOGIT_ROWS: usize = 10_000;
 pub const MAX_ORDINAL_LOGIT_PREDICTORS: usize = 32;
 const MAX_CATEGORIES: usize = 16;
@@ -79,11 +84,13 @@ fn log_probability(lower: Option<f64>, upper: Option<f64>, index: f64) -> f64 {
     (Some(lower), None) => log_sigmoid(index - lower),
     // Factor the CDF difference. Use the cut gap directly to avoid rounding
     // away the gap when the two bounds have a large common linear index.
-    (Some(lower), Some(upper)) => {
-      log_sigmoid(upper - index) + log_sigmoid(index - lower) + (-(lower - upper).exp_m1()).ln()
-    }
+    (Some(lower), Some(upper)) => log_cdf_difference(upper - index, lower - index, upper - lower),
     (None, None) => unreachable!("ordinal probability requires at least one cut"),
   }
+}
+
+fn log_cdf_difference(upper: f64, lower: f64, gap: f64) -> f64 {
+  log_sigmoid(upper) + log_sigmoid(-lower) + (-(-gap).exp_m1()).ln()
 }
 
 struct Likelihood<'a> {

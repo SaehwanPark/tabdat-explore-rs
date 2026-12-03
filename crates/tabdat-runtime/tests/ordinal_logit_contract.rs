@@ -128,3 +128,68 @@ fn ordered_logit_rejects_unsupported_fit_options() {
     assert!(parse_command(command).is_err(), "{command}");
   }
 }
+
+#[test]
+fn ordered_effects_use_retained_rows_and_require_binary_observed_codes_for_discrete() {
+  let (_file, mut session) = Fixture::load("margins");
+  run(&mut session, "ologit choice x");
+  let continuous = run(&mut session, "estat margins");
+  let discrete = run(&mut session, "estat margins, discrete(x)");
+  let ExecutionResult::OrdinalLogitMarginalEffects(result) = &discrete else {
+    panic!("expected ordered logit effects");
+  };
+  assert_eq!(result.observation_count, 39);
+  assert_eq!(result.discrete_predictor.as_deref(), Some("x"));
+  assert_eq!(result.effects.len(), 3);
+  for (effect, expected) in result
+    .effects
+    .iter()
+    .zip([1. / 7. - 0.25, 16. / 35. - 0.5, 0.4 - 0.25])
+  {
+    assert!((effect.value - expected).abs() < 1e-10);
+    assert!(effect.standard_error > 0.0);
+  }
+  run(&mut session, "drop x");
+  let state = session.state();
+  assert_eq!(run(&mut session, "estat margins"), continuous);
+  assert_eq!(run(&mut session, "estat margins, discrete(x)"), discrete);
+  assert!(
+    session
+      .execute(parse_command("estat margins, discrete(absent)").unwrap())
+      .is_err()
+  );
+  assert_eq!(session.state(), state);
+
+  let (_file, mut session) = Fixture::load("nonbinary");
+  run(&mut session, "replace x = x * 2");
+  run(&mut session, "ologit choice x");
+  let state = session.state();
+  let error = session
+    .execute(parse_command("estat margins, discrete(x)").unwrap())
+    .unwrap_err();
+  assert!(error.to_string().contains("both 0 and 1"));
+  assert_eq!(session.state(), state);
+}
+
+#[test]
+fn legacy_ordered_fit_payload_decodes_without_retained_rows() {
+  let (_file, mut session) = Fixture::load("legacy");
+  run(&mut session, "ologit choice x");
+  let state = session.state().estimation.unwrap();
+  let mut serialized = serde_json::to_value(&state).unwrap();
+  assert_eq!(serialized["family"], "ordinal_logit");
+  assert_eq!(
+    serde_json::from_value::<tabdat_domain::EstimationState>(serialized.clone()).unwrap(),
+    state
+  );
+  let payload = serialized["state"].as_object_mut().unwrap();
+  assert_eq!(payload["outcome"], "choice");
+  assert!(payload.remove("retained_design").is_some());
+  let tabdat_domain::EstimationState::OrdinalLogit(decoded) =
+    serde_json::from_value(serialized).unwrap()
+  else {
+    panic!("expected older ordinal fit");
+  };
+  assert!(decoded.retained_design.is_none());
+  assert_eq!(decoded.result.category_levels, [-2, 3, 9]);
+}

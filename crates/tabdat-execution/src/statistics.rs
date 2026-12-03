@@ -1294,6 +1294,9 @@ impl Session {
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     if let EstatSubcommand::DiscreteMargins { variable } = &command.subcommand {
+      if let Some(EstimationState::OrdinalLogit(state)) = &self.estimation {
+        return self.execute_ologit_margins(state, Some(variable));
+      }
       return self.execute_binary_discrete_margins(variable);
     }
     if let EstatSubcommand::FactorMargins { variable } = &command.subcommand {
@@ -1613,6 +1616,7 @@ impl Session {
         Some(EstimationState::TruncatedGaussianFit(state)) => self.execute_truncreg_margins(state),
         Some(EstimationState::Probit(state)) => self.execute_probit_margins(state),
         Some(EstimationState::MultinomialLogit(state)) => self.execute_mlogit_margins(state),
+        Some(EstimationState::OrdinalLogit(state)) => self.execute_ologit_margins(state, None),
         Some(EstimationState::NormalizedCommonNestedLogit(_)) => Err(RuntimeError::EstatMarginsFailed {
           message: "normalized common-scale nested-choice effect inference is not implemented; explicit current-set probability contrasts are point predictions only".into(),
         }),
