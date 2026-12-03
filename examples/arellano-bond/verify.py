@@ -32,7 +32,7 @@ def fit_mode(tabdat, directory, name, options):
     "xtabond y wage, id(firm) time(year) instlag(2) maxlag(6) collapse" + options]
   if name != "one_step_robust":
     commands.extend(["-c", "estat overid"])
-  commands.extend(["-c", "predict fitted_change, xb", "-c", "predict difference_residual, residuals",
+  commands.extend(["-c", "estat abond", "-c", "predict fitted_change, xb", "-c", "predict difference_residual, residuals",
     "-c", f"export {name}_predictions.csv", "-c", "status"])
   result = subprocess.run(commands, cwd=directory, capture_output=True, text=True)
   if result.returncode:
@@ -40,6 +40,9 @@ def fit_mode(tabdat, directory, name, options):
   (directory / f"{name}.jsonl").write_text(result.stdout)
   records = [json.loads(line) for line in result.stdout.splitlines()]
   fit, = [record["data"] for record in records if record["result_type"] == "DifferenceGmmResult"]
+  serial, = [record["data"] for record in records if record["result_type"] == "DifferenceGmmSerialCorrelationResult"]
+  if serial["tests"] != fit["serial_correlation"]:
+    raise ValueError("retained residual diagnostics differ from the fit")
   if name != "one_step_robust":
     overid, = [record["data"] for record in records if record["result_type"] == "DifferenceGmmOveridResult"]
     if overid["test"] != fit["overidentification"]:
@@ -128,6 +131,17 @@ def main():
     near(test["p_value"], row["p_value"], "overidentification tail")
     if test["degrees_of_freedom"] != int(row["df"]):
       raise ValueError("overidentification degrees of freedom differ")
+  serial = read_rows(directory / "serial.csv")
+  if len(serial) != 8 or {(row["mode"], int(row["order"])) for row in serial} != {
+    (mode, order) for mode in MODES for order in (1, 2)
+  }:
+    raise ValueError("R residual diagnostic inventory differs")
+  for row in serial:
+    test = fits[row["mode"]]["serial_correlation"][int(row["order"]) - 1]
+    if test["order"] != int(row["order"]) or test["pairs"] != int(row["pairs"]):
+      raise ValueError("serial-test order or exact-period pair count differs")
+    near(test["statistic"], row["statistic"], "serial-test statistic")
+    near(test["p_value"], row["p_value"], "serial-test p-value")
   if fits["one_step_robust"]["overidentification"] is not None:
     raise ValueError("unexpected uncorrected robust one-step overidentification test")
   source = read_rows(directory / "empluk.csv")

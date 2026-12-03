@@ -236,6 +236,56 @@ fn collapsed_robust_difference_gmm_keeps_exact_periods_instruments_and_source_or
   );
   assert_eq!(session.state().active_dataset, before.active_dataset);
   assert_eq!(run(&mut session, "datasignature"), signature);
+  assert_eq!(report.serial_correlation.len(), 2);
+  for (order, test) in (1..=2).zip(&report.serial_correlation) {
+    let pairs = report
+      .equations
+      .iter()
+      .filter(|row| {
+        report
+          .equations
+          .iter()
+          .any(|previous| previous.unit == row.unit && previous.time + order as i64 == row.time)
+      })
+      .count();
+    assert_eq!(test.order, order);
+    assert_eq!(test.pairs, pairs);
+    assert!(test.statistic.unwrap().is_finite());
+  }
+  let before_diagnostics = session.state();
+  let ExecutionResult::DifferenceGmmSerialCorrelation(tests) = run(&mut session, "estat abond")
+  else {
+    panic!("expected retained panel diagnostics");
+  };
+  assert_eq!(tests.tests, report.serial_correlation);
+  assert_eq!(session.state(), before_diagnostics);
+}
+
+#[test]
+fn serial_diagnostics_report_unavailable_when_each_unit_has_one_equation() {
+  let rows = panel_rows()
+    .into_iter()
+    .filter(|row| row.year <= 2002)
+    .collect();
+  let fixture = Fixture::new(&panel_csv(rows));
+  let mut session = fixture.load();
+  assert_eq!(
+    fail(&mut session, "estat abond"),
+    RuntimeError::EstatAbondRequiresPriorFit
+  );
+  let ExecutionResult::DifferenceGmm(report) =
+    run(&mut session, "xtabond y, id(id) time(year) collapse robust")
+  else {
+    panic!("expected a valid difference-GMM fit");
+  };
+  assert_eq!(report.equations.len(), report.retained_units);
+  assert_eq!(report.serial_correlation.len(), 2);
+  assert!(
+    report
+      .serial_correlation
+      .iter()
+      .all(|test| { test.pairs == 0 && test.statistic.is_none() && test.p_value.is_none() })
+  );
 }
 
 #[test]

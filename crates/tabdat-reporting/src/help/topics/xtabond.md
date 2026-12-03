@@ -19,7 +19,8 @@ unit-level sandwich covariance, `twostep` for the second-step estimate,
 or both for Windmeijer's corrected two-step covariance. The report uses
 a standard normal coefficient reference. JSON includes the design,
 instrument values and transformed fitted changes and residuals.
-`estat overid` repeats the available fitted-model test. Use
+`estat abond` repeats the AR(1) and AR(2) residual tests, and
+`estat overid` repeats the available overidentification test. Use
 `predict fitted_change, xb` or `predict change_residual, residuals`
 to add transformed predictions to the current data.
 

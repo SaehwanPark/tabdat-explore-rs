@@ -1973,6 +1973,12 @@ difference and residual. Equations are ordered by their position in the
 original active data. The result records the count of candidate level rows
 and the count of units with at least one retained equation.
 
+`estat abond` repeats the fit's `serial_correlation` as a
+`DifferenceGmmSerialCorrelationResult`. The payload identifies the
+outcome, stage and covariance method. The two test entries include
+`order`, exact within-unit `pairs`, normal `statistic` and `p_value`.
+An unavailable statistic and p-value are JSON nulls.
+
 `estat overid` returns `DifferenceGmmOveridResult` with the test method and
 its statistic, chi-squared degrees of freedom and upper-tail probability.
 The model-based one-step test uses the estimated level-error variance.

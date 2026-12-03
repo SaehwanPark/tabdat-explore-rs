@@ -21,6 +21,7 @@ use the generated `empluk.csv`.
 ```text
 use empluk.csv
 xtabond y wage, id(firm) time(year) maxlag(6) collapse twostep robust
+estat abond
 estat overid
 predict fitted_change, xb
 predict difference_residual, residuals
@@ -61,3 +62,19 @@ each retained estimation row.
 
 [Arellano and Bond (1991)](https://doi.org/10.2307/2297968) ·
 [plm reference manual](https://cran.r-project.org/web/packages/plm/refman/plm.html#pgmm)
+
+## Residual serial correlation
+
+`estat abond` reports the fitted-stage residual tests at exact lags one
+and two. The variance accounts for estimation using the fitted stage's
+GMM influence matrix and chosen coefficient covariance. Missing periods
+reduce the eligible pair count. A statistic and p-value are unavailable
+when there are no eligible pairs or the variance is undefined.
+
+The EmplUK audit checks all eight statistics against `plm::mtest` in
+version 2.6.7 with the corresponding covariance. The retained sample has
+611 first-order and 471 second-order pairs. In the two-step Windmeijer
+fit, AR(1) has z = −3.36455 and p = 0.000767. AR(2) has z = −2.06418 and
+p = 0.0390. Differencing serially independent level errors can itself
+generate first-order correlation. The second-order rejection calls the
+lagged-level moment conditions into question for this specification.

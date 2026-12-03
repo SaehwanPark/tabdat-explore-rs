@@ -1537,6 +1537,22 @@ impl Session {
       }
       return Ok(ExecutionResult::ClassicalPanelHausman(comparison));
     }
+    if command.subcommand == EstatSubcommand::DynamicPanelSerialCorrelation {
+      let Some(EstimationState::DifferenceGmm(state)) = &self.estimation else {
+        return Err(RuntimeError::EstatAbondRequiresPriorFit);
+      };
+      if state.serial_correlation.is_empty() {
+        return Err(RuntimeError::EstatAbondRequiresPriorFit);
+      }
+      return Ok(ExecutionResult::DifferenceGmmSerialCorrelation(
+        DifferenceGmmSerialReport {
+          outcome: state.outcome.clone(),
+          two_step: state.two_step,
+          covariance_method: state.covariance_method.clone(),
+          tests: state.serial_correlation.clone(),
+        },
+      ));
+    }
     if command.subcommand == EstatSubcommand::Overid {
       if let Some(EstimationState::DifferenceGmm(state)) = &self.estimation {
         let test = state.overidentification.clone().ok_or_else(|| {

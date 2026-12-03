@@ -204,7 +204,8 @@ pub use count_probabilities::{
 pub use count_residuals::{CountResidualKind, count_diagnostic_residual};
 pub use diagnostics::variance_inflation_factors;
 pub use difference_gmm::{
-  DifferenceGmmBlock, DifferenceGmmFit, DifferenceGmmOverid, fit_difference_gmm,
+  DifferenceGmmBlock, DifferenceGmmFit, DifferenceGmmOverid, DifferenceGmmSerialTest,
+  fit_difference_gmm,
 };
 pub use distributions::{normal_cdf, normal_pdf, normal_quantile};
 pub use error::StatsError;

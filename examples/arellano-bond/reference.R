@@ -166,6 +166,48 @@ overid <- data.frame(
     unname(hansen_two$p.value)), stringsAsFactors = FALSE
 )
 
+# plm's mtest uses the selected covariance matrix for its denominator while
+# retaining the model's own residual stage.  Count only pairs of exact
+# retained firm/year equation keys; padded rows cannot contribute a serial
+# moment even though pgmm stores them in each seven-row residual vector.
+serial_fit <- list(one_step = fit_one, one_step_robust = fit_one,
+  two_step = fit_two, two_step_robust = fit_two)
+serial_rows <- list()
+serial_index <- 0L
+for (mode in names(covariance)) {
+  for (order in 1:2) {
+    serial_index <- serial_index + 1L
+    test <- plm::mtest(serial_fit[[mode]], order = order,
+      vcov = covariance[[mode]])
+    pairs <- sum(vapply(seq_along(retained_rows), function(i) {
+      years <- as.integer(rownames(fit_one$model[[i]]))[retained_rows[[i]]]
+      sum((years - order) %in% years)
+    }, 0L))
+    # Independent raw residual moment, using the same retained keys as the
+    # pair count, agrees with the numerator used by mtest.
+    raw_moment <- sum(vapply(seq_along(retained_rows), function(i) {
+      rows <- retained_rows[[i]]
+      years <- as.integer(rownames(fit_one$model[[i]]))[rows]
+      residual <- as.numeric(serial_fit[[mode]]$residuals[[i]][rows])
+      lag_index <- match(years - order, years)
+      valid <- !is.na(lag_index)
+      sum(residual[valid] * residual[lag_index[valid]])
+    }, 0))
+    shifted_moment <- sum(vapply(seq_along(retained_rows), function(i) {
+      residual <- as.numeric(serial_fit[[mode]]$residuals[[i]])
+      lagged <- c(rep(0, order), residual[seq_len(length(residual) - order)])
+      sum(residual * lagged)
+    }, 0))
+    stopifnot(is.finite(raw_moment), abs(raw_moment - shifted_moment) < 1e-12)
+    serial_rows[[serial_index]] <- data.frame(
+      mode = mode, order = order, pairs = pairs,
+      statistic = unname(test$statistic), p_value = unname(test$p.value),
+      stringsAsFactors = FALSE
+    )
+  }
+}
+serial <- do.call(rbind, serial_rows)
+
 write.csv(source, file.path(args[1L], "empluk.csv"), row.names = FALSE,
   quote = FALSE)
 write.csv(fits, file.path(args[1L], "fits.csv"), row.names = FALSE,
@@ -175,6 +217,8 @@ write.csv(covariance_csv, file.path(args[1L], "covariance.csv"),
 write.csv(equations, file.path(args[1L], "equations.csv"), row.names = FALSE,
   quote = FALSE)
 write.csv(overid, file.path(args[1L], "overid.csv"), row.names = FALSE,
+  quote = FALSE)
+write.csv(serial, file.path(args[1L], "serial.csv"), row.names = FALSE,
   quote = FALSE)
 
 cat(R.version.string, "; plm ", as.character(packageVersion("plm")),

@@ -573,6 +573,8 @@ pub enum RuntimeError {
   BootstrapFailed(String),
   /// Sargan requires structural residuals and design from a retained 2SLS fit.
   EstatOveridRequiresPriorIv,
+  /// No retained dynamic-panel fit can supply the requested serial tests.
+  EstatAbondRequiresPriorFit,
   /// Covariance, identification or numerical limits invalidate Sargan inference.
   EstatOveridFailed(String),
   /// Wu-Hausman requires the design/sample of a retained 2SLS fit.
@@ -1317,6 +1319,9 @@ impl fmt::Display for RuntimeError {
       Self::EstatArFailed(message) => write!(formatter, "estat ar: {message}"),
       Self::EstatOveridRequiresPriorIv => {
         formatter.write_str("estat overid requires a prior 2SLS fit")
+      }
+      Self::EstatAbondRequiresPriorFit => {
+        write!(formatter, "estat abond requires a prior successful xtabond fit")
       }
       Self::EstatOveridFailed(message) => write!(formatter, "estat overid: {message}"),
       Self::EstatEndogenousRequiresPriorIv => {

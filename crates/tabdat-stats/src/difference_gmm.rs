@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::StatsError;
 use crate::cluster_gmm::spd_inverse;
-use crate::distributions::chi_square_tail;
+use crate::distributions::{chi_square_tail, normal_cdf};
 use crate::matrix::{multiply, multiply_vector, sandwich, transpose};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +29,8 @@ pub struct DifferenceGmmFit {
   pub residuals: Vec<Vec<f64>>,
   pub one_step_coefficients: Vec<f64>,
   pub overidentification: Option<DifferenceGmmOverid>,
+  #[serde(default)]
+  pub serial_correlation: Vec<DifferenceGmmSerialTest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +38,14 @@ pub struct DifferenceGmmOverid {
   pub statistic: f64,
   pub degrees_of_freedom: usize,
   pub p_value: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DifferenceGmmSerialTest {
+  pub order: usize,
+  pub pairs: usize,
+  pub statistic: Option<f64>,
+  pub p_value: Option<f64>,
 }
 
 fn invalid(message: impl Into<String>) -> StatsError {
@@ -258,6 +268,124 @@ fn global_moment(blocks: &[DifferenceGmmBlock], residuals: &[Vec<f64>], q: usize
   moment
 }
 
+fn serial_correlation_tests(
+  blocks: &[DifferenceGmmBlock],
+  residuals: &[Vec<f64>],
+  influence: &[Vec<f64>],
+  covariance: &[Vec<f64>],
+) -> Vec<DifferenceGmmSerialTest> {
+  [1usize, 2]
+    .into_iter()
+    .map(|order| serial_correlation_test(order, blocks, residuals, influence, covariance))
+    .collect()
+}
+
+fn serial_correlation_test(
+  order: usize,
+  blocks: &[DifferenceGmmBlock],
+  residuals: &[Vec<f64>],
+  influence: &[Vec<f64>],
+  covariance: &[Vec<f64>],
+) -> DifferenceGmmSerialTest {
+  let p = covariance.len();
+  let q = influence.first().map_or(0, Vec::len);
+  let mut pairs = 0usize;
+  let mut numerator = 0.0;
+  let mut eve = 0.0;
+  let mut zve = vec![0.0; q];
+  let mut ex = vec![0.0; p];
+  for (block_index, block) in blocks.iter().enumerate() {
+    let mut unit_cross = 0.0;
+    let mut unit_moment = vec![0.0; q];
+    for (row, ((predictors, instruments), &residual)) in block
+      .predictors
+      .iter()
+      .zip(&block.instruments)
+      .zip(&residuals[block_index])
+      .enumerate()
+    {
+      let lagged = block.periods[row]
+        .checked_sub(order as i64)
+        .and_then(|period| block.periods[..row].binary_search(&period).ok());
+      if let Some(lag_row) = lagged {
+        let lagged_residual = residuals[block_index][lag_row];
+        unit_cross += residual * lagged_residual;
+        pairs += 1;
+        for (predictor, value) in ex.iter_mut().zip(predictors) {
+          *predictor += value * lagged_residual;
+        }
+      }
+      for (moment, &instrument) in unit_moment.iter_mut().zip(instruments) {
+        *moment += instrument * residual;
+      }
+    }
+    numerator += unit_cross;
+    eve += unit_cross * unit_cross;
+    for instrument in 0..q {
+      zve[instrument] += unit_moment[instrument] * unit_cross;
+    }
+  }
+  if pairs == 0
+    || !numerator.is_finite()
+    || !eve.is_finite()
+    || ex.iter().any(|value| !value.is_finite())
+    || zve.iter().any(|value| !value.is_finite())
+  {
+    return DifferenceGmmSerialTest {
+      order,
+      pairs,
+      statistic: None,
+      p_value: None,
+    };
+  }
+
+  let influence_zve = match multiply_vector(influence, &zve) {
+    Ok(value) => value,
+    Err(_) => {
+      return DifferenceGmmSerialTest {
+        order,
+        pairs,
+        statistic: None,
+        p_value: None,
+      };
+    }
+  };
+  let cross_term = ex
+    .iter()
+    .zip(influence_zve)
+    .map(|(left, right)| left * right)
+    .sum::<f64>();
+  let covariance_ex = match multiply_vector(covariance, &ex) {
+    Ok(value) => value,
+    Err(_) => {
+      return DifferenceGmmSerialTest {
+        order,
+        pairs,
+        statistic: None,
+        p_value: None,
+      };
+    }
+  };
+  let variance_term = ex
+    .iter()
+    .zip(covariance_ex)
+    .map(|(left, right)| left * right)
+    .sum::<f64>();
+  let denominator = eve - 2.0 * cross_term + variance_term;
+  let statistic = (denominator.is_finite() && denominator > 0.0)
+    .then(|| numerator / denominator.sqrt())
+    .filter(|value| value.is_finite());
+  let p_value = statistic
+    .map(|value| 2.0 * normal_cdf(-value.abs()))
+    .filter(|value| value.is_finite());
+  DifferenceGmmSerialTest {
+    order,
+    pairs,
+    statistic,
+    p_value,
+  }
+}
+
 fn solve_h_quadratic(periods: &[i64], residuals: &[f64]) -> Result<f64, StatsError> {
   let n = periods.len();
   let mut upper = vec![0.0; n];
@@ -414,6 +542,8 @@ pub fn fit_difference_gmm(
       None
     };
     let (fitted_values, residuals) = fitted_and_residuals(blocks, &one_step_coefficients)?;
+    let serial_correlation =
+      serial_correlation_tests(blocks, &residuals, &one_step_influence, &first_covariance);
     return Ok(DifferenceGmmFit {
       coefficients: one_step_coefficients.clone(),
       covariance: first_covariance,
@@ -421,6 +551,7 @@ pub fn fit_difference_gmm(
       residuals,
       one_step_coefficients,
       overidentification,
+      serial_correlation,
     });
   }
 
@@ -481,6 +612,9 @@ pub fn fit_difference_gmm(
   };
   validate_covariance(&covariance, "two-step")?;
   let (fitted_values, residuals) = fitted_and_residuals(blocks, &two_step_coefficients)?;
+  let two_step_influence = multiply(&b2, &cross_t_w2)?;
+  let serial_correlation =
+    serial_correlation_tests(blocks, &residuals, &two_step_influence, &covariance);
   Ok(DifferenceGmmFit {
     coefficients: two_step_coefficients,
     covariance,
@@ -488,5 +622,6 @@ pub fn fit_difference_gmm(
     residuals,
     one_step_coefficients,
     overidentification,
+    serial_correlation,
   })
 }

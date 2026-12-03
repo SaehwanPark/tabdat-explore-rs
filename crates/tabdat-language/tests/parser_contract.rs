@@ -3347,6 +3347,22 @@ fn estat_vif_is_recognized_by_the_parser() {
 }
 
 #[test]
+fn estat_abond_recognizes_the_retained_dynamic_panel_diagnostic() {
+  assert_eq!(
+    parse_command("estat abond").unwrap(),
+    Command::Estat {
+      command: EstatCommand {
+        subcommand: EstatSubcommand::DynamicPanelSerialCorrelation,
+      },
+    }
+  );
+  assert_eq!(
+    parse_command("estat abond, detail").unwrap_err().message(),
+    "estat abond does not support options"
+  );
+}
+
+#[test]
 fn estat_classification_parses_default_and_explicit_cutoffs() {
   assert_eq!(
     parse_command("estat classification").unwrap(),
