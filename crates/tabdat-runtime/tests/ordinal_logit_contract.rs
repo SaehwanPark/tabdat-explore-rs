@@ -185,11 +185,37 @@ fn legacy_ordered_fit_payload_decodes_without_retained_rows() {
   let payload = serialized["state"].as_object_mut().unwrap();
   assert_eq!(payload["outcome"], "choice");
   assert!(payload.remove("retained_design").is_some());
+  assert!(payload.remove("retained_outcomes").is_some());
   let tabdat_domain::EstimationState::OrdinalLogit(decoded) =
     serde_json::from_value(serialized).unwrap()
   else {
     panic!("expected older ordinal fit");
   };
   assert!(decoded.retained_design.is_none());
+  assert!(decoded.retained_outcomes.is_none());
   assert_eq!(decoded.result.category_levels, [-2, 3, 9]);
+}
+
+#[test]
+fn proportional_odds_test_uses_retained_outcomes_and_has_one_degree_per_slope_difference() {
+  let (_file, mut session) = Fixture::load("parallel");
+  let command = parse_command("estat proportionalodds").unwrap();
+  assert!(matches!(
+    session.execute(command),
+    Err(RuntimeError::EstatProportionalOddsFailed { .. })
+  ));
+  assert!(parse_command("estat proportionalodds, robust").is_err());
+  run(&mut session, "ologit choice x");
+  let expected = run(&mut session, "estat proportionalodds");
+  let ExecutionResult::ProportionalOddsTest(result) = &expected else {
+    panic!("expected proportional odds test");
+  };
+  assert_eq!(result.observation_count, 39);
+  assert_eq!(result.degrees_of_freedom, 1);
+  assert!(result.statistic < 1e-18);
+  assert!((result.p_value - 1.0).abs() < 1e-9);
+  run(&mut session, "drop x choice");
+  let state = session.state();
+  assert_eq!(run(&mut session, "estat proportionalodds"), expected);
+  assert_eq!(session.state(), state);
 }

@@ -8229,6 +8229,7 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     ("residuals", false) => EstatSubcommand::Residuals,
     ("ovtest", false) => EstatSubcommand::Ovtest,
     ("margins", false) => EstatSubcommand::Margins,
+    ("proportionalodds", false) => EstatSubcommand::ProportionalOdds,
     ("overdispersion", false) => EstatSubcommand::Overdispersion,
     ("gof", false) => EstatSubcommand::Gof,
     ("did", false) => EstatSubcommand::Did,

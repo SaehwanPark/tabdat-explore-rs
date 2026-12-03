@@ -1293,6 +1293,9 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::ProportionalOdds {
+      return self.execute_proportional_odds_test();
+    }
     if let EstatSubcommand::DiscreteMargins { variable } = &command.subcommand {
       if let Some(EstimationState::OrdinalLogit(state)) = &self.estimation {
         return self.execute_ologit_margins(state, Some(variable));

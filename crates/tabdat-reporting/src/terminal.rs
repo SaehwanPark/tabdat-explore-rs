@@ -2904,6 +2904,15 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       logit_estimates(&result.coefficients),
     ),
+    ExecutionResult::ProportionalOddsTest(result) => format!(
+      "Proportional-odds score test (expected information)\nOutcome: {}; retained N = {}; category levels = {:?}\nNull hypothesis: equal slopes across cutpoints\nScore chi2({}) = {}; p-value = {}\n",
+      result.outcome.escape_debug(),
+      result.observation_count,
+      result.category_levels,
+      result.degrees_of_freedom,
+      inference_number(result.statistic),
+      logit_number(result.p_value),
+    ),
     ExecutionResult::OrdinalLogitMarginalEffects(result) => {
       let effect_description = result.discrete_predictor.as_ref().map_or_else(
         || "continuous average probability derivatives".into(),

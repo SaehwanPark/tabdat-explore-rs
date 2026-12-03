@@ -7,9 +7,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod margins;
+mod proportional_odds;
 pub use margins::{
   OrdinalLogitEffect, OrdinalLogitMarginalEffects, ordinal_logit_marginal_effects,
 };
+pub use proportional_odds::{ProportionalOddsTest, proportional_odds_score_test};
 
 pub const MAX_ORDINAL_LOGIT_ROWS: usize = 10_000;
 pub const MAX_ORDINAL_LOGIT_PREDICTORS: usize = 32;
@@ -189,8 +191,18 @@ fn accumulate(
   gradient: f64,
   curvature: f64,
 ) {
-  for (position, &(i, value)) in direction.iter().enumerate() {
+  for &(i, value) in direction {
     score[i] += gradient * value;
+  }
+  accumulate_information(information, direction, curvature);
+}
+
+fn accumulate_information(
+  information: &mut [Vec<f64>],
+  direction: &[(usize, f64)],
+  curvature: f64,
+) {
+  for (position, &(i, value)) in direction.iter().enumerate() {
     for &(j, other) in &direction[..=position] {
       information[i][j] += curvature * value * other;
     }
@@ -291,6 +303,53 @@ fn inference(name: String, value: f64, variance: f64) -> Result<LogitEstimate, S
   })
 }
 
+fn center_scale_design(
+  design: &mut [Vec<f64>],
+  predictors: &[String],
+) -> Result<(Vec<f64>, Vec<f64>), StatsError> {
+  let n = design.len();
+  let k = predictors.len();
+  let mut centers = Vec::with_capacity(k);
+  let mut scales = Vec::with_capacity(k);
+  for (column, name) in predictors.iter().enumerate() {
+    let max = design
+      .iter()
+      .map(|row| row[column].abs())
+      .fold(0.0, f64::max);
+    let center = if max == 0.0 {
+      0.0
+    } else {
+      max * (design.iter().map(|row| row[column] / max).sum::<f64>() / n as f64)
+    };
+    for row in design.iter_mut() {
+      row[column] -= center;
+    }
+    let max_deviation = design
+      .iter()
+      .map(|row| row[column].abs())
+      .fold(0.0, f64::max);
+    if max_deviation == 0.0 {
+      return Err(invalid(&format!("no variation in predictor: {name}")));
+    }
+    let scale = max_deviation
+      * (design
+        .iter()
+        .map(|row| (row[column] / max_deviation).powi(2))
+        .sum::<f64>()
+        / n as f64)
+        .sqrt();
+    if !(scale > 0.0 && (1.0 / scale).is_finite()) || !scale.is_finite() {
+      return Err(failed("undefined predictor scale"));
+    }
+    for row in design.iter_mut() {
+      row[column] /= scale;
+    }
+    centers.push(center);
+    scales.push(scale);
+  }
+  Ok((centers, scales))
+}
+
 /// Fit an unweighted proportional-odds model with one common coefficient per
 /// predictor, an estimated cut between each observed adjacent pair, and no
 /// separate constant. The caller supplies the complete finite sample.
@@ -347,47 +406,7 @@ pub fn fit_ordinal_logit(problem: &EstimationProblem) -> Result<OrdinalLogitResu
   }
 
   let mut design = problem.design_matrix.clone();
-  let mut centers = Vec::with_capacity(k);
-  let mut scales = Vec::with_capacity(k);
-  for column in 0..k {
-    let max = design
-      .iter()
-      .map(|row| row[column].abs())
-      .fold(0.0, f64::max);
-    let center = if max == 0.0 {
-      0.0
-    } else {
-      max * (design.iter().map(|row| row[column] / max).sum::<f64>() / n as f64)
-    };
-    for row in &mut design {
-      row[column] -= center;
-    }
-    let max_deviation = design
-      .iter()
-      .map(|row| row[column].abs())
-      .fold(0.0, f64::max);
-    if max_deviation == 0.0 {
-      return Err(invalid(&format!(
-        "no variation in predictor: {}",
-        problem.predictor_names[column]
-      )));
-    }
-    let scale = max_deviation
-      * (design
-        .iter()
-        .map(|row| (row[column] / max_deviation).powi(2))
-        .sum::<f64>()
-        / n as f64)
-        .sqrt();
-    if !(scale > 0.0 && (1.0 / scale).is_finite()) || !scale.is_finite() {
-      return Err(failed("undefined predictor scale"));
-    }
-    for row in &mut design {
-      row[column] /= scale;
-    }
-    centers.push(center);
-    scales.push(scale);
-  }
+  let (centers, scales) = center_scale_design(&mut design, &problem.predictor_names)?;
   // A constant linear combination would shift every cut by the same amount.
   for row in &mut design {
     row.push(1.0);
@@ -561,6 +580,20 @@ mod tests {
       let probability = ordinal_logit_predict_row(&fit, &[14.0], Some(category)).unwrap();
       assert!((probability - f64::from(frequency) / 455.0).abs() < 1e-10);
     }
+    let mut codes = problem
+      .response
+      .iter()
+      .map(|&value| value as i64)
+      .collect::<Vec<_>>();
+    let diagnostic = proportional_odds_score_test(&fit, &problem.design_matrix, &codes).unwrap();
+    assert_eq!(diagnostic.degrees_of_freedom, 2);
+    assert!(diagnostic.statistic < 1e-16);
+    let last = codes.len() - 1;
+    codes.swap(0, last);
+    assert!(matches!(
+      proportional_odds_score_test(&fit, &problem.design_matrix, &codes),
+      Err(StatsError::EstimationFailed(message)) if message.contains("not stationary")
+    ));
   }
 
   #[test]
