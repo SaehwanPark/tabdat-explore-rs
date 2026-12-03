@@ -1268,7 +1268,14 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["omnibus_f"] = Value::Null;
       (data, "NlsResult")
     }
-    ExecutionResult::DifferenceGmm(fit) => (json!(fit), "DifferenceGmmResult"),
+    ExecutionResult::DifferenceGmm(fit) => (
+      json!(fit),
+      if fit.system {
+        "SystemGmmResult"
+      } else {
+        "DifferenceGmmResult"
+      },
+    ),
     ExecutionResult::DifferenceGmmOverid(result) => (json!(result), "DifferenceGmmOveridResult"),
     ExecutionResult::DifferenceGmmSerialCorrelation(result) => {
       (json!(result), "DifferenceGmmSerialCorrelationResult")

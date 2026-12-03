@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::row_conversion::{cluster_key, exact_integer_code};
 use crate::*;
-use tabdat_stats::{DifferenceGmmBlock, fit_difference_gmm};
+use tabdat_stats::{DifferenceGmmBlock, SystemGmmBlock, fit_difference_gmm, fit_system_gmm};
 
 const MAX_INSTRUMENTS: usize = 128;
 
@@ -72,15 +72,23 @@ struct Equation {
   lagged_levels: Vec<(LagInstrument, f64)>,
 }
 
-struct PreparedDesign {
-  retained: Vec<(String, Vec<Equation>)>,
-  instrument_names: Vec<String>,
-  time_effect_periods: Vec<i64>,
-  blocks: Vec<DifferenceGmmBlock>,
+struct UnitEquations {
+  unit: String,
+  differences: Vec<Equation>,
+  levels: Vec<Equation>,
 }
 
-fn period_term(period: i64) -> String {
-  format!("D.time[{period}]")
+struct PreparedDesign {
+  retained: Vec<UnitEquations>,
+  instrument_names: Vec<String>,
+  time_effect_periods: Vec<i64>,
+  difference_blocks: Vec<DifferenceGmmBlock>,
+  level_blocks: Vec<DifferenceGmmBlock>,
+}
+
+fn period_term(period: i64, system: bool) -> String {
+  let prefix = if system { "time" } else { "D.time" };
+  format!("{prefix}[{period}]")
 }
 
 fn difference(levels: &BTreeMap<i64, LevelRow>, time: i64, column: usize) -> Option<f64> {
@@ -170,6 +178,61 @@ fn equations_for_unit(
   Ok(equations)
 }
 
+fn level_equations_for_unit(
+  levels: &BTreeMap<i64, LevelRow>,
+  command: &XtAbondCommand,
+  instruments: &InstrumentDesign,
+) -> Result<Vec<Equation>, RuntimeError> {
+  if command.lag_depth as u64 >= levels.len() as u64 {
+    return Ok(Vec::new());
+  }
+  let mut equations = Vec::new();
+  for (&time, row) in levels {
+    let Some(response) = row.values[0] else {
+      continue;
+    };
+    let design = (1..=command.lag_depth)
+      .map(|lag| {
+        levels
+          .get(&(time - lag))
+          .and_then(|source| source.values[0])
+      })
+      .chain(row.values[1..].iter().copied())
+      .collect::<Option<Vec<_>>>();
+    let Some(design) = design else {
+      continue;
+    };
+    let equation_period = (!command.collapse).then_some(time);
+    let mut lagged_levels = Vec::new();
+    for &(level_column, _) in &instruments.lagged_columns {
+      if let Some(value) = difference(levels, time - 1, level_column) {
+        if !value.is_finite() {
+          return Err(failure(format!(
+            "a lagged level instrument exceeds the numerical range at source row {}",
+            row.source_row
+          )));
+        }
+        lagged_levels.push((
+          LagInstrument {
+            level_column,
+            equation_period,
+            lag: 1,
+          },
+          value,
+        ));
+      }
+    }
+    equations.push(Equation {
+      source_row: row.source_row,
+      time,
+      response,
+      design,
+      lagged_levels,
+    });
+  }
+  Ok(equations)
+}
+
 fn prepare_blocks(
   panel: &PanelLevels,
   command: &XtAbondCommand,
@@ -179,119 +242,196 @@ fn prepare_blocks(
     .chain(&command.predictors)
     .collect::<Vec<_>>();
   let mut retained = Vec::new();
-  let mut lag_columns = BTreeSet::new();
+  let mut difference_lags = BTreeSet::new();
+  let mut level_lags = BTreeSet::new();
+  let standard_count = instruments.differenced_columns.len();
   for (unit, levels) in panel {
-    let equations = equations_for_unit(levels, command, &instruments)?;
-    if equations.is_empty() {
+    let differences = equations_for_unit(levels, command, &instruments)?;
+    let levels = if command.system {
+      level_equations_for_unit(levels, command, &instruments)?
+    } else {
+      Vec::new()
+    };
+    if differences.is_empty() && levels.is_empty() {
       continue;
     }
-    for equation in &equations {
-      lag_columns.extend(
-        equation
-          .lagged_levels
+    for (rows, columns) in [
+      (&differences, &mut difference_lags),
+      (&levels, &mut level_lags),
+    ] {
+      columns.extend(
+        rows
           .iter()
-          .map(|(instrument, _)| *instrument),
+          .flat_map(|row| row.lagged_levels.iter().map(|(key, _)| *key)),
       );
     }
-    if lag_columns.len() + instruments.differenced_columns.len() > MAX_INSTRUMENTS {
+    if difference_lags.len()
+      + level_lags.len()
+      + standard_count * if command.system { 2 } else { 1 }
+      > MAX_INSTRUMENTS
+    {
       return Err(failure(format!(
         "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
       )));
     }
-    retained.push((unit.clone(), equations));
+    retained.push(UnitEquations {
+      unit: unit.clone(),
+      differences,
+      levels,
+    });
   }
   if retained.len() < 2 {
-    return Err(failure(
-      "requires usable first differences and instruments in at least two units",
-    ));
+    let equations = if command.system {
+      "equations"
+    } else {
+      "first differences"
+    };
+    return Err(failure(format!(
+      "requires usable {equations} and instruments in at least two units"
+    )));
   }
   let time_effect_periods = if command.time_effects {
     retained
       .iter()
-      .flat_map(|(_, rows)| rows.iter().map(|row| row.time))
+      .flat_map(|unit| {
+        if command.system {
+          &unit.levels
+        } else {
+          &unit.differences
+        }
+      })
+      .map(|row| row.time)
       .collect::<BTreeSet<_>>()
       .into_iter()
       .collect::<Vec<_>>()
   } else {
     Vec::new()
   };
-  if lag_columns.len() + instruments.differenced_columns.len() + time_effect_periods.len()
-    > MAX_INSTRUMENTS
-  {
+
+  let level_start = difference_lags.len();
+  let level_end = level_start + level_lags.len();
+  let period_count = time_effect_periods.len();
+  let (time_start, standard_start) = if command.system {
+    (level_end, level_end + period_count)
+  } else {
+    (level_end + standard_count, level_end)
+  };
+  let level_standard_start = standard_start + standard_count;
+  let total_columns =
+    level_end + period_count + standard_count * if command.system { 2 } else { 1 };
+  if total_columns > MAX_INSTRUMENTS {
     return Err(failure(format!(
       "more than {MAX_INSTRUMENTS} instruments including period effects; reduce maxlag or use collapse"
     )));
   }
-  for (_, rows) in &mut retained {
-    for row in rows {
-      row.design.extend(
-        time_effect_periods
-          .iter()
-          .map(|period| f64::from(u8::from(*period == row.time))),
-      );
-    }
-  }
-  let instrument_index = lag_columns
+  let difference_index = difference_lags
     .iter()
     .enumerate()
-    .map(|(index, &key)| (key, index))
+    .map(|(i, &key)| (key, i))
     .collect::<BTreeMap<_, _>>();
-  let instrument_names = lag_columns
+  let level_index = level_lags
     .iter()
-    .map(|instrument| {
-      let term = format!(
-        "L{}.{}",
-        instrument.lag, level_names[instrument.level_column]
-      );
-      match instrument.equation_period {
-        Some(time) => format!("{time}:{term}"),
-        None => term,
-      }
+    .enumerate()
+    .map(|(i, &key)| (key, level_start + i))
+    .collect::<BTreeMap<_, _>>();
+  let lag_name = |key: &LagInstrument, level: bool| {
+    let term = if level {
+      format!("level:L1.D.{}", level_names[key.level_column])
+    } else {
+      format!("L{}.{}", key.lag, level_names[key.level_column])
+    };
+    match key.equation_period {
+      Some(time) => format!("{time}:{term}"),
+      None => term,
+    }
+  };
+  let time_name = |period| period_term(period, command.system);
+  let level_names = &level_names;
+  let standard_names = |level| {
+    instruments.differenced_columns.iter().map(move |&column| {
+      let prefix = if level { "level:" } else { "D." };
+      format!("{prefix}{}", level_names[column])
     })
-    .chain(
-      instruments
-        .differenced_columns
-        .iter()
-        .map(|&column| format!("D.{}", level_names[column])),
-    )
-    .chain(time_effect_periods.iter().copied().map(period_term))
+  };
+  let mut instrument_names = difference_lags
+    .iter()
+    .map(|key| lag_name(key, false))
+    .chain(level_lags.iter().map(|key| lag_name(key, true)))
     .collect::<Vec<_>>();
+  if !command.system {
+    instrument_names.extend(standard_names(false));
+  }
+  instrument_names.extend(time_effect_periods.iter().copied().map(time_name));
+  if command.system {
+    instrument_names.extend(standard_names(false));
+    instrument_names.extend(standard_names(true));
+  }
   if instrument_names.iter().collect::<BTreeSet<_>>().len() != instrument_names.len() {
     return Err(failure(
       "a predictor name conflicts with a generated instrument",
     ));
   }
-  let differenced_columns = &instruments.differenced_columns;
-  let blocks = retained
-    .iter()
-    .map(|(_, equations)| DifferenceGmmBlock {
-      periods: equations.iter().map(|row| row.time).collect(),
-      response: equations.iter().map(|row| row.response).collect(),
-      predictors: equations.iter().map(|row| row.design.clone()).collect(),
-      instruments: equations
-        .iter()
-        .map(|row| {
-          let mut instruments = vec![0.0; lag_columns.len()];
-          for (key, value) in &row.lagged_levels {
-            instruments[instrument_index[key]] = *value;
-          }
-          let lag_depth = command.lag_depth as usize;
-          instruments.extend(
-            differenced_columns
-              .iter()
-              .map(|&column| row.design[lag_depth + column - 1]),
-          );
-          instruments.extend_from_slice(&row.design[lag_depth + command.predictors.len()..]);
-          instruments
-        })
-        .collect(),
-    })
+
+  let structural_count = command.lag_depth as usize + command.predictors.len();
+  let build_block = |rows: &mut [Equation], level: bool| {
+    let mut block = DifferenceGmmBlock {
+      periods: Vec::with_capacity(rows.len()),
+      response: Vec::with_capacity(rows.len()),
+      predictors: Vec::with_capacity(rows.len()),
+      instruments: Vec::with_capacity(rows.len()),
+    };
+    let lag_index = if level {
+      &level_index
+    } else {
+      &difference_index
+    };
+    let standard_at = if level {
+      level_standard_start
+    } else {
+      standard_start
+    };
+    for row in rows {
+      let time_indicators = time_effect_periods.iter().map(|&period| {
+        let current = i8::from(period == row.time);
+        let previous = i8::from(command.system && !level && period == row.time - 1);
+        f64::from(current - previous)
+      });
+      row.design.extend(time_indicators);
+      let mut z = vec![0.0; total_columns];
+      for (key, value) in &row.lagged_levels {
+        z[lag_index[key]] = *value;
+      }
+      if level || !command.system {
+        z[time_start..time_start + period_count].copy_from_slice(&row.design[structural_count..]);
+      }
+      for (index, &column) in instruments.differenced_columns.iter().enumerate() {
+        z[standard_at + index] = row.design[command.lag_depth as usize + column - 1];
+      }
+      block.periods.push(row.time);
+      block.response.push(row.response);
+      block.predictors.push(row.design.clone());
+      block.instruments.push(z);
+    }
+    block
+  };
+  let difference_blocks = retained
+    .iter_mut()
+    .map(|unit| build_block(&mut unit.differences, false))
     .collect();
+  let level_blocks = if command.system {
+    retained
+      .iter_mut()
+      .map(|unit| build_block(&mut unit.levels, true))
+      .collect()
+  } else {
+    Vec::new()
+  };
   Ok(PreparedDesign {
     retained,
     instrument_names,
     time_effect_periods,
-    blocks,
+    difference_blocks,
+    level_blocks,
   })
 }
 
@@ -396,18 +536,41 @@ impl Session {
       retained,
       instrument_names,
       time_effect_periods,
-      blocks,
+      difference_blocks,
+      level_blocks,
     } = prepare_blocks(&panel, command)?;
     let terms = (1..=command.lag_depth)
       .map(|lag| format!("L{lag}.{}", command.outcome))
       .chain(command.predictors.iter().cloned())
-      .chain(time_effect_periods.iter().copied().map(period_term))
+      .chain(
+        time_effect_periods
+          .iter()
+          .map(|&period| period_term(period, command.system)),
+      )
       .collect::<Vec<_>>();
     if terms.iter().collect::<BTreeSet<_>>().len() != terms.len() {
       return Err(failure("a predictor name conflicts with an outcome lag"));
     }
-    let fit = fit_difference_gmm(&blocks, command.two_step, command.robust)
-      .map_err(|error| failure(error.to_string()))?;
+    let (fit, difference_blocks, level_blocks) = if command.system {
+      let system = difference_blocks
+        .into_iter()
+        .zip(level_blocks)
+        .map(|(differences, levels)| SystemGmmBlock {
+          differences,
+          levels,
+        })
+        .collect::<Vec<_>>();
+      let fit = fit_system_gmm(&system, command.two_step, command.robust);
+      let (differences, levels) = system
+        .into_iter()
+        .map(|block| (block.differences, block.levels))
+        .unzip();
+      (fit, differences, levels)
+    } else {
+      let fit = fit_difference_gmm(&difference_blocks, command.two_step, command.robust);
+      (fit, difference_blocks, level_blocks)
+    };
+    let fit = fit.map_err(|error| failure(error.to_string()))?;
     let coefficients = terms
       .into_iter()
       .zip(&fit.coefficients)
@@ -420,21 +583,26 @@ impl Session {
       .collect();
     let retained_units = retained.len();
     let mut equations = Vec::new();
-    for ((((unit, rows), block), fitted), residual) in retained
+    let mut level_equations = Vec::new();
+    let mut level_blocks = level_blocks.into_iter();
+    for (((unit, difference_block), fitted), residual) in retained
       .into_iter()
-      .zip(blocks)
+      .zip(difference_blocks)
       .zip(fit.fitted_values)
       .zip(fit.residuals)
     {
-      for (((row, instruments), fitted_difference), residual) in rows
+      let mut fitted = fitted.into_iter();
+      let mut residual = residual.into_iter();
+      for (((row, instruments), fitted_difference), residual) in unit
+        .differences
         .into_iter()
-        .zip(block.instruments)
-        .zip(fitted)
-        .zip(residual)
+        .zip(difference_block.instruments)
+        .zip(&mut fitted)
+        .zip(&mut residual)
       {
         equations.push(DifferenceGmmEquation {
           source_row: row.source_row,
-          unit: unit.clone(),
+          unit: unit.unit.clone(),
           time: row.time,
           response_difference: row.response,
           design: row.design,
@@ -443,9 +611,33 @@ impl Session {
           residual,
         });
       }
+      if let Some(level_block) = level_blocks.next() {
+        for (((row, instruments), fitted_level), residual) in unit
+          .levels
+          .into_iter()
+          .zip(level_block.instruments)
+          .zip(fitted)
+          .zip(residual)
+        {
+          level_equations.push(SystemGmmLevelEquation {
+            source_row: row.source_row,
+            unit: unit.unit.clone(),
+            time: row.time,
+            response_level: row.response,
+            design: row.design,
+            instruments,
+            fitted_level,
+            residual,
+          });
+        }
+      }
     }
     equations.sort_by_key(|row| row.source_row);
-    let covariance_method = match (command.two_step, command.robust) {
+    level_equations.sort_by_key(|row| row.source_row);
+    let covariance_method = match (
+      command.two_step,
+      command.robust || command.system && !command.two_step,
+    ) {
       (false, false) => "one_step_model_based",
       (false, true) => "one_step_unit_robust",
       (true, false) => "two_step_model_based",
@@ -462,6 +654,7 @@ impl Session {
       predetermined_predictors: command.predetermined_predictors.clone(),
       endogenous_predictors: command.endogenous_predictors.clone(),
       time_effect_periods,
+      system: command.system,
       two_step: command.two_step,
       covariance_method: covariance_method.into(),
       coefficients,
@@ -471,6 +664,7 @@ impl Session {
       overidentification: fit.overidentification,
       serial_correlation: fit.serial_correlation,
       equations,
+      level_equations,
     };
     self.estimation = Some(EstimationState::DifferenceGmm(Box::new(report.clone())));
     Ok(ExecutionResult::DifferenceGmm(Box::new(report)))
@@ -541,7 +735,15 @@ impl Session {
           let Ok(period_index) = fit.time_effect_periods.binary_search(&time) else {
             continue;
           };
-          beta[structural_count + period_index]
+          let current = beta[structural_count + period_index];
+          if fit.system {
+            let Ok(previous) = fit.time_effect_periods.binary_search(&(time - 1)) else {
+              continue;
+            };
+            current - beta[structural_count + previous]
+          } else {
+            current
+          }
         };
         let fitted: f64 = beta
           .iter()

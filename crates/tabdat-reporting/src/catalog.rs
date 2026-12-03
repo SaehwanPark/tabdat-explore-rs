@@ -2158,10 +2158,11 @@ fn get_command_schema(
         ("id", true), ("time", true), ("lags", false), ("instlag", false),
         ("maxlag", false), ("collapse", false), ("twostep", false), ("robust", false),
         ("predetermined", false), ("endogenous", false), ("timeeffects", false),
+        ("system", false),
       ].into_iter().map(|(name, required)| OptionDescriptor {
         name: name.to_string(), required,
       }).collect(),
-      syntax: "xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust predetermined(varlist) endogenous(varlist) timeeffects]".to_string(),
+      syntax: "xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust predetermined(varlist) endogenous(varlist) timeeffects system]".to_string(),
     }),
     "xtdata" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

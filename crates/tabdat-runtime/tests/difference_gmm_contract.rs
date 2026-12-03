@@ -321,6 +321,85 @@ fn timed_covariate_instruments_use_exact_prior_levels() {
 }
 
 #[test]
+fn system_gmm_preserves_exact_level_history_and_disjoint_instruments() {
+  let source = source_rows();
+  let fixture = Fixture::new(&panel_csv(panel_rows()));
+  let mut session = fixture.load();
+  let signature = run(&mut session, "datasignature");
+  let ExecutionResult::DifferenceGmm(report) = run(
+    &mut session,
+    &fit_command("maxlag(3) collapse system predetermined(x) timeeffects"),
+  ) else {
+    panic!("expected system GMM");
+  };
+  assert!(report.system);
+  assert_eq!(report.covariance_method, "one_step_unit_robust");
+  assert!(report.overidentification.is_none());
+  assert!(report.level_equations.len() > report.equations.len());
+  assert_eq!(
+    report.time_effect_periods,
+    (2001..=2011).collect::<Vec<_>>()
+  );
+  assert_eq!(
+    &report.instrument_names[..7],
+    [
+      "L2.y",
+      "L3.y",
+      "L1.x",
+      "L2.x",
+      "L3.x",
+      "level:L1.D.y",
+      "level:L1.D.x"
+    ]
+  );
+  for pair in report.level_equations.windows(2) {
+    assert!(pair[0].source_row < pair[1].source_row);
+  }
+  for row in &report.level_equations {
+    let raw = &source[row.source_row - 1];
+    assert_eq!((&raw.id, raw.year), (&row.unit, row.time));
+    close(row.response_level, raw.y.unwrap());
+    close(
+      row.design[0],
+      value(&source, &row.unit, row.time - 1, true).unwrap(),
+    );
+    close(row.design[1], raw.x);
+    assert_eq!(row.instruments[..5], [0.0; 5]);
+    for (column, outcome) in [(5, true), (6, false)] {
+      let start = value(&source, &row.unit, row.time - 2, outcome);
+      let end = value(&source, &row.unit, row.time - 1, outcome);
+      close(
+        row.instruments[column],
+        end.zip(start).map_or(0.0, |(a, b)| a - b),
+      );
+    }
+    assert_eq!(row.instruments[7..], row.design[2..]);
+  }
+  for row in &report.equations {
+    assert!(row.instruments[5..].iter().all(|&z| z == 0.0));
+    for (&period, &indicator) in report.time_effect_periods.iter().zip(&row.design[2..]) {
+      assert_eq!(
+        indicator,
+        f64::from(i32::from(period == row.time) - i32::from(period == row.time - 1))
+      );
+    }
+  }
+  let earliest = &report
+    .level_equations
+    .iter()
+    .find(|row| row.unit == "B" && row.time == 2001)
+    .unwrap();
+  assert_eq!(earliest.instruments[5..7], [0.0, 0.0]);
+  assert!(
+    report
+      .level_equations
+      .iter()
+      .all(|row| row.unit != "B" || ![2004, 2005, 2008, 2009].contains(&row.time))
+  );
+  assert_eq!(signature, run(&mut session, "datasignature"));
+}
+
+#[test]
 fn period_effect_predictions_use_only_retained_periods() {
   let fixture = Fixture::new(&panel_csv(panel_rows()));
   let mut session = fixture.load();

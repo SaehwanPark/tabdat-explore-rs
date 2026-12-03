@@ -1963,7 +1963,7 @@ the completed command. Roundtrips and these failure boundaries are tested;
 no general filesystem rollback or platform guarantee is claimed. See `help save`,
 `help export` and MIG-0008.
 
-## Arellano–Bond difference GMM
+## Dynamic-panel GMM
 
 `xtabond` returns a `DifferenceGmmResult` with the fitted coefficients,
 covariance method and matrix, one-step coefficients, and ordered instrument
@@ -1977,17 +1977,30 @@ identify covariates with lagged-level instruments.
 When `timeeffects` is used, `time_effect_periods` lists the equation periods
 for the corresponding `D.time[period]` coefficients and indicator instruments.
 
+`xtabond ..., system` returns a `SystemGmmResult` with `system: true`.
+The same `equations` array records the difference block. The additional
+`level_equations` array records `source_row`, `unit`, `time`,
+`response_level`, `design`, `instruments`, `fitted_level` and `residual`.
+Both arrays are in source order and use the same coefficient and instrument
+order. With `system timeeffects`, `time_effect_periods` identifies the
+periods for the `time[period]` terms in the level basis. `predict ..., xb`
+and `predict ..., residuals` continue to materialize changes.
+
 `estat abond` repeats the fit's `serial_correlation` as a
 `DifferenceGmmSerialCorrelationResult`. The payload identifies the
 outcome, stage and covariance method. The two test entries include
 `order`, exact within-unit `pairs`, normal `statistic` and `p_value`.
 An unavailable statistic and p-value are JSON nulls.
+For system GMM, the pairs use the difference residuals, and the variance
+correction uses the stacked unit moments and fitted-stage covariance.
 
 `estat overid` returns `DifferenceGmmOveridResult` with the test method and
 its statistic, chi-squared degrees of freedom and upper-tail probability.
 The model-based one-step test uses the estimated level-error variance.
 The two-step test uses the first-step unit-moment weight. A successful
 `xtabond` appears in `status` under the `dynamic_panel` family.
+One-step system GMM uses unit-robust covariance. Its overidentification
+test becomes available in a two-step fit with positive degrees of freedom.
 
 ## SVG histogram artifacts
 

@@ -21,6 +21,12 @@ pub struct DifferenceGmmBlock {
   pub instruments: Vec<Vec<f64>>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct SystemGmmBlock {
+  pub differences: DifferenceGmmBlock,
+  pub levels: DifferenceGmmBlock,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DifferenceGmmFit {
   pub coefficients: Vec<f64>,
@@ -144,6 +150,186 @@ fn validate_and_dimensions(
   Ok((observations, p, q))
 }
 
+struct SystemPreparation {
+  blocks: Vec<DifferenceGmmBlock>,
+  difference_lengths: Vec<usize>,
+  observations: usize,
+  p: usize,
+  q: usize,
+}
+
+#[derive(Clone, Copy)]
+struct FitDimensions {
+  observations: usize,
+  p: usize,
+  q: usize,
+}
+
+#[derive(Clone, Copy)]
+struct FitOptions {
+  two_step: bool,
+  robust: bool,
+  system: bool,
+}
+
+fn validate_system_partition(
+  partition: &DifferenceGmmBlock,
+  unit: usize,
+  label: &str,
+  p: &mut Option<usize>,
+  q: &mut Option<usize>,
+) -> Result<usize, StatsError> {
+  let n = partition.periods.len();
+  if n == 0 {
+    if !partition.response.is_empty()
+      || !partition.predictors.is_empty()
+      || !partition.instruments.is_empty()
+    {
+      return Err(invalid(format!(
+        "system GMM unit {unit} {label} partition is partially empty"
+      )));
+    }
+    return Ok(0);
+  }
+  if partition.response.len() != n
+    || partition.predictors.len() != n
+    || partition.instruments.len() != n
+  {
+    return Err(invalid(format!(
+      "system GMM unit {unit} {label} partition has inconsistent equation lengths"
+    )));
+  }
+  if partition.periods.windows(2).any(|pair| pair[0] >= pair[1]) {
+    return Err(invalid(format!(
+      "system GMM unit {unit} {label} periods must be strictly increasing"
+    )));
+  }
+  let partition_p = partition.predictors[0].len();
+  let partition_q = partition.instruments[0].len();
+  if p.is_some_and(|value| value != partition_p) {
+    return Err(StatsError::DimensionMismatch(format!(
+      "system GMM unit {unit} {label} predictor width differs across partitions"
+    )));
+  }
+  if q.is_some_and(|value| value != partition_q) {
+    return Err(StatsError::DimensionMismatch(format!(
+      "system GMM unit {unit} {label} instrument width differs across partitions"
+    )));
+  }
+  *p = Some(partition_p);
+  *q = Some(partition_q);
+  for row in &partition.predictors {
+    if row.len() != partition_p {
+      return Err(StatsError::DimensionMismatch(format!(
+        "system GMM unit {unit} {label} predictor width is inconsistent"
+      )));
+    }
+  }
+  for row in &partition.instruments {
+    if row.len() != partition_q {
+      return Err(StatsError::DimensionMismatch(format!(
+        "system GMM unit {unit} {label} instrument width is inconsistent"
+      )));
+    }
+  }
+  if partition
+    .response
+    .iter()
+    .chain(partition.predictors.iter().flatten())
+    .chain(partition.instruments.iter().flatten())
+    .any(|value| !value.is_finite())
+  {
+    return Err(StatsError::NonFiniteValue(format!(
+      "system GMM unit {unit} {label} partition contains a non-finite value"
+    )));
+  }
+  Ok(n)
+}
+
+fn prepare_system_blocks(blocks: &[SystemGmmBlock]) -> Result<SystemPreparation, StatsError> {
+  if blocks.is_empty() {
+    return Err(StatsError::EmptySample);
+  }
+  let mut p = None;
+  let mut q = None;
+  let mut difference_observations = 0usize;
+  let mut level_observations = 0usize;
+  let mut prepared = Vec::with_capacity(blocks.len());
+  let mut difference_lengths = Vec::with_capacity(blocks.len());
+  for (unit, system_block) in blocks.iter().enumerate() {
+    let difference_length = validate_system_partition(
+      &system_block.differences,
+      unit,
+      "difference",
+      &mut p,
+      &mut q,
+    )?;
+    let level_length =
+      validate_system_partition(&system_block.levels, unit, "level", &mut p, &mut q)?;
+    difference_observations = difference_observations
+      .checked_add(difference_length)
+      .ok_or_else(|| invalid("system GMM difference equation count overflowed"))?;
+    level_observations = level_observations
+      .checked_add(level_length)
+      .ok_or_else(|| invalid("system GMM level equation count overflowed"))?;
+    let mut merged = DifferenceGmmBlock {
+      periods: system_block.differences.periods.clone(),
+      response: system_block.differences.response.clone(),
+      predictors: system_block.differences.predictors.clone(),
+      instruments: system_block.differences.instruments.clone(),
+    };
+    merged
+      .periods
+      .extend(system_block.levels.periods.iter().copied());
+    merged
+      .response
+      .extend(system_block.levels.response.iter().copied());
+    merged
+      .predictors
+      .extend(system_block.levels.predictors.iter().cloned());
+    merged
+      .instruments
+      .extend(system_block.levels.instruments.iter().cloned());
+    prepared.push(merged);
+    difference_lengths.push(difference_length);
+  }
+  let Some(p) = p else {
+    return Err(invalid("system GMM requires predictors and instruments"));
+  };
+  let Some(q) = q else {
+    return Err(invalid("system GMM requires predictors and instruments"));
+  };
+  if p == 0 || q == 0 {
+    return Err(invalid("system GMM requires predictors and instruments"));
+  }
+  if difference_observations == 0 || level_observations == 0 {
+    return Err(invalid(
+      "system GMM requires both difference and level equations",
+    ));
+  }
+  let observations = difference_observations
+    .checked_add(level_observations)
+    .ok_or_else(|| invalid("system GMM equation count overflowed"))?;
+  if observations <= p {
+    return Err(StatsError::InsufficientObservations(
+      "system GMM requires more equations than coefficients".into(),
+    ));
+  }
+  if q < p {
+    return Err(StatsError::Underidentified {
+      endogenous_regressors: p,
+      excluded_instruments: q,
+    });
+  }
+  Ok(SystemPreparation {
+    blocks: prepared,
+    difference_lengths,
+    observations,
+    p,
+    q,
+  })
+}
+
 fn cross_product(blocks: &[DifferenceGmmBlock], p: usize, q: usize) -> (Vec<Vec<f64>>, Vec<f64>) {
   let mut cross = vec![vec![0.0; p]; q];
   let mut response = vec![0.0; q];
@@ -162,12 +348,17 @@ fn cross_product(blocks: &[DifferenceGmmBlock], p: usize, q: usize) -> (Vec<Vec<
 }
 
 /// Build `Z'HZ` without materializing the block-tridiagonal H matrix.
-fn h_weighted_instruments(blocks: &[DifferenceGmmBlock], q: usize) -> Vec<Vec<f64>> {
+fn h_weighted_instruments(
+  blocks: &[DifferenceGmmBlock],
+  difference_lengths: &[usize],
+  q: usize,
+) -> Vec<Vec<f64>> {
   let mut weighted = vec![vec![0.0; q]; q];
-  for block in blocks {
+  for (block, &difference_length) in blocks.iter().zip(difference_lengths) {
     for row in 0..block.instruments.len() {
-      add_symmetric_outer(&mut weighted, &block.instruments[row], 2.0);
-      if row + 1 < block.instruments.len()
+      let diagonal = if row < difference_length { 2.0 } else { 1.0 };
+      add_symmetric_outer(&mut weighted, &block.instruments[row], diagonal);
+      if row + 1 < difference_length
         && block.periods[row].checked_add(1) == Some(block.periods[row + 1])
       {
         add_cross(
@@ -271,12 +462,22 @@ fn global_moment(blocks: &[DifferenceGmmBlock], residuals: &[Vec<f64>], q: usize
 fn serial_correlation_tests(
   blocks: &[DifferenceGmmBlock],
   residuals: &[Vec<f64>],
+  difference_lengths: &[usize],
   influence: &[Vec<f64>],
   covariance: &[Vec<f64>],
 ) -> Vec<DifferenceGmmSerialTest> {
   [1usize, 2]
     .into_iter()
-    .map(|order| serial_correlation_test(order, blocks, residuals, influence, covariance))
+    .map(|order| {
+      serial_correlation_test(
+        order,
+        blocks,
+        residuals,
+        difference_lengths,
+        influence,
+        covariance,
+      )
+    })
     .collect()
 }
 
@@ -284,6 +485,7 @@ fn serial_correlation_test(
   order: usize,
   blocks: &[DifferenceGmmBlock],
   residuals: &[Vec<f64>],
+  difference_lengths: &[usize],
   influence: &[Vec<f64>],
   covariance: &[Vec<f64>],
 ) -> DifferenceGmmSerialTest {
@@ -300,7 +502,9 @@ fn serial_correlation_test(
   let mut eve = 0.0;
   let mut zve = vec![0.0; q];
   let mut ex = vec![0.0; p];
-  for (block_index, block) in blocks.iter().enumerate() {
+  for (block_index, (block, &difference_length)) in
+    blocks.iter().zip(difference_lengths).enumerate()
+  {
     let mut unit_cross = 0.0;
     let mut unit_moment = vec![0.0; q];
     for (row, ((predictors, instruments), &residual)) in block
@@ -310,9 +514,14 @@ fn serial_correlation_test(
       .zip(&residuals[block_index])
       .enumerate()
     {
-      let lagged = block.periods[row]
-        .checked_sub(order as i64)
-        .and_then(|period| block.periods[..row].binary_search(&period).ok());
+      let lagged = (row < difference_length)
+        .then(|| block.periods[row].checked_sub(order as i64))
+        .flatten()
+        .and_then(|period| {
+          block.periods[..difference_length]
+            .binary_search(&period)
+            .ok()
+        });
       if let Some(lag_row) = lagged {
         let lagged_residual = residuals[block_index][lag_row];
         unit_cross += residual * lagged_residual;
@@ -373,25 +582,35 @@ fn serial_correlation_test(
   }
 }
 
-fn solve_h_quadratic(periods: &[i64], residuals: &[f64]) -> Result<f64, StatsError> {
+fn solve_h_quadratic(
+  periods: &[i64],
+  residuals: &[f64],
+  difference_length: usize,
+) -> Result<f64, StatsError> {
   let n = periods.len();
   let mut upper = vec![0.0; n];
   let mut transformed = vec![0.0; n];
   for row in 0..n {
-    let lower = if row > 0 && periods[row - 1].checked_add(1) == Some(periods[row]) {
+    let lower = if row > 0
+      && row < difference_length
+      && row - 1 < difference_length
+      && periods[row - 1].checked_add(1) == Some(periods[row])
+    {
       -1.0
     } else {
       0.0
     };
-    let above = if row + 1 < n && periods[row].checked_add(1) == Some(periods[row + 1]) {
-      -1.0
-    } else {
-      0.0
-    };
+    let above =
+      if row + 1 < difference_length && periods[row].checked_add(1) == Some(periods[row + 1]) {
+        -1.0
+      } else {
+        0.0
+      };
+    let diagonal = if row < difference_length { 2.0 } else { 1.0 };
     let denominator: f64 = if row == 0 {
-      2.0
+      diagonal
     } else {
-      2.0 - lower * upper[row - 1]
+      diagonal - lower * upper[row - 1]
     };
     if !denominator.is_finite() || denominator <= 0.0 {
       return Err(StatsError::SingularMatrix(
@@ -472,8 +691,59 @@ pub fn fit_difference_gmm(
   robust: bool,
 ) -> Result<DifferenceGmmFit, StatsError> {
   let (observations, p, q) = validate_and_dimensions(blocks)?;
+  let difference_lengths = blocks
+    .iter()
+    .map(|block| block.periods.len())
+    .collect::<Vec<_>>();
+  fit_difference_core(
+    blocks,
+    &difference_lengths,
+    FitDimensions { observations, p, q },
+    FitOptions {
+      two_step,
+      robust,
+      system: false,
+    },
+  )
+}
+
+/// Fit a system-GMM estimator with difference and level equations per unit.
+pub fn fit_system_gmm(
+  blocks: &[SystemGmmBlock],
+  two_step: bool,
+  robust: bool,
+) -> Result<DifferenceGmmFit, StatsError> {
+  let prepared = prepare_system_blocks(blocks)?;
+  fit_difference_core(
+    &prepared.blocks,
+    &prepared.difference_lengths,
+    FitDimensions {
+      observations: prepared.observations,
+      p: prepared.p,
+      q: prepared.q,
+    },
+    FitOptions {
+      two_step,
+      robust,
+      system: true,
+    },
+  )
+}
+
+fn fit_difference_core(
+  blocks: &[DifferenceGmmBlock],
+  difference_lengths: &[usize],
+  dimensions: FitDimensions,
+  options: FitOptions,
+) -> Result<DifferenceGmmFit, StatsError> {
+  let FitDimensions { observations, p, q } = dimensions;
+  let FitOptions {
+    two_step,
+    robust,
+    system,
+  } = options;
   let (cross, response) = cross_product(blocks, p, q);
-  let h_weighted = h_weighted_instruments(blocks, q);
+  let h_weighted = h_weighted_instruments(blocks, difference_lengths, q);
   let w1 = spd_inverse(&h_weighted, "difference-GMM first-step H metric")?;
   let cross_t = transpose(&cross)?;
   let cross_t_w1 = multiply(&cross_t, &w1)?;
@@ -489,7 +759,7 @@ pub fn fit_difference_gmm(
   let (s1, unit_data) = unit_moments(blocks, &one_step_residuals, p, q)?;
   let one_step_influence = multiply(&b1, &cross_t_w1)?;
   let v1_robust = sandwich(&one_step_influence, &s1)?;
-  let sigma2 = if !two_step && !robust {
+  let sigma2 = if !two_step && !robust && !system {
     if observations <= p {
       return Err(StatsError::InsufficientObservations(
         "model-based one-step variance requires positive residual degrees of freedom".into(),
@@ -498,7 +768,10 @@ pub fn fit_difference_gmm(
     let h_quadratic = blocks
       .iter()
       .zip(&one_step_residuals)
-      .map(|(block, residuals)| solve_h_quadratic(&block.periods, residuals))
+      .zip(difference_lengths)
+      .map(|((block, residuals), &difference_length)| {
+        solve_h_quadratic(&block.periods, residuals, difference_length)
+      })
       .try_fold(0.0_f64, |sum, value| Ok::<_, StatsError>(sum + value?))?;
     let sigma2 = h_quadratic / (observations - p) as f64;
     if !sigma2.is_finite() || sigma2 <= 0.0 {
@@ -512,7 +785,7 @@ pub fn fit_difference_gmm(
   };
 
   if !two_step {
-    let first_covariance = if robust {
+    let first_covariance = if robust || system {
       v1_robust.clone()
     } else {
       let sigma2 = sigma2.ok_or_else(|| failed("one-step residual variance was not computed"))?;
@@ -521,7 +794,7 @@ pub fn fit_difference_gmm(
         .collect()
     };
     validate_covariance(&first_covariance, "one-step")?;
-    let overidentification = if !robust && q > p {
+    let overidentification = if !system && !robust && q > p {
       let statistic = quadratic(&global_moment(blocks, &one_step_residuals, q), &w1)?;
       let sigma2 = sigma2.ok_or_else(|| failed("one-step residual variance was not computed"))?;
       Some(result_overid(statistic / sigma2, q - p)?)
@@ -529,8 +802,13 @@ pub fn fit_difference_gmm(
       None
     };
     let (fitted_values, residuals) = fitted_and_residuals(blocks, &one_step_coefficients)?;
-    let serial_correlation =
-      serial_correlation_tests(blocks, &residuals, &one_step_influence, &first_covariance);
+    let serial_correlation = serial_correlation_tests(
+      blocks,
+      &residuals,
+      difference_lengths,
+      &one_step_influence,
+      &first_covariance,
+    );
     return Ok(DifferenceGmmFit {
       coefficients: one_step_coefficients.clone(),
       covariance: first_covariance,
@@ -600,8 +878,13 @@ pub fn fit_difference_gmm(
   validate_covariance(&covariance, "two-step")?;
   let (fitted_values, residuals) = fitted_and_residuals(blocks, &two_step_coefficients)?;
   let two_step_influence = multiply(&b2, &cross_t_w2)?;
-  let serial_correlation =
-    serial_correlation_tests(blocks, &residuals, &two_step_influence, &covariance);
+  let serial_correlation = serial_correlation_tests(
+    blocks,
+    &residuals,
+    difference_lengths,
+    &two_step_influence,
+    &covariance,
+  );
   Ok(DifferenceGmmFit {
     coefficients: two_step_coefficients,
     covariance,
@@ -611,4 +894,79 @@ pub fn fit_difference_gmm(
     overidentification,
     serial_correlation,
   })
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn synthetic_block(unit: usize, periods: std::ops::Range<i64>) -> DifferenceGmmBlock {
+    let mut response = Vec::new();
+    let mut predictors = Vec::new();
+    let mut instruments = Vec::new();
+    for period in periods.clone() {
+      let t = period as f64;
+      let x = 0.8 + 0.15 * unit as f64 + 0.2 * t;
+      let residual = 0.1 * ((unit + period as usize) % 5) as f64 - 0.2;
+      response.push(0.7 * x + residual);
+      predictors.push(vec![x]);
+      instruments.push(vec![
+        1.0 + 0.2 * unit as f64 + 0.1 * t,
+        0.4 + 0.3 * unit as f64 + 0.2 * t,
+      ]);
+    }
+    DifferenceGmmBlock {
+      periods: periods.collect(),
+      response,
+      predictors,
+      instruments,
+    }
+  }
+
+  fn synthetic_system() -> Vec<SystemGmmBlock> {
+    (0..6)
+      .map(|unit| SystemGmmBlock {
+        differences: synthetic_block(unit, 1..5),
+        levels: synthetic_block(unit, 5..7),
+      })
+      .collect()
+  }
+
+  #[test]
+  fn system_gmm_keeps_partitions_and_uses_robust_first_step() {
+    let blocks = synthetic_system();
+    let model_flag = fit_system_gmm(&blocks, false, false).expect("system one-step fit");
+    let robust_flag = fit_system_gmm(&blocks, false, true).expect("system robust one-step fit");
+    assert_eq!(model_flag.coefficients, robust_flag.coefficients);
+    assert_eq!(model_flag.covariance, robust_flag.covariance);
+    assert!(model_flag.overidentification.is_none());
+    assert_eq!(model_flag.fitted_values[0].len(), 6);
+    assert_eq!(model_flag.residuals[0].len(), 6);
+    assert_eq!(model_flag.serial_correlation[0].pairs, 18);
+    assert_eq!(model_flag.serial_correlation[1].pairs, 12);
+    assert!(
+      model_flag
+        .serial_correlation
+        .iter()
+        .all(|test| test.statistic.is_some() && test.p_value.is_some())
+    );
+
+    let two_step = fit_system_gmm(&blocks, true, false).expect("system two-step fit");
+    assert_eq!(two_step.fitted_values[0].len(), 6);
+    assert!(two_step.overidentification.is_some());
+    assert!(two_step.coefficients.iter().all(|value| value.is_finite()));
+
+    let empty = DifferenceGmmBlock {
+      periods: Vec::new(),
+      response: Vec::new(),
+      predictors: Vec::new(),
+      instruments: Vec::new(),
+    };
+    let mut unbalanced = synthetic_system();
+    unbalanced[0].levels = empty.clone();
+    unbalanced[1].differences = empty;
+    let unbalanced_fit = fit_system_gmm(&unbalanced, false, false).expect("unbalanced system fit");
+    assert_eq!(unbalanced_fit.fitted_values[0].len(), 4);
+    assert_eq!(unbalanced_fit.fitted_values[1].len(), 2);
+  }
 }
