@@ -102,8 +102,8 @@ mod normalized_common_nested_logit;
 mod ordinal_logit;
 pub use ordinal_logit::{
   MAX_ORDINAL_LOGIT_PREDICTORS, MAX_ORDINAL_LOGIT_ROWS, OrdinalLogitCut, OrdinalLogitEffect,
-  OrdinalLogitMarginalEffects, OrdinalLogitResult, fit_ordinal_logit,
-  ordinal_logit_marginal_effects, ordinal_logit_predict_row,
+  OrdinalLogitMarginalEffects, OrdinalLogitResult, ProportionalOddsTest, fit_ordinal_logit,
+  ordinal_logit_marginal_effects, ordinal_logit_predict_row, proportional_odds_score_test,
 };
 mod simulated_location;
 pub use simulated_location::{

@@ -496,6 +496,8 @@ pub enum RuntimeError {
   EstatMarginsRequiresPriorLogit,
   /// A retained-design delta calculation failed.
   EstatMarginsFailed { message: String },
+  /// A proportional-odds score test could not be evaluated.
+  EstatProportionalOddsFailed { message: String },
   /// Count frequency reports require an owned fitted Poisson or NB2 model.
   EstatCountProbRequiresPriorCount,
   /// A bounded count distribution report failed without changing state.
@@ -1253,6 +1255,7 @@ impl fmt::Display for RuntimeError {
         formatter.write_str("estat margins requires a prior logit fit")
       }
       Self::EstatMarginsFailed { message } => write!(formatter, "estat margins: {message}"),
+      Self::EstatProportionalOddsFailed { message } => write!(formatter, "estat proportionalodds: {message}"),
       Self::EstatCountProbRequiresPriorCount => formatter.write_str("estat countprob requires a prior Poisson or NB2 fit"),
       Self::EstatCountProbFailed { message } => write!(formatter, "estat countprob: {message}"),
       Self::EstatCountGofRequiresPriorNb2 => formatter.write_str("estat countgof requires a prior unclustered NB2 fit"),

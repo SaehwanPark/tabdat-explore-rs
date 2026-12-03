@@ -63,6 +63,13 @@ impl Session {
     self.estimation = Some(EstimationState::OrdinalLogit(Box::new(OrdinalLogitState {
       result: result.clone(),
       retained_design: Some(problem.design_matrix),
+      retained_outcomes: Some(
+        problem
+          .response
+          .into_iter()
+          .map(|code| code as i64)
+          .collect(),
+      ),
     })));
     Ok(ExecutionResult::OrdinalLogit(Box::new(result)))
   }
@@ -82,6 +89,24 @@ impl Session {
     tabdat_stats::ordinal_logit_marginal_effects(&state.result, design, discrete_predictor)
       .map(|result| ExecutionResult::OrdinalLogitMarginalEffects(Box::new(result)))
       .map_err(|error| RuntimeError::EstatMarginsFailed {
+        message: error.to_string(),
+      })
+  }
+
+  pub(crate) fn execute_proportional_odds_test(&self) -> Result<ExecutionResult, RuntimeError> {
+    let Some(EstimationState::OrdinalLogit(state)) = &self.estimation else {
+      return Err(RuntimeError::EstatProportionalOddsFailed {
+        message: "requires a prior ologit fit".into(),
+      });
+    };
+    let (Some(design), Some(outcomes)) = (&state.retained_design, &state.retained_outcomes) else {
+      return Err(RuntimeError::EstatProportionalOddsFailed {
+        message: "refit ologit to retain the estimation outcomes and predictors".into(),
+      });
+    };
+    tabdat_stats::proportional_odds_score_test(&state.result, design, outcomes)
+      .map(|result| ExecutionResult::ProportionalOddsTest(Box::new(result)))
+      .map_err(|error| RuntimeError::EstatProportionalOddsFailed {
         message: error.to_string(),
       })
   }

@@ -12,6 +12,7 @@ How to invoke:
 `estat margins` (after logit, probit, ologit, Poisson, NB2, Gaussian Tobit or truncreg)
 `estat margins, discrete(variable)` (after logit, probit or ologit)
 `estat margins, factor(variable)` (after logit or probit with a factor term)
+`estat proportionalodds` (after ologit)
 `estat overdispersion` (after Poisson)
 `estat overdispersion, nb1` (after Poisson; linear NB1 variance direction)
 `estat countprob [, max(10)]` (after Poisson or NB2)
@@ -28,6 +29,11 @@ After `ologit`, `estat margins` reports average category probability
 derivatives. Use `discrete(variable)` for one numeric 0-to-1 contrast on
 every retained row. Both use the joint slope and cutpoint covariance for
 delta-method inference. See `help ologit` for the sample and model.
+
+`estat proportionalodds` is a joint expected-information Rao score test of
+equal slopes across cutpoints. It uses the retained `ologit` sample and takes
+no options. The calculation requires at most 128 parameters in the
+cut-specific alternative and `N × levels × (predictors + 1)^2 <= 30000000`.
 
 What it does:
 For `vif`, report variance-inflation factors from the retained linear-regression predictor design, in predictor order; an active dataset and prior successful bounded `regress` fit are required. The IV forms below provide Anderson–Rubin coefficient inference, Sargan overidentification testing, and joint Wu–Hausman endogeneity testing from a retained 2SLS design.

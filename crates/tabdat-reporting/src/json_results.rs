@@ -161,6 +161,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::Hausman
             | EstatSubcommand::Endogenous
             | EstatSubcommand::Margins
+            | EstatSubcommand::ProportionalOdds
             | EstatSubcommand::Overdispersion
             | EstatSubcommand::OverdispersionNb1
             | EstatSubcommand::DiscreteMargins { .. }
@@ -1119,6 +1120,17 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
       }),
       "OrdinalLogitResult",
+    ),
+    ExecutionResult::ProportionalOddsTest(result) => (
+      json!({
+        "estimator":"ologit","test":"rao_score_test","null":"equal_slopes_across_cutpoints",
+        "information":"expected_conditional_on_retained_design","reference_distribution":"asymptotic_chi_square",
+        "outcome":result.outcome,"predictors":result.predictor_names,"category_levels":result.category_levels,
+        "observation_count":result.observation_count,"statistic":result.statistic,
+        "degrees_of_freedom":result.degrees_of_freedom,"p_value":result.p_value,
+        "max_abs_restricted_score":result.max_abs_restricted_score,
+      }),
+      "ProportionalOddsTestResult",
     ),
     ExecutionResult::OrdinalLogitMarginalEffects(result) => (
       json!({

@@ -318,6 +318,16 @@ standard error and point interval with NULL statistic and p-value. Older
 retained states support prediction and require refitting for effects.
 [Reference workflow](../../examples/ordered-logit/README.md)
 
+`estat proportionalodds` returns `ProportionalOddsTestResult`. The joint Rao
+score statistic uses the full cut-specific expected information evaluated at
+the restricted fit. `degrees_of_freedom` is `predictor_count × (levels - 2)`
+with an asymptotic chi-square reference. The result includes the category
+levels, predictors, retained observation count, statistic, p-value and
+maximum absolute restricted score. It uses only retained outcomes and
+predictors. States without those rows require refitting. An unavailable or
+degenerate calculation leaves the fitted model and data intact.
+[Australian doctor-visit reference](../../examples/ordered-logit/doctor-visits/README.md)
+
 ## Conditional choice likelihood and grouped probability predictions
 
 `clogit chosen xvars, group(id) alternative(alt)` fits the bounded unweighted

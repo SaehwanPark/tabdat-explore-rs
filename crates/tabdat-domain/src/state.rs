@@ -275,6 +275,8 @@ pub struct OrdinalLogitState {
   pub result: tabdat_stats::OrdinalLogitResult,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub retained_design: Option<Vec<Vec<f64>>>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub retained_outcomes: Option<Vec<i64>>,
 }
 
 /// Owned complete choice-set design and model-based conditional likelihood fit.

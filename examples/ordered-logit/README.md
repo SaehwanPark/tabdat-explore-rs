@@ -66,5 +66,5 @@ statistics and confirms that each predictor's effects sum to zero.
 Additional tests cover nonconsecutive codes, an exactly identified four-level
 frequency design, tail probabilities, separation, constant and dependent
 predictors, exact integer code checks, and atomic prediction failures.
-Ordered probit, proportional-odds tests, and covariance for clustered
-or weighted samples are outside this fitted workflow.
+For the proportional-odds diagnostic and its independent reference, see the
+[Australian doctor visits workflow](doctor-visits/README.md).
