@@ -61,3 +61,7 @@ each retained estimation row.
 
 [Arellano and Bond (1991)](https://doi.org/10.2307/2297968) ·
 [plm reference manual](https://cran.r-project.org/web/packages/plm/refman/plm.html#pgmm)
+
+The residual diagnostic extension adds tests at exact lags one and two.
+Use the estimated equation's residuals and corresponding GMM influence
+matrix. Independently compare both test statistics and normal tails.
