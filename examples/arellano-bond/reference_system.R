@@ -24,6 +24,9 @@ overid <- data.frame(statistic = unname(J$statistic), df = unname(J$parameter),
 years <- split(source$year, source$firm)
 equations <- list()
 instruments <- list()
+first_metric <- matrix(0, 7L, 7L)
+cross <- matrix(0, 7L, 2L)
+projected_outcome <- numeric(7L)
 for (firm in names(fit$model)) {
   model <- fit$model[[firm]]
   period <- as.integer(rownames(model))
@@ -42,11 +45,26 @@ for (firm in names(fit$model)) {
     kind = kind, outcome = as.numeric(model[keep, 1L]), lag_y = X[, 1L],
     wage = X[, 2L], fitted = as.numeric(full), residual = as.numeric(errors))
   Z <- fit$W[[firm]][keep, , drop = FALSE]
+  retained_times <- period[keep]
+  is_difference <- difference[keep]
+  H <- diag(ifelse(is_difference, 2, 1))
+  for (index in seq_len(nrow(H) - 1L)) {
+    if (is_difference[index] && is_difference[index + 1L] &&
+        retained_times[index + 1L] == retained_times[index] + 1L) {
+      H[index, index + 1L] <- H[index + 1L, index] <- -1
+    }
+  }
+  first_metric <- first_metric + crossprod(Z, H %*% Z)
+  cross <- cross + crossprod(Z, X)
+  projected_outcome <- projected_outcome + crossprod(Z, model[keep, 1L])
   q <- ncol(Z)
   instruments[[firm]] <- data.frame(firm = as.integer(firm),
     time = rep(period[keep], each = q), kind = rep(kind, each = q),
     column = rep(seq_len(q), nrow(Z)), value = as.vector(t(Z)))
 }
+first_coefficients <- solve(crossprod(cross, solve(first_metric, cross)),
+  crossprod(cross, solve(first_metric, projected_outcome)))
+stopifnot(max(abs(first_coefficients - estimates$step_one)) < 1e-11)
 equations <- do.call(rbind, equations)
 instruments <- do.call(rbind, instruments)
 stopifnot(sum(equations$kind == "difference") == 751L,
