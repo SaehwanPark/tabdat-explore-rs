@@ -90,6 +90,7 @@ impl Command {
       | Self::Logit { .. }
       | Self::Probit { .. }
       | Self::Mlogit { .. }
+      | Self::Ologit { .. }
       | Self::Clogit { .. }
       | Self::Nlogit { .. }
       | Self::NlogitNormalizedCommon(..)

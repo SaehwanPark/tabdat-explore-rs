@@ -127,6 +127,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Logit { .. }
     | Command::Probit { .. }
     | Command::Mlogit { .. }
+    | Command::Ologit { .. }
     | Command::Clogit { .. }
     | Command::XtPoisson { .. }
     | Command::XtGee { .. }
@@ -1099,6 +1100,25 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
       }),
       "ConditionalLogitResult",
+    ),
+    ExecutionResult::OrdinalLogit(result) => (
+      json!({
+        "estimator":"ologit","link":"logit","outcome":result.outcome,"predictors":result.predictor_names,
+        "category_levels":result.category_levels,"category_counts":result.category_counts,
+        "observation_count":result.observation_count,"coefficients":result.coefficients,"cutpoints":result.cutpoints,
+        "coefficient_order":"slopes_in_predictor_order_then_ascending_cutpoints",
+        "covariance_matrix":result.covariance,"covariance":"model_based_joint_observed_information",
+        "covariance_correction":1.0,"reference_distribution":"asymptotic_standard_normal","confidence_level":95.0,
+        "log_likelihood":result.log_likelihood,"null_log_likelihood":result.null_log_likelihood,
+        "null_model":"cutpoints_only_estimated_category_shares","likelihood_ratio":result.likelihood_ratio,
+        "likelihood_ratio_df":result.likelihood_ratio_df,"likelihood_ratio_p_value":result.likelihood_ratio_p_value,
+        "likelihood_ratio_reference_distribution":"asymptotic_chi_square","mcfadden_r_squared":result.mcfadden_r_squared,
+        "sample":result.sample,"converged":true,"iterations":result.iterations,
+        "convergence_coordinate_system":"centered_rms_scaled_slopes_and_joint_cutpoints",
+        "convergence_absolute_tolerance":1e-10,"max_abs_scaled_score":result.max_abs_scaled_score,
+        "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
+      }),
+      "OrdinalLogitResult",
     ),
     ExecutionResult::MultinomialLogit(result) => (
       json!({

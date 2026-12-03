@@ -192,6 +192,10 @@ impl Session {
       Command::Logit { command } => self.execute_logit(&command),
       Command::Probit { command } => self.execute_probit(&command),
       Command::Mlogit { command } => self.execute_mlogit(&command),
+      Command::Ologit {
+        outcome,
+        predictors,
+      } => self.execute_ologit(&outcome, &predictors),
       Command::Clogit { command } => self.execute_clogit(&command),
       Command::Nlogit { command } => self.execute_nlogit(&command),
       Command::NlogitNormalizedCommon(command) => self.execute_nlogit_normalized_common(&command),

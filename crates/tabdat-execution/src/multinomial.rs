@@ -1,8 +1,15 @@
 use crate::*;
+use tabdat_stats::{EstimationProblem, MAX_ORDINAL_LOGIT_PREDICTORS, MAX_ORDINAL_LOGIT_ROWS};
 
 fn mlogit_error(message: String) -> RuntimeError {
   RuntimeError::MlogitFailed { message }
 }
+
+fn ologit_error(message: String) -> RuntimeError {
+  RuntimeError::OlogitFailed { message }
+}
+
+type ChoiceError = fn(String) -> RuntimeError;
 
 impl Session {
   pub(crate) fn execute_mlogit(
@@ -16,64 +23,13 @@ impl Session {
         "requires K<=32 including the intercept".into(),
       ));
     }
-    let dataset = self
-      .active_dataset
-      .as_ref()
-      .ok_or(RuntimeError::NoActiveDataset { command: "mlogit" })?;
-    let variables = std::iter::once(command.outcome.as_str())
-      .chain(command.predictors.iter().map(String::as_str))
-      .collect::<Vec<_>>();
-    for name in &variables {
-      let column = dataset
-        .columns
-        .iter()
-        .find(|c| c.name == *name)
-        .ok_or_else(|| mlogit_error(format!("unknown variable: {name}")))?;
-      if !is_numeric_data_type(&column.data_type) {
-        return Err(mlogit_error(format!("numeric variable required: {name}")));
-      }
-    }
-    let query = format!(
-      "SELECT {} FROM {ACTIVE_TABLE}",
-      variables
-        .iter()
-        .map(|name| quote_identifier(name))
-        .collect::<Vec<_>>()
-        .join(", ")
-    );
-    let mut total = 0;
-    let mut retained = Vec::new();
-    let mut response = Vec::new();
-    let mut design = Vec::new();
-    self.backend.as_ref().ok_or(RuntimeError::NoActiveDataset { command:"mlogit" })?.visit_rows(&query,|row| {
-      let index=total; total+=1; let mut code=None; let mut values=Vec::with_capacity(variables.len());
-      for j in 0..variables.len() {
-        let cell = row.cell(j).map_err(|_|mlogit_error("could not read numeric cell".into()))?;
-        if j==0 { code=exact_integer_code(cell); }
-        let Some(value)=cell_to_f64(cell).filter(|v|v.is_finite()) else { return Ok(()); };
-        values.push(value);
-      }
-      let code=code.ok_or_else(||mlogit_error("outcome must be an exact integer code within +/- (2^53-1) on the complete finite sample".into()))?;
-      if response.len()>=10_000 { return Err(mlogit_error("requires N<=10000 complete finite observations".into())); }
-      retained.push(index); response.push(code as f64); design.push(values[1..].to_vec()); Ok(())
-    },mlogit_error)?;
-    let sample = tabdat_stats::EstimationSample::new(
-      retained.clone(),
-      total,
-      total - retained.len(),
-      None,
-      None,
-    )
-    .map_err(|e| mlogit_error(e.to_string()))?;
-    let problem = tabdat_stats::EstimationProblem::new(
-      command.outcome.clone(),
-      command.predictors.clone(),
-      response,
-      design,
-    )
-    .map_err(|e| mlogit_error(e.to_string()))?
-    .with_intercept(command.include_intercept)
-    .with_sample(sample);
+    let problem = self.read_numeric_choice_problem(
+      &command.outcome,
+      &command.predictors,
+      command.include_intercept,
+      "mlogit",
+      mlogit_error,
+    )?;
     let result = tabdat_stats::fit_multinomial_logit(
       &problem,
       &tabdat_stats::MultinomialOptions {
@@ -89,6 +45,106 @@ impl Session {
       },
     )));
     Ok(ExecutionResult::MultinomialLogit(Box::new(result)))
+  }
+
+  pub(crate) fn execute_ologit(
+    &mut self,
+    outcome: &str,
+    predictors: &[String],
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    if predictors.len() > MAX_ORDINAL_LOGIT_PREDICTORS {
+      return Err(ologit_error("requires at most 32 predictors".into()));
+    }
+    let problem =
+      self.read_numeric_choice_problem(outcome, predictors, false, "ologit", ologit_error)?;
+    let result =
+      tabdat_stats::fit_ordinal_logit(&problem).map_err(|e| ologit_error(e.to_string()))?;
+    self.estimation = Some(EstimationState::OrdinalLogit(Box::new(result.clone())));
+    Ok(ExecutionResult::OrdinalLogit(Box::new(result)))
+  }
+
+  fn read_numeric_choice_problem(
+    &self,
+    outcome: &str,
+    predictors: &[String],
+    include_intercept: bool,
+    command: &'static str,
+    error: ChoiceError,
+  ) -> Result<EstimationProblem, RuntimeError> {
+    let dataset = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command })?;
+    let variables = std::iter::once(outcome)
+      .chain(predictors.iter().map(String::as_str))
+      .collect::<Vec<_>>();
+    for name in &variables {
+      let column = dataset
+        .columns
+        .iter()
+        .find(|c| c.name == *name)
+        .ok_or_else(|| error(format!("unknown variable: {name}")))?;
+      if !is_numeric_data_type(&column.data_type) {
+        return Err(error(format!("numeric variable required: {name}")));
+      }
+    }
+    let query = format!(
+      "SELECT {} FROM {ACTIVE_TABLE}",
+      variables
+        .iter()
+        .map(|name| quote_identifier(name))
+        .collect::<Vec<_>>()
+        .join(", ")
+    );
+    let mut total = 0;
+    let mut retained = Vec::new();
+    let mut response = Vec::new();
+    let mut design = Vec::new();
+    self
+      .backend
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command })?
+      .visit_rows(
+        &query,
+        |row| {
+          let index = total;
+          total += 1;
+          let cell = row.cell(0).map_err(|_| error("could not read numeric cell".into()))?;
+          if !cell_to_f64(cell).is_some_and(f64::is_finite) {
+            return Ok(());
+          }
+          let code = exact_integer_code(cell);
+          let mut values = Vec::with_capacity(predictors.len());
+          for j in 1..variables.len() {
+            let cell = row.cell(j).map_err(|_| error("could not read numeric cell".into()))?;
+            let Some(value) = cell_to_f64(cell).filter(|v| v.is_finite()) else {
+              return Ok(());
+            };
+            values.push(value);
+          }
+          let code = code.ok_or_else(|| {
+            error("outcome must be an exact integer code within +/- (2^53-1) on the complete finite sample".into())
+          })?;
+          if response.len() >= MAX_ORDINAL_LOGIT_ROWS {
+            return Err(error("requires N<=10000 complete finite observations".into()));
+          }
+          retained.push(index);
+          response.push(code as f64);
+          design.push(values);
+          Ok(())
+        },
+        error,
+      )?;
+    let dropped = total - retained.len();
+    let sample = tabdat_stats::EstimationSample::new(retained, total, dropped, None, None)
+      .map_err(|e| error(e.to_string()))?;
+    Ok(
+      EstimationProblem::new(outcome, predictors.to_vec(), response, design)
+        .map_err(|e| error(e.to_string()))?
+        .with_intercept(include_intercept)
+        .with_sample(sample),
+    )
   }
 
   pub(crate) fn execute_mlogit_margins(
@@ -136,6 +192,75 @@ impl Session {
           "outcome {category} is absent from the retained category levels"
         ))
       })?;
+    let (dataset, values) = self.numeric_choice_predictions(
+      command,
+      &state.problem.predictor_names,
+      |predictors| {
+        let (p, xb) = tabdat_stats::multinomial_predict_row(&state.result, predictors)
+          .map_err(|e| mlogit_error(e.to_string()))?;
+        Ok(if probability {
+          p[selected]
+        } else {
+          xb[selected]
+        })
+      },
+      mlogit_error,
+    )?;
+    self.install_choice_predictions(command, &dataset, &values)
+  }
+
+  pub(crate) fn execute_ologit_prediction(
+    &mut self,
+    command: &PredictCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let Some(EstimationState::OrdinalLogit(result)) = &self.estimation else {
+      return Err(RuntimeError::PredictRequiresPriorRegression);
+    };
+    let unsupported = || {
+      ologit_error(
+        "predict requires xb or pr outcome(code), without uncertainty or saving()".into(),
+      )
+    };
+    if command.interval
+      || command.std
+      || command.saving.is_some()
+      || command.count_cutoff_variable.is_some()
+    {
+      return Err(unsupported());
+    }
+    let selected = match command.kind {
+      PredictKind::Xb => None,
+      PredictKind::MultinomialPr(category) => Some(
+        result
+          .category_levels
+          .binary_search(&category)
+          .map_err(|_| {
+            ologit_error(format!(
+              "outcome {category} is absent from the retained category levels"
+            ))
+          })?,
+      ),
+      _ => return Err(unsupported()),
+    };
+    let (dataset, values) = self.numeric_choice_predictions(
+      command,
+      &result.predictor_names,
+      |predictors| {
+        tabdat_stats::ordinal_logit_predict_row(result, predictors, selected)
+          .map_err(|e| ologit_error(e.to_string()))
+      },
+      ologit_error,
+    )?;
+    self.install_choice_predictions(command, &dataset, &values)
+  }
+
+  fn numeric_choice_predictions(
+    &self,
+    command: &PredictCommand,
+    names: &[String],
+    score: impl Fn(&[f64]) -> Result<f64, RuntimeError>,
+    error: ChoiceError,
+  ) -> Result<(DatasetInfo, Vec<Option<f64>>), RuntimeError> {
     let dataset = self
       .active_dataset
       .as_ref()
@@ -150,7 +275,6 @@ impl Session {
         variable: command.target_variable.clone(),
       });
     }
-    let names = &state.problem.predictor_names;
     let missing = names
       .iter()
       .filter(|n| !dataset.columns.iter().any(|c| c.name == **n))
@@ -165,7 +289,7 @@ impl Session {
         .iter()
         .any(|c| c.name == *name && !is_numeric_data_type(&c.data_type))
       {
-        return Err(mlogit_error(format!(
+        return Err(error(format!(
           "prediction requires numeric predictor: {name}"
         )));
       }
@@ -192,29 +316,32 @@ impl Session {
           for j in 0..names.len() {
             let cell = row
               .cell(j)
-              .map_err(|_| mlogit_error("could not read prediction cell".into()))?;
+              .map_err(|_| error("could not read prediction cell".into()))?;
             let Some(value) = cell_to_f64(cell).filter(|v| v.is_finite()) else {
               values.push(None);
               return Ok(());
             };
             predictors.push(value);
           }
-          let (p, xb) = tabdat_stats::multinomial_predict_row(&state.result, &predictors)
-            .map_err(|e| mlogit_error(e.to_string()))?;
-          values.push(Some(if probability {
-            p[selected]
-          } else {
-            xb[selected]
-          }));
+          values.push(Some(score(&predictors)?));
           Ok(())
         },
-        mlogit_error,
+        error,
       )?;
+    Ok((dataset, values))
+  }
+
+  fn install_choice_predictions(
+    &mut self,
+    command: &PredictCommand,
+    dataset: &DatasetInfo,
+    values: &[Option<f64>],
+  ) -> Result<ExecutionResult, RuntimeError> {
     let next = self
       .backend
       .as_mut()
       .ok_or(RuntimeError::PredictFailed)?
-      .add_numeric_prediction_column(&dataset, &command.target_variable, &values)
+      .add_numeric_prediction_column(dataset, &command.target_variable, values)
       .map_err(|_| RuntimeError::PredictFailed)?;
     let dataset = self.sync_active_dataset(next)?;
     Ok(ExecutionResult::Prediction(PredictionResult { dataset }))

@@ -55,6 +55,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "nbreg",
   "nl",
   "nlogit",
+  "ologit",
   "panel",
   "poisson",
   "postlasso",
@@ -338,6 +339,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "nlogit".into(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "ologit".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Control],
@@ -1327,6 +1332,12 @@ fn get_command_schema(
       options:vec![OptionDescriptor {name:"group".into(),required:true},OptionDescriptor {name:"alternative".into(),required:true},OptionDescriptor {name:"nest".into(),required:true},OptionDescriptor {name:"upper".into(),required:false},OptionDescriptor {name:"nonnormalized".into(),required:false},OptionDescriptor {name:"normalized".into(),required:false},OptionDescriptor {name:"common".into(),required:false}],
       syntax:"nlogit chosen lower_vars, group(id) alternative(alt) nest(branch) [upper(vars)] (nonnormalized | normalized common)".into(),
     }),
+    "ologit" => Ok(CommandSchemaResult {
+      arguments:vec![ArgumentDescriptor {name:"outcome".into(),required:true},ArgumentDescriptor {name:"predictors".into(),required:true}],
+      help_topic,name:"ologit".into(),
+      options:vec![],
+      syntax:"ologit outcome predictors".into(),
+    }),
     "mlogit" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor { name:"depvar".into(),required:true },ArgumentDescriptor { name:"indepvars".into(),required:false }],
       help_topic,name:"mlogit".into(),
@@ -1548,6 +1559,7 @@ fn get_command_schema(
           name: "pr".to_string(),
           required: false,
         },
+        OptionDescriptor { name: "outcome".to_string(), required: false },
         OptionDescriptor { name: "mean".to_string(), required: false },
         OptionDescriptor { name: "mills".to_string(), required: false },
         OptionDescriptor { name: "ycond".to_string(), required: false },
@@ -1562,7 +1574,7 @@ fn get_command_schema(
         OptionDescriptor { name: "interval".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | residuals | pr | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

@@ -1785,6 +1785,9 @@ impl Session {
     if matches!(self.estimation, Some(EstimationState::MultinomialLogit(_))) {
       return self.execute_mlogit_prediction(command);
     }
+    if matches!(self.estimation, Some(EstimationState::OrdinalLogit(_))) {
+      return self.execute_ologit_prediction(command);
+    }
     if matches!(
       self.estimation,
       Some(EstimationState::NonNormalizedNestedLogit(_))

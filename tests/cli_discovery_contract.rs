@@ -60,7 +60,7 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 97);
+  assert_eq!(commands.len(), 98);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["help_topic"], "maxscore");
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -77,6 +77,8 @@ fn cli_json_lists_commands() {
   assert_eq!(truncreg["help_topic"], "truncreg");
   let nlogit = commands.iter().find(|c| c["name"] == "nlogit").unwrap();
   assert_eq!(nlogit["help_topic"], "nlogit");
+  let ologit = commands.iter().find(|c| c["name"] == "ologit").unwrap();
+  assert_eq!(ologit["help_topic"], "ologit");
   let clogit = commands.iter().find(|c| c["name"] == "clogit").unwrap();
   assert_eq!(clogit["help_topic"], "clogit");
   let mlogit = commands.iter().find(|c| c["name"] == "mlogit").unwrap();
@@ -146,7 +148,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 97);
+  assert_eq!(commands.len(), 98);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -170,6 +172,8 @@ fn cli_json_lists_command_effects() {
   assert_eq!(truncreg["effects"], serde_json::json!(["read"]));
   let nlogit = commands.iter().find(|c| c["name"] == "nlogit").unwrap();
   assert_eq!(nlogit["effects"], serde_json::json!(["read"]));
+  let ologit = commands.iter().find(|c| c["name"] == "ologit").unwrap();
+  assert_eq!(ologit["effects"], serde_json::json!(["read"]));
   let clogit = commands.iter().find(|c| c["name"] == "clogit").unwrap();
   assert_eq!(clogit["effects"], serde_json::json!(["read"]));
   let mlogit = commands.iter().find(|c| c["name"] == "mlogit").unwrap();
@@ -858,7 +862,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | xbu | u | residuals | pr | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
+    "predict newvar [, xb | xbu | u | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
   );
   assert_eq!(
     envelope["data"]["options"],
@@ -868,6 +872,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
       {"name": "u", "required": false},
       {"name": "residuals", "required": false},
       {"name": "pr", "required": false},
+      {"name": "outcome", "required": false},
       {"name": "mean", "required": false},
       {"name": "mills", "required": false},
       {"name": "ycond", "required": false},
@@ -890,6 +895,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   let topic = include_str!("../crates/tabdat-reporting/src/help/topics/predict.md");
   assert_eq!(envelope["data"]["text"], topic);
   assert!(topic.contains("Probit: pr (Gaussian probability)"));
+  assert!(topic.contains("Ordered logit: `xb` writes the slope-only index"));
   assert!(topic.contains("Heckman ML or explicit two-step: xb (latent X beta)"));
   assert!(topic.contains("Maximum score: `class` writes 0/1 values"));
   assert!(topic.contains("Poisson and NB2: n (conditional mean exp(xb))"));
@@ -903,6 +909,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
     "predict fitted, xb",
     "predict residual, residuals",
     "predict probability, pr",
+    "predict probability, pr outcome(-2)",
     "predict selection_mills, mills",
     "predict selected_mean, ycond",
     "predict contribution, yexpected",

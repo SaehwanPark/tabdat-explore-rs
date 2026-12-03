@@ -452,6 +452,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "logit" => parse_binary_or_count_response_command("logit", body),
     "probit" => parse_binary_or_count_response_command("probit", body),
     "mlogit" => parse_mlogit_command(body),
+    "ologit" => parse_ologit_command(body),
     "clogit" => parse_clogit_command(body),
     "xtpoisson" => parse_xtpoisson_command(body),
     "xtgee" => parse_xtgee_command(body),
@@ -3771,6 +3772,26 @@ fn parse_nlogit_command(body: &str) -> Result<Command, ParseError> {
     Command::NlogitNormalizedCommon(command)
   } else {
     Command::Nlogit { command }
+  })
+}
+
+fn parse_ologit_command(body: &str) -> Result<Command, ParseError> {
+  let parts = parse_simple_body(body, false)?;
+  if parts.has_condition
+    || parts.has_assignment
+    || parts.has_options
+    || parts.missing_condition_expression
+    || parts.arguments.len() < 2
+  {
+    return Err(ParseError::new(
+      "ologit expects syntax: ologit <outcome> <numeric predictors>",
+    ));
+  }
+  let mut names = parts.arguments.into_iter().map(|argument| argument.text);
+  let outcome = names.next().expect("validated outcome argument");
+  Ok(Command::Ologit {
+    outcome,
+    predictors: names.collect(),
   })
 }
 

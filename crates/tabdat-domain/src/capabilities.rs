@@ -117,6 +117,7 @@ impl Command {
       Command::Logit { .. } => "logit",
       Command::Probit { .. } => "probit",
       Command::Mlogit { .. } => "mlogit",
+      Command::Ologit { .. } => "ologit",
       Command::Clogit { .. } => "clogit",
       Command::Nlogit { .. } | Command::NlogitNormalizedCommon(..) => "nlogit",
       Command::Poisson { .. } => "poisson",
@@ -243,6 +244,7 @@ impl Command {
       Command::Logit { .. } => &[CommandEffect::Read],
       Command::Probit { .. } => &[CommandEffect::Read],
       Command::Mlogit { .. } => &[CommandEffect::Read],
+      Command::Ologit { .. } => &[CommandEffect::Read],
       Command::Clogit { .. } | Command::Nlogit { .. } | Command::NlogitNormalizedCommon(..) => {
         &[CommandEffect::Read]
       }

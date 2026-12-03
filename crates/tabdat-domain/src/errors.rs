@@ -620,6 +620,8 @@ pub enum RuntimeError {
   PredictFailed,
   /// Multinomial fit or category-specific prediction could not be completed.
   MlogitFailed { message: String },
+  /// Proportional-odds fit or scalar prediction failed.
+  OlogitFailed { message: String },
   /// Conditional-choice structure, fit or current-set prediction failed.
   ClogitFailed { message: String },
   /// Non-normalized nested-choice structure, fit or current-set prediction failed.
@@ -1271,6 +1273,7 @@ impl fmt::Display for RuntimeError {
       ),
       Self::ProbitFailed { message } => write!(formatter, "probit: {message}"),
       Self::MlogitFailed { message } => write!(formatter, "mlogit: {message}"),
+      Self::OlogitFailed { message } => write!(formatter, "ologit: {message}"),
       Self::ClogitFailed { message } => write!(formatter, "clogit: {message}"),
       Self::NlogitFailed { message } => write!(formatter, "nlogit nonnormalized: {message}"),
       Self::NlogitCommonFailed(message) => write!(formatter, "nlogit normalized common: {message}"),

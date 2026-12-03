@@ -99,6 +99,11 @@ pub use normal_poisson_bootstrap::{
   NormalPoissonBootstrapResult, bootstrap_normal_poisson_clustered,
 };
 mod normalized_common_nested_logit;
+mod ordinal_logit;
+pub use ordinal_logit::{
+  MAX_ORDINAL_LOGIT_PREDICTORS, MAX_ORDINAL_LOGIT_ROWS, OrdinalLogitCut, OrdinalLogitResult,
+  fit_ordinal_logit, ordinal_logit_predict_row,
+};
 mod simulated_location;
 pub use simulated_location::{
   MAX_SIMULATED_LOCATION_ROWS, SimulatedLocationFit, SimulatedLocationRow, fit_simulated_location,

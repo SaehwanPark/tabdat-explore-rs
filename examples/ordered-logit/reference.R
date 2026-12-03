@@ -68,7 +68,8 @@ index <- as.numeric(X %*% slope)
 cumulative <- sapply(theta[k + 1:2], function(cut) plogis(cut - index))
 prob <- cbind(cumulative[, 1L], cumulative[, 2L] - cumulative[, 1L], 1 - cumulative[, 2L])
 original <- rep(seq_len(nrow(X)), weights)
-design <- data.frame(satisfaction = categories, X)[original, ]
+design <- data.frame(source_row = seq_along(original),
+  data.frame(satisfaction = categories, X)[original, ])
 se <- sqrt(diag(V))
 z <- theta / se
 estimates <- data.frame(term = terms, estimate = unname(theta), se = se, z = unname(z),
