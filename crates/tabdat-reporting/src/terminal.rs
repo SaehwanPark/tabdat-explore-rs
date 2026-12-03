@@ -3096,8 +3096,18 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::DifferenceGmm(fit) => {
+      let method = if fit.system {
+        "Blundell–Bond system GMM"
+      } else {
+        "Arellano–Bond difference GMM"
+      };
+      let equation_label = if fit.system {
+        "Differences"
+      } else {
+        "Equations"
+      };
       let mut output = format!(
-        "Arellano–Bond difference GMM, {} step\nOutcome: {}. Panel keys: {} and {}.\nEquations: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\n",
+        "{method}, {} step\nOutcome: {}. Panel keys: {} and {}.\n{equation_label}: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\n",
         if fit.two_step { "two" } else { "one" },
         fit.outcome.escape_debug(),
         fit.id_variable.escape_debug(),
@@ -3108,6 +3118,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         fit.instrument_names.len(),
         fit.covariance_method,
       );
+      if fit.system {
+        writeln!(output, "Level equations: {}.", fit.level_equations.len()).unwrap();
+      }
       for (label, variables) in [
         ("Predetermined covariates", &fit.predetermined_predictors),
         ("Endogenous covariates", &fit.endogenous_predictors),

@@ -1352,19 +1352,18 @@ pub struct XtRegCommand {
   pub time_variable: Option<String>,
 }
 
-/// The parser-only `xtabond` dynamic-panel estimator form retained for a later
-/// statistical runtime slice.
+/// The `xtabond` dynamic-panel estimator command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XtAbondCommand {
   /// The dependent variable.
   pub outcome: String,
   /// Ordered predictor variables.
   pub predictors: Vec<String>,
-  /// Request robust covariance in the eventual runtime.
+  /// Request robust covariance.
   pub robust: bool,
-  /// Maximum lag depth used by the eventual estimator.
+  /// Maximum outcome lag depth used by the estimator.
   pub lag_depth: i64,
-  /// First lag used for the eventual instrument set.
+  /// First lag used for the outcome instrument set.
   pub instrument_lag_start: i64,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub id_variable: Option<String>,
@@ -1378,6 +1377,9 @@ pub struct XtAbondCommand {
   pub two_step: bool,
   #[serde(default, skip_serializing_if = "is_false")]
   pub time_effects: bool,
+  /// Include level equations and their instruments in the GMM system.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub system: bool,
   /// RHS predictors whose lag-one levels are valid instruments.
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub predetermined_predictors: Vec<String>,

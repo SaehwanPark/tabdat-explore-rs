@@ -6886,6 +6886,7 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
           | "collapse"
           | "twostep"
           | "timeeffects"
+          | "system"
           | "predetermined"
           | "endogenous"
       )
@@ -6901,21 +6902,18 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
-  if options
-    .iter()
-    .filter(|option| option.name == "timeeffects")
-    .count()
-    > 1
-  {
-    return Err(ParseError::new(
-      "xtabond option timeeffects may only be supplied once",
-    ));
+  for name in ["timeeffects", "system"] {
+    if options.iter().filter(|option| option.name == name).count() > 1 {
+      return Err(ParseError::new(format!(
+        "xtabond option {name} may only be supplied once"
+      )));
+    }
   }
 
   for option in &options {
     if matches!(
       option.name.as_str(),
-      "robust" | "collapse" | "twostep" | "timeeffects"
+      "robust" | "collapse" | "twostep" | "timeeffects" | "system"
     ) && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -6993,6 +6991,7 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
       collapse: options.iter().any(|option| option.name == "collapse"),
       two_step: options.iter().any(|option| option.name == "twostep"),
       time_effects: options.iter().any(|option| option.name == "timeeffects"),
+      system: options.iter().any(|option| option.name == "system"),
       predetermined_predictors,
       endogenous_predictors,
     },

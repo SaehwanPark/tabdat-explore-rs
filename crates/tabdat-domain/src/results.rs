@@ -713,7 +713,20 @@ pub struct DifferenceGmmEquation {
   pub residual: f64,
 }
 
-/// Arellano–Bond difference GMM estimate and its retained design.
+/// One retained level equation in a stacked dynamic-panel fit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SystemGmmLevelEquation {
+  pub source_row: usize,
+  pub unit: String,
+  pub time: i64,
+  pub response_level: f64,
+  pub design: Vec<f64>,
+  pub instruments: Vec<f64>,
+  pub fitted_level: f64,
+  pub residual: f64,
+}
+
+/// Dynamic-panel GMM estimate and its retained equation design.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DifferenceGmmReport {
   pub outcome: String,
@@ -729,6 +742,8 @@ pub struct DifferenceGmmReport {
   pub endogenous_predictors: Vec<String>,
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub time_effect_periods: Vec<i64>,
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub system: bool,
   pub two_step: bool,
   pub covariance_method: String,
   pub coefficients: Vec<tabdat_stats::CoefficientEstimate>,
@@ -739,6 +754,8 @@ pub struct DifferenceGmmReport {
   #[serde(default)]
   pub serial_correlation: Vec<tabdat_stats::DifferenceGmmSerialTest>,
   pub equations: Vec<DifferenceGmmEquation>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub level_equations: Vec<SystemGmmLevelEquation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

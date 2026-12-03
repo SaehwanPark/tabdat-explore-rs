@@ -45,6 +45,7 @@ columns and requires full-rank moment and coefficient matrices.
 The [covariate timing example](covariate_timing.md) uses the
 `predetermined` and `endogenous` declarations.
 The [period-effects example](period_effects.md) adds `timeeffects`.
+The [system GMM example](system_gmm.md) adds the Blundell–Bond level block.
 
 The initial weight is the inverse of the sum of the unit `Z'HZ` matrices,
 where `H` is 2 on the diagonal and −1 between adjacent retained differenced
