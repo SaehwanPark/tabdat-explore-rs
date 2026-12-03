@@ -700,6 +700,45 @@ pub struct ClusterGmmFit {
   pub result: tabdat_stats::ClusterGmmResult,
 }
 
+/// One retained first-difference equation, in original source-row order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DifferenceGmmEquation {
+  pub source_row: usize,
+  pub unit: String,
+  pub time: i64,
+  pub response_difference: f64,
+  pub design: Vec<f64>,
+  pub instruments: Vec<f64>,
+  pub fitted_difference: f64,
+  pub residual: f64,
+}
+
+/// Arellano–Bond difference GMM estimate and its retained design.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DifferenceGmmReport {
+  pub outcome: String,
+  pub id_variable: String,
+  pub time_variable: String,
+  pub candidate_rows: usize,
+  pub retained_units: usize,
+  pub lag_depth: i64,
+  pub predictors: Vec<String>,
+  pub two_step: bool,
+  pub covariance_method: String,
+  pub coefficients: Vec<tabdat_stats::CoefficientEstimate>,
+  pub covariance: Vec<Vec<f64>>,
+  pub one_step_coefficients: Vec<f64>,
+  pub instrument_names: Vec<String>,
+  pub overidentification: Option<tabdat_stats::DifferenceGmmOverid>,
+  pub equations: Vec<DifferenceGmmEquation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DifferenceGmmOveridReport {
+  pub method: String,
+  pub test: tabdat_stats::DifferenceGmmOverid,
+}
+
 /// The typed result of executing a linear regression command.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RegressionResult {
@@ -1040,6 +1079,8 @@ pub enum ExecutionResult {
   /// Cox/Breslow fit and reference-vector baseline, without baseline uncertainty.
   Cox(Box<tabdat_stats::CoxResult>),
   ClusterGmm(Box<ClusterGmmFit>),
+  DifferenceGmm(Box<DifferenceGmmReport>),
+  DifferenceGmmOverid(DifferenceGmmOveridReport),
   /// Explicit-formula NLS with working/HC1 Gauss–Newton covariance and approximate t inference.
   Nl(Box<tabdat_stats::NlsResult>),
   /// Lower-censored IID Gaussian fit with full beta/lnsigma observed covariance.

@@ -1538,6 +1538,20 @@ impl Session {
       return Ok(ExecutionResult::ClassicalPanelHausman(comparison));
     }
     if command.subcommand == EstatSubcommand::Overid {
+      if let Some(EstimationState::DifferenceGmm(state)) = &self.estimation {
+        let test = state.overidentification.clone().ok_or_else(|| {
+          RuntimeError::EstatOveridFailed(
+            "difference GMM needs excess instruments and either two-step or model-based one-step covariance for this test".into(),
+          )
+        })?;
+        let method = if state.two_step { "hansen_j" } else { "sargan" };
+        return Ok(ExecutionResult::DifferenceGmmOverid(
+          DifferenceGmmOveridReport {
+            method: method.into(),
+            test,
+          },
+        ));
+      }
       let Some(EstimationState::InstrumentalVariables(state)) = &self.estimation else {
         return Err(RuntimeError::EstatOveridRequiresPriorIv);
       };
@@ -1725,6 +1739,9 @@ impl Session {
     }
     if matches!(self.estimation, Some(EstimationState::FixedEffects(_))) {
       return self.execute_fixed_effects_prediction(command);
+    }
+    if matches!(self.estimation, Some(EstimationState::DifferenceGmm(_))) {
+      return self.execute_difference_gmm_prediction(command);
     }
     if matches!(self.estimation, Some(EstimationState::Logit(_))) {
       return self.execute_logit_prediction(command);

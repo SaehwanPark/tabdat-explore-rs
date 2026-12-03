@@ -141,6 +141,8 @@ pub enum RuntimeError {
   ScatterFailed { message: String },
   /// A histogram request or selected numeric sample could not be rendered.
   HistogramFailed { message: String },
+  /// Invalid difference-GMM design, sample or numerical fit.
+  DifferenceGmmFailed { message: String },
   /// A complete SVG could not be published without replacing a destination.
   PlotWriteFailed { path: PathBuf, message: String },
   /// DuckDB could not produce the requested preview.
@@ -736,6 +738,7 @@ impl fmt::Display for RuntimeError {
       Self::EstimatesFailed { message } => write!(formatter, "estimates: {message}"),
       Self::ScatterFailed { message } => write!(formatter, "scatter: {message}"),
       Self::HistogramFailed { message } => write!(formatter, "histogram: {message}"),
+      Self::DifferenceGmmFailed { message } => write!(formatter, "xtabond: {message}"),
       Self::PlotWriteFailed { path, message } => write!(
         formatter,
         "scatter could not publish {}: {message}",

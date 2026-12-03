@@ -3056,6 +3056,54 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         ""
       }
     ),
+    ExecutionResult::DifferenceGmmOverid(result) => {
+      let label = if result.method == "hansen_j" {
+        "Hansen J"
+      } else {
+        "Sargan"
+      };
+      format!(
+        "{label} chi-squared({}) = {}, p = {}.\n",
+        result.test.degrees_of_freedom, result.test.statistic, result.test.p_value
+      )
+    }
+    ExecutionResult::DifferenceGmm(fit) => {
+      let mut output = format!(
+        "Arellano–Bond difference GMM, {} step\nOutcome: {}. Panel keys: {} and {}.\nEquations: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\nTerm\tEstimate\tStd. error\tz\tP(two-sided)\n",
+        if fit.two_step { "two" } else { "one" },
+        fit.outcome.escape_debug(),
+        fit.id_variable.escape_debug(),
+        fit.time_variable.escape_debug(),
+        fit.equations.len(),
+        fit.candidate_rows,
+        fit.retained_units,
+        fit.instrument_names.len(),
+        fit.covariance_method,
+      );
+      for term in &fit.coefficients {
+        let field = |value: Option<f64>| value.map_or_else(|| ".".into(), |v| v.to_string());
+        writeln!(
+          output,
+          "{}\t{}\t{}\t{}\t{}",
+          term.name.escape_debug(),
+          term.value,
+          field(term.standard_error),
+          field(term.statistic),
+          field(term.p_value)
+        )
+        .unwrap();
+      }
+      if let Some(test) = &fit.overidentification {
+        let label = if fit.two_step { "Hansen J" } else { "Sargan" };
+        writeln!(
+          output,
+          "{label} chi-squared({}) = {}, p = {}.",
+          test.degrees_of_freedom, test.statistic, test.p_value
+        )
+        .unwrap();
+      }
+      output
+    }
     ExecutionResult::ClusterGmm(fit) => {
       let r = &fit.result;
       let mut table = String::from(
