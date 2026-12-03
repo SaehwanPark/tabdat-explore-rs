@@ -6,8 +6,10 @@ and chosen-mode descriptive statistics from all 1,182 records.
 The first workflow reproduces the **MNL column of Table15.2, p.493**, §15.2.1–3 of Cameron
 and Trivedi (2005), under float64/converged-information conventions. It adds
 analytic continuous income AMEs and the at-means calculations on p. 494 with
-joint-covariance delta inference. The historical p. 494 forward finite-difference
-block remains open. The separate [conditional-choice workflow below](#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
+joint-covariance delta inference. A separate [income perturbation workflow](income_forward.md)
+checks the binary32 forward differences and beach/pier refit, with two
+remaining discrepancies in the printed pier summary. The
+[conditional-choice workflow below](#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
 adds the price/catch CL column, its analytic probability derivatives and finite point contrasts.
 The [combined-utility workflow](#combined-fixed-coefficient-utility-table152-final-column)
 adds the final coefficient column and a conditional encoding check of MNL.
