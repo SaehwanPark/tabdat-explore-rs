@@ -658,6 +658,7 @@ fn xtreg_parses_bounded_panel_estimator_forms() {
         cluster_variable: None,
         id_variable: None,
         time_variable: None,
+        correlated_predictors: vec![],
       },
     }
   );
@@ -672,6 +673,7 @@ fn xtreg_parses_bounded_panel_estimator_forms() {
         cluster_variable: None,
         id_variable: None,
         time_variable: None,
+        correlated_predictors: vec![],
       },
     }
   );
@@ -686,6 +688,7 @@ fn xtreg_parses_bounded_panel_estimator_forms() {
         cluster_variable: None,
         id_variable: None,
         time_variable: None,
+        correlated_predictors: vec![],
       },
     }
   );
@@ -700,6 +703,7 @@ fn xtreg_parses_bounded_panel_estimator_forms() {
         cluster_variable: Some("firm_id".to_owned()),
         id_variable: None,
         time_variable: None,
+        correlated_predictors: vec![],
       },
     }
   );
@@ -710,19 +714,19 @@ fn xtreg_preserves_bounded_parser_diagnostics() {
   let cases = [
     (
       "xtreg",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
     ),
     (
       "xtreg wage",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
     ),
     (
       "xtreg wage exper",
-      "xtreg requires exactly one of fe, re or mle",
+      "xtreg requires exactly one of fe, re, mle or ht",
     ),
     (
       "xtreg wage exper, fe re",
-      "xtreg requires exactly one of fe, re or mle",
+      "xtreg requires exactly one of fe, re, mle or ht",
     ),
     (
       "xtreg wage exper, fe=true",
@@ -742,7 +746,7 @@ fn xtreg_preserves_bounded_parser_diagnostics() {
     ),
     (
       "xtreg wage if year > 2020, fe",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
     ),
     ("xtreg wage exper, FE", "xtreg unsupported option: FE"),
   ];
@@ -753,6 +757,41 @@ fn xtreg_preserves_bounded_parser_diagnostics() {
       expected,
       "{input:?}"
     );
+  }
+}
+
+#[test]
+fn xtreg_hausman_taylor_parses_roles_and_rejects_conflicting_options() {
+  let Command::XtReg { command } =
+    parse_command("xtreg wage exper ed, id(person) time(year) ht correlated(ed)").unwrap()
+  else {
+    panic!("expected xtreg");
+  };
+  assert_eq!(command.estimator, XtRegEstimator::HausmanTaylor);
+  assert_eq!(command.correlated_predictors, ["ed"]);
+  assert_eq!(command.id_variable.as_deref(), Some("person"));
+  assert_eq!(command.time_variable.as_deref(), Some("year"));
+  for (options, error) in [
+    ("ht", "requires id() and time()"),
+    ("ht ht id(person) time(year)", "may only be supplied once"),
+    (
+      "ht id(person) time(year) robust",
+      "supports model-based covariance",
+    ),
+    ("ht id(person) time(year) re", "requires exactly one"),
+    (
+      "ht id(person) time(year) correlated(ed ed)",
+      "requires distinct predictors",
+    ),
+    (
+      "ht id(person) time(year) correlated(missing)",
+      "requires distinct predictors",
+    ),
+    ("fe correlated(ed)", "correlated() requires ht"),
+  ] {
+    let input = format!("xtreg wage exper ed, {options}");
+    let actual = parse_command(&input).unwrap_err().to_string();
+    assert!(actual.contains(error), "{input} yielded {actual}");
   }
 }
 

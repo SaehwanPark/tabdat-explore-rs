@@ -1887,6 +1887,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (data, "NbregMarginalEffectsResult")
     }
     ExecutionResult::Regression(result) => (regression_result_data(result), "RegressionResult"),
+    ExecutionResult::HausmanTaylor(result) => (json!(result), "HausmanTaylorResult"),
     ExecutionResult::RandomEffects(result) => (
       random_effects_result_data(result),
       if result.result.group_size == 0 && result.result.ml.is_some() {

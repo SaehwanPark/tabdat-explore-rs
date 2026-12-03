@@ -386,6 +386,7 @@ pub enum EstimationState {
   PanelLinear(ModelState),
   FixedEffects(Box<FixedEffectsState>),
   RandomEffects(Box<RandomEffectsState>),
+  HausmanTaylor(Box<crate::HausmanTaylorReport>),
   PanelLogit(ModelState),
   Did(ModelState),
   DrDid(ModelState),
@@ -467,9 +468,10 @@ impl EstimationState {
       Self::InstrumentalVariables(..) | Self::ClusterGmm(..) => {
         EstimationFamily::InstrumentalVariables
       }
-      Self::PanelLinear(..) | Self::FixedEffects(..) | Self::RandomEffects(..) => {
-        EstimationFamily::PanelLinear
-      }
+      Self::PanelLinear(..)
+      | Self::FixedEffects(..)
+      | Self::RandomEffects(..)
+      | Self::HausmanTaylor(..) => EstimationFamily::PanelLinear,
       Self::PanelLogit(..) => EstimationFamily::PanelLogit,
       Self::Did(..) => EstimationFamily::Did,
       Self::DrDid(..) => EstimationFamily::DrDid,

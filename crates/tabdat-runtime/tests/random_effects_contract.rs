@@ -73,6 +73,88 @@ fn fit(s: &mut Session) -> RandomEffectsState {
   *r
 }
 
+const HT: &str = "xtreg y x education, ht id(id) time(year) correlated(education)";
+
+#[test]
+fn hausman_taylor_retains_balanced_joint_sample_and_predicts_population_values() {
+  let fixture = Fixture::new();
+  let mut session = fixture.load();
+  run(&mut session, "generate education = id * id");
+  let signature = run(&mut session, "datasignature");
+  let ExecutionResult::HausmanTaylor(model) = run(&mut session, HT) else {
+    panic!("expected Hausman–Taylor");
+  };
+  assert_eq!(run(&mut session, "datasignature"), signature);
+  let fit = &model.fit;
+  assert_eq!(
+    (fit.group_count, fit.group_size, fit.residual_df),
+    (6, 3, 15)
+  );
+  assert_eq!(
+    fit.sample.retained_indices,
+    (7..28).filter(|i| i % 7 != 0).collect::<Vec<_>>()
+  );
+  assert!(fit.predictor_roles[0].varies_within_unit);
+  assert!(!fit.predictor_roles[0].correlated_with_unit_effect);
+  assert!(!fit.predictor_roles[1].varies_within_unit);
+  assert!(fit.predictor_roles[1].correlated_with_unit_effect);
+  assert_eq!(fit.instrument_names, ["intercept", "within:x", "mean:x"]);
+  assert!(fit.overidentification.is_none());
+  let error = session
+    .execute(parse_command("estat overid").unwrap())
+    .unwrap_err();
+  assert!(error.to_string().contains("needs excess instruments"));
+  run(&mut session, "predict panel_xb, xb");
+  run(&mut session, "predict panel_error, residuals");
+  for (index, row) in rows(&mut session, "SELECT y, panel_xb, panel_error FROM active")
+    .iter()
+    .enumerate()
+  {
+    if let Ok(retained) = fit.sample.retained_indices.binary_search(&index) {
+      assert!((number(&row[1]).unwrap() - fit.fitted_level[retained]).abs() < 1e-12);
+      assert!((number(&row[2]).unwrap() - fit.residual_level[retained]).abs() < 1e-12);
+    } else {
+      assert!(number(&row[1]).is_some());
+      assert_eq!(row[2], CellValue::Null);
+    }
+  }
+  assert_eq!(
+    session.state().estimation,
+    Some(EstimationState::HausmanTaylor(model))
+  );
+}
+
+#[test]
+fn hausman_taylor_checks_period_support_and_identification_without_mutating_data() {
+  let fixture = Fixture::new();
+  let mut session = fixture.load();
+  run(&mut session, "generate education = id * id");
+  run(&mut session, HT);
+  let signature = run(&mut session, "datasignature");
+  let underidentified = HT.replace("correlated(education)", "correlated(x education)");
+  let error = session
+    .execute(parse_command(&underidentified).unwrap())
+    .unwrap_err();
+  assert!(
+    error
+      .to_string()
+      .contains("requires a time-varying uncorrelated predictor")
+  );
+  assert!(session.state().estimation.is_none());
+  assert_eq!(run(&mut session, "datasignature"), signature);
+  run(&mut session, HT);
+  run(&mut session, "replace year = year + id");
+  let shifted_signature = run(&mut session, "datasignature");
+  let error = session.execute(parse_command(HT).unwrap()).unwrap_err();
+  assert!(
+    error
+      .to_string()
+      .contains("requires identical retained periods")
+  );
+  assert!(session.state().estimation.is_none());
+  assert_eq!(run(&mut session, "datasignature"), shifted_signature);
+}
+
 #[test]
 fn joint_sample_balanced_counts_predictions_and_retained_state_are_explicit() {
   let f = Fixture::new();

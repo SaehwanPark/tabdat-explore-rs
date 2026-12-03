@@ -3761,6 +3761,46 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::Regression(result) => regression(result),
     ExecutionResult::FixedEffects(result) => fixed_effects(result),
     ExecutionResult::RandomEffects(result) => random_effects(result),
+    ExecutionResult::HausmanTaylor(report) => {
+      let fit = &report.fit;
+      let mut output = format!(
+        "Hausman–Taylor panel IV\nOutcome: {}. Panel keys: {} and {}.\nObservations: {} of {} source rows. Units: {}. Periods per unit: {}. Instruments: {}.\nIdiosyncratic variance: {}. Unit variance: {}. Theta: {}.\nModel-based covariance. Coefficient tests use a standard normal reference.\n",
+        report.outcome.escape_debug(),
+        report.id_variable.escape_debug(),
+        report.time_variable.escape_debug(),
+        fit.fitted_level.len(),
+        fit.sample.total_observations,
+        fit.group_count,
+        fit.group_size,
+        fit.instrument_names.len(),
+        fit.sigma_e_squared,
+        fit.sigma_u_squared,
+        fit.theta
+      );
+      output.push_str("Term\tEstimate\tStd. error\tz\tP(two-sided)\n");
+      for term in &fit.coefficients {
+        let field = |value: Option<f64>| value.map_or_else(|| ".".into(), |v| v.to_string());
+        writeln!(
+          output,
+          "{}\t{}\t{}\t{}\t{}",
+          term.name.escape_debug(),
+          term.value,
+          field(term.standard_error),
+          field(term.statistic),
+          field(term.p_value)
+        )
+        .unwrap();
+      }
+      if let Some(test) = &fit.overidentification {
+        writeln!(
+          output,
+          "Sargan chi-squared({}) = {}, p = {}.",
+          test.degrees_of_freedom, test.statistic, test.p_value
+        )
+        .unwrap();
+      }
+      output
+    }
     ExecutionResult::Ttest(result) => ttest(result),
     ExecutionResult::Prediction(result) => dataset_outcome("Predicted", &result.dataset),
     ExecutionResult::Lincom(result) => {

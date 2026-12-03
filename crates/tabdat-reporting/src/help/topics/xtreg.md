@@ -1,10 +1,19 @@
 # xtreg
 
 Installed bounded syntax:
-`xtreg y xvars, fe|re|mle id(unit) time(year)`
+`xtreg y xvars, fe|re|mle|ht id(unit) time(year)`
 FE and default RE accept `robust` or `cluster(unit)`; robust clusters on the declared unit.
 RE also accepts `vcmethod(swamy_arora|equal_group_between)`; the default is
 `swamy_arora`. The opt-in equal-group method supports model-based covariance only.
+
+`ht` fits a balanced Hausman–Taylor error-components model. Declare numeric
+predictors that may correlate with the unit effect in `correlated(varlist)`.
+The retained data determine which predictors vary within units. All retained
+units must share the same periods. The model assumes orthogonality between
+all predictors and the idiosyncratic disturbances. The fit reports model-based
+normal inference and a Sargan test when there are excess instruments.
+Use `estat overid` to retrieve that test and `predict ..., xb` or
+`predict ..., residuals` for current-row population predictions.
 
 `fe` fits an unweighted one-way within fixed-effects linear model, absorbing a separate
 intercept for each unit. At least one numeric slope predictor is required. Unlike

@@ -1554,6 +1554,18 @@ impl Session {
       ));
     }
     if command.subcommand == EstatSubcommand::Overid {
+      if let Some(EstimationState::HausmanTaylor(state)) = &self.estimation {
+        return state
+          .fit
+          .overidentification
+          .clone()
+          .map(ExecutionResult::Sargan)
+          .ok_or_else(|| {
+            RuntimeError::EstatOveridFailed(
+              "Hausman–Taylor needs excess instruments for this test".into(),
+            )
+          });
+      }
       if let Some(EstimationState::DifferenceGmm(state)) = &self.estimation {
         let test = state.overidentification.clone().ok_or_else(|| {
           RuntimeError::EstatOveridFailed(
@@ -1750,8 +1762,11 @@ impl Session {
     if matches!(self.estimation, Some(EstimationState::QuantileFit(_))) {
       return self.execute_qreg_prediction(command);
     }
-    if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
-      return self.execute_random_effects_prediction(command);
+    if matches!(
+      self.estimation,
+      Some(EstimationState::RandomEffects(_) | EstimationState::HausmanTaylor(_))
+    ) {
+      return self.execute_population_panel_prediction(command);
     }
     if matches!(self.estimation, Some(EstimationState::FixedEffects(_))) {
       return self.execute_fixed_effects_prediction(command);

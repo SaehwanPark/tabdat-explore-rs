@@ -713,6 +713,16 @@ pub struct DifferenceGmmEquation {
   pub residual: f64,
 }
 
+/// Hausman–Taylor fit with the source model and exact panel keys.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HausmanTaylorReport {
+  pub outcome: String,
+  pub id_variable: String,
+  pub time_variable: String,
+  #[serde(flatten)]
+  pub fit: tabdat_stats::HausmanTaylorResult,
+}
+
 /// One retained level equation in a stacked dynamic-panel fit.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SystemGmmLevelEquation {
@@ -1086,6 +1096,7 @@ pub enum ExecutionResult {
   /// One-way within FE with unit centers and slope-only covariance/inference.
   FixedEffects(Box<crate::FixedEffectsState>),
   RandomEffects(Box<crate::RandomEffectsState>),
+  HausmanTaylor(Box<HausmanTaylorReport>),
   /// Converged model-based binary logit maximum likelihood fit.
   Logit(Box<tabdat_stats::BinaryLogitResult>),
   /// Conditional-on-retained-X continuous average partial effects and delta inference.

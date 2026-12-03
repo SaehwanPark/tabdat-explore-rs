@@ -374,6 +374,10 @@ discrete-change or user-level-option NB2 margins; see `help nbreg` for bounds.
 
 ## Sargan overidentification test
 
+For an overidentified `xtreg ..., ht` fit, `estat overid` retrieves
+the retained Sargan test on the quasi-demeaned structural residuals.
+See `help xtreg` for the panel specification and its assumptions.
+
 After a **nonrobust**, overidentified 2SLS fit:
 
 ```text

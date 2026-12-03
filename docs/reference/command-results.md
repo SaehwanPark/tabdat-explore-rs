@@ -1963,6 +1963,23 @@ the completed command. Roundtrips and these failure boundaries are tested;
 no general filesystem rollback or platform guarantee is claimed. See `help save`,
 `help export` and MIG-0008.
 
+## Hausman–Taylor panel IV
+
+`xtreg ..., ht id(unit) time(period) correlated(varlist)` returns a
+`HausmanTaylorResult`. The result includes the key variable names, the
+selected sample, the within-variation and unit-effect role of each
+predictor, the ordered instrument names and the variance components.
+The `coefficients` and `covariance` use intercept followed by the
+specified predictor order, with model-based standard normal inference.
+The result reports `residual_df` for the transformed variance estimate.
+
+`fitted_level`, `residual_level`, `fitted_transformed` and
+`residual_transformed` align with `sample.retained_indices`, the
+zero-based source positions kept by the fit. `predict ..., xb` and
+`predict ..., residuals` materialize population values on current rows.
+When the fit has excess instruments, `estat overid` returns a
+`SarganResult` for its quasi-demeaned structural residuals.
+
 ## Dynamic-panel GMM
 
 `xtabond` returns a `DifferenceGmmResult` with the fitted coefficients,
