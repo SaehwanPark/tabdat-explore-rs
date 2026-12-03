@@ -170,5 +170,6 @@ command/parser claim, general KDE API, weights, automatic bandwidth
 selection beyond the declared rule, confidence bands,
 or historical Figure 9.3 tied-curve parity.
 [Figure 9.4](kernels.md) compares four kernels on the same PSID sample.
+The [neighborhood regressions](neighborhoods.md) compare running means, LOWESS and Epanechnikov local means.
 [Figures 9.5–9.7](../mma09p2npmore/README.md) have a separate workflow
 on the author's generated sample.
