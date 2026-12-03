@@ -145,6 +145,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"mlogit","effects":["read"]},
     {"name":"nlogit","effects":["read"]},
     {"name":"qregplot","effects":["read","plot"]},
+    {"name":"stcif","effects":["read"]},
     {"name":"stcox","effects":["read"]},
     {"name":"truncreg","effects":["read"]},
     {"name":"xtdes","effects":["read"]},
