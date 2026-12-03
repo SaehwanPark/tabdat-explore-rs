@@ -2,7 +2,7 @@
 # Rscript reference_mlogit.R Nldata.csv R_predictions.csv > R_quantities.csv
 options(digits=17)
 args <- commandArgs(trailingOnly=TRUE)
-stopifnot(length(args)==2L)
+stopifnot(length(args) %in% c(2L, 3L))
 d <- read.csv(args[1])
 stopifnot(nrow(d)==1182L,identical(d$source_row,seq_len(1182L)),
   all(is.finite(as.matrix(d))),identical(as.integer(table(factor(d$mode,levels=1:4))),c(134L,178L,418L,452L)))
@@ -81,3 +81,29 @@ for(i in seq_len(J)) {
 }
 write.csv(expected,args[2],row.names=FALSE)
 write.csv(do.call(rbind,rows),stdout(),row.names=FALSE,quote=FALSE)
+
+if (length(args) == 3L) {
+  xbar <- matrix(colMeans(X), nrow = 1L)
+  point_effect <- function(parameters) {
+    at_mean <- drop(probabilities(parameters, xbar))
+    slopes <- c(0, parameters[seq(2, length(parameters), by = 2)])
+    at_mean * (slopes - sum(at_mean * slopes))
+  }
+  derivatives <- sapply(seq_along(theta), function(i) {
+    h <- 1e-3 * (1 + abs(theta[i]))
+    slope <- function(h) {
+      offset <- numeric(length(theta))
+      offset[i] <- h
+      (point_effect(theta + offset) - point_effect(theta - offset)) / (2 * h)
+    }
+    (64 * slope(h / 4) - 20 * slope(h / 2) + slope(h)) / 45
+  })
+  value <- point_effect(theta)
+  standard_error <- sqrt(diag(derivatives %*% V %*% t(derivatives)))
+  statistic <- value / standard_error
+  write.csv(data.frame(category = seq_len(J), income_mean = xbar[1, 2],
+    probability_at_means = drop(probabilities(theta, xbar)), value = value,
+    standard_error = standard_error, statistic = statistic, p_value = 2 * pnorm(-abs(statistic)),
+    confidence_lower = value - qnorm(.975) * standard_error,
+    confidence_upper = value + qnorm(.975) * standard_error), args[3], row.names = FALSE)
+}

@@ -1613,6 +1613,18 @@ impl Session {
         .map(ExecutionResult::Sargan)
         .map_err(|error| RuntimeError::EstatOveridFailed(error.to_string()));
     }
+    if command.subcommand == EstatSubcommand::MarginsAtMeans {
+      let Some(EstimationState::MultinomialLogit(state)) = &self.estimation else {
+        return Err(RuntimeError::EstatMarginsFailed {
+          message: "atmeans requires a prior mlogit fit".into(),
+        });
+      };
+      return tabdat_stats::multinomial_marginal_effects_at_means(&state.problem, &state.result)
+        .map(|result| ExecutionResult::MultinomialEffectsAtMeans(Box::new(result)))
+        .map_err(|error| RuntimeError::EstatMarginsFailed {
+          message: error.to_string(),
+        });
+    }
     if command.subcommand == EstatSubcommand::Margins {
       return match &self.estimation {
         Some(EstimationState::TobitFit(state)) => self.execute_tobit_margins(state),

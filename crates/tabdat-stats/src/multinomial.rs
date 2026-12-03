@@ -73,6 +73,16 @@ pub struct MultinomialMarginalEffects {
   pub effects: Vec<MultinomialEstimate>,
 }
 
+/// Point probabilities and continuous derivatives at the vector of retained
+/// predictor means. The delta calculation conditions on that vector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultinomialEffectsAtMeans {
+  pub predictor_names: Vec<String>,
+  pub predictor_means: Vec<f64>,
+  pub probabilities: Vec<f64>,
+  pub margins: MultinomialMarginalEffects,
+}
+
 fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("mlogit: {message}"))
 }
@@ -94,12 +104,11 @@ pub fn multinomial_outcome_code(value: f64) -> Result<i64, StatsError> {
   Ok(value as i64)
 }
 
-fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
-  problem
-    .design_matrix
+fn full_design(design: &[Vec<f64>], include_intercept: bool) -> Vec<Vec<f64>> {
+  design
     .iter()
     .map(|row| {
-      std::iter::repeat_n(1.0, usize::from(problem.include_intercept))
+      std::iter::repeat_n(1.0, usize::from(include_intercept))
         .chain(row.iter().copied())
         .collect()
     })
@@ -319,7 +328,7 @@ pub fn fit_multinomial_logit(
   for &c in &y {
     category_counts[c] += 1;
   }
-  let mut x = full_design(problem);
+  let mut x = full_design(&problem.design_matrix, problem.include_intercept);
   let mut scales = Vec::with_capacity(k);
   for s in 0..k {
     let max = x.iter().map(|r| r[s].abs()).fold(0.0, f64::max);
@@ -501,23 +510,18 @@ pub fn multinomial_predict_row(
   Ok((softmax(&eta)?.0, eta))
 }
 
-/// Retained-design continuous AMEs and analytic joint-covariance delta inference.
-/// The caller supplies the exact fit problem; no empirical-X variance is added.
-pub fn multinomial_marginal_effects(
+fn margins_layout(
   problem: &EstimationProblem,
   result: &MultinomialLogitResult,
-) -> Result<MultinomialMarginalEffects, StatsError> {
+) -> Result<(usize, Vec<usize>), StatsError> {
   problem.validate()?;
-  let (k, nonbase) = result_layout(result)?;
-  let n = problem.response.len();
-  let j = result.category_levels.len();
   let p = result.coefficients.len();
   if problem.weights.is_some()
     || problem.sample.as_ref().is_some_and(|s| s.weights.is_some())
     || problem.predictor_names != result.predictor_names
     || problem.include_intercept != result.include_intercept
     || problem.outcome != result.outcome
-    || n != result.observation_count
+    || problem.observation_count() != result.observation_count
     || result.covariance.len() != p
     || result
       .covariance
@@ -528,27 +532,83 @@ pub fn multinomial_marginal_effects(
       "margins require the retained fit design and joint covariance",
     ));
   }
+  result_layout(result)
+}
+
+/// Retained-design continuous AMEs and analytic joint-covariance delta inference.
+/// The caller supplies the exact fit problem; no empirical-X variance is added.
+pub fn multinomial_marginal_effects(
+  problem: &EstimationProblem,
+  result: &MultinomialLogitResult,
+) -> Result<MultinomialMarginalEffects, StatsError> {
+  let (k, nonbase) = margins_layout(problem, result)?;
+  marginal_effects_on_rows(result, &problem.design_matrix, k, &nonbase)
+}
+
+pub fn multinomial_marginal_effects_at_means(
+  problem: &EstimationProblem,
+  result: &MultinomialLogitResult,
+) -> Result<MultinomialEffectsAtMeans, StatsError> {
+  let (k, nonbase) = margins_layout(problem, result)?;
+  let n = result.observation_count as f64;
+  let predictor_means = (0..problem.predictor_names.len())
+    .map(|column| {
+      let scale = problem
+        .design_matrix
+        .iter()
+        .map(|row| row[column].abs())
+        .fold(0.0, f64::max);
+      if scale == 0.0 {
+        0.0
+      } else {
+        scale
+          * (problem
+            .design_matrix
+            .iter()
+            .map(|row| row[column] / scale)
+            .sum::<f64>()
+            / n)
+      }
+    })
+    .collect::<Vec<_>>();
+  let (probabilities, _) = multinomial_predict_row(result, &predictor_means)?;
+  let margins =
+    marginal_effects_on_rows(result, std::slice::from_ref(&predictor_means), k, &nonbase)?;
+  Ok(MultinomialEffectsAtMeans {
+    predictor_names: result.predictor_names.clone(),
+    predictor_means,
+    probabilities,
+    margins,
+  })
+}
+
+fn marginal_effects_on_rows(
+  result: &MultinomialLogitResult,
+  design: &[Vec<f64>],
+  k: usize,
+  nonbase: &[usize],
+) -> Result<MultinomialMarginalEffects, StatsError> {
+  let n = design.len() as f64;
+  let j = result.category_levels.len();
+  let p = result.coefficients.len();
+  let intercept = usize::from(result.include_intercept);
   let mut beta = vec![vec![0.0; k]; j];
   for (a, &c) in nonbase.iter().enumerate() {
     for (s, value) in beta[c].iter_mut().enumerate() {
       *value = result.coefficients[a * k + s].estimate.value;
     }
   }
-  let rows = full_design(problem);
+  let rows = full_design(design, result.include_intercept);
   let mut effects = Vec::new();
   for (c, category_beta) in beta.iter().enumerate() {
-    for (r, &category_slope) in category_beta
-      .iter()
-      .enumerate()
-      .skip(usize::from(problem.include_intercept))
-    {
+    for (r, &category_slope) in category_beta.iter().enumerate().skip(intercept) {
       let mut value = 0.0;
       let mut gradient = vec![0.0; p];
-      for (raw, row) in problem.design_matrix.iter().zip(&rows) {
+      for (raw, row) in design.iter().zip(&rows) {
         let (probs, _) = multinomial_predict_row(result, raw)?;
         let average_slope = (0..j).map(|l| probs[l] * beta[l][r]).sum::<f64>();
         let difference = category_slope - average_slope;
-        value += probs[c] * difference / n as f64;
+        value += probs[c] * difference / n;
         for (a, &category) in nonbase.iter().enumerate() {
           for s in 0..k {
             let category_contrast = f64::from(c == category) - probs[category];
@@ -556,7 +616,7 @@ pub fn multinomial_marginal_effects(
             gradient[a * k + s] += probs[c]
               * (category_contrast * (slope_indicator + row[s] * difference)
                 - row[s] * probs[category] * (beta[category][r] - average_slope))
-              / n as f64;
+              / n;
           }
         }
       }
@@ -573,14 +633,14 @@ pub fn multinomial_marginal_effects(
         .sum();
       effects.push(inference(
         result.category_levels[c],
-        problem.predictor_names[r - usize::from(problem.include_intercept)].clone(),
+        result.predictor_names[r - intercept].clone(),
         value,
         variance,
       )?);
     }
   }
   Ok(MultinomialMarginalEffects {
-    observation_count: n,
+    observation_count: result.observation_count,
     category_levels: result.category_levels.clone(),
     base_outcome: result.base_outcome,
     effects,

@@ -10,6 +10,7 @@ How to invoke:
 `estat hausman` (after bounded balanced nonclustered RE-GLS)
 `estat endogenous`
 `estat margins` (after logit, probit, ologit, Poisson, NB2, Gaussian Tobit or truncreg)
+`estat margins, atmeans` (after mlogit)
 `estat margins, discrete(variable)` (after logit, probit or ologit)
 `estat margins, factor(variable)` (after logit or probit with a factor term)
 `estat proportionalodds` (after ologit)
@@ -24,6 +25,10 @@ clustered NB2 fit)
 After `clogit`, `estat margins` reports own- and cross-alternative
 probability derivatives with delta inference on the retained choice sets.
 See `help clogit` for the attribute and covariance conventions.
+
+After `mlogit`, `estat margins, atmeans` evaluates probabilities and continuous
+derivatives at the vector of retained predictor means. The delta inference
+holds the means fixed. See `help mlogit`.
 
 After `ologit`, `estat margins` reports average category probability
 derivatives. Use `discrete(variable)` for one numeric 0-to-1 contrast on

@@ -1661,6 +1661,7 @@ pub enum EstatSubcommand {
   Residuals,
   Ovtest,
   Margins,
+  MarginsAtMeans,
   /// Joint score test for equal slopes across ordered-logit cutpoints.
   ProportionalOdds,
   /// One-sided Poisson score test of excess variation in the NB2 direction.

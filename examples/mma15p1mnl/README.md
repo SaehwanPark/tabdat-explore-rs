@@ -5,9 +5,9 @@ and chosen-mode descriptive statistics from all 1,182 records.
 
 The first workflow reproduces the **MNL column of Table15.2, p.493**, §15.2.1–3 of Cameron
 and Trivedi (2005), under float64/converged-information conventions. It adds
-analytic continuous income AMEs with joint-covariance delta inference. It does
-**not** reproduce the whole table/chapter or the historical p494 finite-difference
-and at-means calculations. The separate [conditional-choice workflow below](#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
+analytic continuous income AMEs and the at-means calculations on p. 494 with
+joint-covariance delta inference. The historical p. 494 forward finite-difference
+block remains open. The separate [conditional-choice workflow below](#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
 adds the price/catch CL column, its analytic probability derivatives and finite point contrasts.
 The [combined-utility workflow](#combined-fixed-coefficient-utility-table152-final-column)
 adds the final coefficient column and a conditional encoding check of MNL.
@@ -54,6 +54,8 @@ locally, not redistributed here.
   with analytic gradients and the **full joint** covariance. Uncertainty is
   conditional on observed X, not resampled-X uncertainty. These are continuous
   column derivatives, not at-means effects, discrete changes or chain rules.
+- `estat margins, atmeans` reports each probability and its income derivative
+  at mean retained income. Delta uncertainty conditions on the mean.
 
 ## Run and independently audit
 
@@ -71,6 +73,7 @@ work="$(mktemp -d)"
 printf 'Work directory: %s\n' "$work"
 cd "$work"
 curl -fsSLO https://cameron.econ.ucdavis.edu/mmabook/Nldata.asc
+curl -fsSLO https://cameron.econ.ucdavis.edu/mmabook/mma15p1mnl.txt
 printf '%s  Nldata.asc\n' \
   1fb6f7d5abaf790d4df2c6a13a499ca42c0db4f950d941ba92565c30b4ab6c22 | shasum -a 256 -c -
 awk -f "$repo/examples/mma14p1binary/nldata_to_csv.awk" Nldata.asc > Nldata.csv.tmp
@@ -78,8 +81,9 @@ mv Nldata.csv.tmp Nldata.csv
 "$repo/target/debug/tabdat-explore-rs" --json \
   -c "run \"$repo/examples/mma15p1mnl/mlogit.td\"" > mlogit.jsonl
 Rscript "$repo/examples/mma15p1mnl/reference_mlogit.R" \
-  Nldata.csv R_predictions.csv > R_quantities.csv
+  Nldata.csv R_predictions.csv R_atmeans.csv > R_quantities.csv
 python3 "$repo/examples/mma15p1mnl/check_mlogit.py" "$work"
+python3 "$repo/examples/mma15p1mnl/check_mlogit_atmeans.py" "$work"
 )
 ```
 
@@ -108,6 +112,13 @@ evaluations, with averaged RMS-scaled score2.03e-16 and full Newton step6.17e-15
 R/nnet likelihood optimization is polished to a score fixed point using nnet's
 independent alternative-summed Fisher implementation; AME covariance uses
 independently Richardson-differenced gradients, not native results.
+
+The at-means verifier checks mean income (4.099337 in thousands), four
+probabilities and 24 delta quantities. Probabilities differ from the independent
+R results by at most 7.77e-16, derivatives by 2.13e-16 and delta SEs by 7.79e-16.
+The historical log comparisons use half a displayed unit of precision, with
+absolute tolerances of 5e-9 for probabilities, 5e-8 for derivatives and 5e-6
+for standard errors. All four effects agree at those tolerances.
 
 Additional committed R/nnet fixtures check376 scalar quantities for exact
 three-class cell odds and four-class/two-predictor designs with/without an

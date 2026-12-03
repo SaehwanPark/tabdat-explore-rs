@@ -3,6 +3,7 @@ isid source_row
 generate ydiv1000 = income/1000
 mlogit mode ydiv1000, baseoutcome(1)
 estat margins
+estat margins, atmeans
 predict p1, pr outcome(1)
 predict xb1, xb outcome(1)
 predict p2, pr outcome(2)
