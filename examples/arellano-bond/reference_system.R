@@ -47,6 +47,28 @@ for (firm in names(fit$model)) {
   Z <- fit$W[[firm]][keep, , drop = FALSE]
   retained_times <- period[keep]
   is_difference <- difference[keep]
+  raw <- source[source$firm == as.integer(firm), , drop = FALSE]
+  lookup <- function(variable, lag) {
+    raw[[variable]][match(retained_times - lag, raw$year)]
+  }
+  observed_y <- lookup("y", 0L)
+  previous_y <- lookup("y", 1L)
+  observed_wage <- lookup("wage", 0L)
+  previous_wage <- lookup("wage", 1L)
+  expected_design <- cbind(
+    ifelse(is_difference, observed_y - previous_y, observed_y),
+    ifelse(is_difference, previous_y - lookup("y", 2L), previous_y),
+    ifelse(is_difference, observed_wage - previous_wage, observed_wage)
+  )
+  expected_instruments <- cbind(
+    sapply(2:5, function(lag) ifelse(is_difference, lookup("y", lag), 0)),
+    ifelse(is_difference, 0, previous_y - lookup("y", 2L)),
+    ifelse(is_difference, observed_wage - previous_wage, 0),
+    ifelse(is_difference, 0, observed_wage)
+  )
+  expected_instruments[is.na(expected_instruments)] <- 0
+  stopifnot(max(abs(model[keep, ] - expected_design)) < 1e-12,
+    max(abs(Z - expected_instruments)) < 1e-12)
   H <- diag(ifelse(is_difference, 2, 1))
   for (index in seq_len(nrow(H) - 1L)) {
     if (is_difference[index] && is_difference[index + 1L] &&
