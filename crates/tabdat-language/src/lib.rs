@@ -8174,17 +8174,37 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
   if !argument.backtick_quoted && normalized_subcommand == "iia" {
     let syntax = || ParseError::new("estat iia expects: estat iia, exclude(integer)");
     let delimiter = first_unquoted_comma(body).ok_or_else(syntax)?;
-    let options = parse_use_options(&body[delimiter + 1..])?;
-    let [option] = options.as_slice() else {
+    let tokens = tokenize_use_options(&body[delimiter + 1..])?;
+    let [name, open, value @ .., close] = tokens.as_slice() else {
       return Err(syntax());
     };
-    if option.name != "exclude" {
+    if name.kind != (UseTokenKind::Identifier { quoted: false })
+      || !name.text.eq_ignore_ascii_case("exclude")
+      || open.kind != UseTokenKind::Symbol
+      || open.text != "("
+      || close.kind != UseTokenKind::Symbol
+      || close.text != ")"
+    {
       return Err(syntax());
     }
+    let spelling = match value {
+      [number] if number.kind == UseTokenKind::Number => number.text.clone(),
+      [sign, number]
+        if sign.kind == UseTokenKind::Symbol
+          && matches!(sign.text.as_str(), "+" | "-")
+          && number.kind == UseTokenKind::Number =>
+      {
+        format!("{}{}", sign.text, number.text)
+      }
+      _ => return Err(syntax()),
+    };
     return Ok(Command::Estat {
       command: EstatCommand {
         subcommand: EstatSubcommand::MultinomialIia {
-          excluded_category: parse_category_code(&option.value, "estat iia exclude()")?,
+          excluded_category: parse_category_code(
+            &UseOptionValue::Number(spelling),
+            "estat iia exclude()",
+          )?,
         },
       },
     });
@@ -10658,7 +10678,6 @@ fn parse_use_parenthesized_value(
     name,
     "alpha"
       | "baseoutcome"
-      | "exclude"
       | "outcome"
       | "pmf"
       | "cdf"

@@ -35,6 +35,33 @@ fn parse_error_exposes_a_stable_message() {
 }
 
 #[test]
+fn estat_iia_requires_one_exact_integer_exclusion() {
+  assert_eq!(
+    parse_command("ESTAT IIA, EXCLUDE(-2)").unwrap(),
+    Command::Estat {
+      command: EstatCommand {
+        subcommand: EstatSubcommand::MultinomialIia {
+          excluded_category: -2,
+        },
+      },
+    }
+  );
+  for invalid in [
+    "estat iia",
+    "estat iia, exclude",
+    "estat iia, exclude=1",
+    "estat iia, exclude('1')",
+    "estat iia, exclude(1.5)",
+    "estat iia, exclude(1 2)",
+    "estat iia, exclude(9007199254740992)",
+    "estat iia, exclude(1) exclude(2)",
+    "estat iia, outcome(1)",
+  ] {
+    assert!(parse_command(invalid).is_err(), "{invalid}");
+  }
+}
+
+#[test]
 fn tabulate_parses_bounded_frequency_forms() {
   assert_eq!(
     parse_command("TABULATE `sex value`, MISSING NOLABEL").unwrap(),

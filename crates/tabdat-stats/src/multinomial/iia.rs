@@ -1,4 +1,7 @@
-use super::{MultinomialLogitResult, MultinomialOptions, fit_multinomial_logit, margins_layout};
+use super::{
+  MultinomialLogitResult, MultinomialOptions, fit_multinomial_logit, multinomial_outcome_code,
+  retained_fit_layout,
+};
 use crate::{
   EstimationProblem, StatsError,
   distributions::chi_square_tail,
@@ -37,7 +40,7 @@ pub fn multinomial_iia_test(
   full: &MultinomialLogitResult,
   excluded_category: i64,
 ) -> Result<MultinomialIiaTest, StatsError> {
-  let (k, nonbase) = margins_layout(problem, full)?;
+  let (k, nonbase) = retained_fit_layout(problem, full)?;
   if problem.predictor_names.is_empty() || full.category_levels.len() < 3 {
     return Err(invalid(
       "IIA testing requires a predictor and at least three fitted categories",
@@ -63,11 +66,21 @@ pub fn multinomial_iia_test(
   };
   let mut outcomes = Vec::new();
   let mut design = Vec::new();
+  let mut counts = vec![0; full.category_levels.len()];
   for (&outcome, row) in problem.response.iter().zip(&problem.design_matrix) {
-    if super::multinomial_outcome_code(outcome)? != excluded_category {
+    let code = multinomial_outcome_code(outcome)?;
+    let position = full
+      .category_levels
+      .binary_search(&code)
+      .map_err(|_| invalid("retained outcomes do not match the fitted categories"))?;
+    counts[position] += 1;
+    if code != excluded_category {
       outcomes.push(outcome);
       design.push(row.clone());
     }
+  }
+  if counts != full.category_counts || problem.sample != full.sample {
+    return Err(invalid("retained sample does not match the full fit"));
   }
   let reduced_problem = EstimationProblem::new(
     &problem.outcome,
@@ -134,7 +147,7 @@ pub fn multinomial_iia_test(
   let degrees_of_freedom = difference.len();
   let p_value = chi_square_tail(statistic, degrees_of_freedom);
   if !p_value.is_finite() {
-    return Err(invalid("nonfinite IIA score reference"));
+    return Err(invalid("nonfinite IIA chi-square probability"));
   }
   Ok(MultinomialIiaTest {
     excluded_category,

@@ -281,3 +281,73 @@ fn intercept_only_multinomial_at_means_reports_the_estimated_shares() {
     close(actual, f64::from(count) / 46.0);
   }
 }
+
+#[test]
+fn iia_rebases_and_uses_the_retained_sample_after_active_columns_change() {
+  let fixture = Fixture::new();
+  let mut data = String::from("id,choice,x\n0,,0\n");
+  let mut id = 1;
+  let counts = [
+    [18, 6, 8],
+    [5, 6, 15],
+    [10, 12, 13],
+    [6, 6, 15],
+    [4, 18, 10],
+  ];
+  for (x, counts) in (-2..=2).zip(counts) {
+    for (category, count) in (1..=3).zip(counts) {
+      for _ in 0..count {
+        writeln!(data, "{id},{category},{x}").unwrap();
+        id += 1;
+      }
+    }
+  }
+  fs::write(fixture.0.join("data.csv"), data).unwrap();
+  let mut session = fixture.load();
+  assert!(matches!(
+    fail(&mut session, "estat iia, exclude(1)"),
+    RuntimeError::EstatIiaFailed { .. }
+  ));
+  run(&mut session, "mlogit choice x, baseoutcome(1)");
+  let full_state = session.state();
+  let report = run(&mut session, "estat iia, exclude(1)");
+  let ExecutionResult::MultinomialIia(test) = &report else {
+    panic!("expected an IIA test");
+  };
+  assert_eq!(test.full_count, 152);
+  assert_eq!(test.reduced_count, 109);
+  assert_eq!(test.base_outcome, 2);
+  assert_eq!(test.reduced_categories, [2, 3]);
+  assert_eq!(test.parameter_names, ["3:intercept", "3:x"]);
+  assert_eq!(test.degrees_of_freedom, 2);
+  assert!(test.minimum_scaled_pivot > 0.0);
+  assert_eq!(session.state(), full_state);
+
+  run(&mut session, "drop x choice");
+  let edited_state = session.state();
+  assert_eq!(run(&mut session, "estat iia, exclude(1)"), report);
+  assert_eq!(session.state(), edited_state);
+}
+
+#[test]
+fn unavailable_iia_comparisons_preserve_data_and_the_full_fit() {
+  let fixture = Fixture::new();
+  let mut session = fixture.load();
+  run(&mut session, "mlogit choice x");
+  let before = session.state();
+  let data = rows(&mut session);
+  for (command, explanation) in [
+    ("estat iia, exclude(1)", "not safely positive definite"),
+    (
+      "estat iia, exclude(10)",
+      "absent from the retained categories",
+    ),
+  ] {
+    assert!(matches!(
+      fail(&mut session, command),
+      RuntimeError::EstatIiaFailed { message } if message.contains(explanation)
+    ));
+    assert_eq!(session.state(), before);
+    assert_same_rows(&rows(&mut session), &data);
+  }
+}

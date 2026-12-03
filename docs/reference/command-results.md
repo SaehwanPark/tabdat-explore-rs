@@ -289,11 +289,22 @@ point. The calculation conditions on the retained means and propagates the
 full joint covariance. An intercept-only fit returns its estimated shares
 and empty predictor and effect arrays.
 
-No robust/cluster/weighted/survey inference, factors, alternative-specific design,
-conditional/nested models, IIA tests, prediction uncertainty or named reports/
-general test/lincom is installed for this family. See the [original-source
-workflow/reference audit](../../examples/mma15p1mnl/README.md) for precise
-Table15.2 scope and historical numerical differences.
+`estat iia, exclude(integer)` returns `MultinomialIiaTestResult` when the
+Hausman–McFadden comparison is defined. The reduced fit omits the chosen
+outcome from the retained sample. The comparison uses the original base
+when it survives and the smallest remaining category otherwise. Both
+coefficient vectors and all three covariance matrices follow
+`parameter_names` in category-major order after rebasing. The difference
+matrix is the reduced covariance minus the aligned full covariance. The
+quadratic form has an asymptotic chi-square reference with one degree of
+freedom per compared coefficient. The Cholesky check scales the matrix by
+its parent variances and requires each pivot to exceed 128 machine epsilons.
+An indefinite or numerically singular covariance difference makes the test
+unavailable. The diagnostic preserves the retained fit and active data.
+See the [fishing-mode IIA audit](../../examples/mma15p1mnl/iia.md).
+
+The [original-source workflow](../../examples/mma15p1mnl/README.md) documents
+the precise Table15.2 scope and historical numerical differences.
 
 ## Proportional-odds ordered logit
 
