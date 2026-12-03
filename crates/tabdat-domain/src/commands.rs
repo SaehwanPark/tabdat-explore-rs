@@ -250,6 +250,11 @@ pub enum Command {
   Probit { command: ProbitCommand },
   /// Unweighted model-based multinomial logit with a fixed reference category.
   Mlogit { command: MlogitCommand },
+  /// Unweighted proportional-odds model on ordered integer outcomes.
+  Ologit {
+    outcome: String,
+    predictors: Vec<String>,
+  },
   /// Single-choice conditional logit on balanced explicit choice sets.
   Clogit { command: ClogitCommand },
   /// Explicit non-normalized two-nest model, not preferred RUM normalization.

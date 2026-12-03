@@ -2904,6 +2904,34 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       logit_estimates(&result.coefficients),
     ),
+    ExecutionResult::OrdinalLogit(result) => {
+      let estimates = result
+        .coefficients
+        .iter()
+        .chain(result.cutpoints.iter().map(|cut| &cut.estimate))
+        .cloned()
+        .collect::<Vec<_>>();
+      format!(
+        "Proportional-odds ordered logit (model-based observed information)\nOutcome: {}; N = {}; converged in {} information evaluations\nCategory levels = {:?}; counts = {:?}\nCandidate rows = {}; excluded missing/nonfinite = {}\nLog likelihood = {}; cutpoints-only log likelihood = {}; LR chi2({}) = {}; p-value = {}\nMcFadden pseudo R2 = {}\n{}",
+        result.outcome.escape_debug(),
+        result.observation_count,
+        result.iterations,
+        result.category_levels,
+        result.category_counts,
+        result
+          .sample
+          .as_ref()
+          .map_or(result.observation_count, |s| s.total_observations),
+        result.sample.as_ref().map_or(0, |s| s.dropped_observations),
+        inference_number(result.log_likelihood),
+        inference_number(result.null_log_likelihood),
+        result.likelihood_ratio_df,
+        inference_number(result.likelihood_ratio),
+        logit_number(result.likelihood_ratio_p_value),
+        inference_number(result.mcfadden_r_squared),
+        logit_estimates(&estimates),
+      )
+    }
     ExecutionResult::MultinomialLogit(result) => format!(
       "Multinomial logit maximum likelihood (model-based joint Fisher information)\nOutcome: {}; N = {}; base outcome = {}; converged in {} information evaluations\nCategory levels = {:?}; counts = {:?}\nCandidate rows = {}; excluded missing/nonfinite = {}\nLog likelihood = {}; null log likelihood = {}; LR chi2({}) = {}; p-value = {}\nMcFadden pseudo R2 = {}\nJoint covariance without N-K correction; asymptotic normal 95% intervals.\n{}",
       result.outcome.escape_debug(),

@@ -41,6 +41,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - Probit: pr (Gaussian probability) or xb (latent index), with the same
   retained factor-level prediction rules and `pr se`/`pr interval` uncertainty
   options as logit; interval endpoints use the probit inverse link.
+- Ordered logit: `xb` writes the slope-only index and `pr outcome(code)` writes
+  the probability of a retained outcome code. Both use current numeric
+  predictors and leave missing or nonfinite rows NULL. See help ologit.
 - Lower-censored Gaussian Tobit: xb (latent mean), pr (uncensoring probability),
   mean (observed censored mean E[max(lower,Y*)|X]). Not a truncated mean or count n.
   Missing/nonfinite current predictors give NULL; numerical failure aborts before

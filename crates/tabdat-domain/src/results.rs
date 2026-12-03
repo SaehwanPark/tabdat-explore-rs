@@ -1123,6 +1123,7 @@ pub enum ExecutionResult {
   /// Probit conditional-on-retained-X average partial effects and delta inference.
   ProbitMarginalEffects(Box<tabdat_stats::LogitMarginalEffects>),
   MultinomialLogit(Box<tabdat_stats::MultinomialLogitResult>),
+  OrdinalLogit(Box<tabdat_stats::OrdinalLogitResult>),
   ConditionalLogit(Box<tabdat_stats::ConditionalLogitResult>),
   ConditionalLogitMarginalEffects(Box<tabdat_stats::ConditionalLogitMarginalEffects>),
   NonNormalizedNestedLogit(Box<tabdat_stats::NonNormalizedNestedLogitResult>),

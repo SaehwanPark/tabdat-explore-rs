@@ -287,6 +287,27 @@ general test/lincom is installed for this family. See the [original-source
 workflow/reference audit](../../examples/mma15p1mnl/README.md) for precise
 Table15.2 scope and historical numerical differences.
 
+## Proportional-odds ordered logit
+
+`ologit outcome predictors` returns `OrdinalLogitResult`. The outcome must have
+three to 16 exact observed integer codes within ±(2^53−1). `category_levels`
+and `category_counts` follow numeric order. `sample` tracks complete finite
+rows in source order. `coefficients` follows predictor order. Each
+`cutpoints` entry identifies its adjacent categories through `lower_category`
+and `upper_category`. `covariance_matrix` follows slopes then ascending cuts,
+with `covariance` equal to `model_based_joint_observed_information` and a
+correction of one. Inference uses normal 95% intervals, and the likelihood
+ratio compares against estimated shares using a chi-square reference with
+one degree of freedom per slope.
+
+`predict newvar, xb` writes the slope-only index. `predict newvar, pr outcome(code)`
+writes the probability of one retained category. Both use current predictors
+and append a DOUBLE column in current row order, leaving nonfinite or missing
+predictor rows NULL. Invalid categories, conflicting target names, incompatible
+predictor types, and numerical failures leave data and the retained fit intact.
+A failed fit clears the previous estimate and preserves the data.
+[Reference workflow](../../examples/ordered-logit/README.md)
+
 ## Conditional choice likelihood and grouped probability predictions
 
 `clogit chosen xvars, group(id) alternative(alt)` fits the bounded unweighted
