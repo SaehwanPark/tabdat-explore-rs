@@ -667,21 +667,21 @@ impl Session {
       }
       Err(error) => return Err(error),
     };
-    if input_format == LocalInputFormat::Parquet && (delimiter.is_some() || has_header.is_some()) {
+    if input_format != LocalInputFormat::Csv && (delimiter.is_some() || has_header.is_some()) {
       return Err(RuntimeError::UnsupportedUseConfiguration);
     }
     validate_local_input_path(&path)?;
 
-    let dataset = if let Some(backend) = self.backend.as_mut() {
+    let (dataset, labels) = if let Some(backend) = self.backend.as_mut() {
       backend.load_eager_input(&path, input_format, delimiter.as_deref(), has_header)?
     } else {
       let mut backend = DuckDbBackend::new()?;
-      let dataset =
+      let loaded =
         backend.load_eager_input(&path, input_format, delimiter.as_deref(), has_header)?;
       self.backend = Some(backend);
-      dataset
+      loaded
     };
-    self.label_metadata = LabelMetadata::default();
+    self.label_metadata = labels;
     self.active_table_name = None;
     self.active_dataset = Some(dataset.clone());
     Ok(ExecutionResult::Load(LoadResult { dataset }))

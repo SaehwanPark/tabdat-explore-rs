@@ -3,8 +3,10 @@
 
 mod output;
 mod plot;
+mod stata_input;
 pub use output::{OutputFormat, prepare_output_path};
 pub use plot::{publish_svg, validate_svg_path};
+pub use stata_input::{StataColumn, StataInput, StataStorage};
 
 use std::path::{Path, PathBuf};
 use tabdat_domain::{RuntimeError, ScriptError};
@@ -52,12 +54,14 @@ fn normalize_path(path: &Path) -> PathBuf {
 pub enum LocalInputFormat {
   Parquet,
   Csv,
+  Stata,
 }
 
 pub fn local_input_format(path: &Path) -> Result<LocalInputFormat, RuntimeError> {
   match path.extension().and_then(|extension| extension.to_str()) {
     Some(extension) if extension.eq_ignore_ascii_case("parquet") => Ok(LocalInputFormat::Parquet),
     Some(extension) if extension.eq_ignore_ascii_case("csv") => Ok(LocalInputFormat::Csv),
+    Some(extension) if extension.eq_ignore_ascii_case("dta") => Ok(LocalInputFormat::Stata),
     _ => Err(RuntimeError::UnsupportedFormat {
       path: path.to_owned(),
     }),

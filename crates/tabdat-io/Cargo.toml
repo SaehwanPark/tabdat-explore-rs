@@ -5,4 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
+dta = "=0.6.0"
 tabdat-domain = { path = "../tabdat-domain", version = "0.1.0" }

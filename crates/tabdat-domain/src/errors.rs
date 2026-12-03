@@ -96,7 +96,7 @@ pub enum RuntimeError {
   FileNotFound { path: PathBuf },
   /// The source path exists but is not a regular file.
   NotAFile { path: PathBuf },
-  /// The source path is not a local Parquet or CSV file.
+  /// The source path has no supported local dataset format.
   UnsupportedFormat { path: PathBuf },
   /// DuckDB could not read the staged Parquet relation.
   ParquetRead { path: PathBuf },
@@ -106,6 +106,8 @@ pub enum RuntimeError {
   RowCount { path: PathBuf },
   /// DuckDB could not read the staged CSV relation.
   CsvRead { path: PathBuf },
+  /// The Stata dataset could not be staged or published.
+  StataRead { path: PathBuf, message: String },
   /// DuckDB could not inspect the staged CSV schema.
   CsvSchemaRead { path: PathBuf },
   /// DuckDB returned an invalid CSV row count.
@@ -649,7 +651,7 @@ impl fmt::Display for RuntimeError {
       }
       Self::NotAFile { path } => write!(formatter, "use expected a file path: {}", path.display()),
       Self::UnsupportedFormat { path: _ } => {
-        formatter.write_str("use runtime slice supports only local .parquet or .csv files")
+        formatter.write_str("use supports local .parquet, .csv and .dta files")
       }
       Self::ParquetRead { path } => {
         write!(
@@ -674,6 +676,9 @@ impl fmt::Display for RuntimeError {
       }
       Self::CsvRead { path } => {
         write!(formatter, "use could not read CSV file: {}", path.display())
+      }
+      Self::StataRead { path, message } => {
+        write!(formatter, "use could not read Stata file {}: {message}", path.display())
       }
       Self::CsvSchemaRead { path } => {
         write!(
