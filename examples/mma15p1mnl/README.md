@@ -5,7 +5,7 @@ and Trivedi (2005), under float64/converged-information conventions. It adds
 analytic continuous income AMEs with joint-covariance delta inference. It does
 **not** reproduce the whole table/chapter or the historical p494 finite-difference
 and at-means calculations. The separate [conditional-choice workflow below](#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
-adds the price/catch CL column and explicitly labeled finite point contrasts.
+adds the price/catch CL column, its analytic probability derivatives and finite point contrasts.
 The [combined-utility workflow](#combined-fixed-coefficient-utility-table152-final-column)
 adds the final coefficient column and a conditional encoding check of MNL.
 The [explicitly non-normalized nested workflow](#non-normalized-nested-choice)
@@ -165,7 +165,7 @@ In a fresh source/preparation directory created by the shell recipe above, run:
 "$repo/target/debug/tabdat-explore-rs" --json \
   -c "run \"$repo/examples/mma15p1mnl/clogit.td\"" > clogit.jsonl
 Rscript "$repo/examples/mma15p1mnl/reference_clogit.R" \
-  Nldata.csv R_clogit_predictions.csv > R_clogit_quantities.csv
+  Nldata.csv R_clogit_predictions.csv R_clogit_margins.csv > R_clogit_quantities.csv
 python3 "$repo/examples/mma15p1mnl/check_clogit.py" "$work"
 ```
 
@@ -174,6 +174,19 @@ its closing `)`, or explicitly restore `repo`/`work` and `cd "$work"` afterward.
 Use `--text` instead of `--json` for a separate human-readable run in a fresh
 output directory; exports refuse collisions. R4.6.1/survival3.8.6 and Python are
 optional development-audit dependencies only, not needed by native analysis.
+
+After the fit, `estat margins` reports all 32 derivatives of choice
+probability with respect to price or catch at a single alternative.
+For probability `P_j`, attribute coefficient `b` and changed
+alternative `m`, the case-specific derivative is
+`b * P_j * (1[j=m] - P_m)`. TabDat averages across the 1,182 retained
+sets and propagates the full conditional-likelihood covariance. These
+are probability units per dollar of price or per unit of catch.
+The audit independently fits the model in R and uses a Richardson
+numerical Jacobian of the retained-design derivatives to check the
+standard errors, tests and intervals. It checks the zero sum across
+outcomes and across simultaneous changes to every alternative.
+[R survival reference](https://cran.r-project.org/web/packages/survival/refman/survival.html#clogit)
 
 The script guards person/alternative identity, fits, predicts baseline
 probabilities, shifts **one alternative at a time**, and reports all32 mean
@@ -230,11 +243,10 @@ for bounded resource guards and unsupported options.
 This is not general matched case-control conditional logistic regression,
 multiple-event choice, ragged availability, weighted/robust/cluster/survey
 inference, automatic categorical design, nested models, named reports/general
-restrictions, IIA testing or effects uncertainty. The author's combined fixed-
+restrictions or IIA testing. The author's combined fixed-
 coefficient design is validated in the separate workflow below, not as a
 random-coefficients mixed-logit claim.
-`estat margins`
-explicitly rejects this family. Remaining Chapter15 illustrations remain required;
+Remaining Chapter15 illustrations remain required;
 neither these two columns nor passing local tests establish whole-table/chapter
 completion or platform certification.
 
