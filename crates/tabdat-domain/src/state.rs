@@ -267,6 +267,16 @@ pub struct MultinomialLogitState {
   pub result: tabdat_stats::MultinomialLogitResult,
 }
 
+/// Retained finite predictor rows for ordered probability effects. Older state
+/// snapshots carry the same flattened fit and can still supply predictions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OrdinalLogitState {
+  #[serde(flatten)]
+  pub result: tabdat_stats::OrdinalLogitResult,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub retained_design: Option<Vec<Vec<f64>>>,
+}
+
 /// Owned complete choice-set design and model-based conditional likelihood fit.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConditionalLogitState {
@@ -342,7 +352,7 @@ pub enum EstimationState {
   Logit(Box<BinaryLogitState>),
   Probit(Box<BinaryProbitState>),
   MultinomialLogit(Box<MultinomialLogitState>),
-  OrdinalLogit(Box<tabdat_stats::OrdinalLogitResult>),
+  OrdinalLogit(Box<OrdinalLogitState>),
   ConditionalLogit(Box<ConditionalLogitState>),
   NonNormalizedNestedLogit(Box<NonNormalizedNestedLogitState>),
   NormalizedCommonNestedLogit(Box<NormalizedCommonNestedLogitState>),

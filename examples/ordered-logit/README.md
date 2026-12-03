@@ -52,8 +52,19 @@ to one. Observed maximum differences were 3.90e-14 for coefficients/cuts,
 5.86e-16 for covariance, 1.46e-11 for log likelihood, 4.93e-14 for the index,
 and 1.65e-14 for category probabilities.
 
+The audit also checks 18 average continuous probability derivatives and three
+average changes when high contact with neighbors (`ContHigh`) is set from 0 to
+1. The other five indicators retain their observed values. The fitted
+probability of high satisfaction rises by 0.07878 on average, with a
+delta-method standard error of 0.02056 conditional on the estimation design.
+These are model-based associations. The reference differences the effect
+averages by sixth-order Richardson extrapolation in all eight parameters.
+Across all 21 effects, the maximum difference is 5.36e-15 for the effects
+and 6.28e-14 for their standard errors. The verifier checks all 126 effect
+statistics and confirms that each predictor's effects sum to zero.
+
 Additional tests cover nonconsecutive codes, an exactly identified four-level
 frequency design, tail probabilities, separation, constant and dependent
 predictors, exact integer code checks, and atomic prediction failures.
-Ordered probit, effects, proportional-odds tests, and covariance for clustered
+Ordered probit, proportional-odds tests, and covariance for clustered
 or weighted samples are outside this fitted workflow.

@@ -9,8 +9,8 @@ How to invoke:
 `estat abond` (after `xtabond`)
 `estat hausman` (after bounded balanced nonclustered RE-GLS)
 `estat endogenous`
-`estat margins` (after logit, probit, Poisson, NB2, Gaussian Tobit or truncreg)
-`estat margins, discrete(variable)` (after logit or probit)
+`estat margins` (after logit, probit, ologit, Poisson, NB2, Gaussian Tobit or truncreg)
+`estat margins, discrete(variable)` (after logit, probit or ologit)
 `estat margins, factor(variable)` (after logit or probit with a factor term)
 `estat overdispersion` (after Poisson)
 `estat overdispersion, nb1` (after Poisson; linear NB1 variance direction)
@@ -23,6 +23,11 @@ clustered NB2 fit)
 After `clogit`, `estat margins` reports own- and cross-alternative
 probability derivatives with delta inference on the retained choice sets.
 See `help clogit` for the attribute and covariance conventions.
+
+After `ologit`, `estat margins` reports average category probability
+derivatives. Use `discrete(variable)` for one numeric 0-to-1 contrast on
+every retained row. Both use the joint slope and cutpoint covariance for
+delta-method inference. See `help ologit` for the sample and model.
 
 What it does:
 For `vif`, report variance-inflation factors from the retained linear-regression predictor design, in predictor order; an active dataset and prior successful bounded `regress` fit are required. The IV forms below provide Anderson–Rubin coefficient inference, Sargan overidentification testing, and joint Wu–Hausman endogeneity testing from a retained 2SLS design.

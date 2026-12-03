@@ -2904,6 +2904,39 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       logit_estimates(&result.coefficients),
     ),
+    ExecutionResult::OrdinalLogitMarginalEffects(result) => {
+      let effect_description = result.discrete_predictor.as_ref().map_or_else(
+        || "continuous average probability derivatives".into(),
+        |name| {
+          format!(
+            "average probability changes for {} from 0 to 1",
+            name.escape_debug()
+          )
+        },
+      );
+      let mut output = format!(
+        "Ordered logit {effect_description}\nRetained estimation N = {}; model-based delta-method 95% intervals\nCategory\tPredictor\tEffect\tStd. Err.\tz\tP>|z|\t95% Lower\t95% Upper\n",
+        result.observation_count,
+      );
+      for effect in &result.effects {
+        writeln!(
+          output,
+          "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+          effect.category,
+          effect.predictor.escape_debug(),
+          inference_number(effect.value),
+          inference_number(effect.standard_error),
+          effect
+            .statistic
+            .map_or_else(|| "NA".into(), inference_number),
+          effect.p_value.map_or_else(|| "NA".into(), logit_number),
+          inference_number(effect.confidence_lower),
+          inference_number(effect.confidence_upper),
+        )
+        .unwrap();
+      }
+      output
+    }
     ExecutionResult::OrdinalLogit(result) => {
       let estimates = result
         .coefficients

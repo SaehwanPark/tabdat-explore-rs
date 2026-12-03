@@ -60,8 +60,30 @@ impl Session {
       self.read_numeric_choice_problem(outcome, predictors, false, "ologit", ologit_error)?;
     let result =
       tabdat_stats::fit_ordinal_logit(&problem).map_err(|e| ologit_error(e.to_string()))?;
-    self.estimation = Some(EstimationState::OrdinalLogit(Box::new(result.clone())));
+    self.estimation = Some(EstimationState::OrdinalLogit(Box::new(OrdinalLogitState {
+      result: result.clone(),
+      retained_design: Some(problem.design_matrix),
+    })));
     Ok(ExecutionResult::OrdinalLogit(Box::new(result)))
+  }
+
+  pub(crate) fn execute_ologit_margins(
+    &self,
+    state: &OrdinalLogitState,
+    discrete_predictor: Option<&str>,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let design =
+      state
+        .retained_design
+        .as_deref()
+        .ok_or_else(|| RuntimeError::EstatMarginsFailed {
+          message: "refit ologit to retain the estimation predictor rows".into(),
+        })?;
+    tabdat_stats::ordinal_logit_marginal_effects(&state.result, design, discrete_predictor)
+      .map(|result| ExecutionResult::OrdinalLogitMarginalEffects(Box::new(result)))
+      .map_err(|error| RuntimeError::EstatMarginsFailed {
+        message: error.to_string(),
+      })
   }
 
   fn read_numeric_choice_problem(
@@ -213,9 +235,10 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let Some(EstimationState::OrdinalLogit(result)) = &self.estimation else {
+    let Some(EstimationState::OrdinalLogit(state)) = &self.estimation else {
       return Err(RuntimeError::PredictRequiresPriorRegression);
     };
+    let result = &state.result;
     let unsupported = || {
       ologit_error(
         "predict requires xb or pr outcome(code), without uncertainty or saving()".into(),

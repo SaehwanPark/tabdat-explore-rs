@@ -306,6 +306,16 @@ and append a DOUBLE column in current row order, leaving nonfinite or missing
 predictor rows NULL. Invalid categories, conflicting target names, incompatible
 predictor types, and numerical failures leave data and the retained fit intact.
 A failed fit clears the previous estimate and preserves the data.
+
+`estat margins` and `estat margins, discrete(variable)` return
+`OrdinalLogitMarginalEffectsResult` with `effect` equal to
+`continuous_derivative` or `discrete_change_0_to_1`. Rows follow category
+order and, for continuous effects, predictor order. The discrete form sets
+the selected retained numeric predictor to 1 versus 0 on every estimation
+row, leaving the other predictors fixed. Both actions use the retained
+design and the full joint covariance. A zero delta gradient gives a zero
+standard error and point interval with NULL statistic and p-value. Older
+retained states support prediction and require refitting for effects.
 [Reference workflow](../../examples/ordered-logit/README.md)
 
 ## Conditional choice likelihood and grouped probability predictions

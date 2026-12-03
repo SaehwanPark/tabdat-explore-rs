@@ -1120,6 +1120,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       }),
       "OrdinalLogitResult",
     ),
+    ExecutionResult::OrdinalLogitMarginalEffects(result) => (
+      json!({
+        "estimator":"ologit",
+        "effect":if result.discrete_predictor.is_some() {"discrete_change_0_to_1"} else {"continuous_derivative"},
+        "discrete_predictor":result.discrete_predictor,
+        "sample":"retained_estimation_design","observation_count":result.observation_count,
+        "category_levels":result.category_levels,"effects":result.effects,
+        "uncertainty":"conditional_on_observed_design_delta_method",
+        "covariance":"model_based_joint_observed_information","covariance_correction":1.0,
+        "reference_distribution":"asymptotic_standard_normal","confidence_level":95.0,
+      }),
+      "OrdinalLogitMarginalEffectsResult",
+    ),
     ExecutionResult::MultinomialLogit(result) => (
       json!({
         "estimator":"mlogit", "outcome":result.outcome, "predictors":result.predictor_names,
