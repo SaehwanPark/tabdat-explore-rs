@@ -10658,6 +10658,7 @@ fn parse_use_parenthesized_value(
     name,
     "alpha"
       | "baseoutcome"
+      | "exclude"
       | "outcome"
       | "pmf"
       | "cdf"
