@@ -7,6 +7,9 @@ use crate::{EstimationProblem, EstimationSample, LogitEstimate, StatsError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod iia;
+pub use iia::{MultinomialIiaTest, multinomial_iia_test};
+
 const NORMAL_95: f64 = 1.959963984540054;
 const TOLERANCE: f64 = 1e-10;
 const MAX_CODE: f64 = 9_007_199_254_740_991.0;

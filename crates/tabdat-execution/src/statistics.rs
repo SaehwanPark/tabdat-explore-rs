@@ -1613,6 +1613,18 @@ impl Session {
         .map(ExecutionResult::Sargan)
         .map_err(|error| RuntimeError::EstatOveridFailed(error.to_string()));
     }
+    if let EstatSubcommand::MultinomialIia { excluded_category } = command.subcommand {
+      let Some(EstimationState::MultinomialLogit(state)) = &self.estimation else {
+        return Err(RuntimeError::EstatIiaFailed {
+          message: "requires a prior mlogit fit".into(),
+        });
+      };
+      return tabdat_stats::multinomial_iia_test(&state.problem, &state.result, excluded_category)
+        .map(|result| ExecutionResult::MultinomialIia(Box::new(result)))
+        .map_err(|error| RuntimeError::EstatIiaFailed {
+          message: error.to_string(),
+        });
+    }
     if command.subcommand == EstatSubcommand::MarginsAtMeans {
       let Some(EstimationState::MultinomialLogit(state)) = &self.estimation else {
         return Err(RuntimeError::EstatMarginsFailed {

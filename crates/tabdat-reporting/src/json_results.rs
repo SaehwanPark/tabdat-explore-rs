@@ -162,6 +162,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::Endogenous
             | EstatSubcommand::Margins
             | EstatSubcommand::MarginsAtMeans
+            | EstatSubcommand::MultinomialIia { .. }
             | EstatSubcommand::ProportionalOdds
             | EstatSubcommand::Overdispersion
             | EstatSubcommand::OverdispersionNb1
@@ -1165,6 +1166,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
       }),
       "MultinomialLogitResult",
+    ),
+    ExecutionResult::MultinomialIia(result) => (
+      json!({
+        "estimator":"mlogit","test":"hausman_mcfadden","reference_distribution":"asymptotic_chi_square",
+        "sample":"retained_estimation_design","excluded_category":result.excluded_category,
+        "full_count":result.full_count,"reduced_count":result.reduced_count,"base_outcome":result.base_outcome,
+        "reduced_categories":result.reduced_categories,"parameter_names":result.parameter_names,
+        "full_coefficients":result.full_coefficients,"reduced_coefficients":result.reduced_coefficients,
+        "full_covariance":result.full_covariance,"reduced_covariance":result.reduced_covariance,
+        "covariance_difference":result.covariance_difference,"minimum_scaled_pivot":result.minimum_scaled_pivot,
+        "statistic":result.statistic,"degrees_of_freedom":result.degrees_of_freedom,"p_value":result.p_value,
+      }),
+      "MultinomialIiaTestResult",
     ),
     ExecutionResult::MultinomialEffectsAtMeans(result) => (
       json!({

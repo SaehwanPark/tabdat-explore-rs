@@ -8171,6 +8171,24 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
       .unwrap_or_default();
     return parse_estat_options(&normalized_subcommand, &options);
   }
+  if !argument.backtick_quoted && normalized_subcommand == "iia" {
+    let syntax = || ParseError::new("estat iia expects: estat iia, exclude(integer)");
+    let delimiter = first_unquoted_comma(body).ok_or_else(syntax)?;
+    let options = parse_use_options(&body[delimiter + 1..])?;
+    let [option] = options.as_slice() else {
+      return Err(syntax());
+    };
+    if option.name != "exclude" {
+      return Err(syntax());
+    }
+    return Ok(Command::Estat {
+      command: EstatCommand {
+        subcommand: EstatSubcommand::MultinomialIia {
+          excluded_category: parse_category_code(&option.value, "estat iia exclude()")?,
+        },
+      },
+    });
+  }
   if !argument.backtick_quoted && normalized_subcommand == "margins" && parts.has_options {
     let options = first_unquoted_comma(body)
       .map(|index| parse_use_options(&body[index + 1..]))

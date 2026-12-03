@@ -168,93 +168,18 @@ fn joint_hausman_error(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("joint panel Hausman: {message}"))
 }
 
-// Scaling by the parent variances makes the cancellation/curvature guard
-// invariant to predictor units. Positive diagonal differences alone are not SPD.
 fn joint_hausman_quadratic(
   difference: &[f64],
   fe: &[Vec<f64>],
   re: &[Vec<f64>],
 ) -> Result<(Vec<Vec<f64>>, f64, f64), StatsError> {
-  let k = difference.len();
-  if k == 0
-    || fe.len() != k
-    || re.len() != k
-    || fe.iter().chain(re).any(|row| row.len() != k)
-    || difference
-      .iter()
-      .chain(fe.iter().flatten())
-      .chain(re.iter().flatten())
-      .any(|v| !v.is_finite())
-  {
-    return Err(joint_hausman_error(
-      "nonfinite or misaligned coefficient/covariance inputs",
-    ));
-  }
-  let tolerance = 128.0 * f64::EPSILON;
-  let scales: Vec<_> = (0..k).map(|i| fe[i][i].max(re[i][i]).sqrt()).collect();
-  if (0..k)
-    .any(|i| fe[i][i] <= 0.0 || re[i][i] <= 0.0 || !scales[i].is_finite() || scales[i] <= 0.0)
-  {
-    return Err(joint_hausman_error(
-      "parent variances must be finite and positive",
-    ));
-  }
-  let mut covariance = vec![vec![0.0; k]; k];
-  let mut normalized = vec![vec![0.0; k]; k];
-  for i in 0..k {
-    for j in 0..=i {
-      let f_asymmetry = (fe[i][j] - fe[j][i]).abs() / scales[i] / scales[j];
-      let r_asymmetry = (re[i][j] - re[j][i]).abs() / scales[i] / scales[j];
-      if !f_asymmetry.is_finite()
-        || !r_asymmetry.is_finite()
-        || f_asymmetry > tolerance
-        || r_asymmetry > tolerance
-      {
-        return Err(joint_hausman_error(
-          "parent covariance is not numerically symmetric",
-        ));
-      }
-      // Average only roundoff-level asymmetry; do not repair eigenvalues.
-      let value = 0.5 * (fe[i][j] - re[i][j]) + 0.5 * (fe[j][i] - re[j][i]);
-      let scaled = value / scales[i] / scales[j];
-      if !value.is_finite() || !scaled.is_finite() {
-        return Err(joint_hausman_error("nonfinite covariance difference"));
-      }
-      covariance[i][j] = value;
-      covariance[j][i] = value;
-      normalized[i][j] = scaled;
-      normalized[j][i] = scaled;
-    }
-  }
-  let mut lower = vec![vec![0.0; k]; k];
-  let mut minimum_pivot = f64::INFINITY;
-  for i in 0..k {
-    for j in 0..=i {
-      let prior: f64 = (0..j).map(|h| lower[i][h] * lower[j][h]).sum();
-      let value = normalized[i][j] - prior;
-      if i == j {
-        if !value.is_finite() || value <= tolerance {
-          return Err(joint_hausman_error(
-            "FE minus RE covariance is nonpositive definite, rank deficient or cancellation dominated",
-          ));
-        }
-        minimum_pivot = minimum_pivot.min(value);
-        lower[i][j] = value.sqrt();
-      } else {
-        lower[i][j] = value / lower[j][j];
-      }
-    }
-  }
-  let mut whitened = vec![0.0; k];
-  for i in 0..k {
-    let prior: f64 = (0..i).map(|j| lower[i][j] * whitened[j]).sum();
-    whitened[i] = (difference[i] / scales[i] - prior) / lower[i][i];
-  }
-  let statistic: f64 = whitened.iter().map(|v| v * v).sum();
-  if !statistic.is_finite() {
-    return Err(joint_hausman_error("nonfinite statistic"));
-  }
-  Ok((covariance, statistic, minimum_pivot))
+  crate::matrix::covariance_difference_quadratic(
+    difference,
+    fe,
+    re,
+    joint_hausman_error,
+    "FE minus RE covariance is nonpositive definite, rank deficient or cancellation dominated",
+  )
 }
 
 /// Compare all slopes with FE on the retained equal-group-between GLS design.

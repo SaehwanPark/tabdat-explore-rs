@@ -2998,6 +2998,16 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       multinomial_estimates(&result.coefficients),
     ),
+    ExecutionResult::MultinomialIia(result) => format!(
+      "Hausman–McFadden IIA test\nExcluded outcome = {}; full N = {}; reduced N = {}; comparison base = {}\nChi2({}) = {}; p-value = {}\n",
+      result.excluded_category,
+      result.full_count,
+      result.reduced_count,
+      result.base_outcome,
+      result.degrees_of_freedom,
+      inference_number(result.statistic),
+      logit_number(result.p_value),
+    ),
     ExecutionResult::MultinomialEffectsAtMeans(result) => {
       let mut output = format!(
         "Multinomial logit probability derivatives at retained predictor means\nRetained estimation N = {}; base outcome = {}; model-based delta-method 95% intervals\n",
