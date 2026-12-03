@@ -3208,6 +3208,42 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           .saturating_sub(r.parameter_names.len())
       )
     }
+    ExecutionResult::CompetingIncidence(report) => {
+      let mut output = format!(
+        "Aalen–Johansen cumulative incidence\nTime: {}. Cause: {}.\n{} of {} source rows. Pointwise infinitesimal-jackknife standard errors.\n",
+        report.time_variable.escape_debug(),
+        report.cause_variable.escape_debug(),
+        report.retained_rows,
+        report.candidate_rows
+      );
+      output.push_str("Time\tAt risk\tCensored\tSurvival\tSE");
+      for cause in &report.fit.causes {
+        write!(
+          output,
+          "\tCause {cause} events\tCause {cause} incidence\tSE"
+        )
+        .unwrap();
+      }
+      output.push('\n');
+      for step in &report.fit.steps {
+        write!(
+          output,
+          "{}\t{}\t{}\t{}\t{}",
+          step.time, step.at_risk, step.censored, step.survival, step.survival_standard_error
+        )
+        .unwrap();
+        for cause in &step.incidence {
+          write!(
+            output,
+            "\t{}\t{}\t{}",
+            cause.events, cause.probability, cause.standard_error
+          )
+          .unwrap();
+        }
+        output.push('\n');
+      }
+      output
+    }
     ExecutionResult::Cox(r) => {
       let mut table = String::from(
         "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",

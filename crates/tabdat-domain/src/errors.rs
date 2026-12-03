@@ -81,6 +81,7 @@ impl fmt::Display for ScriptError {
 impl std::error::Error for ScriptError {}
 
 /// Errors produced by the bounded runtime slice.
+#[rustfmt::skip]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeError {
   /// The runtime does not yet execute the named language command.
@@ -527,6 +528,8 @@ pub enum RuntimeError {
   StregFailed(String),
   /// Invalid Cox request or failed regular partial-likelihood fit.
   StcoxFailed(String),
+  /// Invalid time or cause data for the competing-incidence report.
+  StcifFailed(String),
   /// Invalid explicit-formula NLS request, numeric failure or unsupported prediction.
   NlFailed(String),
   /// Unsupported current-row LOWESS request, numeric failure or publication failure.
@@ -1272,6 +1275,7 @@ impl fmt::Display for RuntimeError {
       Self::TobitFailed(message) => write!(formatter, "tobit: {message}"),
       Self::StregFailed(message) => write!(formatter, "streg: {message}"),
       Self::StcoxFailed(message) => write!(formatter, "stcox: {message}"),
+      Self::StcifFailed(message) => write!(formatter, "stcif: {message}"),
       Self::NlFailed(message) => write!(formatter, "nl: {message}"),
       Self::LowessFailed(message) => write!(formatter, "lowess: {message}"),
       Self::TruncregFailed(message) => write!(formatter, "truncreg: {message}"),

@@ -143,6 +143,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "run",
       "sql",
       "truncreg",
+      "stcif",
       "stcox",
       "regress",
       "logit",
@@ -286,6 +287,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "probit",
       "truncreg",
       "bayes",
+      "stcif",
       "stcox",
       "poisson",
       "nbreg",
@@ -465,6 +467,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "heckman" => parse_heckman_command(body),
     "nl" => parse_nl_command(body),
     "streg" => parse_streg_command(body),
+    "stcif" => parse_stcif_command(body),
     "stcox" => stcox::parse(body),
     "spregress" => parse_spregress_command(body),
     "lasso" => parse_lasso_command(body),
@@ -1427,6 +1430,20 @@ fn parse_summarize_command(body: &str) -> Result<Command, ParseError> {
       .into_iter()
       .map(|argument| argument.text)
       .collect(),
+  })
+}
+
+fn parse_stcif_command(body: &str) -> Result<Command, ParseError> {
+  let parts = parse_simple_body(body, false)?;
+  let [time, cause] = parts.arguments.as_slice() else {
+    return Err(ParseError::new("stcif expects stcif time cause"));
+  };
+  if parts.has_condition || parts.has_options || parts.has_assignment {
+    return Err(ParseError::new("stcif expects stcif time cause"));
+  }
+  Ok(Command::Stcif {
+    time_variable: time.text.clone(),
+    cause_variable: cause.text.clone(),
   })
 }
 

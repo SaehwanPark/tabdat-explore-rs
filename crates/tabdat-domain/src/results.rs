@@ -713,6 +713,17 @@ pub struct DifferenceGmmEquation {
   pub residual: f64,
 }
 
+/// Aalen–Johansen estimates and complete-case sample counts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompetingIncidenceReport {
+  pub time_variable: String,
+  pub cause_variable: String,
+  pub candidate_rows: usize,
+  pub retained_rows: usize,
+  #[serde(flatten)]
+  pub fit: tabdat_stats::CompetingIncidence,
+}
+
 /// Hausman–Taylor fit with the source model and exact panel keys.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HausmanTaylorReport {
@@ -1122,6 +1133,7 @@ pub enum ExecutionResult {
   Gompertz(Box<tabdat_stats::GompertzResult>),
   /// Cox/Breslow fit and reference-vector baseline, without baseline uncertainty.
   Cox(Box<tabdat_stats::CoxResult>),
+  CompetingIncidence(Box<CompetingIncidenceReport>),
   ClusterGmm(Box<ClusterGmmFit>),
   DifferenceGmm(Box<DifferenceGmmReport>),
   DifferenceGmmOverid(DifferenceGmmOveridReport),
