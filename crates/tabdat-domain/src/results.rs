@@ -723,6 +723,10 @@ pub struct DifferenceGmmReport {
   pub retained_units: usize,
   pub lag_depth: i64,
   pub predictors: Vec<String>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub predetermined_predictors: Vec<String>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub endogenous_predictors: Vec<String>,
   pub two_step: bool,
   pub covariance_method: String,
   pub coefficients: Vec<tabdat_stats::CoefficientEstimate>,

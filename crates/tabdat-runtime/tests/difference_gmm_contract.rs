@@ -289,6 +289,38 @@ fn serial_diagnostics_report_unavailable_when_each_unit_has_one_equation() {
 }
 
 #[test]
+fn timed_covariate_instruments_use_exact_prior_levels() {
+  let source = source_rows();
+  let fixture = Fixture::new(&panel_csv(panel_rows()));
+  let mut session = fixture.load();
+  for (role, first_lag) in [("predetermined", 1), ("endogenous", 2)] {
+    let ExecutionResult::DifferenceGmm(report) = run(
+      &mut session,
+      &fit_command(&format!("maxlag(4) collapse {role}(x) robust")),
+    ) else {
+      panic!("expected a fit with declared timing");
+    };
+    let names = ["L2.y", "L3.y", "L4.y"]
+      .into_iter()
+      .map(str::to_owned)
+      .chain((first_lag..=4).map(|lag| format!("L{lag}.x")))
+      .collect::<Vec<_>>();
+    assert_eq!(report.instrument_names, names);
+    let equation = report
+      .equations
+      .iter()
+      .find(|row| row.unit == "B" && row.time == 2007)
+      .expect("B/2007 remains in the sample");
+    for (lag, &actual) in (first_lag..=4).zip(&equation.instruments[3..]) {
+      close(
+        actual,
+        value(&source, "B", 2007 - lag, false).unwrap_or(0.0),
+      );
+    }
+  }
+}
+
+#[test]
 fn uncollapsed_second_lag_uses_period_specific_instruments() {
   let fixture = Fixture::new(&panel_csv(panel_rows()));
   let mut session = fixture.load();

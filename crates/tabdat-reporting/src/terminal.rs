@@ -3097,7 +3097,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::DifferenceGmm(fit) => {
       let mut output = format!(
-        "Arellano–Bond difference GMM, {} step\nOutcome: {}. Panel keys: {} and {}.\nEquations: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\nTerm\tEstimate\tStd. error\tz\tP(two-sided)\n",
+        "Arellano–Bond difference GMM, {} step\nOutcome: {}. Panel keys: {} and {}.\nEquations: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\n",
         if fit.two_step { "two" } else { "one" },
         fit.outcome.escape_debug(),
         fit.id_variable.escape_debug(),
@@ -3108,6 +3108,20 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         fit.instrument_names.len(),
         fit.covariance_method,
       );
+      for (label, variables) in [
+        ("Predetermined covariates", &fit.predetermined_predictors),
+        ("Endogenous covariates", &fit.endogenous_predictors),
+      ] {
+        if !variables.is_empty() {
+          let names = variables
+            .iter()
+            .map(|name| name.escape_debug().to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+          writeln!(output, "{label}: {names}").unwrap();
+        }
+      }
+      output.push_str("Term\tEstimate\tStd. error\tz\tP(two-sided)\n");
       for term in &fit.coefficients {
         let field = |value: Option<f64>| value.map_or_else(|| ".".into(), |v| v.to_string());
         writeln!(

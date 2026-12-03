@@ -772,6 +772,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -789,6 +791,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -806,6 +810,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -823,6 +829,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -840,6 +848,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -857,6 +867,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -874,6 +886,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -894,6 +908,8 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: Some(5),
         collapse: true,
         two_step: true,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
       },
     }
   );
@@ -911,6 +927,27 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         instrument_lag_end: None,
         collapse: false,
         two_step: false,
+        predetermined_predictors: vec![],
+        endogenous_predictors: vec![],
+      },
+    }
+  );
+  assert_eq!(
+    parse_command("xtabond wage x1 `x two` x3, predetermined(x1 `x two`) endogenous(x3)").unwrap(),
+    Command::XtAbond {
+      command: XtAbondCommand {
+        outcome: "wage".to_owned(),
+        predictors: vec!["x1".to_owned(), "x two".to_owned(), "x3".to_owned()],
+        robust: false,
+        lag_depth: 1,
+        instrument_lag_start: 2,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
+        predetermined_predictors: vec!["x1".to_owned(), "x two".to_owned()],
+        endogenous_predictors: vec!["x3".to_owned()],
       },
     }
   );
@@ -987,6 +1024,34 @@ fn xtabond_preserves_bounded_parser_diagnostics() {
     (
       "xtabond wage, twostep(foo)",
       "xtabond option twostep does not accept a value",
+    ),
+    (
+      "xtabond wage x, predetermined",
+      "xtabond option predetermined expects variables",
+    ),
+    (
+      "xtabond wage x, predetermined=x",
+      "xtabond option predetermined expects variables",
+    ),
+    (
+      "xtabond wage x, predetermined()",
+      "option predetermined expects at least one value",
+    ),
+    (
+      "xtabond wage x, predetermined(x) predetermined(x)",
+      "xtabond option predetermined may only be supplied once",
+    ),
+    (
+      "xtabond wage x, predetermined(x x)",
+      "xtabond option predetermined contains duplicate predictor: x",
+    ),
+    (
+      "xtabond wage x, predetermined(missing)",
+      "xtabond predetermined predictor is not in the RHS: missing",
+    ),
+    (
+      "xtabond wage x, predetermined(x) endogenous(x)",
+      "xtabond predictor appears in both predetermined() and endogenous(): x",
     ),
     (
       "xtabond wage, id(a b)",

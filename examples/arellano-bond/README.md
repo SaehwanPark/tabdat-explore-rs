@@ -42,6 +42,8 @@ specific equation period and lag. With `collapse`, the lag column is
 shared across periods. Both designs add one differenced instrument per
 strictly exogenous covariate. The estimator permits up to 128 instrument
 columns and requires full-rank moment and coefficient matrices.
+The [covariate timing example](covariate_timing.md) uses the
+`predetermined` and `endogenous` declarations.
 
 The initial weight is the inverse of the sum of the unit `Z'HZ` matrices,
 where `H` is 2 on the diagonal and −1 between adjacent retained differenced

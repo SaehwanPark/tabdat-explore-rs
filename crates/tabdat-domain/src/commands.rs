@@ -1376,6 +1376,12 @@ pub struct XtAbondCommand {
   pub collapse: bool,
   #[serde(default, skip_serializing_if = "is_false")]
   pub two_step: bool,
+  /// RHS predictors whose lag-one levels are valid instruments.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub predetermined_predictors: Vec<String>,
+  /// RHS predictors whose lag-two levels are valid instruments.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub endogenous_predictors: Vec<String>,
 }
 
 /// The parser-only `xtlogit` fixed-effects panel logit estimator form retained for a later
