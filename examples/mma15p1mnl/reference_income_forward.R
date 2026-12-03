@@ -50,7 +50,11 @@ reduced <- glm(y ~ income, family = binomial(), data = binary,
   control = glm.control(epsilon = 1e-13))
 stopifnot(reduced$converged, nrow(binary) == 312L)
 values <- coef(reduced)
-se <- sqrt(diag(vcov(reduced)))
+binary_design <- model.matrix(reduced)
+eta <- drop(binary_design %*% values)
+weight <- plogis(eta) * plogis(-eta)
+se <- sqrt(diag(solve(crossprod(binary_design, binary_design * weight))))
+stopifnot(max(abs(se - sqrt(diag(vcov(reduced))))) < 1e-7)
 write.csv(data.frame(observation_count = nrow(binary), log_likelihood = as.numeric(logLik(reduced)),
   likelihood_ratio = reduced$null.deviance - reduced$deviance, intercept = values[1L],
   intercept_se = se[1L], slope = values[2L], slope_se = se[2L]),
