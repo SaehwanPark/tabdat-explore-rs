@@ -78,22 +78,60 @@ impl Session {
     Ok(ExecutionResult::RandomEffects(Box::new(state)))
   }
 
-  pub(crate) fn execute_random_effects_prediction(
+  pub(crate) fn execute_hausman_taylor(
+    &mut self,
+    command: &XtRegCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    if command.robust || command.cluster_variable.is_some() {
+      return Err(fit_error("xtreg ht supports model-based covariance"));
+    }
+    let input = self.prepare_panel_problem(command)?;
+    let fit = tabdat_stats::fit_hausman_taylor(&input.problem, &command.correlated_predictors)
+      .map_err(|error| fit_error(error.to_string()))?;
+    let report = HausmanTaylorReport {
+      outcome: input.problem.outcome,
+      id_variable: input.entity,
+      time_variable: input.time,
+      fit,
+    };
+    self.estimation = Some(EstimationState::HausmanTaylor(Box::new(report.clone())));
+    Ok(ExecutionResult::HausmanTaylor(Box::new(report)))
+  }
+
+  pub(crate) fn execute_population_panel_prediction(
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    let (name, outcome, mut required, coefficients) = match &self.estimation {
+      Some(EstimationState::RandomEffects(model)) => (
+        "RE",
+        &model.result.outcome,
+        model.result.predictor_names.clone(),
+        &model.result.gls.coefficients,
+      ),
+      Some(EstimationState::HausmanTaylor(model)) => (
+        "Hausman–Taylor",
+        &model.outcome,
+        model
+          .fit
+          .predictor_roles
+          .iter()
+          .map(|role| role.name.clone())
+          .collect(),
+        &model.fit.coefficients,
+      ),
+      _ => return Err(RuntimeError::PredictRequiresPriorRegression),
+    };
     if command.interval
       || command.std
       || command.saving.is_some()
       || !matches!(command.kind, PredictKind::Xb | PredictKind::Residuals)
     {
-      return Err(prediction_error(
-        "RE supports population xb or residuals only; no conditional unit effects, intervals, std or saved draws",
-      ));
+      return Err(prediction_error(format!(
+        "{name} supports population xb or residuals only; no conditional unit effects, intervals, std or saved draws",
+      )));
     }
-    let Some(EstimationState::RandomEffects(model)) = &self.estimation else {
-      return Err(RuntimeError::PredictRequiresPriorRegression);
-    };
     let dataset = self
       .active_dataset
       .as_ref()
@@ -109,9 +147,8 @@ impl Session {
       });
     }
     let residual = command.kind == PredictKind::Residuals;
-    let mut required = model.result.predictor_names.clone();
     if residual {
-      required.push(model.result.outcome.clone());
+      required.push(outcome.clone());
     }
     let types: HashMap<_, _> = dataset
       .columns
@@ -134,13 +171,7 @@ impl Session {
         "current outcome/predictors must be numeric",
       ));
     }
-    let beta: Vec<_> = model
-      .result
-      .gls
-      .coefficients
-      .iter()
-      .map(|c| c.value)
-      .collect();
+    let beta: Vec<_> = coefficients.iter().map(|c| c.value).collect();
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
       required

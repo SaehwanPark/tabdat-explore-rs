@@ -32,6 +32,7 @@ pub use exponential_bootstrap::{
 };
 mod fixed_effects;
 mod gamma_poisson;
+mod hausman_taylor;
 pub use gamma_poisson::{GammaPoissonOptions, GammaPoissonResult, fit_gamma_poisson};
 mod gamma_poisson_bootstrap;
 pub use gamma_poisson_bootstrap::{GammaPoissonBootstrapResult, bootstrap_gamma_poisson_clustered};
@@ -213,6 +214,7 @@ pub use estimates::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationDiagnostics, FitStatistics,
 };
 pub use fixed_effects::{FixedEffect, FixedEffectsResult, UnitEffectsFTest, fit_fixed_effects};
+pub use hausman_taylor::{HausmanTaylorResult, HausmanTaylorRole, fit_hausman_taylor};
 pub use heckman::{
   HeckmanPredictionKind, HeckmanTwoStepResult, MAX_HECKMAN_OBSERVATIONS, MAX_HECKMAN_PARAMETERS,
   MAX_HECKMAN_WORK, fit_heckman_two_step, heckman_predict_row,

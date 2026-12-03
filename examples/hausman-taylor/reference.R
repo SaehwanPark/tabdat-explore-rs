@@ -62,7 +62,9 @@ stopifnot(ncol(Z) == 16L, max(abs(coef(oracle) - beta)) < 1e-10,
   abs(components$theta - theta) < 1e-12)
 
 terms <- c("intercept", colnames(X)[-1L])
-estimates <- data.frame(term = terms, estimate = unname(beta), se = unname(sqrt(diag(covariance))))
+se <- unname(sqrt(diag(covariance)))
+z <- unname(beta) / se
+estimates <- data.frame(term = terms, estimate = unname(beta), se, z, p = 2 * pnorm(-abs(z)))
 reference_covariance <- data.frame(row_term = rep(terms, each = ncol(X)),
   column_term = rep(terms, ncol(X)), value = as.vector(t(covariance)))
 reference_rows <- data.frame(source_row = seq_len(n), unit = source_rows$unit,

@@ -165,6 +165,9 @@ impl Session {
       Command::XtReg { command } if command.estimator == XtRegEstimator::FixedEffects => {
         self.execute_fixed_effects(&command)
       }
+      Command::XtReg { command } if command.estimator == XtRegEstimator::HausmanTaylor => {
+        self.execute_hausman_taylor(&command)
+      }
       Command::XtSum { command } => self.execute_xtsum(command),
       Command::XtDes { command } => self.execute_xtdes(command),
       Command::XtReg { command } if command.id_variable.is_some() => {

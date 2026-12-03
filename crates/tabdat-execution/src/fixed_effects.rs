@@ -120,6 +120,7 @@ impl Session {
     let mut groups = Vec::new();
     let mut y = Vec::new();
     let mut x = Vec::new();
+    let mut retained_periods = BTreeMap::<String, BTreeSet<String>>::new();
     backend.visit_rows(
       &query,
       |row| {
@@ -131,11 +132,10 @@ impl Session {
         let key = cluster_key(entity_cell)
           .map_err(|message| panel_fit_error(command, message))?
           .ok_or_else(|| panel_fit_error(command, "entity keys must be nonmissing and finite"))?;
-        if !integer_time(
-          row
-            .cell(1)
-            .map_err(|_| panel_fit_error(command, "could not read time key"))?,
-        ) {
+        let period = row
+          .cell(1)
+          .map_err(|_| panel_fit_error(command, "could not read time key"))?;
+        if !integer_time(period) {
           return Err(panel_fit_error(
             command,
             "time keys must be exact finite integers (DOUBLE within ±(2^53-1))",
@@ -160,6 +160,15 @@ impl Session {
           predictors.push(value);
         }
         if let Some(value) = value {
+          if command.estimator == XtRegEstimator::HausmanTaylor {
+            let period = cluster_key(period)
+              .map_err(|message| panel_fit_error(command, message))?
+              .ok_or_else(|| panel_fit_error(command, "missing time key"))?;
+            retained_periods
+              .entry(key.clone())
+              .or_default()
+              .insert(period);
+          }
           retained.push(source);
           groups.push(key);
           y.push(value);
@@ -169,6 +178,14 @@ impl Session {
       },
       |message| panel_fit_error(command, message),
     )?;
+    if let Some(first) = retained_periods.values().next()
+      && retained_periods.values().any(|periods| periods != first)
+    {
+      return Err(panel_fit_error(
+        command,
+        "Hausman–Taylor requires identical retained periods in each unit",
+      ));
+    }
     let sample =
       tabdat_stats::EstimationSample::new(retained, total, total - y.len(), None, Some(groups))
         .map_err(|error| panel_fit_error(command, error.to_string()))?;

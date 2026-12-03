@@ -6657,7 +6657,7 @@ fn parse_ivregress_command(body: &str) -> Result<Command, ParseError> {
 }
 
 fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle";
+  let syntax = "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht";
   let (argument_body, option_body) = match first_unquoted_comma(body) {
     Some(index) => (&body[..index], Some(&body[index + 1..])),
     None => (body, None),
@@ -6681,7 +6681,16 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "fe" | "re" | "mle" | "robust" | "cluster" | "id" | "time" | "vcmethod"
+        "fe"
+          | "re"
+          | "mle"
+          | "ht"
+          | "robust"
+          | "cluster"
+          | "id"
+          | "time"
+          | "vcmethod"
+          | "correlated"
       )
     })
     .map(|option| option.name.as_str())
@@ -6696,7 +6705,7 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
   }
 
   for option in &options {
-    if matches!(option.name.as_str(), "fe" | "re" | "mle" | "robust")
+    if matches!(option.name.as_str(), "fe" | "re" | "mle" | "ht" | "robust")
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -6735,6 +6744,10 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
   let has_fe = options.iter().any(|option| option.name == "fe");
   let has_re = options.iter().any(|option| option.name == "re");
   let has_mle = options.iter().any(|option| option.name == "mle");
+  let has_ht = options.iter().any(|option| option.name == "ht");
+  if options.iter().filter(|option| option.name == "ht").count() > 1 {
+    return Err(ParseError::new("xtreg option ht may only be supplied once"));
+  }
   let vc_method = single_key("vcmethod")?;
   if vc_method.is_some() && !has_re {
     return Err(ParseError::new(
@@ -6759,15 +6772,43 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
       "xtreg vcmethod(equal_group_between) supports model-based covariance only; omit robust/cluster",
     ));
   }
-  if usize::from(has_fe) + usize::from(has_re) + usize::from(has_mle) != 1 {
+  if [has_fe, has_re, has_mle, has_ht]
+    .into_iter()
+    .filter(|selected| *selected)
+    .count()
+    != 1
+  {
     return Err(ParseError::new(
-      "xtreg requires exactly one of fe, re or mle",
+      "xtreg requires exactly one of fe, re, mle or ht",
     ));
+  }
+  if has_ht && id_variable.is_none() {
+    return Err(ParseError::new("xtreg ht requires id() and time()"));
   }
 
   let robust = options.iter().any(|option| option.name == "robust");
   if robust && cluster_variable.is_some() {
     return Err(ParseError::new("xtreg cannot combine robust and cluster"));
+  }
+  if has_ht && (robust || cluster_variable.is_some()) {
+    return Err(ParseError::new("xtreg ht supports model-based covariance"));
+  }
+  let correlated_predictors = parse_identifier_option("xtreg", &options, "correlated")?;
+  if correlated_predictors.is_some() && !has_ht {
+    return Err(ParseError::new("xtreg correlated() requires ht"));
+  }
+  let correlated_predictors = correlated_predictors.unwrap_or_default();
+  let mut seen = std::collections::BTreeSet::new();
+  for predictor in &correlated_predictors {
+    if !seen.insert(predictor)
+      || !parts.arguments[1..]
+        .iter()
+        .any(|term| &term.text == predictor)
+    {
+      return Err(ParseError::new(
+        "xtreg correlated() requires distinct predictors in the model",
+      ));
+    }
   }
 
   Ok(Command::XtReg {
@@ -6779,6 +6820,8 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
         .collect(),
       estimator: if has_fe {
         XtRegEstimator::FixedEffects
+      } else if has_ht {
+        XtRegEstimator::HausmanTaylor
       } else if has_mle {
         XtRegEstimator::RandomEffectsMl
       } else if equal_group {
@@ -6790,6 +6833,7 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
       cluster_variable,
       id_variable,
       time_variable,
+      correlated_predictors,
     },
   })
 }

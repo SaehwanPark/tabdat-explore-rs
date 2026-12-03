@@ -1331,6 +1331,8 @@ pub enum XtRegEstimator {
   RandomEffectsMl,
   /// Model-based GLS with equal-group between MSE and mean-inverse-size correction.
   RandomEffectsEqualGroupBetween,
+  /// Hausman–Taylor instrumental-variable error-components estimator.
+  HausmanTaylor,
 }
 
 /// Executable panel estimators require explicit id/time options.
@@ -1350,6 +1352,9 @@ pub struct XtRegCommand {
   pub id_variable: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub time_variable: Option<String>,
+  /// Predictors allowed to be correlated with the unit effect in Hausman–Taylor.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub correlated_predictors: Vec<String>,
 }
 
 /// The `xtabond` dynamic-panel estimator command.
