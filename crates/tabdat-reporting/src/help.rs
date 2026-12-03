@@ -214,11 +214,12 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 97);
+    assert_eq!(available_help_topics().len(), 98);
     assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"mi"));
     assert!(available_help_topics().contains(&"xtgee"));
     assert!(available_help_topics().contains(&"xtpoisson"));
+    assert!(available_help_topics().contains(&"stcif"));
     assert!(available_help_topics().contains(&"stcox"));
     assert!(available_help_topics().contains(&"truncreg"));
     for topic in available_help_topics() {
