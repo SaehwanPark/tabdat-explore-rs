@@ -78,6 +78,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "spregress",
   "sql",
   "status",
+  "stcif",
   "stcox",
   "streg",
   "summarize",
@@ -434,6 +435,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "status".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "stcif".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1953,6 +1958,16 @@ fn get_command_schema(
       name: "status".to_string(),
       options: vec![],
       syntax: "status".to_string(),
+    }),
+    "stcif" => Ok(CommandSchemaResult {
+      arguments: vec![
+        ArgumentDescriptor { name: "time_variable".to_string(), required: true },
+        ArgumentDescriptor { name: "cause_variable".to_string(), required: true },
+      ],
+      help_topic,
+      name: "stcif".to_string(),
+      options: vec![],
+      syntax: "stcif time cause".to_string(),
     }),
     "stcox" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: true }, ArgumentDescriptor { name: "variables".to_string(), required: false }],

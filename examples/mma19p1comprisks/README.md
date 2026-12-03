@@ -6,6 +6,9 @@ It uses the full 40-predictor design, including `stateur` from `ema1996.dta`.
 The same analysis admits all 3,343 displaced-worker spells for each cause.
 [Author program](https://cameron.econ.ucdavis.edu/mmabook/mma19p1comprisks.do)
 
+The [cumulative-incidence workflow](cif.md) estimates the three observed
+re-employment probabilities on the same spells.
+
 | Event | Count | Partial log likelihood |
 | --- | ---: | ---: |
 | Full-time re-employment | 1,073 | −7717.233433 |

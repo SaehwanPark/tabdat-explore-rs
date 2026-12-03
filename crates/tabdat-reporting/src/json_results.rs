@@ -136,6 +136,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Tobit { .. }
     | Command::Streg { .. }
     | Command::Stcox { .. }
+    | Command::Stcif { .. }
     | Command::Truncreg { .. }
     | Command::Poisson { .. }
     | Command::Nbreg { .. }
@@ -1314,6 +1315,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "ClusterGmmResult",
       )
     }
+    ExecutionResult::CompetingIncidence(result) => (json!(result), "CompetingIncidenceResult"),
     ExecutionResult::Cox(result) => {
       let mut data = serde_json::to_value(result).expect("finite Cox result");
       let object = data.as_object_mut().expect("Cox result object");

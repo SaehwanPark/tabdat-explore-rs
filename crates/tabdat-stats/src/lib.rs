@@ -17,6 +17,7 @@ pub use conditional_poisson::{
   ConditionalPoissonEffect, ConditionalPoissonOptions, ConditionalPoissonResult,
   fit_conditional_poisson,
 };
+mod competing_incidence;
 mod count_goodness_of_fit;
 mod count_probabilities;
 mod count_residuals;
@@ -138,6 +139,9 @@ pub mod traits;
 mod truncated_gaussian;
 mod weibull;
 
+pub use competing_incidence::{
+  CauseIncidence, CompetingIncidence, CompetingIncidenceStep, competing_incidence,
+};
 pub use cox::{
   CoxBaselineStep, CoxEstimate, CoxKpBaselineStep, CoxOptions, CoxPredictionKind, CoxProblem,
   CoxResult, MAX_COX_OBSERVATIONS, MAX_COX_PARAMETERS, MAX_COX_WORK, cox_predict_row, fit_cox,

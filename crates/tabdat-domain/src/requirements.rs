@@ -106,6 +106,7 @@ impl Command {
       | Self::Nl { .. }
       | Self::Streg { .. }
       | Self::Stcox { .. }
+      | Self::Stcif { .. }
       | Self::Lasso { .. }
       | Self::Postlasso { .. }
       | Self::Ridge { .. }

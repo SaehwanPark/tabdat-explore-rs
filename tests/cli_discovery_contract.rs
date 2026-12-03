@@ -60,7 +60,7 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 96);
+  assert_eq!(commands.len(), 97);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["help_topic"], "maxscore");
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -71,6 +71,8 @@ fn cli_json_lists_commands() {
   assert_eq!(xtpoisson["help_topic"], "xtpoisson");
   let stcox = commands.iter().find(|c| c["name"] == "stcox").unwrap();
   assert_eq!(stcox["help_topic"], "stcox");
+  let stcif = commands.iter().find(|c| c["name"] == "stcif").unwrap();
+  assert_eq!(stcif["help_topic"], "stcif");
   let truncreg = commands.iter().find(|c| c["name"] == "truncreg").unwrap();
   assert_eq!(truncreg["help_topic"], "truncreg");
   let nlogit = commands.iter().find(|c| c["name"] == "nlogit").unwrap();
@@ -144,7 +146,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 96);
+  assert_eq!(commands.len(), 97);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -162,6 +164,8 @@ fn cli_json_lists_command_effects() {
   assert_eq!(xtpoisson["effects"], serde_json::json!(["read"]));
   let stcox = commands.iter().find(|c| c["name"] == "stcox").unwrap();
   assert_eq!(stcox["effects"], serde_json::json!(["read"]));
+  let stcif = commands.iter().find(|c| c["name"] == "stcif").unwrap();
+  assert_eq!(stcif["effects"], serde_json::json!(["read"]));
   let truncreg = commands.iter().find(|c| c["name"] == "truncreg").unwrap();
   assert_eq!(truncreg["effects"], serde_json::json!(["read"]));
   let nlogit = commands.iter().find(|c| c["name"] == "nlogit").unwrap();

@@ -1963,6 +1963,19 @@ the completed command. Roundtrips and these failure boundaries are tested;
 no general filesystem rollback or platform guarantee is claimed. See `help save`,
 `help export` and MIG-0008.
 
+## Competing-risk cumulative incidence
+
+`stcif time cause` returns a `CompetingIncidenceResult` with the source
+variable names, candidate and retained row counts, ascending nonzero
+`causes` and increasing `steps`. Each step has a `time`, `at_risk`,
+`censored`, `survival`, `survival_standard_error` and an `incidence`
+array aligned with `causes`. Each incidence entry has the number of
+`events` at that time, cumulative `probability` and `standard_error`.
+
+The risk count includes tied events and tied censoring. State probabilities
+are right-continuous estimates after the events at that step. Standard errors
+use the infinitesimal jackknife with one independent spell per retained row.
+
 ## Hausman–Taylor panel IV
 
 `xtreg ..., ht id(unit) time(period) correlated(varlist)` returns a

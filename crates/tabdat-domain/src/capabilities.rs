@@ -134,6 +134,7 @@ impl Command {
       Command::Nl { .. } => "nl",
       Command::Streg { .. } => "streg",
       Command::Stcox { .. } => "stcox",
+      Command::Stcif { .. } => "stcif",
       Command::Spregress { .. } => "spregress",
       Command::Lasso { .. } => "lasso",
       Command::Postlasso { .. } => "postlasso",
@@ -258,7 +259,9 @@ impl Command {
       Command::Truncreg { .. } => &[CommandEffect::Read],
       Command::Heckman { .. } => &[CommandEffect::Read],
       Command::Nl { .. } => &[CommandEffect::Read],
-      Command::Streg { .. } | Command::Stcox { .. } => &[CommandEffect::Read],
+      Command::Streg { .. } | Command::Stcox { .. } | Command::Stcif { .. } => {
+        &[CommandEffect::Read]
+      }
       Command::Spregress { .. } => &[CommandEffect::Read],
       Command::Lasso { .. } => &[CommandEffect::Read],
       Command::Postlasso { .. } => &[CommandEffect::Read],

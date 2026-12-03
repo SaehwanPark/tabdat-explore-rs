@@ -796,6 +796,26 @@ fn xtreg_hausman_taylor_parses_roles_and_rejects_conflicting_options() {
 }
 
 #[test]
+fn stcif_parses_exactly_a_time_and_cause_variable() {
+  assert_eq!(
+    parse_command("stcif `exit time` outcome").unwrap(),
+    Command::Stcif {
+      time_variable: "exit time".into(),
+      cause_variable: "outcome".into()
+    }
+  );
+  for input in [
+    "stcif",
+    "stcif t",
+    "stcif t d extra",
+    "stcif t d, robust",
+    "stcif t d if t > 0",
+  ] {
+    assert!(parse_command(input).is_err(), "{input}");
+  }
+}
+
+#[test]
 fn xtabond_parses_bounded_dynamic_panel_forms() {
   assert_eq!(
     parse_command("xtabond wage").unwrap(),

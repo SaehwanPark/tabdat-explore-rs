@@ -42,6 +42,7 @@ mod quantile;
 mod regress_design;
 mod scripts;
 mod statistics;
+mod stcif;
 mod stcox;
 mod streg;
 mod tobit;
@@ -196,6 +197,10 @@ impl Session {
       Command::NlogitNormalizedCommon(command) => self.execute_nlogit_normalized_common(&command),
       Command::Streg { command } => self.execute_streg(&command),
       Command::Stcox { command } => self.execute_stcox(&command),
+      Command::Stcif {
+        time_variable,
+        cause_variable,
+      } => self.execute_stcif(&time_variable, &cause_variable),
       Command::Tobit { command } => self.execute_tobit(&command),
       Command::Truncreg { command } => self.execute_truncreg(&command),
       Command::Heckman { command } => self.execute_heckman(&command),

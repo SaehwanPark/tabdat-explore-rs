@@ -288,6 +288,11 @@ pub enum Command {
   Streg { command: StregCommand },
   /// Fit entry-zero Cox proportional hazards with Breslow ties and no intercept.
   Stcox { command: StcoxCommand },
+  /// Report entry-zero Aalen–Johansen competing incidence.
+  Stcif {
+    time_variable: String,
+    cause_variable: String,
+  },
   /// Fit a spatial autoregressive regression model (execution is deferred).
   Spregress { command: SpregressCommand },
   /// Fit a lasso regularized regression model (execution is deferred).
