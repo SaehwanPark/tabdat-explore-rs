@@ -11,7 +11,7 @@ The product is not feature complete. A compiled command type is not evidence of 
 | `tabdat-domain` | Typed commands, results/errors, metadata, session/model state and capabilities |
 | `tabdat-language` | Command, expression, tokenizer and script parsing |
 | `tabdat-stats` | Pure Rust estimation kernels, covariance and inference, seeded resampling, and hypothesis tests. Supported estimators and limits are listed in [SPEC.md](SPEC.md). |
-| `tabdat-io` | Local path/format and script I/O validation; complete staged SVG publication without replacing destinations |
+| `tabdat-io` | Local path/format and script I/O validation, fixed-width Stata decoding to owned values, and staged SVG publication |
 | `tabdat-data` | DuckDB, relations, SQL generation, owned row/cell conversion and SQL scalar functions backed by the normal and Student-t routines in `tabdat-stats`. |
 | `tabdat-execution` | Session coordination, data/statistical dispatch, script execution and generated SVG artifact coordination |
 | `tabdat-reporting` | Help/catalog, bounded structured reporting, core terminal result rendering and pure owned-data scatter/line, histogram and quantile-slope SVG generation |

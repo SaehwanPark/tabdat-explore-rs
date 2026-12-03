@@ -1,11 +1,15 @@
 use std::fs::File;
-use std::io::BufReader;
 use std::path::Path;
 
 use dta::stata::dta::{
   dta_reader::DtaReader, record_reader::RecordReader, value::Value, variable_type::VariableType,
 };
 use tabdat_domain::{CellValue, LabelMetadata, LabelValue, ValueLabelSet};
+
+mod guarded_file;
+use guarded_file::StataFile;
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StataStorage {
@@ -25,7 +29,8 @@ pub struct StataColumn {
 
 /// Sequential, owned adapter for fixed-width Stata dataset columns.
 pub struct StataInput {
-  reader: RecordReader<BufReader<File>>,
+  reader: RecordReader<StataFile>,
+  file: StataFile,
   columns: Vec<StataColumn>,
   labels: LabelMetadata,
 }
@@ -33,40 +38,44 @@ pub struct StataInput {
 impl StataInput {
   pub fn open(path: &Path) -> Result<Self, String> {
     let file = File::open(path).map_err(|error| error.to_string())?;
-    let file_size = file.metadata().map_err(|error| error.to_string())?.len();
+    let mut file = StataFile::new(file).map_err(|error| error.to_string())?;
+    let file_size = file.size();
     let schema_reader = DtaReader::new()
-      .from_file(file)
+      .from_reader(file.clone())
       .read_header()
       .map_err(|error| error.to_string())?;
     let dimensions = schema_reader.header();
     let columns = u64::from(dimensions.variable_count());
+    let observations = dimensions.observation_count();
+    let release = dimensions.release();
+    let byte_order = dimensions.byte_order();
     // Every declared variable needs a descriptor and at least one byte per row.
-    if columns == 0
-      || columns.saturating_mul(dimensions.observation_count().saturating_add(1)) > file_size
-    {
+    if columns == 0 || columns.saturating_mul(observations.saturating_add(1)) > file_size {
       return Err("invalid Stata file dimensions for the available input".into());
     }
     let mut header = schema_reader
       .read_schema()
       .map_err(|error| error.to_string())?;
     let mut labels = LabelMetadata::default();
+    let mut row_width = 0u64;
     let columns = header
       .schema()
       .variables()
       .iter()
       .map(|variable| {
         let name = variable.name().to_owned();
-        let storage = match variable.variable_type() {
-          VariableType::Byte => StataStorage::Byte,
-          VariableType::Int => StataStorage::Short,
-          VariableType::Long => StataStorage::Integer,
-          VariableType::Float => StataStorage::Float,
-          VariableType::Double => StataStorage::Double,
-          VariableType::FixedString(_) => StataStorage::Text,
+        let (storage, width) = match variable.variable_type() {
+          VariableType::Byte => (StataStorage::Byte, 1),
+          VariableType::Int => (StataStorage::Short, 2),
+          VariableType::Long => (StataStorage::Integer, 4),
+          VariableType::Float => (StataStorage::Float, 4),
+          VariableType::Double => (StataStorage::Double, 8),
+          VariableType::FixedString(width) => (StataStorage::Text, u64::from(width)),
           VariableType::LongString => {
             return Err(format!("Stata long-string column is unsupported: {name}"));
           }
         };
+        row_width += width;
         if !variable.label().is_empty() {
           labels
             .variable_labels
@@ -80,12 +89,22 @@ impl StataInput {
         Ok(StataColumn { name, storage })
       })
       .collect::<Result<_, _>>()?;
-    header.skip_to_end().map_err(|error| error.to_string())?;
-    let reader = header
-      .into_record_reader()
-      .map_err(|error| error.to_string())?;
+    if row_width.saturating_mul(observations) > file_size {
+      return Err("Stata row data exceeds the available input".into());
+    }
+    let reader = if release.is_xml_like() {
+      header.seek_records()
+    } else {
+      file
+        .check_expansion_fields(release, byte_order)
+        .map_err(|error| error.to_string())?;
+      header.skip_to_end().map_err(|error| error.to_string())?;
+      header.into_record_reader()
+    }
+    .map_err(|error| error.to_string())?;
     Ok(Self {
       reader,
+      file,
       columns,
       labels,
     })
@@ -127,18 +146,25 @@ impl StataInput {
   /// Consume the trailing metadata before the caller publishes the staged rows.
   pub fn finish(self) -> Result<LabelMetadata, String> {
     let mut labels = self.labels;
-    let mut strings = self
+    let mut file = self.file;
+    let mut reader = self
       .reader
-      .into_long_string_reader()
+      .seek_value_labels()
       .map_err(|error| error.to_string())?;
-    strings.skip_to_end().map_err(|error| error.to_string())?;
-    let mut reader = strings
-      .into_value_label_reader()
-      .map_err(|error| error.to_string())?;
-    while let Some(set) = reader
-      .read_value_label_set()
-      .map_err(|error| error.to_string())?
-    {
+    let release = reader.header().release();
+    let byte_order = reader.header().byte_order();
+    let mut first = true;
+    loop {
+      file
+        .check_label_length(release, byte_order, first)
+        .map_err(|error| error.to_string())?;
+      let Some(set) = reader
+        .read_value_label_set()
+        .map_err(|error| error.to_string())?
+      else {
+        break;
+      };
+      first = false;
       let name = set.name();
       if labels.value_sets.iter().any(|item| item.name == name) {
         return Err(format!("duplicate Stata value-label set: {name}"));

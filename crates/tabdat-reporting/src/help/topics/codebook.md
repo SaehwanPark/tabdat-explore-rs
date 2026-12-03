@@ -18,7 +18,7 @@ the existing preview scalar policy (integer numbers, exact decimal strings,
 base64-prefixed bytes). A JSON null example can therefore represent NaN/infinity,
 not a SQL NULL selected by the backend. Use a lossless JSON parser for large integers.
 
-Current execution is eager local CSV/Parquet through DuckDB. Composite example
+Current execution is eager local CSV, Parquet and Stata through DuckDB. Composite example
 values outside the owned scalar boundary can still fail the profile; broader
 lazy/remote modes and new scalar conversions are not installed.
 

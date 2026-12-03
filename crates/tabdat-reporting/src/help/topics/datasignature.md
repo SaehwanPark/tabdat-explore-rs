@@ -24,7 +24,7 @@ not. Serialization uses the existing producer, not an additional reporting scan.
 
 The command is read-only and accepts no varlist, options, `if` clause, assignment or `by:`
 execution. It leaves rows, schema, labels, named ownership and cached model/sample unchanged.
-An empty relation still has a schema-dependent digest and zero rows. Local eager CSV/Parquet
+An empty relation still has a schema-dependent digest and zero rows. Local eager CSV, Parquet and Stata
 loading is installed; lazy/Polars loading is not installed. Parquet roundtrips can preserve the
 active signature when values/schema/order are preserved; CSV may re-infer types or NULLs and
 is not a general signature-preserving archive.

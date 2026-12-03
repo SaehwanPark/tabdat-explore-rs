@@ -30,5 +30,5 @@ There is no row-level diagnostic, filtering or repair operation.
 CLI-v1 JSON reports successful `AssertResult` with exactly `data.checked` and `data.failed`.
 A semantic failure is an execution error, not a successful assertion envelope. Script errors
 retain source locations. A noninteractive output write/flush failure also stops later commands;
-already completed effects/results are not rolled back. Local eager CSV/Parquet loading is
+already completed effects/results are not rolled back. Local eager CSV, Parquet and Stata loading is
 installed; lazy execution is not advertised.

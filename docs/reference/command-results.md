@@ -2658,8 +2658,24 @@ values can still overflow native aggregates; broader numerical stability is not
 claimed. This deliberately corrects formerly poisoned/failed non-finite summaries
 without changing result field shapes or finite-data behavior. Reporting
 is read-only, retains types/data/model state, and streams in nested scripts.
-Current runtime support is eager local CSV/Parquet through DuckDB, not broader
-lazy/remote modes.
+Local CSV, Parquet and supported Stata files load eagerly into DuckDB.
+
+## Local Stata input
+
+`use source.dta` returns the existing `LoadResult` for the active DuckDB
+relation. Column order and source row order are preserved. Stata byte,
+int and long map to `TINYINT`, `SMALLINT` and `INTEGER`, float and double
+map to `FLOAT` and `DOUBLE`, and fixed-width strings map to `VARCHAR`.
+Stata numeric missing codes and empty fixed-width strings become NULL.
+The imported variable labels and defined integer value-label sets are
+available through `label list`. The stored active relation and label
+state change only after all rows and supported metadata are read.
+
+The adapter uses the MIT-licensed Rust `dta` crate, pinned to 0.6.0.
+The validation covers original release 110 data and modern release 118
+UTF-8 and tagged-missing storage. The read scope uses fixed-width
+columns and preserves numeric calendar values in their original units.
+Use the existing CSV and Parquet export formats for interoperability.
 
 ## Column profiles
 
