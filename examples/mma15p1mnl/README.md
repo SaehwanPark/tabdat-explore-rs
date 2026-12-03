@@ -2,6 +2,8 @@
 
 The [Table 15.1 data summary](data_summary.md) reproduces the original pooled
 and chosen-mode descriptive statistics from all 1,182 records.
+The [Hausman–McFadden audit](iia.md) checks four outcome exclusions on the
+same people using the retained multinomial fit.
 
 The first workflow reproduces the **MNL column of Table15.2, p.493**, §15.2.1–3 of Cameron
 and Trivedi (2005), under float64/converged-information conventions. It adds
@@ -47,8 +49,7 @@ locally, not redistributed here.
   three degrees of freedom and an asymptotic chi-square reference. McFadden R²
   compares these likelihoods; it is not a linear-model variance explanation.
 - Coefficients/effects are conditional model associations, not identified causal
-  income effects. Softmax entails the usual IIA substitution structure; this
-  workflow does not test that assumption.
+  income effects. Softmax entails the usual IIA substitution structure.
 - Category probabilities and base-relative indices use current finite predictor
   columns, ignoring current outcomes and original sample membership. The base
   index is zero. Scalar predictions require `outcome(code)`.
@@ -149,11 +150,11 @@ Native analytic income AMEs are:
 The author program averages finite differences after a0.0001 shift using Stata8
 float-generated columns/probabilities; for example its beach average is about
 0.0001549, **not** the analytic value above. Its `mfx` also evaluates an effect
-at mean income rather than an AME. Neither those computations nor their reported
-uncertainty are claimed reproduced. No tolerance is expanded to equate them.
+at mean income. The separate [finite-difference](income_forward.md) and
+at-means audits use the corresponding evaluation points and conventions.
 
 Unrestricted preferred-normalized/richer nested choice models, robust/cluster/survey covariance,
-automatic factors, IIA tests, remaining illustrated tables and later Chapter15 analyses remain
+automatic factors, remaining illustrated tables and later Chapter15 analyses remain
 required work. Current MNL bounds/failure/recovery conventions are in `help mlogit`;
 passing these local checks is not certification of every MNL problem or platform.
 
@@ -362,7 +363,7 @@ All three principal Table15.2 coefficient columns now have source-audited
 workflows with explicit inference conventions. This is not a single formatted
 whole-table report, every exploratory fit in the author program, historical
 float-digit parity or completed Chapter15 coverage. Unrestricted preferred-normalized/other
-illustrated choice analyses, IIA diagnostics, broader availability, effects
+illustrated choice analyses, broader availability, effects
 uncertainty, weights/robust/cluster/survey and automatic design/reporting remain
 required. The distinct earlier non-normalized illustration follows.
 

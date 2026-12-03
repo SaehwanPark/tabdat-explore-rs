@@ -13,6 +13,7 @@ How to invoke:
 `estat margins, atmeans` (after mlogit)
 `estat margins, discrete(variable)` (after logit, probit or ologit)
 `estat margins, factor(variable)` (after logit or probit with a factor term)
+`estat iia, exclude(integer)` (after mlogit)
 `estat proportionalodds` (after ologit)
 `estat overdispersion` (after Poisson)
 `estat overdispersion, nb1` (after Poisson; linear NB1 variance direction)
@@ -29,6 +30,11 @@ See `help clogit` for the attribute and covariance conventions.
 After `mlogit`, `estat margins, atmeans` evaluates probabilities and continuous
 derivatives at the vector of retained predictor means. The delta inference
 holds the means fixed. See `help mlogit`.
+
+After `mlogit`, `estat iia, exclude(integer)` compares the full fit with a
+fit on the retained rows that chose another category. The Hausman–McFadden
+statistic uses the covariance difference after aligning the base category.
+See `help mlogit` for the sample and covariance conditions.
 
 After `ologit`, `estat margins` reports average category probability
 derivatives. Use `discrete(variable)` for one numeric 0-to-1 contrast on

@@ -8,6 +8,7 @@ predict beach_probability, pr outcome(1)
 predict pier_index, xb outcome(2)
 estat margins
 estat margins, atmeans
+estat iia, exclude(1)
 ```
 
 Syntax: `mlogit <outcome> [<predictors>] [, baseoutcome(integer) noconstant]`.
@@ -20,7 +21,7 @@ are not supported. Numeric value-label metadata is not converted into codes.
 The estimation sample comprises rows with finite outcome and all predictors.
 Domain checks occur after joint missing/nonfinite exclusion. No weights,
 robust/cluster/survey covariance, factors, interactions, alternative-specific
-regressors, conditional/nested logit or IIA tests are implemented here.
+regressors or conditional/nested logit are implemented here.
 Explicit numeric transformed columns are treated as independent design columns.
 
 Coefficients are relative log odds against the base, grouped by ascending
@@ -53,3 +54,12 @@ the evaluation design. An intercept-only model returns its estimated shares
 with `atmeans`. Named `estimates store/table`
 reports and `lincom`/`test` are not supported for this family in this slice;
 terminal fit/effect tables and structured JSON contain the results/covariance.
+
+`estat iia, exclude(code)` runs the Hausman–McFadden test of coefficient
+stability after one outcome is omitted. It requires at least three fitted
+categories and one predictor. The reduced fit uses the retained estimation
+rows whose outcomes remain in the choice set. If the omitted category was
+the base, the test uses the smallest remaining category as the reference for
+both fits. The chi-square degrees of freedom count all compared coefficients,
+including intercepts when present. If the reduced-minus-full covariance
+cannot support a positive-definite comparison, the test is unavailable.

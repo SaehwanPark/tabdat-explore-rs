@@ -983,6 +983,7 @@ fn get_command_schema(
           required: false,
         },
         OptionDescriptor { name: "atmeans".to_string(), required: false },
+        OptionDescriptor { name: "exclude".to_string(), required: false },
         OptionDescriptor {
           name: "factor".to_string(),
           required: false,
@@ -1004,7 +1005,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "estat vif | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof, group(10)".to_string(),
+      syntax: "estat vif | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![

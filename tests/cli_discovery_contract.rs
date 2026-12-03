@@ -486,6 +486,8 @@ fn cli_json_post_estimation_help_topics_and_discovery_links_are_available() {
     ("test", "Wald F"),
     ("ttest", "Student-t"),
     ("predict", "Installed syntax:"),
+    ("estat", "estat iia, exclude(integer)"),
+    ("mlogit", "Hausman–McFadden"),
   ] {
     let output = tabdat_bin()
       .args(["--json", "--help-topic", &topic.to_ascii_uppercase()])

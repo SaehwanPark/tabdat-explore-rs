@@ -274,6 +274,7 @@ pub use multinomial::{
   multinomial_marginal_effects, multinomial_marginal_effects_at_means, multinomial_outcome_code,
   multinomial_predict_row,
 };
+pub use multinomial::{MultinomialIiaTest, multinomial_iia_test};
 pub use nb2::{
   MAX_NB2_COUNT, Nb2Cluster, Nb2Dispersion, Nb2DispersionTest, Nb2Estimate, Nb2MarginalEffects,
   Nb2Options, Nb2Result, fit_nb2, fit_nb2_clustered, fit_nb2_with_exposure, fit_nb2_with_offset,

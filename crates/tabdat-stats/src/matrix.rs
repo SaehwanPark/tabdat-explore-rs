@@ -493,6 +493,101 @@ pub(crate) fn choice_information_inverse(
   xtx_inverse_from_r(&upper)
 }
 
+// Scaling by the parent variances makes the cancellation/curvature guard
+// invariant to predictor units. Positive diagonal differences alone are not SPD.
+pub(crate) fn covariance_difference_quadratic(
+  difference: &[f64],
+  less_efficient: &[Vec<f64>],
+  efficient: &[Vec<f64>],
+  error: impl Fn(&str) -> StatsError,
+  indefinite_message: &str,
+) -> Result<(Vec<Vec<f64>>, f64, f64), StatsError> {
+  let k = difference.len();
+  if k == 0
+    || less_efficient.len() != k
+    || efficient.len() != k
+    || less_efficient
+      .iter()
+      .chain(efficient)
+      .any(|row| row.len() != k)
+    || difference
+      .iter()
+      .chain(less_efficient.iter().flatten())
+      .chain(efficient.iter().flatten())
+      .any(|v| !v.is_finite())
+  {
+    return Err(error(
+      "nonfinite or misaligned coefficient/covariance inputs",
+    ));
+  }
+  let tolerance = 128.0 * f64::EPSILON;
+  let scales: Vec<_> = (0..k)
+    .map(|i| less_efficient[i][i].max(efficient[i][i]).sqrt())
+    .collect();
+  if (0..k).any(|i| {
+    less_efficient[i][i] <= 0.0
+      || efficient[i][i] <= 0.0
+      || !scales[i].is_finite()
+      || scales[i] <= 0.0
+  }) {
+    return Err(error("parent variances must be finite and positive"));
+  }
+  let mut covariance = vec![vec![0.0; k]; k];
+  let mut normalized = vec![vec![0.0; k]; k];
+  for i in 0..k {
+    for j in 0..=i {
+      let left_asymmetry =
+        (less_efficient[i][j] - less_efficient[j][i]).abs() / scales[i] / scales[j];
+      let right_asymmetry = (efficient[i][j] - efficient[j][i]).abs() / scales[i] / scales[j];
+      if !left_asymmetry.is_finite()
+        || !right_asymmetry.is_finite()
+        || left_asymmetry > tolerance
+        || right_asymmetry > tolerance
+      {
+        return Err(error("parent covariance is not numerically symmetric"));
+      }
+      // Average only roundoff-level asymmetry; do not repair eigenvalues.
+      let value = 0.5 * (less_efficient[i][j] - efficient[i][j])
+        + 0.5 * (less_efficient[j][i] - efficient[j][i]);
+      let scaled = value / scales[i] / scales[j];
+      if !value.is_finite() || !scaled.is_finite() {
+        return Err(error("nonfinite covariance difference"));
+      }
+      covariance[i][j] = value;
+      covariance[j][i] = value;
+      normalized[i][j] = scaled;
+      normalized[j][i] = scaled;
+    }
+  }
+  let mut lower = vec![vec![0.0; k]; k];
+  let mut minimum_pivot = f64::INFINITY;
+  for i in 0..k {
+    for j in 0..=i {
+      let prior: f64 = (0..j).map(|h| lower[i][h] * lower[j][h]).sum();
+      let value = normalized[i][j] - prior;
+      if i == j {
+        if !value.is_finite() || value <= tolerance {
+          return Err(error(indefinite_message));
+        }
+        minimum_pivot = minimum_pivot.min(value);
+        lower[i][j] = value.sqrt();
+      } else {
+        lower[i][j] = value / lower[j][j];
+      }
+    }
+  }
+  let mut whitened = vec![0.0; k];
+  for i in 0..k {
+    let prior: f64 = (0..i).map(|j| lower[i][j] * whitened[j]).sum();
+    whitened[i] = (difference[i] / scales[i] - prior) / lower[i][i];
+  }
+  let statistic: f64 = whitened.iter().map(|v| v * v).sum();
+  if !statistic.is_finite() {
+    return Err(error("nonfinite statistic"));
+  }
+  Ok((covariance, statistic, minimum_pivot))
+}
+
 /// Compute sandwich quadratic form: V = A * B * A'.
 pub fn sandwich(a: &[Vec<f64>], b: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, StatsError> {
   let ab = multiply(a, b)?;

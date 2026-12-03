@@ -7,6 +7,9 @@ use crate::{EstimationProblem, EstimationSample, LogitEstimate, StatsError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+mod iia;
+pub use iia::{MultinomialIiaTest, multinomial_iia_test};
+
 const NORMAL_95: f64 = 1.959963984540054;
 const TOLERANCE: f64 = 1e-10;
 const MAX_CODE: f64 = 9_007_199_254_740_991.0;
@@ -510,7 +513,7 @@ pub fn multinomial_predict_row(
   Ok((softmax(&eta)?.0, eta))
 }
 
-fn margins_layout(
+fn retained_fit_layout(
   problem: &EstimationProblem,
   result: &MultinomialLogitResult,
 ) -> Result<(usize, Vec<usize>), StatsError> {
@@ -529,7 +532,7 @@ fn margins_layout(
       .any(|row| row.len() != p || row.iter().any(|v| !v.is_finite()))
   {
     return Err(invalid(
-      "margins require the retained fit design and joint covariance",
+      "post-estimation comparison requires the retained fit design and joint covariance",
     ));
   }
   result_layout(result)
@@ -541,7 +544,7 @@ pub fn multinomial_marginal_effects(
   problem: &EstimationProblem,
   result: &MultinomialLogitResult,
 ) -> Result<MultinomialMarginalEffects, StatsError> {
-  let (k, nonbase) = margins_layout(problem, result)?;
+  let (k, nonbase) = retained_fit_layout(problem, result)?;
   marginal_effects_on_rows(result, &problem.design_matrix, k, &nonbase)
 }
 
@@ -549,7 +552,7 @@ pub fn multinomial_marginal_effects_at_means(
   problem: &EstimationProblem,
   result: &MultinomialLogitResult,
 ) -> Result<MultinomialEffectsAtMeans, StatsError> {
-  let (k, nonbase) = margins_layout(problem, result)?;
+  let (k, nonbase) = retained_fit_layout(problem, result)?;
   let n = result.observation_count as f64;
   let predictor_means = (0..problem.predictor_names.len())
     .map(|column| {
