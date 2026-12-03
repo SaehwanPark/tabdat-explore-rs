@@ -1131,6 +1131,7 @@ pub enum ExecutionResult {
   NonNormalizedNestedLogit(Box<tabdat_stats::NonNormalizedNestedLogitResult>),
   NormalizedCommonNestedLogit(Box<tabdat_stats::NormalizedCommonNestedLogitResult>),
   MultinomialMarginalEffects(Box<tabdat_stats::MultinomialMarginalEffects>),
+  MultinomialEffectsAtMeans(Box<tabdat_stats::MultinomialEffectsAtMeans>),
   /// Entry-zero Weibull PH fit with full beta/lnshape joint inference.
   Weibull(Box<tabdat_stats::WeibullResult>),
   /// Entry-zero Gompertz PH fit with full beta/natural-gamma joint inference.

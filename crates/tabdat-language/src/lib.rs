@@ -8181,6 +8181,18 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
         "estat margins supports only discrete(variable) or factor(variable)",
       ));
     };
+    if option.name == "atmeans" {
+      if option.value != UseOptionValue::Flag {
+        return Err(ParseError::new(
+          "estat margins atmeans does not accept a value",
+        ));
+      }
+      return Ok(Command::Estat {
+        command: EstatCommand {
+          subcommand: EstatSubcommand::MarginsAtMeans,
+        },
+      });
+    }
     if !matches!(option.name.as_str(), "discrete" | "factor") {
       return Err(ParseError::new("estat margins does not support options"));
     }

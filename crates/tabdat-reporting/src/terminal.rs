@@ -2998,6 +2998,38 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       multinomial_estimates(&result.coefficients),
     ),
+    ExecutionResult::MultinomialEffectsAtMeans(result) => {
+      let mut output = format!(
+        "Multinomial logit probability derivatives at retained predictor means\nRetained estimation N = {}; base outcome = {}; model-based delta-method 95% intervals\n",
+        result.margins.observation_count, result.margins.base_outcome,
+      );
+      for (name, value) in result.predictor_names.iter().zip(&result.predictor_means) {
+        writeln!(
+          output,
+          "Mean {} = {}",
+          name.escape_debug(),
+          inference_number(*value)
+        )
+        .unwrap();
+      }
+      for (category, probability) in result
+        .margins
+        .category_levels
+        .iter()
+        .zip(&result.probabilities)
+      {
+        writeln!(
+          output,
+          "Pr(outcome = {category}) = {}",
+          inference_number(*probability)
+        )
+        .unwrap();
+      }
+      if !result.margins.effects.is_empty() {
+        output.push_str(&multinomial_estimates(&result.margins.effects));
+      }
+      output
+    }
     ExecutionResult::MultinomialMarginalEffects(result) => format!(
       "Multinomial logit continuous average partial effects; retained estimation N = {}\nAll category probabilities; base outcome = {}. Predictor-column derivatives, not at-means effects or discrete changes.\nDelta-method uncertainty conditional on observed estimation X; full joint model-based covariance, asymptotic normal 95% intervals.\n{}{}",
       result.observation_count,

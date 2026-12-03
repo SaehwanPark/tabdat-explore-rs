@@ -269,8 +269,9 @@ pub use maximum_score::{
   maximum_score_predict,
 };
 pub use multinomial::{
-  MultinomialEstimate, MultinomialLogitResult, MultinomialMarginalEffects, MultinomialOptions,
-  fit_multinomial_logit, multinomial_marginal_effects, multinomial_outcome_code,
+  MultinomialEffectsAtMeans, MultinomialEstimate, MultinomialLogitResult,
+  MultinomialMarginalEffects, MultinomialOptions, fit_multinomial_logit,
+  multinomial_marginal_effects, multinomial_marginal_effects_at_means, multinomial_outcome_code,
   multinomial_predict_row,
 };
 pub use nb2::{

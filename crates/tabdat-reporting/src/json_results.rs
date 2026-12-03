@@ -161,6 +161,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::Hausman
             | EstatSubcommand::Endogenous
             | EstatSubcommand::Margins
+            | EstatSubcommand::MarginsAtMeans
             | EstatSubcommand::ProportionalOdds
             | EstatSubcommand::Overdispersion
             | EstatSubcommand::OverdispersionNb1
@@ -1164,6 +1165,18 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
       }),
       "MultinomialLogitResult",
+    ),
+    ExecutionResult::MultinomialEffectsAtMeans(result) => (
+      json!({
+        "estimator":"mlogit","effect":"continuous_predictor_column_derivative_at_means",
+        "sample":"retained_estimation_design","uncertainty":"conditional_on_predictor_means_delta_method",
+        "covariance":"model_based_joint_fisher_information","covariance_correction":1.0,
+        "reference_distribution":"asymptotic_standard_normal","confidence_level":95.0,
+        "observation_count":result.margins.observation_count,"category_levels":result.margins.category_levels,
+        "base_outcome":result.margins.base_outcome,"predictors":result.predictor_names,"predictor_means":result.predictor_means,
+        "probabilities_at_means":result.probabilities,"effects":result.margins.effects,
+      }),
+      "MultinomialEffectsAtMeansResult",
     ),
     ExecutionResult::MultinomialMarginalEffects(result) => (
       json!({

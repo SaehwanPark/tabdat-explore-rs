@@ -7,6 +7,7 @@ mlogit mode income, baseoutcome(1)
 predict beach_probability, pr outcome(1)
 predict pier_index, xb outcome(2)
 estat margins
+estat margins, atmeans
 ```
 
 Syntax: `mlogit <outcome> [<predictors>] [, baseoutcome(integer) noconstant]`.
@@ -44,11 +45,11 @@ NULL where a predictor is missing/nonfinite. Existing targets, absent retained
 categories and incompatible predictor schemas fail without publishing a column.
 Predictions have no intervals; retain the fit's joint covariance for inference.
 
-`estat margins` reports continuous predictor-column average derivatives for
-**all** categories on the retained estimation X, even after current-data edits.
-Full-joint-covariance delta uncertainty is conditional on that X, not resampled-X
-uncertainty. These are neither at-means effects, discrete changes, interaction
-chain rules nor historical finite-difference/float-storage approximations.
-An intercept-only model has no predictor effects. Named `estimates store/table`
+`estat margins` averages continuous predictor-column derivatives across the
+retained estimation rows for every category. `estat margins, atmeans` evaluates
+the derivatives and probabilities at one vector of retained predictor means.
+Both use the full joint fitted covariance for delta inference conditional on
+the evaluation design. An intercept-only model returns its estimated shares
+with `atmeans`. Named `estimates store/table`
 reports and `lincom`/`test` are not supported for this family in this slice;
 terminal fit/effect tables and structured JSON contain the results/covariance.

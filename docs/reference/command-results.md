@@ -281,6 +281,14 @@ covariance. Metadata explicitly mark conditional-on-observed-X uncertainty.
 An intercept-only fit returns no predictor effects. Analytic AMEs are neither
 at-means effects, discrete changes nor historical float/finite differences.
 
+`estat margins, atmeans` returns `MultinomialEffectsAtMeansResult`.
+`predictor_means` follows the fitted `predictors` order and
+`probabilities_at_means` follows `category_levels`. `effects` contains the
+continuous derivative for each category and predictor at that one design
+point. The calculation conditions on the retained means and propagates the
+full joint covariance. An intercept-only fit returns its estimated shares
+and empty predictor and effect arrays.
+
 No robust/cluster/weighted/survey inference, factors, alternative-specific design,
 conditional/nested models, IIA tests, prediction uncertainty or named reports/
 general test/lincom is installed for this family. See the [original-source

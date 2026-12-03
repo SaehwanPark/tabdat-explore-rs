@@ -227,3 +227,57 @@ fn exact_decimal_categories_are_validated_before_rounding_and_after_exclusion() 
   assert_eq!(r.base_outcome, 9_007_199_254_740_991);
   close(r.log_likelihood, -42.0751828674327);
 }
+
+#[test]
+fn at_means_reports_one_retained_design_point_with_joint_delta_inference() {
+  let f = Fixture::new();
+  let mut session = f.load();
+  assert!(parse_command("estat margins, atmeans(x)").is_err());
+  assert!(parse_command("estat margins, atmeans discrete(x)").is_err());
+  assert!(matches!(
+    fail(&mut session, "estat margins, atmeans"),
+    RuntimeError::EstatMarginsFailed { .. }
+  ));
+  run(&mut session, "mlogit choice x");
+  let saved = run(&mut session, "estat margins, atmeans");
+  let ExecutionResult::MultinomialEffectsAtMeans(result) = &saved else {
+    panic!("expected at-means effects");
+  };
+  assert_eq!(result.margins.observation_count, 46);
+  assert_eq!(result.predictor_names, ["x"]);
+  let mean = 9.0 / 23.0;
+  close(result.predictor_means[0], mean);
+  let weights = [1.0, 2.0_f64.powf(1.0 + mean), 3.0 * 2.0_f64.powf(-mean)];
+  let total = weights.iter().sum::<f64>();
+  let slopes = [0.0, 2.0_f64.ln(), -2.0_f64.ln()];
+  let mean_slope = weights.iter().zip(slopes).map(|(w, b)| w * b).sum::<f64>() / total;
+  for i in 0..weights.len() {
+    close(result.probabilities[i], weights[i] / total);
+    close(
+      result.margins.effects[i].estimate.value,
+      weights[i] / total * (slopes[i] - mean_slope),
+    );
+    assert!(result.margins.effects[i].estimate.standard_error > 0.0);
+  }
+  run(&mut session, "drop x choice");
+  let state = session.state();
+  assert_eq!(run(&mut session, "estat margins, atmeans"), saved);
+  assert_eq!(session.state(), state);
+}
+
+#[test]
+fn intercept_only_multinomial_at_means_reports_the_estimated_shares() {
+  let f = Fixture::new();
+  let mut session = f.load();
+  run(&mut session, "drop if id > 46");
+  run(&mut session, "mlogit choice");
+  let ExecutionResult::MultinomialEffectsAtMeans(result) =
+    run(&mut session, "estat margins, atmeans")
+  else {
+    panic!("expected at-means probability report");
+  };
+  assert!(result.predictor_means.is_empty() && result.margins.effects.is_empty());
+  for (&actual, count) in result.probabilities.iter().zip([7, 21, 18]) {
+    close(actual, f64::from(count) / 46.0);
+  }
+}
