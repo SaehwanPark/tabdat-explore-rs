@@ -1974,6 +1974,8 @@ original active data. The result records the count of candidate level rows
 and the count of units with at least one retained equation.
 The optional `predetermined_predictors` and `endogenous_predictors` arrays
 identify covariates with lagged-level instruments.
+When `timeeffects` is used, `time_effect_periods` lists the equation periods
+for the corresponding `D.time[period]` coefficients and indicator instruments.
 
 `estat abond` repeats the fit's `serial_correlation` as a
 `DifferenceGmmSerialCorrelationResult`. The payload identifies the

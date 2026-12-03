@@ -1376,6 +1376,8 @@ pub struct XtAbondCommand {
   pub collapse: bool,
   #[serde(default, skip_serializing_if = "is_false")]
   pub two_step: bool,
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub time_effects: bool,
   /// RHS predictors whose lag-one levels are valid instruments.
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub predetermined_predictors: Vec<String>,
