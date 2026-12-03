@@ -1,22 +1,27 @@
 # xtabond
 
-How to invoke:
-`xtabond y [xvars] [, robust lags(#) instlag(#)]`
+`xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust]`
 
-What it does:
-Fit a bounded dynamic-panel GMM starter model with a lagged dependent term.
+Estimate a dynamic panel regression by Arellano–Bond difference GMM.
+Panel keys must uniquely identify rows. Time records an integer period;
+a difference uses two consecutive periods in the same unit.
 
-What problem it answers:
-How do I estimate a simple dynamic-panel relationship with endogeneity-aware lag instrumentation?
+The default specification includes one lag of the differenced outcome.
+Outcome levels at lag two and earlier are instruments. When changing
+`lags(n)`, set `instlag(n)` to a larger lag. `maxlag(n)` optionally ends
+the instrument range. The default separates an instrument by equation
+period and lag. `collapse` combines equation periods within each lag.
+Time-varying covariates are treated as strictly exogenous, differenced
+and used as their own instruments.
 
-Examples:
-- `panel firm_id year`
-- `xtabond wage exposure`
-- `xtabond wage exposure, robust`
-- `xtabond wage exposure, lags(2) instlag(3)`
-- `estat overid`
-- `predict dxb, xb`
-- `predict dresid, residuals`
+The default uses one-step model-based covariance. Use `robust` for
+unit-level sandwich covariance, `twostep` for the second-step estimate,
+or both for Windmeijer's corrected two-step covariance. The report uses
+a standard normal coefficient reference. JSON includes the design,
+instrument values and transformed fitted changes and residuals.
+`estat overid` repeats the available fitted-model test. Use
+`predict fitted_change, xb` or `predict change_residual, residuals`
+to add transformed predictions to the current data.
 
-Links:
-- `docs/microecometrics_topics.md`
+- `xtabond employment wage, id(firm) time(year) maxlag(5) collapse robust`
+- `xtabond employment wage, id(firm) time(year) lags(2) instlag(3) maxlag(6) collapse twostep robust`

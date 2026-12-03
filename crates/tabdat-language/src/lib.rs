@@ -6859,7 +6859,12 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let mut unsupported = options
     .iter()
-    .filter(|option| !matches!(option.name.as_str(), "robust" | "lags" | "instlag"))
+    .filter(|option| {
+      !matches!(
+        option.name.as_str(),
+        "robust" | "lags" | "instlag" | "id" | "time" | "maxlag" | "collapse" | "twostep"
+      )
+    })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -6872,10 +6877,13 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
   }
 
   for option in &options {
-    if option.name == "robust" && option.value != UseOptionValue::Flag {
-      return Err(ParseError::new(
-        "xtabond option robust does not accept a value",
-      ));
+    if matches!(option.name.as_str(), "robust" | "collapse" | "twostep")
+      && option.value != UseOptionValue::Flag
+    {
+      return Err(ParseError::new(format!(
+        "xtabond option {} does not accept a value",
+        option.name
+      )));
     }
   }
 
@@ -6885,6 +6893,27 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new(
       "xtabond option instlag must be greater than option lags",
     ));
+  }
+  let instrument_lag_end = xtabond_integer_option(&options, "maxlag", 1)?;
+  if instrument_lag_end.is_some_and(|value| value < instrument_lag_start) {
+    return Err(ParseError::new(
+      "xtabond option maxlag must be at least option instlag",
+    ));
+  }
+
+  let single_key = |name: &str| -> Result<Option<String>, ParseError> {
+    let values = parse_identifier_option("xtabond", &options, name)?;
+    if values.as_ref().is_some_and(|values| values.len() != 1) {
+      return Err(ParseError::new(format!(
+        "xtabond option {name} expects one variable"
+      )));
+    }
+    Ok(values.and_then(|mut values| values.pop()))
+  };
+  let id_variable = single_key("id")?;
+  let time_variable = single_key("time")?;
+  if id_variable.is_some() && id_variable == time_variable {
+    return Err(ParseError::new("xtabond id() and time() must be distinct"));
   }
 
   Ok(Command::XtAbond {
@@ -6897,6 +6926,11 @@ fn parse_xtabond_command(body: &str) -> Result<Command, ParseError> {
       robust: options.iter().any(|option| option.name == "robust"),
       lag_depth,
       instrument_lag_start,
+      id_variable,
+      time_variable,
+      instrument_lag_end,
+      collapse: options.iter().any(|option| option.name == "collapse"),
+      two_step: options.iter().any(|option| option.name == "twostep"),
     },
   })
 }
@@ -10455,6 +10489,7 @@ fn parse_use_parenthesized_value(
       | "quantile"
       | "lags"
       | "instlag"
+      | "maxlag"
       | "n_iter"
       | "tol"
       | "knn"

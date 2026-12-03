@@ -25,7 +25,7 @@ pub struct ClusterGmmResult {
 }
 
 // Correlation scaling makes the positive-definiteness test invariant to units.
-fn spd_inverse(matrix: &[Vec<f64>], label: &str) -> Result<Vec<Vec<f64>>, StatsError> {
+pub(crate) fn spd_inverse(matrix: &[Vec<f64>], label: &str) -> Result<Vec<Vec<f64>>, StatsError> {
   let n = matrix.len();
   if n == 0 || matrix.iter().any(|row| row.len() != n) {
     return Err(StatsError::DimensionMismatch(format!(

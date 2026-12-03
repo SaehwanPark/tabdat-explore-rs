@@ -73,6 +73,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
           && !command.robust)
     }
     Command::XtReg { .. } => true,
+    Command::XtAbond { .. } => true,
     Command::Status
     | Command::GaussianImputation { .. }
     | Command::RegressQuery { .. }
@@ -1266,6 +1267,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["omnibus_f"] = Value::Null;
       (data, "NlsResult")
     }
+    ExecutionResult::DifferenceGmm(fit) => (json!(fit), "DifferenceGmmResult"),
+    ExecutionResult::DifferenceGmmOverid(result) => (json!(result), "DifferenceGmmOveridResult"),
     ExecutionResult::ClusterGmm(fit) => {
       let r = &fit.result;
       let coefficients: Vec<_> = r

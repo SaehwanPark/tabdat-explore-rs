@@ -1963,6 +1963,22 @@ the completed command. Roundtrips and these failure boundaries are tested;
 no general filesystem rollback or platform guarantee is claimed. See `help save`,
 `help export` and MIG-0008.
 
+## Arellano–Bond difference GMM
+
+`xtabond` returns a `DifferenceGmmResult` with the fitted coefficients,
+covariance method and matrix, one-step coefficients, and ordered instrument
+names. Each element of `equations` has a one-based source row, unit key,
+integer time, observed difference, design and instrument vectors, fitted
+difference and residual. Equations are ordered by their position in the
+original active data. The result records the count of candidate level rows
+and the count of units with at least one retained equation.
+
+`estat overid` returns `DifferenceGmmOveridResult` with the test method and
+its statistic, chi-squared degrees of freedom and upper-tail probability.
+The model-based one-step test uses the estimated level-error variance.
+The two-step test uses the first-step unit-moment weight. A successful
+`xtabond` appears in `status` under the `dynamic_panel` family.
+
 ## SVG histogram artifacts
 
 `histogram x, saving("figure.svg") noopen [bins=n density]` returns a

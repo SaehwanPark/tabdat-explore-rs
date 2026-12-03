@@ -2154,11 +2154,13 @@ fn get_command_schema(
       ],
       help_topic,
       name: "xtabond".to_string(),
-      options: vec![OptionDescriptor {
-        name: "lags".to_string(),
-        required: false,
-      }],
-      syntax: "xtabond y x [, lags(n)]".to_string(),
+      options: [
+        ("id", true), ("time", true), ("lags", false), ("instlag", false),
+        ("maxlag", false), ("collapse", false), ("twostep", false), ("robust", false),
+      ].into_iter().map(|(name, required)| OptionDescriptor {
+        name: name.to_string(), required,
+      }).collect(),
+      syntax: "xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust]".to_string(),
     }),
     "xtdata" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

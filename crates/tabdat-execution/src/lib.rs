@@ -15,6 +15,7 @@ use tabdat_language::script::{
 mod binary;
 mod bootstrap;
 mod conditional_logit;
+mod difference_gmm;
 mod estimates;
 mod fixed_effects;
 mod gaussian_gee;
@@ -160,6 +161,7 @@ impl Session {
         self.execute_regress_query(&command, &condition)
       }
       Command::IvRegress { command } => self.execute_ivregress(&command),
+      Command::XtAbond { command } => self.execute_difference_gmm(&command),
       Command::XtReg { command } if command.estimator == XtRegEstimator::FixedEffects => {
         self.execute_fixed_effects(&command)
       }

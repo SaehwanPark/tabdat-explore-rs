@@ -1,0 +1,443 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::row_conversion::{cluster_key, exact_integer_code};
+use crate::*;
+use tabdat_stats::{DifferenceGmmBlock, fit_difference_gmm};
+
+const MAX_INSTRUMENTS: usize = 128;
+
+fn failure(message: impl Into<String>) -> RuntimeError {
+  RuntimeError::DifferenceGmmFailed {
+    message: message.into(),
+  }
+}
+
+struct LevelRow {
+  source_row: usize,
+  values: Vec<Option<f64>>,
+}
+
+type PanelLevels = BTreeMap<String, BTreeMap<i64, LevelRow>>;
+type LagInstrument = (Option<i64>, i64);
+
+struct Equation {
+  source_row: usize,
+  time: i64,
+  response: f64,
+  design: Vec<f64>,
+  lagged_levels: Vec<(LagInstrument, f64)>,
+}
+
+struct PreparedDesign {
+  retained: Vec<(String, Vec<Equation>)>,
+  instrument_names: Vec<String>,
+  blocks: Vec<DifferenceGmmBlock>,
+}
+
+fn difference(levels: &BTreeMap<i64, LevelRow>, time: i64, column: usize) -> Option<f64> {
+  let a = levels.get(&time)?.values[column]?;
+  let b = levels.get(&time.checked_sub(1)?)?.values[column]?;
+  Some(a - b)
+}
+
+fn differenced_design(
+  levels: &BTreeMap<i64, LevelRow>,
+  time: i64,
+  lags: i64,
+  level_columns: usize,
+) -> Option<Vec<f64>> {
+  (1..=lags)
+    .map(|lag| difference(levels, time - lag, 0))
+    .chain((1..level_columns).map(|column| difference(levels, time, column)))
+    .collect()
+}
+
+fn equations_for_unit(
+  levels: &BTreeMap<i64, LevelRow>,
+  command: &XtAbondCommand,
+) -> Result<Vec<Equation>, RuntimeError> {
+  if command.lag_depth as u64 >= levels.len() as u64 {
+    return Ok(Vec::new());
+  }
+  let mut equations = Vec::new();
+  for (&time, row) in levels {
+    let Some(response) = difference(levels, time, 0) else {
+      continue;
+    };
+    let Some(design) = differenced_design(levels, time, command.lag_depth, row.values.len()) else {
+      continue;
+    };
+    if !response.is_finite() || design.iter().any(|value| !value.is_finite()) {
+      return Err(failure(format!(
+        "an exact-period difference exceeds the numerical range at source row {}",
+        row.source_row
+      )));
+    }
+    let Some(latest) = time.checked_sub(command.instrument_lag_start) else {
+      continue;
+    };
+    let earliest = command
+      .instrument_lag_end
+      .and_then(|lag| time.checked_sub(lag))
+      .unwrap_or(i64::MIN);
+    let period = (!command.collapse).then_some(time);
+    let lagged_levels = levels
+      .range(earliest..=latest)
+      .rev()
+      .filter_map(|(&previous, level)| {
+        level.values[0].map(|value| ((period, time - previous), value))
+      })
+      .take(MAX_INSTRUMENTS + 1)
+      .collect::<Vec<_>>();
+    if lagged_levels.len() > MAX_INSTRUMENTS {
+      return Err(failure(format!(
+        "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
+      )));
+    }
+    if !lagged_levels.is_empty() {
+      equations.push(Equation {
+        source_row: row.source_row,
+        time,
+        response,
+        design,
+        lagged_levels,
+      });
+    }
+  }
+  Ok(equations)
+}
+
+fn prepare_blocks(
+  panel: &PanelLevels,
+  command: &XtAbondCommand,
+) -> Result<PreparedDesign, RuntimeError> {
+  let mut retained = Vec::new();
+  let mut lag_columns = BTreeSet::new();
+  for (unit, levels) in panel {
+    let equations = equations_for_unit(levels, command)?;
+    if equations.is_empty() {
+      continue;
+    }
+    for equation in &equations {
+      lag_columns.extend(
+        equation
+          .lagged_levels
+          .iter()
+          .map(|(instrument, _)| *instrument),
+      );
+    }
+    if lag_columns.len() + command.predictors.len() > MAX_INSTRUMENTS {
+      return Err(failure(format!(
+        "more than {MAX_INSTRUMENTS} instruments; set maxlag or use collapse"
+      )));
+    }
+    retained.push((unit.clone(), equations));
+  }
+  if retained.len() < 2 {
+    return Err(failure(
+      "requires usable first differences and instruments in at least two units",
+    ));
+  }
+  let instrument_index = lag_columns
+    .iter()
+    .enumerate()
+    .map(|(index, &key)| (key, index))
+    .collect::<BTreeMap<_, _>>();
+  let instrument_names = lag_columns
+    .iter()
+    .map(|(period, lag)| {
+      let term = format!("L{lag}.{}", command.outcome);
+      match period {
+        Some(time) => format!("{time}:{term}"),
+        None => term,
+      }
+    })
+    .chain(command.predictors.iter().map(|name| format!("D.{name}")))
+    .collect::<Vec<_>>();
+  let blocks = retained
+    .iter()
+    .map(|(_, equations)| DifferenceGmmBlock {
+      periods: equations.iter().map(|row| row.time).collect(),
+      response: equations.iter().map(|row| row.response).collect(),
+      predictors: equations.iter().map(|row| row.design.clone()).collect(),
+      instruments: equations
+        .iter()
+        .map(|row| {
+          let mut instruments = vec![0.0; lag_columns.len()];
+          for (key, value) in &row.lagged_levels {
+            instruments[instrument_index[key]] = *value;
+          }
+          instruments.extend_from_slice(&row.design[command.lag_depth as usize..]);
+          instruments
+        })
+        .collect(),
+    })
+    .collect();
+  Ok(PreparedDesign {
+    retained,
+    instrument_names,
+    blocks,
+  })
+}
+
+impl Session {
+  fn read_difference_gmm_panel(
+    &self,
+    variables: &[&String],
+    caller: &'static str,
+  ) -> Result<(PanelLevels, usize), RuntimeError> {
+    let no_data = || RuntimeError::NoActiveDataset { command: caller };
+    let dataset = self.active_dataset.as_ref().ok_or_else(no_data)?;
+    for (index, variable) in variables.iter().enumerate() {
+      let column = dataset
+        .columns
+        .iter()
+        .find(|column| column.name == variable.as_str())
+        .ok_or_else(|| failure(format!("unknown variable: {variable}")))?;
+      if index > 0 && !is_numeric_data_type(&column.data_type) {
+        return Err(failure(format!("expected a numeric variable: {variable}")));
+      }
+    }
+    let projection = variables
+      .iter()
+      .map(|variable| quote_identifier(variable))
+      .collect::<Vec<_>>()
+      .join(", ");
+    let mut panel = PanelLevels::new();
+    let mut candidate_rows = 0;
+    self.backend.as_ref().ok_or_else(no_data)?.visit_rows(
+      &format!("SELECT {projection} FROM {ACTIVE_TABLE}"),
+      |row| {
+        candidate_rows += 1;
+        let cell = |index| {
+          row.cell(index).map_err(|error| {
+            failure(format!(
+              "cannot read source row {candidate_rows}: {error:?}"
+            ))
+          })
+        };
+        let unit = cluster_key(cell(0)?)
+          .map_err(failure)?
+          .ok_or_else(|| failure(format!("missing panel id at source row {candidate_rows}")))?;
+        let period = exact_integer_code(cell(1)?).ok_or_else(|| {
+          failure(format!(
+            "expected an exact integer period at source row {candidate_rows}"
+          ))
+        })?;
+        let mut values = Vec::with_capacity(variables.len() - 2);
+        for index in 2..variables.len() {
+          values.push(cell_to_f64(cell(index)?).filter(|value| value.is_finite()));
+        }
+        let row = LevelRow {
+          source_row: candidate_rows,
+          values,
+        };
+        if panel
+          .entry(unit.clone())
+          .or_default()
+          .insert(period, row)
+          .is_some()
+        {
+          return Err(failure(format!(
+            "duplicate panel key at unit {unit}, time {period}"
+          )));
+        }
+        Ok(())
+      },
+      |error| failure(format!("could not read the panel: {error}")),
+    )?;
+    Ok((panel, candidate_rows))
+  }
+
+  pub(crate) fn execute_difference_gmm(
+    &mut self,
+    command: &XtAbondCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    let (Some(id), Some(time)) = (&command.id_variable, &command.time_variable) else {
+      return Err(failure("specify id(unit) and time(period)"));
+    };
+    if command.lag_depth < 1
+      || command.instrument_lag_start <= command.lag_depth
+      || command
+        .instrument_lag_end
+        .is_some_and(|end| end < command.instrument_lag_start)
+    {
+      return Err(failure(
+        "use lags < instlag <= maxlag with a positive lag depth",
+      ));
+    }
+    let variables = [id, time, &command.outcome]
+      .into_iter()
+      .chain(command.predictors.iter())
+      .collect::<Vec<_>>();
+    if variables.iter().copied().collect::<BTreeSet<_>>().len() != variables.len() {
+      return Err(failure(
+        "panel keys, outcome and regressors must be distinct",
+      ));
+    }
+    let (panel, candidate_rows) = self.read_difference_gmm_panel(&variables, "xtabond")?;
+    let PreparedDesign {
+      retained,
+      instrument_names,
+      blocks,
+    } = prepare_blocks(&panel, command)?;
+    let terms = (1..=command.lag_depth)
+      .map(|lag| format!("L{lag}.{}", command.outcome))
+      .chain(command.predictors.iter().cloned())
+      .collect::<Vec<_>>();
+    if terms.iter().collect::<BTreeSet<_>>().len() != terms.len() {
+      return Err(failure("a predictor name conflicts with an outcome lag"));
+    }
+    let fit = fit_difference_gmm(&blocks, command.two_step, command.robust)
+      .map_err(|error| failure(error.to_string()))?;
+    let coefficients = terms
+      .into_iter()
+      .zip(&fit.coefficients)
+      .enumerate()
+      .map(|(index, (term, &estimate))| {
+        let se = fit.covariance[index][index].sqrt();
+        let p = (se > 0.0).then(|| 2.0 * tabdat_stats::normal_cdf(-(estimate / se).abs()));
+        tabdat_stats::CoefficientEstimate::new(term, estimate, Some(se), p)
+      })
+      .collect();
+    let retained_units = retained.len();
+    let mut equations = Vec::new();
+    for ((((unit, rows), block), fitted), residual) in retained
+      .into_iter()
+      .zip(blocks)
+      .zip(fit.fitted_values)
+      .zip(fit.residuals)
+    {
+      for (((row, instruments), fitted_difference), residual) in rows
+        .into_iter()
+        .zip(block.instruments)
+        .zip(fitted)
+        .zip(residual)
+      {
+        equations.push(DifferenceGmmEquation {
+          source_row: row.source_row,
+          unit: unit.clone(),
+          time: row.time,
+          response_difference: row.response,
+          design: row.design,
+          instruments,
+          fitted_difference,
+          residual,
+        });
+      }
+    }
+    equations.sort_by_key(|row| row.source_row);
+    let covariance_method = match (command.two_step, command.robust) {
+      (false, false) => "one_step_model_based",
+      (false, true) => "one_step_unit_robust",
+      (true, false) => "two_step_model_based",
+      (true, true) => "two_step_windmeijer",
+    };
+    let report = DifferenceGmmReport {
+      outcome: command.outcome.clone(),
+      id_variable: id.clone(),
+      time_variable: time.clone(),
+      candidate_rows,
+      retained_units,
+      lag_depth: command.lag_depth,
+      predictors: command.predictors.clone(),
+      two_step: command.two_step,
+      covariance_method: covariance_method.into(),
+      coefficients,
+      covariance: fit.covariance,
+      one_step_coefficients: fit.one_step_coefficients,
+      instrument_names,
+      overidentification: fit.overidentification,
+      equations,
+    };
+    self.estimation = Some(EstimationState::DifferenceGmm(Box::new(report.clone())));
+    Ok(ExecutionResult::DifferenceGmm(Box::new(report)))
+  }
+
+  pub(crate) fn execute_difference_gmm_prediction(
+    &mut self,
+    command: &PredictCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    if command.interval
+      || command.std
+      || command.saving.is_some()
+      || !matches!(command.kind, PredictKind::Xb | PredictKind::Residuals)
+    {
+      return Err(failure("predict after xtabond accepts xb or residuals"));
+    }
+    let Some(EstimationState::DifferenceGmm(fit)) = &self.estimation else {
+      return Err(RuntimeError::PredictRequiresPriorRegression);
+    };
+    let dataset = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?
+      .clone();
+    if command.target_variable.trim().is_empty() {
+      return Err(failure("prediction target must be nonempty"));
+    }
+    if dataset
+      .columns
+      .iter()
+      .any(|column| column.name.eq_ignore_ascii_case(&command.target_variable))
+    {
+      return Err(RuntimeError::PredictTargetExists {
+        variable: command.target_variable.clone(),
+      });
+    }
+    let variables = [&fit.id_variable, &fit.time_variable, &fit.outcome]
+      .into_iter()
+      .chain(&fit.predictors)
+      .collect::<Vec<_>>();
+    let (panel, candidate_rows) = self.read_difference_gmm_panel(&variables, "predict")?;
+    let beta = fit
+      .coefficients
+      .iter()
+      .map(|term| term.value)
+      .collect::<Vec<_>>();
+    if fit.lag_depth < 1
+      || usize::try_from(fit.lag_depth)
+        .ok()
+        .and_then(|lags| lags.checked_add(fit.predictors.len()))
+        != Some(beta.len())
+    {
+      return Err(failure("retained prediction design is inconsistent"));
+    }
+    let mut predictions = vec![None; candidate_rows];
+    for levels in panel.values() {
+      if fit.lag_depth as u64 >= levels.len() as u64 {
+        continue;
+      }
+      for (&time, row) in levels {
+        let Some(design) = differenced_design(levels, time, fit.lag_depth, row.values.len()) else {
+          continue;
+        };
+        let fitted: f64 = beta
+          .iter()
+          .zip(&design)
+          .map(|(coefficient, value)| coefficient * value)
+          .sum();
+        let value = match command.kind {
+          PredictKind::Residuals => difference(levels, time, 0).map(|observed| observed - fitted),
+          _ => Some(fitted),
+        };
+        if value.is_some_and(|value| !value.is_finite()) {
+          return Err(failure(format!(
+            "transformed prediction exceeds the numerical range at source row {}",
+            row.source_row
+          )));
+        }
+        predictions[row.source_row - 1] = value;
+      }
+    }
+    let next = self
+      .backend
+      .as_mut()
+      .ok_or(RuntimeError::PredictFailed)?
+      .add_numeric_prediction_column(&dataset, &command.target_variable, &predictions)
+      .map_err(|_| RuntimeError::PredictFailed)?;
+    let dataset = self.sync_active_dataset(next)?;
+    Ok(ExecutionResult::Prediction(PredictionResult { dataset }))
+  }
+}

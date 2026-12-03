@@ -12,6 +12,7 @@ mod bootstrap;
 mod cluster_gmm;
 mod conditional_logit;
 mod conditional_poisson;
+mod difference_gmm;
 pub use conditional_poisson::{
   ConditionalPoissonEffect, ConditionalPoissonOptions, ConditionalPoissonResult,
   fit_conditional_poisson,
@@ -202,6 +203,9 @@ pub use count_probabilities::{
 };
 pub use count_residuals::{CountResidualKind, count_diagnostic_residual};
 pub use diagnostics::variance_inflation_factors;
+pub use difference_gmm::{
+  DifferenceGmmBlock, DifferenceGmmFit, DifferenceGmmOverid, fit_difference_gmm,
+};
 pub use distributions::{normal_cdf, normal_pdf, normal_quantile};
 pub use error::StatsError;
 pub use estimates::{

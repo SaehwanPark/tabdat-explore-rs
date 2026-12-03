@@ -1366,6 +1366,16 @@ pub struct XtAbondCommand {
   pub lag_depth: i64,
   /// First lag used for the eventual instrument set.
   pub instrument_lag_start: i64,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub id_variable: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub time_variable: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub instrument_lag_end: Option<i64>,
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub collapse: bool,
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub two_step: bool,
 }
 
 /// The parser-only `xtlogit` fixed-effects panel logit estimator form retained for a later

@@ -767,6 +767,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: false,
         lag_depth: 1,
         instrument_lag_start: 2,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -779,6 +784,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: true,
         lag_depth: 1,
         instrument_lag_start: 2,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -791,6 +801,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: false,
         lag_depth: 2,
         instrument_lag_start: 3,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -803,6 +818,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: false,
         lag_depth: 2,
         instrument_lag_start: 3,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -815,6 +835,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: false,
         lag_depth: 2,
         instrument_lag_start: 3,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -827,6 +852,11 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: false,
         lag_depth: 1,
         instrument_lag_start: 3,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -839,6 +869,48 @@ fn xtabond_parses_bounded_dynamic_panel_forms() {
         robust: true,
         lag_depth: 1,
         instrument_lag_start: 2,
+        id_variable: None,
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
+      },
+    }
+  );
+  assert_eq!(
+    parse_command(
+      "xtabond wage exposure, robust lags(2) instlag(3) maxlag(5) id(firm) time(year) collapse twostep"
+    )
+    .unwrap(),
+    Command::XtAbond {
+      command: XtAbondCommand {
+        outcome: "wage".to_owned(),
+        predictors: vec!["exposure".to_owned()],
+        robust: true,
+        lag_depth: 2,
+        instrument_lag_start: 3,
+        id_variable: Some("firm".to_owned()),
+        time_variable: Some("year".to_owned()),
+        instrument_lag_end: Some(5),
+        collapse: true,
+        two_step: true,
+      },
+    }
+  );
+  assert_eq!(
+    parse_command("xtabond wage, id(firm)").unwrap(),
+    Command::XtAbond {
+      command: XtAbondCommand {
+        outcome: "wage".to_owned(),
+        predictors: vec![],
+        robust: false,
+        lag_depth: 1,
+        instrument_lag_start: 2,
+        id_variable: Some("firm".to_owned()),
+        time_variable: None,
+        instrument_lag_end: None,
+        collapse: false,
+        two_step: false,
       },
     }
   );
@@ -876,6 +948,22 @@ fn xtabond_preserves_bounded_parser_diagnostics() {
       "xtabond option instlag must be greater than option lags",
     ),
     (
+      "xtabond wage, maxlag(0)",
+      "xtabond option maxlag must be at least 1",
+    ),
+    (
+      "xtabond wage, maxlag(1)",
+      "xtabond option maxlag must be at least option instlag",
+    ),
+    (
+      "xtabond wage, instlag(3) maxlag(2)",
+      "xtabond option maxlag must be at least option instlag",
+    ),
+    (
+      "xtabond wage, maxlag(3) maxlag(4)",
+      "xtabond option maxlag may only be supplied once",
+    ),
+    (
       "xtabond wage, lags(2) lags(3)",
       "xtabond option lags may only be supplied once",
     ),
@@ -891,6 +979,30 @@ fn xtabond_preserves_bounded_parser_diagnostics() {
     (
       "xtabond wage, lags(1.5) instlag(3)",
       "xtabond option lags expects an integer value",
+    ),
+    (
+      "xtabond wage, collapse(foo)",
+      "xtabond option collapse does not accept a value",
+    ),
+    (
+      "xtabond wage, twostep(foo)",
+      "xtabond option twostep does not accept a value",
+    ),
+    (
+      "xtabond wage, id(a b)",
+      "xtabond option id expects one variable",
+    ),
+    (
+      "xtabond wage, time(a b)",
+      "xtabond option time expects one variable",
+    ),
+    (
+      "xtabond wage, id(firm) id(other)",
+      "xtabond option id may only be supplied once",
+    ),
+    (
+      "xtabond wage, id(firm) time(firm)",
+      "xtabond id() and time() must be distinct",
     ),
     (
       "xtabond wage, lags(1) instlag(3) foo bar",
