@@ -18,7 +18,7 @@ Examples:
 - `missing age income`
 
 The report preserves schema or requested variable order, including repeated explicit variables.
-The current runtime uses eager local CSV/Parquet through DuckDB; broader lazy/remote forms are not
+The current runtime uses eager local CSV, Parquet and Stata through DuckDB; broader lazy/remote forms are not
 installed. An empty relation reports zero counts and 0% by the existing convention.
 Interactive output and CLI-v1 JSON expose these owned counts without recalculation.
 Use `codebook` when you also need types, distinct counts, and example values.

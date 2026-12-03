@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use tabdat_domain::*;
 use tabdat_io::LocalInputFormat;
 mod owned_rows;
+mod stata_loading;
 pub use owned_rows::{CellReadError, DataError, DataRow};
 pub const ACTIVE_TABLE: &str = "__tabdat_active";
 const STAGING_TABLE: &str = "__tabdat_next";

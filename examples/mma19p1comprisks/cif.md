@@ -20,6 +20,17 @@ Run `tabdat-explore-rs --text -f /path/to/examples/mma19p1comprisks/cif.td`
 from that directory to view the report. The script validates the status
 flags and recodes them into a single cause for `stcif spell event_code`.
 
+The pinned original dataset can also be analyzed directly.
+
+```text
+use ema1996.dta
+generate event_code = censor1 + 2 * censor2 + 3 * censor3
+stcif spell event_code
+```
+
+`verify_stata_input.py` compares all 143,749 numeric cells and 43 variable
+labels against the independent R decode in their original row order.
+
 The Aalen–Johansen estimator starts with an event-free probability of one.
 At each observed exit time, all events and censoring share the same
 pre-exit risk set. Each cumulative incidence increases by the previous

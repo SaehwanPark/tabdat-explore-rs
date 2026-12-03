@@ -10,7 +10,7 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 ## What works today
 
 - Persistent interactive sessions, readable batch output and sequential scripts.
-- Local eager CSV/Parquet loading through DuckDB, inspection, summaries,
+- Local eager CSV, Parquet and fixed-width Stata loading into DuckDB, inspection, summaries,
   frequency tables and bounded data transformations.
 - Linear, IV, panel, binary and count regression with model-specific inference
   and prediction, including [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).

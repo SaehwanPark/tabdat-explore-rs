@@ -48,7 +48,7 @@ fn interactive_help_aliases_topics_and_errors_preserve_session_data() {
   assert!(output.status.success());
   let stdout = String::from_utf8(output.stdout).unwrap();
   assert_eq!(stdout.matches("Interactive core workflow\n").count(), 2);
-  assert!(stdout.contains("Load local eager CSV/Parquet: use <path>"));
+  assert!(stdout.contains("Load local eager CSV/Parquet/Stata: use <path>"));
   assert!(stdout.contains(
     "local use/run paths, bare use/append/join registered names, and basic bare/backtick EDA variable lists"
   ));

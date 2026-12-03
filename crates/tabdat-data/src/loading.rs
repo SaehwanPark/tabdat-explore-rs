@@ -29,11 +29,13 @@ impl DuckDbBackend {
     input_format: LocalInputFormat,
     delimiter: Option<&str>,
     has_header: Option<bool>,
-  ) -> Result<DatasetInfo, RuntimeError> {
-    match input_format {
-      LocalInputFormat::Parquet => self.load_eager_parquet(path),
-      LocalInputFormat::Csv => self.load_eager_csv(path, delimiter, has_header),
-    }
+  ) -> Result<(DatasetInfo, LabelMetadata), RuntimeError> {
+    let dataset = match input_format {
+      LocalInputFormat::Parquet => self.load_eager_parquet(path)?,
+      LocalInputFormat::Csv => self.load_eager_csv(path, delimiter, has_header)?,
+      LocalInputFormat::Stata => return self.load_eager_stata(path),
+    };
+    Ok((dataset, LabelMetadata::default()))
   }
   pub fn load_eager_csv(
     &mut self,
