@@ -2858,6 +2858,31 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       r.iterations,
       logit_estimates(&r.coefficients)
     ),
+    ExecutionResult::ConditionalLogitMarginalEffects(result) => {
+      let mut output = format!(
+        "Conditional logit average probability derivatives\n{} retained choice sets. One alternative's attribute varies at a time.\nDelta-method standard errors and 95% normal intervals.\n",
+        result.choice_set_count,
+      );
+      output.push_str("Outcome alternative\tChanged alternative\tAttribute\tDerivative\tSE\tz\tp\t95% lower\t95% upper\n");
+      for effect in &result.effects {
+        let estimate = &effect.estimate;
+        writeln!(
+          output,
+          "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+          effect.outcome_alternative,
+          effect.changed_alternative,
+          estimate.name.escape_debug(),
+          inference_number(estimate.value),
+          inference_number(estimate.standard_error),
+          inference_number(estimate.statistic),
+          logit_number(estimate.p_value),
+          inference_number(estimate.confidence_lower),
+          inference_number(estimate.confidence_upper)
+        )
+        .unwrap();
+      }
+      output
+    }
     ExecutionResult::ConditionalLogit(result) => format!(
       "Single-choice conditional logit maximum likelihood\nOutcome: {}; independent choice sets = {}; alternative rows = {}; alternatives per set = {}\nGroup: {}; alternative: {}; available levels = {:?}; chosen counts = {:?}\nCandidate choice sets = {}; whole-set exclusions = {}; converged in {} information evaluations\nCommon group intercepts cancel; joint model-based Fisher covariance without N-K/G-K correction, normal95 inference.\nLog likelihood = {}; equal-probability null = {}; LR chi2({}) = {}; p-value = {}; McFadden pseudo R2 = {}\n{}",
       result.outcome.escape_debug(),

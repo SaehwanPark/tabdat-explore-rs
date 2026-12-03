@@ -64,6 +64,21 @@ pub struct ConditionalLogitResult {
   pub sample: Option<EstimationSample>,
 }
 
+/// Average probability derivative for a single alternative's attribute.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConditionalLogitEffect {
+  pub outcome_alternative: i64,
+  pub changed_alternative: i64,
+  pub estimate: LogitEstimate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConditionalLogitMarginalEffects {
+  pub choice_set_count: usize,
+  pub alternative_levels: Vec<i64>,
+  pub effects: Vec<ConditionalLogitEffect>,
+}
+
 fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(format!("clogit: {message}"))
 }
@@ -482,4 +497,119 @@ pub fn conditional_logit_predict_set(
     })
     .collect::<Vec<f64>>();
   Ok(probabilities(&eta)?.0)
+}
+
+/// Retained-design own and cross-alternative probability derivatives with
+/// conditional delta inference under the full coefficient covariance.
+pub fn conditional_logit_marginal_effects(
+  problem: &ConditionalLogitProblem,
+  result: &ConditionalLogitResult,
+) -> Result<ConditionalLogitMarginalEffects, StatsError> {
+  let layout = validate(problem)?;
+  let design = &problem.design;
+  let k = design.predictor_names.len();
+  let j = layout.levels.len();
+  if result.outcome != design.outcome
+    || result.predictor_names != design.predictor_names
+    || result.sample != design.sample
+    || result.group_variable != problem.group_variable
+    || result.alternative_variable != problem.alternative_variable
+    || result.alternative_levels != layout.levels
+    || result.choice_set_count != layout.cases.len()
+    || result.fitted_probabilities.len() != design.response.len()
+    || result
+      .fitted_probabilities
+      .iter()
+      .any(|p| !(0.0..=1.0).contains(p))
+    || result.coefficients.len() != k
+    || result.covariance.len() != k
+    || result
+      .covariance
+      .iter()
+      .any(|row| row.len() != k || row.iter().any(|v| !v.is_finite()))
+  {
+    return Err(invalid(
+      "margins require the retained design and coefficient covariance",
+    ));
+  }
+
+  // All attribute derivatives share the probability factor A for each
+  // outcome/changed-alternative pair. Average A and its gradient once.
+  let mut factors = vec![0.0; j * j];
+  let mut derivatives = vec![vec![0.0; k]; j * j];
+  let mut means = vec![0.0; k];
+  let mut centered = vec![vec![0.0; k]; j];
+  let mut probabilities = vec![0.0; j];
+  for case in &layout.cases {
+    let baseline = &design.design_matrix[case[0]];
+    means.fill(0.0);
+    for (alternative, &row) in case.iter().enumerate() {
+      let probability = result.fitted_probabilities[row];
+      probabilities[alternative] = probability;
+      for (column, (&x, &base)) in design.design_matrix[row].iter().zip(baseline).enumerate() {
+        let offset = x - base;
+        centered[alternative][column] = offset;
+        means[column] += probability * offset;
+      }
+    }
+    for row in &mut centered {
+      for (offset, mean) in row.iter_mut().zip(&means) {
+        *offset -= mean;
+      }
+    }
+    for (outcome, &p) in probabilities.iter().enumerate() {
+      for (changed, &q) in probabilities.iter().enumerate() {
+        let pair = outcome * j + changed;
+        let factor = p * (f64::from(outcome == changed) - q);
+        factors[pair] += factor;
+        for (derivative, (&x, &z)) in derivatives[pair]
+          .iter_mut()
+          .zip(centered[outcome].iter().zip(&centered[changed]))
+        {
+          *derivative += factor * x - p * q * z;
+        }
+      }
+    }
+  }
+
+  let n = layout.cases.len() as f64;
+  let mut effects = Vec::with_capacity(j * j * k);
+  let mut gradient = vec![0.0; k];
+  for (pair, (factor, derivative)) in factors.into_iter().zip(derivatives).enumerate() {
+    let factor = factor / n;
+    for (attribute, coefficient) in result.coefficients.iter().enumerate() {
+      let beta = coefficient.value;
+      for (component, derivative) in gradient.iter_mut().zip(&derivative) {
+        *component = beta * (derivative / n);
+      }
+      gradient[attribute] += factor;
+      let variance = result
+        .covariance
+        .iter()
+        .zip(&gradient)
+        .map(|(row, left)| {
+          left
+            * row
+              .iter()
+              .zip(&gradient)
+              .map(|(v, right)| v * right)
+              .sum::<f64>()
+        })
+        .sum();
+      effects.push(ConditionalLogitEffect {
+        outcome_alternative: layout.levels[pair / j],
+        changed_alternative: layout.levels[pair % j],
+        estimate: inference(
+          design.predictor_names[attribute].clone(),
+          beta * factor,
+          variance,
+        )?,
+      });
+    }
+  }
+  Ok(ConditionalLogitMarginalEffects {
+    choice_set_count: layout.cases.len(),
+    alternative_levels: layout.levels,
+    effects,
+  })
 }

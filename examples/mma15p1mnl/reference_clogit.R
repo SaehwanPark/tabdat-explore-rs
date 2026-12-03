@@ -1,9 +1,9 @@
 # Development-only R4.6.1/survival3.8.6 independent conditional-choice reference.
-# Rscript reference_clogit.R Nldata.csv R_clogit_predictions.csv > R_clogit_quantities.csv
+# Rscript reference_clogit.R Nldata.csv R_clogit_predictions.csv [R_clogit_margins.csv] > R_clogit_quantities.csv
 options(digits=17)
 library(survival)
 args <- commandArgs(trailingOnly=TRUE)
-stopifnot(length(args)==2L)
+stopifnot(length(args) %in% 2:3)
 wide <- read.csv(args[1])
 stopifnot(nrow(wide)==1182L,identical(wide$source_row,seq_len(1182L)),all(is.finite(as.matrix(wide))))
 labels <- c("beach","pier","private","charter")
@@ -15,8 +15,8 @@ fit <- survival::clogit(chosen~p+q+strata(id),data=d,method="exact",
   control=survival::coxph.control(eps=1e-12,toler.chol=1e-14,iter.max=100))
 stopifnot(!anyNA(coef(fit)),all(is.finite(vcov(fit))))
 b <- coef(fit);V <- vcov(fit);X <- as.matrix(d[c("p","q")]);G <- length(unique(d$id))
-probability <- function(X) {
-  weights <- exp(drop(X%*%b))
+probability <- function(X, beta = b) {
+  weights <- exp(drop(X%*%beta))
   weights/rep(drop(rowsum(weights,d$id)),each=4)
 }
 pr <- probability(X)
@@ -63,3 +63,34 @@ for(r in 1:2) for(alternative in 1:4) {
 for(alternative in 1:4) emit("mean_probability",alternative-1,0,mean(pr[d$alternative==alternative]))
 write.csv(expected,args[2],row.names=FALSE)
 write.csv(do.call(rbind,rows),stdout(),row.names=FALSE,quote=FALSE)
+
+if (length(args) == 3L) {
+  effects <- expand.grid(attribute = c("p", "q"), changed_alternative = 1:4,
+    outcome_alternative = 1:4, KEEP.OUT.ATTRS = FALSE)
+  mean_derivative <- function(beta) {
+    probs <- matrix(probability(X, beta), ncol = 4L, byrow = TRUE)
+    average_slope <- diag(colMeans(probs)) - crossprod(probs) / G
+    with(effects, beta[attribute] * average_slope[cbind(outcome_alternative, changed_alternative)])
+  }
+  parameters <- seq_along(b)
+  jacobian <- vapply(parameters, function(parameter) {
+    difference <- function(step) {
+      upper <- lower <- b
+      upper[parameter] <- upper[parameter] + step
+      lower[parameter] <- lower[parameter] - step
+      (mean_derivative(upper) - mean_derivative(lower)) / (2 * step)
+    }
+    step <- 1e-5 * (1 + abs(b[parameter]))
+    fine <- difference(step / 2)
+    extrapolated <- (4 * fine - difference(step)) / 3
+    stopifnot(max(abs(fine - extrapolated)) < 1e-7)
+    extrapolated
+  }, numeric(nrow(effects)))
+  effects$value <- mean_derivative(b)
+  effects$standard_error <- sqrt(rowSums((jacobian %*% V) * jacobian))
+  effects$statistic <- effects$value / effects$standard_error
+  effects$p_value <- 2 * pnorm(-abs(effects$statistic))
+  effects$confidence_lower <- effects$value - qnorm(.975) * effects$standard_error
+  effects$confidence_upper <- effects$value + qnorm(.975) * effects$standard_error
+  write.csv(effects, args[3], row.names = FALSE)
+}

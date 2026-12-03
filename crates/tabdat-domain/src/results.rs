@@ -1124,6 +1124,7 @@ pub enum ExecutionResult {
   ProbitMarginalEffects(Box<tabdat_stats::LogitMarginalEffects>),
   MultinomialLogit(Box<tabdat_stats::MultinomialLogitResult>),
   ConditionalLogit(Box<tabdat_stats::ConditionalLogitResult>),
+  ConditionalLogitMarginalEffects(Box<tabdat_stats::ConditionalLogitMarginalEffects>),
   NonNormalizedNestedLogit(Box<tabdat_stats::NonNormalizedNestedLogitResult>),
   NormalizedCommonNestedLogit(Box<tabdat_stats::NormalizedCommonNestedLogitResult>),
   MultinomialMarginalEffects(Box<tabdat_stats::MultinomialMarginalEffects>),

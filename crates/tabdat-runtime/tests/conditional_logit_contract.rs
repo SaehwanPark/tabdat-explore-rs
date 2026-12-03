@@ -117,12 +117,31 @@ fn whole_choice_set_missingness_preserves_exact_sample_and_independent_decision_
   assert_eq!(state.problem.case_rows.len(), 12);
   assert!(state.problem.case_rows.iter().all(|c| c.len() == 3));
   let before = s.state();
-  assert!(
-    fail(&mut s, "estat margins")
-      .to_string()
-      .contains("point predictions only")
-  );
+  let ExecutionResult::ConditionalLogitMarginalEffects(effects) = run(&mut s, "estat margins")
+  else {
+    panic!("expected conditional-choice derivatives");
+  };
+  assert_eq!(effects.choice_set_count, 12);
+  assert_eq!(effects.effects.len(), 18);
+  let own = effects
+    .effects
+    .iter()
+    .find(|row| {
+      row.outcome_alternative == 2 && row.changed_alternative == 2 && row.estimate.name == "p"
+    })
+    .unwrap();
+  let beta = 2.0_f64.ln();
+  close(own.estimate.value, beta * 2.0 / 9.0);
+  let g_p = 2.0 / 9.0 + beta * 2.0 / 27.0;
+  let g_q = -beta / 18.0;
+  let variance = 0.75 * g_p * g_p + g_p * g_q + (2.0 / 3.0) * g_q * g_q;
+  close(own.estimate.standard_error, variance.sqrt());
   assert_eq!(s.state(), before);
+  run(&mut s, "replace p = p + 100");
+  assert_eq!(
+    run(&mut s, "estat margins"),
+    ExecutionResult::ConditionalLogitMarginalEffects(effects)
+  );
 }
 
 #[test]

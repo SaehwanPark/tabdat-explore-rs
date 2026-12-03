@@ -1619,9 +1619,11 @@ impl Session {
         Some(EstimationState::NonNormalizedNestedLogit(_)) => Err(RuntimeError::EstatMarginsFailed {
           message: "non-normalized nested-choice effect inference is not implemented; explicit current-set probability contrasts are point predictions only".into(),
         }),
-        Some(EstimationState::ConditionalLogit(_)) => Err(RuntimeError::EstatMarginsFailed {
-          message: "conditional-choice analytic/discrete effect inference is not implemented; explicit current-set probability contrasts are point predictions only".into(),
-        }),
+        Some(EstimationState::ConditionalLogit(state)) => {
+          tabdat_stats::conditional_logit_marginal_effects(&state.problem, &state.result)
+            .map(|result| ExecutionResult::ConditionalLogitMarginalEffects(Box::new(result)))
+            .map_err(|error| RuntimeError::EstatMarginsFailed { message: error.to_string() })
+        },
         Some(EstimationState::PoissonFit(state)) => self.execute_poisson_margins(state),
         Some(EstimationState::NegativeBinomialFit(state)) => self.execute_nbreg_margins(state),
         // Preserves the pinned logit margins contract, including its

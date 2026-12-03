@@ -5,6 +5,7 @@ isid id alternative
 generate pbase = p
 generate qbase = q
 clogit chosen p q, group(id) alternative(alternative)
+estat margins
 predict pr, pr
 sql """SELECT * REPLACE(pbase+CASE WHEN alternative=1 THEN 1 ELSE 0 END AS p,qbase AS q) FROM active ORDER BY id,alternative""" into price1
 predict p_price1, pr
