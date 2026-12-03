@@ -93,3 +93,54 @@ for (name in names(outputs)) {
 }
 cat("Housing reference: ", length(original), " rows, three ordered levels, MASS ",
   as.character(packageVersion("MASS")), "\n", sep = "")
+
+# Evaluate effects on the observed design and differentiate the resulting
+# averages numerically. Finite differences do not use native effect gradients.
+averages <- function(parameters) {
+  slopes <- parameters[1:k]
+  zeta <- parameters[k + 1:2]
+  index <- as.numeric(X %*% slopes)
+  density <- sapply(zeta, function(cut) dlogis(cut - index))
+  category_gradient <- cbind(-density[, 1L], density[, 1L] - density[, 2L], density[, 2L])
+  continuous <- as.vector(outer(slopes, colSums(category_gradient * weights) / sum(weights)))
+
+  probabilities <- function(level) {
+    changed <- X
+    changed[, "ContHigh"] <- level
+    index <- as.numeric(changed %*% slopes)
+    cumulative <- sapply(zeta, function(cut) plogis(cut - index))
+    cbind(cumulative[, 1L], cumulative[, 2L] - cumulative[, 1L], 1 - cumulative[, 2L])
+  }
+  discrete <- colSums((probabilities(1) - probabilities(0)) * weights) / sum(weights)
+  c(continuous, discrete)
+}
+
+derivative <- function(index, h) {
+  offset <- numeric(p)
+  offset[index] <- h
+  (averages(theta + offset) - averages(theta - offset)) / (2 * h)
+}
+
+gradient <- sapply(seq_len(p), function(index) {
+  d1 <- derivative(index, 1e-3)
+  d2 <- derivative(index, 5e-4)
+  d3 <- derivative(index, 2.5e-4)
+  (64 * d3 - 20 * d2 + d1) / 45
+})
+effect <- averages(theta)
+effect_se <- sqrt(diag(gradient %*% V %*% t(gradient)))
+effect_z <- effect / effect_se
+effect_report <- data.frame(
+  effect = rep(c("continuous_derivative", "discrete_change_0_to_1"), c(3L * k, 3L)),
+  category = c(rep(1:3, each = k), 1:3),
+  predictor = c(rep(colnames(X), times = 3L), rep("ContHigh", 3L)),
+  value = effect,
+  standard_error = effect_se,
+  statistic = effect_z,
+  p_value = 2 * pnorm(-abs(effect_z)),
+  confidence_lower = effect - qnorm(.975) * effect_se,
+  confidence_upper = effect + qnorm(.975) * effect_se
+)
+stopifnot(max(abs(colSums(matrix(effect[seq_len(3L * k)], nrow = 3L, byrow = TRUE)))) < 1e-14,
+  abs(sum(tail(effect, 3L))) < 1e-14)
+write.csv(effect_report, file.path(args[1L], "effects.csv"), row.names = FALSE)
