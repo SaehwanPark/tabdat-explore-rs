@@ -1544,6 +1544,9 @@ name = "tabdat-stats"
 version = "0.1.0"
 dependencies = [
  "clarabel",
+ "num-bigint",
+ "num-rational",
+ "num-traits",
  "rand_xoshiro",
  "serde",
  "serde_json",
