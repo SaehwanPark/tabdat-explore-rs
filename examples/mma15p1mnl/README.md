@@ -1,5 +1,8 @@
 # Fishing-mode choice models: bounded Chapter15 workflows
 
+The [Table 15.1 data summary](data_summary.md) reproduces the original pooled
+and chosen-mode descriptive statistics from all 1,182 records.
+
 The first workflow reproduces the **MNL column of Table15.2, p.493**, §15.2.1–3 of Cameron
 and Trivedi (2005), under float64/converged-information conventions. It adds
 analytic continuous income AMEs with joint-covariance delta inference. It does
