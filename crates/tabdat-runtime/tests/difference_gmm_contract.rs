@@ -321,6 +321,43 @@ fn timed_covariate_instruments_use_exact_prior_levels() {
 }
 
 #[test]
+fn period_effect_predictions_use_only_retained_periods() {
+  let fixture = Fixture::new(&panel_csv(panel_rows()));
+  let mut session = fixture.load();
+  let ExecutionResult::DifferenceGmm(report) = run(
+    &mut session,
+    &fit_command("maxlag(2) collapse timeeffects robust"),
+  ) else {
+    panic!("expected a fit with period effects");
+  };
+  assert_eq!(
+    report.time_effect_periods,
+    (2002..=2011).collect::<Vec<_>>()
+  );
+  for row in &report.equations {
+    let flags = report
+      .time_effect_periods
+      .iter()
+      .map(|&year| f64::from(u8::from(year == row.time)))
+      .collect::<Vec<_>>();
+    assert_eq!(&row.design[2..], &flags);
+    assert_eq!(&row.instruments[2..], &flags);
+  }
+  run(&mut session, "replace year = year + 100");
+  run(&mut session, "predict future, xb");
+  let ExecutionResult::Table(table) = run(
+    &mut session,
+    "sql \"\"\"SELECT count(future) FROM active\"\"\"",
+  ) else {
+    panic!("expected a prediction count");
+  };
+  assert_eq!(
+    table.rows,
+    vec![vec![tabdat_domain::CellValue::SignedInteger(0)]]
+  );
+}
+
+#[test]
 fn uncollapsed_second_lag_uses_period_specific_instruments() {
   let fixture = Fixture::new(&panel_csv(panel_rows()));
   let mut session = fixture.load();

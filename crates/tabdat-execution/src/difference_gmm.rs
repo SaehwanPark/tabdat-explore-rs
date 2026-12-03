@@ -75,7 +75,12 @@ struct Equation {
 struct PreparedDesign {
   retained: Vec<(String, Vec<Equation>)>,
   instrument_names: Vec<String>,
+  time_effect_periods: Vec<i64>,
   blocks: Vec<DifferenceGmmBlock>,
+}
+
+fn period_term(period: i64) -> String {
+  format!("D.time[{period}]")
 }
 
 fn difference(levels: &BTreeMap<i64, LevelRow>, time: i64, column: usize) -> Option<f64> {
@@ -200,6 +205,32 @@ fn prepare_blocks(
       "requires usable first differences and instruments in at least two units",
     ));
   }
+  let time_effect_periods = if command.time_effects {
+    retained
+      .iter()
+      .flat_map(|(_, rows)| rows.iter().map(|row| row.time))
+      .collect::<BTreeSet<_>>()
+      .into_iter()
+      .collect::<Vec<_>>()
+  } else {
+    Vec::new()
+  };
+  if lag_columns.len() + instruments.differenced_columns.len() + time_effect_periods.len()
+    > MAX_INSTRUMENTS
+  {
+    return Err(failure(format!(
+      "more than {MAX_INSTRUMENTS} instruments including period effects; reduce maxlag or use collapse"
+    )));
+  }
+  for (_, rows) in &mut retained {
+    for row in rows {
+      row.design.extend(
+        time_effect_periods
+          .iter()
+          .map(|period| f64::from(u8::from(*period == row.time))),
+      );
+    }
+  }
   let instrument_index = lag_columns
     .iter()
     .enumerate()
@@ -223,7 +254,13 @@ fn prepare_blocks(
         .iter()
         .map(|&column| format!("D.{}", level_names[column])),
     )
+    .chain(time_effect_periods.iter().copied().map(period_term))
     .collect::<Vec<_>>();
+  if instrument_names.iter().collect::<BTreeSet<_>>().len() != instrument_names.len() {
+    return Err(failure(
+      "a predictor name conflicts with a generated instrument",
+    ));
+  }
   let differenced_columns = &instruments.differenced_columns;
   let blocks = retained
     .iter()
@@ -244,6 +281,7 @@ fn prepare_blocks(
               .iter()
               .map(|&column| row.design[lag_depth + column - 1]),
           );
+          instruments.extend_from_slice(&row.design[lag_depth + command.predictors.len()..]);
           instruments
         })
         .collect(),
@@ -252,6 +290,7 @@ fn prepare_blocks(
   Ok(PreparedDesign {
     retained,
     instrument_names,
+    time_effect_periods,
     blocks,
   })
 }
@@ -356,11 +395,13 @@ impl Session {
     let PreparedDesign {
       retained,
       instrument_names,
+      time_effect_periods,
       blocks,
     } = prepare_blocks(&panel, command)?;
     let terms = (1..=command.lag_depth)
       .map(|lag| format!("L{lag}.{}", command.outcome))
       .chain(command.predictors.iter().cloned())
+      .chain(time_effect_periods.iter().copied().map(period_term))
       .collect::<Vec<_>>();
     if terms.iter().collect::<BTreeSet<_>>().len() != terms.len() {
       return Err(failure("a predictor name conflicts with an outcome lag"));
@@ -420,6 +461,7 @@ impl Session {
       predictors: command.predictors.clone(),
       predetermined_predictors: command.predetermined_predictors.clone(),
       endogenous_predictors: command.endogenous_predictors.clone(),
+      time_effect_periods,
       two_step: command.two_step,
       covariance_method: covariance_method.into(),
       coefficients,
@@ -475,11 +517,12 @@ impl Session {
       .iter()
       .map(|term| term.value)
       .collect::<Vec<_>>();
+    let structural_count = usize::try_from(fit.lag_depth)
+      .ok()
+      .and_then(|lags| lags.checked_add(fit.predictors.len()))
+      .ok_or_else(|| failure("retained prediction design is inconsistent"))?;
     if fit.lag_depth < 1
-      || usize::try_from(fit.lag_depth)
-        .ok()
-        .and_then(|lags| lags.checked_add(fit.predictors.len()))
-        != Some(beta.len())
+      || structural_count.checked_add(fit.time_effect_periods.len()) != Some(beta.len())
     {
       return Err(failure("retained prediction design is inconsistent"));
     }
@@ -492,11 +535,20 @@ impl Session {
         let Some(design) = differenced_design(levels, time, fit.lag_depth, row.values.len()) else {
           continue;
         };
+        let period_effect = if fit.time_effect_periods.is_empty() {
+          0.0
+        } else {
+          let Ok(period_index) = fit.time_effect_periods.binary_search(&time) else {
+            continue;
+          };
+          beta[structural_count + period_index]
+        };
         let fitted: f64 = beta
           .iter()
           .zip(&design)
           .map(|(coefficient, value)| coefficient * value)
-          .sum();
+          .sum::<f64>()
+          + period_effect;
         let value = match command.kind {
           PredictKind::Residuals => difference(levels, time, 0).map(|observed| observed - fitted),
           _ => Some(fitted),

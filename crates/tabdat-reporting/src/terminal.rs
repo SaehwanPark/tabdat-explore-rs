@@ -3121,6 +3121,14 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           writeln!(output, "{label}: {names}").unwrap();
         }
       }
+      if !fit.time_effect_periods.is_empty() {
+        writeln!(
+          output,
+          "Common effects for {} equation periods.",
+          fit.time_effect_periods.len()
+        )
+        .unwrap();
+      }
       output.push_str("Term\tEstimate\tStd. error\tz\tP(two-sided)\n");
       for term in &fit.coefficients {
         let field = |value: Option<f64>| value.map_or_else(|| ".".into(), |v| v.to_string());
