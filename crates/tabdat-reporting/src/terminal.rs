@@ -2905,7 +2905,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       logit_estimates(&result.coefficients),
     ),
     ExecutionResult::ProportionalOddsTest(result) => format!(
-      "Proportional-odds score test (expected information)\nOutcome: {}; retained N = {}; category levels = {:?}\nNull hypothesis: equal slopes across cutpoints\nScore chi2({}) = {}; p-value = {}",
+      "Proportional-odds score test (expected information)\nOutcome: {}; retained N = {}; category levels = {:?}\nNull hypothesis: equal slopes across cutpoints\nScore chi2({}) = {}; p-value = {}\n",
       result.outcome.escape_debug(),
       result.observation_count,
       result.category_levels,
