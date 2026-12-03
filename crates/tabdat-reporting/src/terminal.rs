@@ -1329,6 +1329,25 @@ fn plot_artifact(result: &tabdat_domain::PlotArtifactResult) -> String {
   output
 }
 
+fn append_difference_gmm_serial_tests(
+  output: &mut String,
+  tests: &[tabdat_stats::DifferenceGmmSerialTest],
+) {
+  output.push_str("Arellano–Bond residual serial correlation\nOrder\tPairs\tz\tP(two-sided)\n");
+  let field = |value: Option<f64>| value.map_or_else(|| ".".into(), |value| value.to_string());
+  for test in tests {
+    writeln!(
+      output,
+      "{}\t{}\t{}\t{}",
+      test.order,
+      test.pairs,
+      field(test.statistic),
+      field(test.p_value),
+    )
+    .unwrap();
+  }
+}
+
 fn histogram_artifact(result: &tabdat_domain::HistogramArtifactResult) -> String {
   let mut output = format!(
     "SVG histogram saved to {} ({} x {})\n{}: {} finite of {} candidate rows, {} omitted. Vertical scale: {}.\n",
@@ -3067,6 +3086,15 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         result.test.degrees_of_freedom, result.test.statistic, result.test.p_value
       )
     }
+    ExecutionResult::DifferenceGmmSerialCorrelation(result) => {
+      let mut output = format!(
+        "Outcome: {}. Covariance: {}.\n",
+        result.outcome.escape_debug(),
+        result.covariance_method
+      );
+      append_difference_gmm_serial_tests(&mut output, &result.tests);
+      output
+    }
     ExecutionResult::DifferenceGmm(fit) => {
       let mut output = format!(
         "Arellano–Bond difference GMM, {} step\nOutcome: {}. Panel keys: {} and {}.\nEquations: {} of {} source rows. Units: {}. Instruments: {}.\nCovariance: {}. Coefficient tests use a standard normal reference.\nTerm\tEstimate\tStd. error\tz\tP(two-sided)\n",
@@ -3102,6 +3130,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         )
         .unwrap();
       }
+      append_difference_gmm_serial_tests(&mut output, &fit.serial_correlation);
       output
     }
     ExecutionResult::ClusterGmm(fit) => {

@@ -8093,6 +8093,7 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     ("vif", false) => EstatSubcommand::Vif,
     ("firststage", false) => EstatSubcommand::FirstStage,
     ("overid", false) => EstatSubcommand::Overid,
+    ("abond", false) => EstatSubcommand::DynamicPanelSerialCorrelation,
     ("endogenous", false) => EstatSubcommand::Endogenous,
     ("hausman", false) => EstatSubcommand::Hausman,
     _ => {

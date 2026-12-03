@@ -155,6 +155,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::AndersonRubinConfidenceSet { .. }
             | EstatSubcommand::AndersonRubinProjectedConfidenceSet { .. }
             | EstatSubcommand::Overid
+            | EstatSubcommand::DynamicPanelSerialCorrelation
             | EstatSubcommand::Hausman
             | EstatSubcommand::Endogenous
             | EstatSubcommand::Margins
@@ -1269,6 +1270,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::DifferenceGmm(fit) => (json!(fit), "DifferenceGmmResult"),
     ExecutionResult::DifferenceGmmOverid(result) => (json!(result), "DifferenceGmmOveridResult"),
+    ExecutionResult::DifferenceGmmSerialCorrelation(result) => {
+      (json!(result), "DifferenceGmmSerialCorrelationResult")
+    }
     ExecutionResult::ClusterGmm(fit) => {
       let r = &fit.result;
       let coefficients: Vec<_> = r

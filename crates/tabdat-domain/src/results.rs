@@ -730,6 +730,8 @@ pub struct DifferenceGmmReport {
   pub one_step_coefficients: Vec<f64>,
   pub instrument_names: Vec<String>,
   pub overidentification: Option<tabdat_stats::DifferenceGmmOverid>,
+  #[serde(default)]
+  pub serial_correlation: Vec<tabdat_stats::DifferenceGmmSerialTest>,
   pub equations: Vec<DifferenceGmmEquation>,
 }
 
@@ -737,6 +739,14 @@ pub struct DifferenceGmmReport {
 pub struct DifferenceGmmOveridReport {
   pub method: String,
   pub test: tabdat_stats::DifferenceGmmOverid,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DifferenceGmmSerialReport {
+  pub outcome: String,
+  pub two_step: bool,
+  pub covariance_method: String,
+  pub tests: Vec<tabdat_stats::DifferenceGmmSerialTest>,
 }
 
 /// The typed result of executing a linear regression command.
@@ -1081,6 +1091,7 @@ pub enum ExecutionResult {
   ClusterGmm(Box<ClusterGmmFit>),
   DifferenceGmm(Box<DifferenceGmmReport>),
   DifferenceGmmOverid(DifferenceGmmOveridReport),
+  DifferenceGmmSerialCorrelation(DifferenceGmmSerialReport),
   /// Explicit-formula NLS with working/HC1 Gauss–Newton covariance and approximate t inference.
   Nl(Box<tabdat_stats::NlsResult>),
   /// Lower-censored IID Gaussian fit with full beta/lnsigma observed covariance.

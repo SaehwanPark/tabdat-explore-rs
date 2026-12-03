@@ -1702,6 +1702,8 @@ pub enum EstatSubcommand {
   FirstStage,
   /// Report the overidentification diagnostic for an IV model.
   Overid,
+  /// Test residual serial correlation after difference GMM.
+  DynamicPanelSerialCorrelation,
   /// Report the endogeneity diagnostic for an IV model.
   Endogenous,
   /// Compare fixed- and random-effects panel models.

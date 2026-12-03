@@ -349,6 +349,7 @@ impl Session {
       one_step_coefficients: fit.one_step_coefficients,
       instrument_names,
       overidentification: fit.overidentification,
+      serial_correlation: fit.serial_correlation,
       equations,
     };
     self.estimation = Some(EstimationState::DifferenceGmm(Box::new(report.clone())));
