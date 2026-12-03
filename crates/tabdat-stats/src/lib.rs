@@ -189,7 +189,8 @@ pub use bootstrap::{
 };
 pub use cluster_gmm::{ClusterGmmResult, fit_cluster_two_step_gmm};
 pub use conditional_logit::{
-  ConditionalLogitOptions, ConditionalLogitProblem, ConditionalLogitResult,
+  ConditionalLogitEffect, ConditionalLogitMarginalEffects, ConditionalLogitOptions,
+  ConditionalLogitProblem, ConditionalLogitResult, conditional_logit_marginal_effects,
   conditional_logit_predict_set, fit_conditional_logit,
 };
 pub use conditional_poisson_bootstrap::{

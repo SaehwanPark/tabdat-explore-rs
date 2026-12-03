@@ -20,6 +20,10 @@ clustered NB2 fit)
 `estat gof, group(10)` (after an unweighted model-based logit or probit fit)
 `estat classification [, cutoff(#)]` (after logit or probit; default cutoff 0.5)
 
+After `clogit`, `estat margins` reports own- and cross-alternative
+probability derivatives with delta inference on the retained choice sets.
+See `help clogit` for the attribute and covariance conventions.
+
 What it does:
 For `vif`, report variance-inflation factors from the retained linear-regression predictor design, in predictor order; an active dataset and prior successful bounded `regress` fit are required. The IV forms below provide Anderson–Rubin coefficient inference, Sargan overidentification testing, and joint Wu–Hausman endogeneity testing from a retained 2SLS design.
 

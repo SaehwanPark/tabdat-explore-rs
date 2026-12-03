@@ -35,7 +35,7 @@ impl Fixture {
       }
     }
     fs::write(p.join("data.csv"), csv).unwrap();
-    fs::write(p.join("model.td"),"use data.csv\nisid id alternative\nclogit chosen p q, group(id) alternative(alternative)\npredict baseline, pr\nreplace p = p*2\npredict shifted, pr\nexport predictions.csv\n").unwrap();
+    fs::write(p.join("model.td"),"use data.csv\nisid id alternative\nclogit chosen p q, group(id) alternative(alternative)\nestat margins\npredict baseline, pr\nreplace p = p*2\npredict shifted, pr\nexport predictions.csv\n").unwrap();
     Self(p)
   }
   fn run(&self, args: &[&str]) -> std::process::Output {
@@ -88,6 +88,18 @@ fn script_json_and_terminal_report_decision_level_conditional_inference_and_curr
   assert_eq!(fit["confidence_level"], 95.0);
   assert!((fit["coefficients"][0]["value"].as_f64().unwrap() - 2.0_f64.ln()).abs() < 1e-9);
   assert!((fit["covariance_matrix"][0][1].as_f64().unwrap() - 0.5).abs() < 1e-9);
+  let margins = &records
+    .iter()
+    .find(|r| r["result_type"] == "ConditionalLogitMarginalEffectsResult")
+    .unwrap()["data"];
+  assert_eq!(margins["choice_set_count"], 12);
+  assert_eq!(margins["sample"], "retained_choice_sets");
+  let effects = margins["effects"].as_array().unwrap();
+  assert_eq!(effects.len(), 18);
+  assert_eq!(effects[0]["outcome_alternative"], 1);
+  assert_eq!(effects[0]["changed_alternative"], 1);
+  assert_eq!(effects[0]["estimate"]["name"], "p");
+  assert!(effects[0]["estimate"]["standard_error"].as_f64().unwrap() > 0.0);
   assert_eq!(
     records
       .iter()
@@ -112,6 +124,8 @@ fn script_json_and_terminal_report_decision_level_conditional_inference_and_curr
     "use data.csv",
     "-c",
     "clogit chosen p q, group(id) alternative(alternative)",
+    "-c",
+    "estat margins",
   ]);
   assert!(text.status.success());
   let text = String::from_utf8(text.stdout).unwrap();
@@ -121,23 +135,9 @@ fn script_json_and_terminal_report_decision_level_conditional_inference_and_curr
     "alternative rows = 36",
     "equal-probability null",
     "without N-K/G-K correction",
+    "Conditional logit average probability derivatives",
+    "Changed alternative",
   ] {
     assert!(text.contains(fragment), "{fragment}: {text}");
   }
-  let unsupported = f.run(&[
-    "--json",
-    "-c",
-    "use data.csv",
-    "-c",
-    "clogit chosen p q, group(id) alternative(alternative)",
-    "-c",
-    "estat margins",
-  ]);
-  assert!(!unsupported.status.success());
-  let diagnostics = format!(
-    "{}{}",
-    String::from_utf8_lossy(&unsupported.stdout),
-    String::from_utf8_lossy(&unsupported.stderr)
-  );
-  assert!(diagnostics.contains("point predictions only"));
 }

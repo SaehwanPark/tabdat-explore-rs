@@ -310,6 +310,15 @@ complete set; likelihood/null/LR/McFadden metadata and LR chi-square(K) identify
 that convention. Convergence reports per-decision averaged within-baseline-
 differenced/RMS-scaled score and full undamped Newton step, both≤1e-10.
 
+`estat margins` returns `ConditionalLogitMarginalEffectsResult`. It lists
+every combination of outcome alternative, changed alternative and predictor,
+in sorted alternative order and fitted predictor order. Each `estimate`
+contains a probability derivative, standard error, z statistic, p-value
+and 95% normal interval. The derivative varies the predictor for the
+single changed alternative, holding other attributes fixed. It averages
+over the retained choice sets and propagates the full model-based
+coefficient covariance using the delta method.
+
 Group identity follows exact numeric/text/boolean key policy. Alternative codes
 must be exact integers within ±(2^53−1); every group has the same2..16 codes,
 each once. Keys/duplicate pairs/complete sets are validated **before** missingness.
@@ -328,13 +337,12 @@ One missing/nonfinite predictor yields NULL for the entire set, never a smaller
 normalizing denominator. Structural or arithmetic failure preserves data/cache
 and publishes no column. Other prediction kinds/selectors are not implemented.
 
-`estat margins` explicitly rejects this family: source-workflow before/after
-price/catch contrasts are point probabilities, not analytic AMEs, causal effects
-or uncertainty intervals. Weights, robust/cluster/survey inference, multiple-event
+The original before/after price and catch scenarios are reported separately
+as finite probability changes. Weights, robust/cluster/survey inference, multiple-event
 matched sets, ragged availability, automatic factors, IIA tests, named reports and
 general test/lincom remain unsupported. The [original-source workflow/audit](../../examples/mma15p1mnl/README.md#conditional-logit-table152-cl-column-and-section2b-point-contrasts)
-validates the price/catch Table15.2 CL column and separately labeled float64
-finite contrasts. The [combined fixed-utility workflow](../../examples/mma15p1mnl/README.md#combined-fixed-coefficient-utility-table152-final-column)
+validates the price/catch Table15.2 CL column, the own and cross derivatives with
+delta inference, and the finite contrasts. The [combined fixed-utility workflow](../../examples/mma15p1mnl/README.md#combined-fixed-coefficient-utility-table152-final-column)
 additionally validates explicit price/catch, three alternative constants and
 three income interactions without new estimator/parser behavior. Its six-column
 conditional MNL encoding has the same full fit/covariance after parameter

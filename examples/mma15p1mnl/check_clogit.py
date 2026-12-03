@@ -97,3 +97,31 @@ for coefficient, value, se in zip(fit["coefficients"], [-.0204765, .9530985], [.
 assert abs(fit["log_likelihood"]-(-1311.9796)) < .00005
 print(f"Validated61 R scalars,4728 source-bound choice rows and42552 probabilities; max probability error={max_probability:.3g}")
 print(maxima)
+
+if (work / "R_clogit_margins.csv").exists():
+  margins, = [r["data"] for r in records if r["result_type"] == "ConditionalLogitMarginalEffectsResult"]
+  assert margins["choice_set_count"] == 1182 and margins["alternative_levels"] == list(range(1, 5))
+  assert margins["effect"] == "average_alternative_specific_continuous_derivative"
+  assert margins["sample"] == "retained_choice_sets"
+  assert margins["uncertainty"] == "conditional_on_observed_design_delta_method"
+  assert margins["covariance"] == "model_based_joint_conditional_fisher_information"
+  assert margins["covariance_correction"] == 1
+  assert margins["confidence_level"] == 95 and margins["reference_distribution"] == "asymptotic_standard_normal"
+  effect_reference = read_csv("R_clogit_margins.csv")
+  assert len(effect_reference) == len(margins["effects"]) == 32
+  errors = {}
+  for report, expected in zip(margins["effects"], effect_reference, strict=True):
+    assert report["outcome_alternative"] == int(expected["outcome_alternative"])
+    assert report["changed_alternative"] == int(expected["changed_alternative"])
+    actual = report["estimate"]
+    assert actual["name"] == expected["attribute"]
+    for field in ("value", "standard_error", "statistic", "p_value", "confidence_lower", "confidence_upper"):
+      target = float(expected[field])
+      assert math.isclose(actual[field], target, rel_tol=2e-8, abs_tol=2e-10), (field, actual, expected)
+      errors[field] = max(errors.get(field, 0), abs(actual[field] - target))
+  for attribute in ("p", "q"):
+    for level in range(1, 5):
+      for fixed in ("outcome_alternative", "changed_alternative"):
+        assert abs(sum(row["estimate"]["value"] for row in margins["effects"]
+          if row["estimate"]["name"] == attribute and row[fixed] == level)) < 1e-12
+  print("Validated32 own/cross derivatives and delta inference.", errors)

@@ -1059,6 +1059,22 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .extend(inference.as_object().expect("literal object").clone());
       (data, "ConditionalPoissonResult")
     }
+    ExecutionResult::ConditionalLogitMarginalEffects(result) => (
+      json!({
+        "estimator": "clogit",
+        "effect": "average_alternative_specific_continuous_derivative",
+        "sample": "retained_choice_sets",
+        "uncertainty": "conditional_on_observed_design_delta_method",
+        "covariance": "model_based_joint_conditional_fisher_information",
+        "covariance_correction": 1.0,
+        "reference_distribution": "asymptotic_standard_normal",
+        "confidence_level": 95.0,
+        "choice_set_count": result.choice_set_count,
+        "alternative_levels": result.alternative_levels,
+        "effects": result.effects,
+      }),
+      "ConditionalLogitMarginalEffectsResult",
+    ),
     ExecutionResult::ConditionalLogit(result) => (
       json!({
         "estimator":"clogit","likelihood":"single_choice_conditional_multinomial",

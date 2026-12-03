@@ -5,6 +5,7 @@ Fit unweighted single-choice McFadden conditional logit on long-format data:
 ```text
 isid person alternative
 clogit chosen price catch, group(person) alternative(alternative)
+estat margins
 predict probability, pr
 ```
 
@@ -46,9 +47,13 @@ group**. Structural/current-schema errors or nonfinite utility arithmetic fail
 atomically, preserving the fit and data. Prediction has the same row/group caps.
 Bare/xb, outcome-selector, interval and other prediction kinds are not supported.
 
-Explicit before/after predictions can report finite price/catch shifts under the
-fitted model. These are point contrasts, not analytic AMEs, causal effects or
-uncertainty intervals. `estat margins`, general `test`/`lincom`, named fit reports,
+After `clogit`, `estat margins` reports the average derivative of each
+alternative's probability when one alternative's numeric attribute varies.
+The report uses the retained choice sets and the fitted joint covariance
+for delta-method standard errors and 95% normal intervals. Explicit
+before/after predictions remain available for finite attribute shifts.
+
+General `test`/`lincom`, named fit reports,
 weights, robust/cluster/survey covariance, IIA tests, ragged availability, automatic
 factors and multi-success matched case-control conditional logistic regression
 are not implemented in this bounded slice. Dataset labels are not reinterpreted
