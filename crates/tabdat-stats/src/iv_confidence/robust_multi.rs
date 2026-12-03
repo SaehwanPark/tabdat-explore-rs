@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{CovarianceType, InstrumentalVariablesProblem, StatsError};
 
+use super::determinant::exact_polynomial_determinant;
 use super::{ArConfidenceInterval, ArConfidenceSetShape, interval, invalid, residualize};
 
 /// HC1/one-way CR1 AR confidence set for one endogenous regressor and two through
@@ -563,6 +564,9 @@ fn polynomial_matrix_determinant(matrix: &[Vec<Polynomial>]) -> Polynomial {
   let size = matrix.len();
   if size == 0 {
     return vec![1.0];
+  }
+  if size > 12 {
+    return exact_polynomial_determinant(matrix);
   }
 
   // Reuse each signed partial minor instead of enumerating all size! terms.

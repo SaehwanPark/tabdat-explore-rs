@@ -76,6 +76,7 @@ pub struct RobustAndersonRubinConfidenceSet {
   pub intervals: Vec<ArConfidenceInterval>,
 }
 
+mod determinant;
 mod robust_multi;
 pub use robust_multi::{
   RobustMultipleInstrumentAndersonRubinConfidenceSet, RobustProjectedArConfidenceSet,

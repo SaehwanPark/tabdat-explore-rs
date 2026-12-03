@@ -941,12 +941,15 @@ resolvable. Regenerate fixtures and reference from the repository root:
     cmp examples/robust-ar/robust_ar_twenty_five_ci_secondary_data.csv "$work/robust_ar_twenty_five_ci_secondary_data.csv"
     cmp crates/tabdat-stats/tests/fixtures/robust_ar_twenty_five_ci_reference.csv "$work/robust_ar_twenty_five_ci_reference.csv"
 
-For the 600-row `multiple` HC1 script, reusing the determinant's polynomial
-storage reduced CPU time from 308.15 s to 92.13 s in a local before/after run
-with `tabdat-stats` built at optimization level 3. The complete JSON output
-matched byte for byte. The subset calculation still grows exponentially
-with the number of instruments and reached 8.13 GB maximum resident memory in
-the measured run.
+For determinant matrices above 12 rows, the solver scales each row by a
+power of two and evaluates the resulting integer determinant by Bareiss
+elimination at consecutive integer points. Exact finite differences
+recover the polynomial coefficients before conversion to float64. The
+existing root, conditioning and direct-Wald checks then apply.
+For the 600-row `multiple` HC1 script with `tabdat-stats` at optimization
+level 3, the previous subset calculation took 92.13 s of CPU time and
+8.13 GB peak resident memory. The integer calculation took 3.44 s of CPU
+time and 81.2 MB peak resident memory on the same local workload.
 
 Twenty-six or more excluded instruments, robust projection outside the bounded
 two-endogenous/two-instrument slice, larger endogenous systems, HAC/survey
