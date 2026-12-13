@@ -45,8 +45,8 @@ and prepared records and333180 variable/key pairs on both modes, plus60 printed
 DTA log facts. The wholly missing27734 is retained; source N27766 is not a common
 finite sample. Partially missing/all-missing/singleton, state and export/forgery
 controls are included. The book's LNHHEXP and absent MEDEXP differences remain.
-Three sequential pooled fits are not the source's named comparison, and author-log
-matches do not establish printed-table parity.
+The named pooled comparison below checks the author log. Printed Table 24.6
+reconciliation remains open.
 
 ## Source, design and execution
 
@@ -108,6 +108,27 @@ which replaces any previous model. The export refuses replacement, but the
 multi-command workflow is not transactional: prior table/model changes and
 output events can survive a later failure. Use an empty work directory.
 
+## Named pooled comparison
+
+The script saves `poisiid`, `poishet` and `poisclust` in source order.
+`estimates table poisiid poishet poisclust` compares their 11 coefficients,
+standard errors and normal z statistics. For example, LNHHEXP has the same
+estimate (about 0.079) with z of 5.68, 3.08 and 1.67. The third column allows
+dependence within a commune. Its inference uses 194 independent communes,
+correction 194/193 and a normal reference. The table leaves the current
+commune-clustered fit available for prediction.
+
+The [report checker](../check_pooled_reports.py) compares each stored report
+directly with the fitted result, binds 27,765 commune assignments in selected
+source order and checks 516 stored quantities against R, including every
+entry of each 11×11 covariance. Counts are exact, other values use 1e−9
+absolute error or 1e−8 relative error for p-values. The author's compact
+comparison shows 11 coefficients, 11 ratios and N for each column. All 69
+populated cells match within half a printed unit on ASCII and separately on
+DTA. The detailed coefficient output has additional precision and SEs, with
+the ACTDAYS distinction below. The blank R² cells stay separate from the
+labelled Poisson McFadden pseudo-R².
+
 ## Independent evidence and reproduction
 
 Base R 4.6.2 `glm` with converged refreshed weights and independently formed
@@ -129,6 +150,7 @@ effect and missing rows.
 ```sh
 Rscript "$repo/examples/mma24p2poiscluster/reference.R" /path/to/vietnam_ex2.asc reference
 python3 "$repo/examples/mma24p2poiscluster/check_reference.py" . reference /path/to/vietnam_ex2.asc
+python3 "$repo/examples/check_pooled_reports.py" . reference /path/to/mma24p2poiscluster.txt
 ```
 
 The publisher [log](https://cameron.econ.ucdavis.edu/mmabook/mma24p2poiscluster.txt)
@@ -149,6 +171,16 @@ is claimed. To repeat the DTA investigation in a fresh work directory:
 Rscript "$repo/examples/mma24p2poiscluster/dta_reference.R" /path/to/vietnam_ex2.dta dta.csv
 Rscript "$repo/examples/mma24p2poiscluster/reference.R" dta.csv dta-reference --csv
 python3 "$repo/examples/mma24p2poiscluster/check_author.py" /path/to/vietnam_ex2.dta /path/to/mma24p2poiscluster.txt dta.csv dta-reference vietnam_individual.csv
+```
+
+For the native DTA-precision comparison, start in a new empty directory and
+use the same original [author output](https://cameron.econ.ucdavis.edu/mmabook/mma24p2poiscluster.txt).
+
+```sh
+Rscript "$repo/examples/mma24p2poiscluster/dta_reference.R" /path/to/vietnam_ex2.dta vietnam_individual.csv --precise
+Rscript "$repo/examples/mma24p2poiscluster/reference.R" vietnam_individual.csv reference --csv
+"$repo/target/debug/tabdat-explore-rs" --json -f "$repo/examples/mma24p2poiscluster/individual_poisson.td" > result.jsonl
+python3 "$repo/examples/check_pooled_reports.py" . reference /path/to/mma24p2poiscluster.txt
 ```
 
 R/Python are development preparation/reference tools, not runtime dependencies.
