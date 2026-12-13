@@ -23,6 +23,63 @@ fn row(
   output.push('\n');
 }
 
+fn linear_panel_rows(output: &mut String, models: &[EstimateSnapshot]) {
+  use tabdat_domain::LinearPanelStatistics::{GaussianMarginalMl, Within};
+
+  if models
+    .iter()
+    .any(|m| matches!(m.linear_panel_statistics, Some(Within { .. })))
+  {
+    let labels = [
+      "FE within R-squared",
+      "FE within TSS",
+      "FE within RSS",
+      "FE root MSE",
+    ];
+    for (i, label) in labels.into_iter().enumerate() {
+      row(output, label, models, |m| {
+        let Some(Within {
+          r_squared,
+          total_sum_of_squares,
+          residual_sum_of_squares,
+          root_mse,
+        }) = m.linear_panel_statistics
+        else {
+          return number(None);
+        };
+        number(
+          [
+            r_squared,
+            Some(total_sum_of_squares),
+            Some(residual_sum_of_squares),
+            Some(root_mse),
+          ][i],
+        )
+      });
+    }
+  }
+  if models
+    .iter()
+    .any(|m| matches!(m.linear_panel_statistics, Some(GaussianMarginalMl { .. })))
+  {
+    for (label, unit) in [("ML sigma_u", true), ("ML sigma_e", false)] {
+      let component = |m: &EstimateSnapshot| match m.linear_panel_statistics {
+        Some(GaussianMarginalMl { sigma_u, sigma_e }) => Some(if unit { sigma_u } else { sigma_e }),
+        _ => None,
+      };
+      row(output, label, models, |m| {
+        number(component(m).map(|d| d.estimate))
+      });
+      row(output, &format!("{label} delta SE"), models, |m| {
+        number(component(m).and_then(|d| d.standard_error))
+      });
+      row(output, &format!("{label} / SE"), models, |m| {
+        number(component(m).and_then(|d| d.estimate_se_ratio))
+      });
+    }
+  }
+}
+
 fn nls_identifier(name: &str) -> String {
   let mut bytes = name.bytes();
   let bare = bytes
@@ -377,6 +434,7 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
   row(&mut output, "OLS R-squared", models, |m| {
     number(m.r_squared.filter(|_| m.estimator == "ols"))
   });
+  linear_panel_rows(&mut output, models);
   if models
     .iter()
     .any(|m| matches!(m.estimator.as_str(), "wls" | "gls"))
@@ -440,6 +498,14 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     if has("poisson_log_exchangeable_gee") {
       output.push_str("Poisson GEE estimates population means with working scale 1. Group sandwiches use G/(G-1). GEE has no joint likelihood.\n");
     }
+  }
+  if models.iter().any(|m| {
+    matches!(
+      m.linear_panel_statistics,
+      Some(tabdat_domain::LinearPanelStatistics::GaussianMarginalMl { .. })
+    )
+  }) {
+    output.push_str("ML sigma_u and sigma_e are unit and residual SDs. SD / SE is descriptive only. Unit SD has no regular SE at zero. Use the fitted variance-component test for inference.\n");
   }
   if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
     output.push_str("Gaussian log-link GEE uses working scale RSS/N, group sandwich G/(G-1) and normal z inference. The comparison has no Gaussian log-link GEE likelihood or residual df.\n");

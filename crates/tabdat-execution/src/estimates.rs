@@ -1,5 +1,6 @@
 use crate::*;
 
+mod linear_panel;
 mod panel_poisson;
 
 fn failure(message: impl Into<String>) -> RuntimeError {
@@ -379,6 +380,7 @@ fn linear_snapshot(
   Ok(EstimateSnapshot {
     linear_specification,
     panel_poisson: None,
+    linear_panel_statistics: None,
     gaussian_log_gee: None,
     panel: None,
     name: name.into(),
@@ -472,6 +474,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: None,
         name: name.into(),
@@ -571,6 +574,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: None,
         name: name.into(),
@@ -727,6 +731,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: None,
         name: name.into(),
@@ -842,6 +847,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: Some(linear_panel::within(result)?),
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
@@ -921,6 +927,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: linear_panel::random_effects(result)?,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
@@ -1039,6 +1046,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: log.map(|fit| GaussianLogGeeDetails {
           working_scale: result.phi,
           covariance_correction: if clustered {
@@ -1140,6 +1148,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
@@ -1194,6 +1203,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: None,
         name: name.into(),
