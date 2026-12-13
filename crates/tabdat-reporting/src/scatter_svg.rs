@@ -130,6 +130,54 @@ fn py(domain: Domain, value: f64) -> f64 {
   TOP + HEIGHT * (1.0 - domain.fraction(value))
 }
 
+// Use decimal steps so comparison graphs show zero and readable physical units.
+// Bound iteration even for adjacent float64 inputs at very large offsets.
+fn line_ticks(domain: Domain) -> Vec<f64> {
+  let target = (domain.high - domain.low) / 8.0;
+  let unit = 10.0_f64.powf(target.log10().floor());
+  let mut ticks = Vec::new();
+  if let Some(step) = [1.0, 2.0, 2.5, 5.0, 10.0]
+    .into_iter()
+    .map(|scale| unit * scale)
+    .find(|v| v.is_finite() && *v > 0.0 && *v >= target)
+  {
+    let start = (domain.low / step).ceil();
+    for i in 0..10 {
+      let v = (start + f64::from(i)) * step;
+      if v >= domain.low && v <= domain.high && ticks.last() != Some(&v) {
+        ticks.push(if v == 0.0 { 0.0 } else { v });
+      }
+    }
+  }
+  if ticks.len() < 2 {
+    vec![domain.low, domain.high]
+  } else {
+    ticks
+  }
+}
+
+fn line_grid(svg: &mut String, xd: Domain, yd: Domain) {
+  for (domain, horizontal) in [(xd, true), (yd, false)] {
+    let values = line_ticks(domain);
+    let precise = values.windows(2).any(|pair| tick(pair[0]) == tick(pair[1]));
+    for value in values {
+      let text = if precise {
+        format!("{value:e}")
+      } else {
+        tick(value)
+      };
+      let color = if value == 0.0 { "#9aa7b4" } else { "#e0e5e9" };
+      if horizontal {
+        let x = px(domain, value);
+        writeln!(svg,"<path d=\"M{x} {TOP}v{HEIGHT}\" stroke=\"{color}\"/><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{text}</text>",TOP+HEIGHT+20.0).unwrap();
+      } else {
+        let y = py(domain, value);
+        writeln!(svg,"<path d=\"M{LEFT} {y}h{WIDTH}\" stroke=\"{color}\"/><text x=\"{}\" y=\"{}\" text-anchor=\"end\">{text}</text>",LEFT-8.0,y+4.0).unwrap();
+      }
+    }
+  }
+}
+
 /// Finite selection is mark-specific; a missing line value at a finite x breaks
 /// that line. Sorting is internal and stable by x/original row index. Metadata
 /// retains raw coordinates and original candidate-row indices, including when
@@ -269,29 +317,44 @@ fn render_xy(data: &ScatterSvgData, scatter: bool) -> Result<RenderedScatterSvg,
   } else {
     "Lines sorted by x then original row index. Missing line values break paths. Each line includes float64 coordinates and source row indices."
   };
+  let height = if scatter {
+    SVG_HEIGHT
+  } else if series == 1 {
+    550
+  } else {
+    558 + series as u32 * 19
+  };
+  let jitter_attr = if scatter {
+    format!(" data-jitter-y=\"{:e}\"", data.jitter_y)
+  } else {
+    String::new()
+  };
   let mut svg = format!(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{SVG_WIDTH}\" height=\"{SVG_HEIGHT}\" viewBox=\"0 0 {SVG_WIDTH} {SVG_HEIGHT}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{WIDTH}\" data-plot-height=\"{HEIGHT}\" data-candidate-rows=\"{}\" data-coordinate-precision=\"float64\" data-jitter-y=\"{:e}\"><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">{description}</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{SVG_WIDTH}\" height=\"{height}\" viewBox=\"0 0 {SVG_WIDTH} {height}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{WIDTH}\" data-plot-height=\"{HEIGHT}\" data-candidate-rows=\"{}\" data-coordinate-precision=\"float64\"{jitter_attr}><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">{description}</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
     xd.low,
     xd.high,
     yd.low,
     yd.high,
-    data.rows.len(),
-    if scatter { data.jitter_y } else { 0.0 }
+    data.rows.len()
   );
   writeln!(
     svg,
     "<text x=\"450\" y=\"30\" text-anchor=\"middle\" font-size=\"18\">{title}</text>"
   )
   .unwrap();
-  for i in 0..=5 {
-    let f = f64::from(i) / 5.0;
-    let (x, y) = (LEFT + WIDTH * f, TOP + HEIGHT * (1.0 - f));
-    writeln!(
-      svg,
-      "<path d=\"M{LEFT} {y}h{WIDTH}M{x} {TOP}v{HEIGHT}\" fill=\"none\" stroke=\"#ddd\"/>"
-    )
-    .unwrap();
-    writeln!(svg,"<text x=\"{}\" y=\"{}\" text-anchor=\"end\">{}</text><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{}</text>",LEFT-8.0,y+4.0,tick(yd.low+(yd.high-yd.low)*f),TOP+HEIGHT+20.0,tick(xd.low+(xd.high-xd.low)*f)).unwrap();
+  if scatter {
+    for i in 0..=5 {
+      let f = f64::from(i) / 5.0;
+      let (x, y) = (LEFT + WIDTH * f, TOP + HEIGHT * (1.0 - f));
+      writeln!(
+        svg,
+        "<path d=\"M{LEFT} {y}h{WIDTH}M{x} {TOP}v{HEIGHT}\" fill=\"none\" stroke=\"#ddd\"/>"
+      )
+      .unwrap();
+      writeln!(svg,"<text x=\"{}\" y=\"{}\" text-anchor=\"end\">{}</text><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{}</text>",LEFT-8.0,y+4.0,tick(yd.low+(yd.high-yd.low)*f),TOP+HEIGHT+20.0,tick(xd.low+(xd.high-xd.low)*f)).unwrap();
+    }
+  } else {
+    line_grid(&mut svg, xd, yd);
   }
   writeln!(svg,"<path d=\"M{LEFT} {TOP}v{HEIGHT}h{WIDTH}\" fill=\"none\" stroke=\"#444\"/><text x=\"455\" y=\"525\" text-anchor=\"middle\">{x_label}</text><text transform=\"translate(20 275) rotate(-90)\" text-anchor=\"middle\">{y_label}</text>").unwrap();
   for &(i, x, y, display_y) in &points {
@@ -325,19 +388,56 @@ fn render_xy(data: &ScatterSvgData, scatter: bool) -> Result<RenderedScatterSvg,
       }
     }
     writeln!(svg,"<path class=\"line-series\" data-variable=\"{}\" data-row-indices=\"{}\" data-x-values=\"{}\" data-y-values=\"{}\" d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2\" stroke-dasharray=\"{}\"/>",variables[j],indices.join(","),xs.join(","),ys.join(","),colors[j],dashes[j]).unwrap();
+    if !scatter && series == 1 {
+      continue;
+    }
     let y = (if scatter { 576 } else { 553 }) + j * 19;
     writeln!(svg,"<path d=\"M90 {y}h25\" stroke=\"{}\" stroke-width=\"2\" stroke-dasharray=\"{}\"/><text x=\"125\" y=\"{}\">{}</text>",colors[j],dashes[j],y+4,line_labels[j]).unwrap();
   }
   if scatter {
     writeln!(svg,"<text x=\"90\" y=\"642\">Display-only y jitter amplitude: {:e}; raw coordinates retained in mark metadata.</text></g></svg>",data.jitter_y).unwrap();
   } else {
-    svg.push_str("<text x=\"90\" y=\"642\" fill=\"#555\">Lines are ordered by x. Missing values break each series independently.</text></g></svg>\n");
+    svg.push_str("</g></svg>\n");
   }
   Ok(RenderedScatterSvg {
     svg,
     width: SVG_WIDTH,
-    height: SVG_HEIGHT,
+    height,
     scatter_points: points.len(),
     line_points,
   })
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn standalone_axes_use_bounded_increasing_ticks_even_at_extreme_offsets() {
+    let common = Domain {
+      low: -2.75,
+      high: 2.75,
+    };
+    assert_eq!(line_ticks(common), [-2., -1., 0., 1., 2.]);
+    for domain in [
+      Domain::padded([2., 2.].into_iter()).unwrap(),
+      Domain::padded([-4e100, 3e100].into_iter()).unwrap(),
+      Domain {
+        low: 0.,
+        high: f64::from_bits(1),
+      },
+      Domain {
+        low: 1e16,
+        high: 1e16 + 2.,
+      },
+    ] {
+      let ticks = line_ticks(domain);
+      assert!((2..=10).contains(&ticks.len()));
+      assert!(ticks.windows(2).all(|pair| pair[0] < pair[1]));
+      assert!(ticks.iter().all(|&v| v >= domain.low && v <= domain.high));
+      let mut grid = String::new();
+      line_grid(&mut grid, domain, domain);
+      assert!(!grid.contains("inf") && !grid.contains("NaN"));
+    }
+  }
 }

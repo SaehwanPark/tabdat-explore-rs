@@ -29,6 +29,7 @@ const CORE_COMMANDS: &[&str] = &[
   "keep",
   "label",
   "lincom",
+  "line",
   "missing",
   "nbreg",
   "poisson",

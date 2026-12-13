@@ -278,3 +278,101 @@ fn large_candidate_cohort_is_rejected_before_artifact_or_parent_creation() {
   assert_eq!(session.state(), state);
   assert_eq!(execute(&mut session, "datasignature"), signature);
 }
+
+#[test]
+fn standalone_lines_have_independent_gaps_stable_ties_and_no_scatter_layer() {
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("data.csv"),
+    "x,y,z\n2,,20\n0,0,0\n1,10,11\n1,11,10\n3,30,\n4,41,40\n,99,99\n",
+  )
+  .unwrap();
+  let mut s = f.load();
+  execute(&mut s, "label variable y \"A < B & C\"");
+  execute(&mut s, "regress z x");
+  execute(&mut s, "estimates store current");
+  let before = s.state();
+  let raw = execute(&mut s, "head 10");
+  let request = format!(
+    "line y z x, noopen title(\"Y vs Z\") saving(\"{}\")",
+    f.target().display()
+  );
+  let ExecutionResult::LinePlot(report) = execute(&mut s, &request) else {
+    panic!()
+  };
+  assert_eq!(report.candidate_rows, 7);
+  assert_eq!(report.x_variable, "x");
+  assert_eq!(report.lines.len(), 2);
+  for line in &report.lines {
+    assert_eq!((line.point_count, line.omitted_rows), (5, 2));
+  }
+  let svg = fs::read_to_string(f.target()).unwrap();
+  assert!(svg.contains("A &lt; B &amp; C") && svg.contains("Y vs Z"));
+  assert!(!svg.contains("<circle") && !svg.contains("jitter"));
+  let paths: Vec<_> = svg
+    .lines()
+    .filter(|s| s.contains("class=\"line-series\""))
+    .collect();
+  assert_eq!(paths.len(), 2);
+  assert!(paths[0].contains("data-row-indices=\"1,2,3,4,5\""));
+  assert!(paths[1].contains("data-row-indices=\"1,2,3,0,5\""));
+  for path in paths {
+    let d = path
+      .split(" d=\"")
+      .nth(1)
+      .unwrap()
+      .split('"')
+      .next()
+      .unwrap();
+    assert_eq!(d.matches('M').count(), 2);
+    assert_eq!(d.matches('L').count(), 3);
+  }
+  assert_eq!(s.state(), before);
+  assert_eq!(execute(&mut s, "head 10"), raw);
+  fail(&mut s, &request);
+  assert_eq!(fs::read_to_string(f.target()).unwrap(), svg);
+  assert_eq!(s.state(), before);
+}
+
+#[test]
+fn invalid_lines_leave_all_state_and_output_directories_untouched() {
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("data.csv"),
+    "x,y,z,id\n0,1,,a\n1,2,4,b\n2,4,,c\n3,6,3,d\n",
+  )
+  .unwrap();
+  let mut session = f.load();
+  execute(&mut session, "regress y x");
+  let before = session.state();
+  let request = |variables: &str| {
+    format!(
+      "line {variables} x, noopen saving(\"{}\")",
+      f.target().display()
+    )
+  };
+  for (name, reason) in [
+    ("y id", "numeric"),
+    ("y z", "adjacent finite pair"),
+    ("absent", "unknown variable"),
+  ] {
+    let error = fail(&mut session, &request(name)).to_string();
+    assert!(error.contains(reason), "{error}");
+    assert_eq!(session.state(), before);
+  }
+  let tabdat_domain::Command::Line { mut command } = parse_command(&request("y")).unwrap() else {
+    panic!()
+  };
+  for variables in [vec![], vec!["y"; 2], vec!["y"; 5]] {
+    command.line_variables = variables.into_iter().map(String::from).collect();
+    assert!(
+      session
+        .execute(tabdat_domain::Command::Line {
+          command: command.clone()
+        })
+        .is_err()
+    );
+    assert_eq!(session.state(), before);
+  }
+  assert!(!f.target().parent().unwrap().exists());
+}

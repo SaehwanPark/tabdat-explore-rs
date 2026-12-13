@@ -28,6 +28,8 @@ source and fixtures below are relative to the repository root; use in-session
 - [Rename and column projection](#rename-and-column-projection)
 - [Sorting](#sorting)
 - [Persistence](#persistence)
+- [Standalone SVG lines](#standalone-svg-lines)
+- [SVG scatter artifacts](#svg-scatter-artifacts)
 - [VIF](#vif)
 - [Linear inference fields and conventions](#linear-inference-fields-and-conventions)
 - [Script exit categories](#script-exit-categories)
@@ -2145,6 +2147,33 @@ The command preserves the active data, its order, labels and retained fit.
 Provide a new SVG path on a local hard-link-capable filesystem and include
 `noopen`. As for other native plots, the complete file is published
 without replacing an existing path. The result is additive to CLI-v1.
+
+## Standalone SVG lines
+
+`line y1 [y2 y3 y4] x, saving("figure.svg") noopen [title("text")]` returns
+a CLI-v1 `LinePlotResult` after successful publication. `path`, `format` (svg),
+`width`, `height`, `candidate_rows`, `x_variable`, `coordinate_precision`
+(float64) and `lines` describe the artifact. Each entry of `lines` contains
+`variable`, `point_count` and `omitted_rows`, in the requested order. A
+single series uses its variable label on the vertical axis. Multiple series
+share one scale and have separate labels and stroke patterns. Height depends
+on the number of series. There are no scatter marks or jitter fields.
+
+Use one to four unique numeric y columns and a numeric x column. The 10,000
+candidate-row cap applies before omissions. Missing or nonfinite x removes
+a row from all series. Finite x with an unavailable y breaks only that line.
+Each series requires at least one adjacent finite pair after sorting by x and
+then original row position. Counts include isolated finite vertices. The SVG
+includes the original zero-based indices and numeric coordinates of finite
+vertices, so review the artifact before sharing. Wide integers and decimals
+may lose precision. Axes use the joint finite range with nominal 5% padding.
+Titles and labels are limited to 80 valid XML characters. Tick labels are
+rounded and long labels may not fit every font.
+
+Publication and state guarantees are the same as for [scatter](#svg-scatter-artifacts).
+The command does not fit a model, change row order or clear retained estimates.
+[Worked examples](../../examples/mma-curves/README.md) cover eight graphs and
+their independent numerical and geometry checks.
 
 ## SVG scatter artifacts
 

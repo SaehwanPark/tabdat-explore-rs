@@ -1130,3 +1130,26 @@ fn cli_json_batch_command_parse_error() {
   assert_eq!(envelope["schema_version"], 1);
   assert_eq!(envelope["error"]["type"], "ParseError");
 }
+
+#[test]
+fn line_help_and_machine_schema_explain_order_and_publication() {
+  let get = |key: &str| {
+    let output = tabdat_bin().args(["--json", key, "line"]).output().unwrap();
+    assert!(output.status.success());
+    serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()["data"].clone()
+  };
+  let schema = get("--describe-command");
+  assert_eq!(schema["help_topic"], "line");
+  assert_eq!(schema["arguments"][0]["name"], "line_variables");
+  assert_eq!(schema["arguments"][1]["name"], "x_variable");
+  assert_eq!(
+    schema["options"],
+    serde_json::json!([
+      {"name":"saving","required":true},{"name":"noopen","required":true},{"name":"title","required":false}
+    ])
+  );
+  let help = get("--help-topic");
+  let text = help["text"].as_str().unwrap();
+  assert!(text.contains(schema["syntax"].as_str().unwrap()));
+  assert!(text.contains("original row order") && text.contains("10,000"));
+}

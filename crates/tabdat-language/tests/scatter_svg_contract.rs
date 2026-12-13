@@ -54,3 +54,48 @@ fn rejects_invalid_duplicate_and_unbounded_options() {
     assert!(error.to_string().contains(message), "{options}: {error}");
   }
 }
+
+#[test]
+fn standalone_line_preserves_dataset_roles_and_requires_explicit_publication() {
+  let parsed = parse_command(
+    "line `first series` b c d `time id`, title(\"A, B & C\") saving(\"new figure.svg\") noopen",
+  )
+  .unwrap();
+  assert_eq!(parsed.name(), "line");
+  assert_eq!(
+    serde_json::to_value(parsed.effects()).unwrap(),
+    serde_json::json!(["read", "plot"])
+  );
+  assert_eq!(
+    serde_json::to_value(parsed.requirements()).unwrap(),
+    serde_json::json!(["data", "file_io", "plotting"])
+  );
+  let json = serde_json::to_string(&parsed).unwrap();
+  assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), parsed);
+  let Command::Line { command } = parsed else {
+    panic!()
+  };
+  assert_eq!(command.x_variable, "time id");
+  assert_eq!(command.line_variables, ["first series", "b", "c", "d"]);
+  assert_eq!(command.title.as_deref(), Some("A, B & C"));
+  assert_eq!(command.saving, "new figure.svg");
+  for invalid in [
+    "line y x",
+    "line y x, noopen",
+    "line y x, saving(plot.svg)",
+    "line y x, saving(plot.svg) noopen noopen",
+    "line y x, saving(plot.svg) noopen noopen(1)",
+    "line y x, saving(plot.svg) saving(more.svg) noopen",
+    "line y x, saving(plot.svg) noopen title(\"\")",
+    "line y x, saving(plot.svg) noopen jitter(1)",
+    "line y x, saving(plot.svg) noopen replace",
+    "line y x, saving(plot.svg) noopen title(one) title(two)",
+    "line y, saving(plot.svg) noopen",
+    "line a b c d e x, saving(plot.svg) noopen",
+    "line y y x, saving(plot.svg) noopen",
+    "line y x if x>1, saving(plot.svg) noopen",
+    "line y = x, saving(plot.svg) noopen",
+  ] {
+    assert!(parse_command(invalid).is_err(), "{invalid}");
+  }
+}
