@@ -572,6 +572,39 @@ contrasts/restores. Original fitted λ≈25.009343 is outside (0,1]; terminal wa
 and `random_utility_iv_bounds_satisfied: false` expose that failure. Preferred
 normalization alone does not make this fit a valid RUM or reproduce Stata8.
 
+## Propensity score balance
+
+[`psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]`](../commands/psbalance.md)
+returns CLI-v1 `PsBalanceResult`. The report is read-only and independent of
+retained estimates. `treatment`, `score`, ordered `covariates` and `detail`
+identify the request. `candidate_rows` counts active rows. `complete_indices`
+maps joint finite cases to zero-based active positions. The aligned
+`block_by_observation` gives one-based final interval IDs or null outside
+the treated range when `common_support` is true. `treated_minimum` and
+`treated_maximum` give the closed range. `controls` and `treated` count
+rows used after restriction.
+
+`initial_blocks`, `alpha`, `final_intervals` (including empty intervals)
+and `splits` describe the adaptive grid. Each split reports `lower`, `upper`,
+`midpoint` and the parent score test's `p_value`. `blocks` lists occupied
+intervals in order. Each has `index`, effective `lower`, grid `upper`, counts,
+a `score` comparison and `covariates` comparisons in request order. Use
+the last occupied index to compare with historical maximum block IDs.
+
+Each comparison has `control_mean`, `treated_mean`, treated minus control
+`difference`, `status`, `standard_error`, `statistic`, `df`, `p_value` and
+`rejected`. Only `tested` has populated inference fields. `missing_arm`
+omits the absent mean and difference via nulls. `insufficient` reports
+a singleton arm and `no_within_variation` a zero pooled variance. Both
+preserve the difference. `detail` affects terminal output only.
+
+`summary` contains `mean`, sample `variance` and `standard_deviation`,
+standardized population `skewness` and non-excess `kurtosis` (both null
+at zero variance), up to four sorted `smallest` and `largest` values and
+`percentiles` aligned with `type_2`. For integer rank `n*p/100` average
+the adjacent order statistics at ranks `r` and `r+1`. Otherwise take the
+ceiling rank. This convention is specific to the score report.
+
 ## Binary logit/probit marginal effects and discrete changes
 
 `logit y x1 ... [, robust cluster(group) noconstant]` fits an unweighted
