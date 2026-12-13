@@ -225,6 +225,9 @@ pub struct LinearRegressionState {
   /// Commanded estimator provenance; old snapshots must not be guessed as OLS.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub estimator: Option<String>,
+  /// Source of the analytic weights or diagonal variance scale before inversion.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub weight_variable: Option<String>,
   pub outcome: String,
   pub predictors: Vec<String>,
   pub predictor_design: Vec<Vec<f64>>,
