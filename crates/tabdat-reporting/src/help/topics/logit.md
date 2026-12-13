@@ -45,8 +45,7 @@ categorical columns):
 - `estat margins` — original continuous-variable derivatives, including the
   product rule for `c.x#c.z`, with delta SE/95% intervals
 - `estat margins, discrete(treated)` — average probability change for an
-  original numeric 0/1 source in an additive or supported continuous-product
-  design, including in mixed designs with additive factor terms
+  original numeric 0/1 source, rebuilding its interactions at each value
 - `estat margins, factor(region)` — average probability contrasts of retained
   levels versus the fit-time reference
 - `estat classification` — retained-sample class counts and descriptive
@@ -89,17 +88,17 @@ Convergence and supported limits:
   evaluations. Separation/numerical singularity/nonconvergence cannot publish a
   fit merely because likelihood looks flat. This is not an analytic separation
   classifier; extreme finite designs may also fail numerical-resolution bounds.
-- Additive one-way factor main effects are supported. Bare `estat margins`
-  reports original continuous-variable derivatives, including in mixed designs,
-  and product-rule effects for continuous interactions; all factor and
-  interaction coefficients enter the full delta gradient. `factor(var)` reports
-  retained-level probability contrasts. `c.x#c.z` adds one product without
-  implicit main effects. Factor interactions and `##` expansion are unsupported.
-  The bounded `discrete(var)` form accepts one original continuous term with
-  exact 0/1 values and both levels in additive designs; it explicitly rejects
-  interaction models because changing one input also changes its product term.
-  Expanded factor dummy columns are not selectable. See `help estat` for effect
-  estimands and inference.
+- `i.group##c.x` fits group-specific intercepts and slopes. `i.group##i.year`
+  adds both factors and all products of their nonreference indicators.
+  Use `ib(level).group` to select a reference. Factor interactions require an
+  intercept. With a single `#`, specify both main effects first for factor
+  interactions. `c.x#c.z` also works without main effects.
+- Bare `estat margins` differentiates original continuous inputs, applying the
+  product rule, including in mixed designs. `factor(var)` compares retained
+  levels with the baseline.
+  `discrete(var)` requires an original numeric input with both 0 and 1 and
+  no other values. Both contrasts rebuild all affected products and use the
+  full delta gradient. Expanded dummy columns are not selectable.
 - Only one-way clustering is supported. Weighted/survey logit is not installed.
   Current-row `pr se` and `pr interval [level(95)]` use the selected retained
   covariance, conditional on current predictors; intervals transform normal

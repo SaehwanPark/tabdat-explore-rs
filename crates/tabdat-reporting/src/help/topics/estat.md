@@ -276,7 +276,8 @@ Expanded factor dummy columns are not treated as continuous slopes. For
 `c.x#c.z`, the product contributes one design column and no automatic main
 effects; its contribution to `d eta/dx` is `beta_xz*z`, and its contribution to
 `d eta/dz` is `beta_xz*x`. If either main effect is also listed, it contributes
-its coefficient to the corresponding derivative. Factor levels and other
+its coefficient to the corresponding derivative. In `i.group##c.x` each
+group slope adjustment contributes only on rows of that group. Factor levels and other
 covariates stay at their observed retained-row values. The full gradient
 includes all fitted coefficients, including factor and interaction coefficients.
 Factor-only designs have no continuous effect and fail clearly. Use
@@ -304,12 +305,16 @@ selects the family; with no supported fit the call keeps the established
 prior-logit error wording. Refit successfully after a failed new runtime
 estimation attempt; see `help logit`, `help probit`, `help poisson` and `help predict`.
 
+When one numeric source is used both as a factor and as a continuous input,
+prediction still uses both encodings. Binary margins that would change or
+differentiate that source fail because the two encodings cannot vary independently.
+
 ## Binary discrete probability changes
 
 After logit or probit, run `estat margins, discrete(variable)` for one retained
 original numeric input whose values are exactly 0 and 1, with both levels
-present. The input may appear as a main effect, in one or more continuous
-product terms, or both. Product columns involving it are rebuilt for each
+present. The input may appear as a main effect or in product terms with
+other continuous inputs or factor indicators. Product columns involving it are rebuilt for each
 counterfactual. It can also be used beside additive factor terms, whose levels
 stay fixed. Expanded factor dummy columns are not selectable; use
 `factor(variable)` for a retained categorical predictor.
@@ -325,9 +330,7 @@ a fixed 95% interval. Cluster inference assumes independent groups; the G/(G-1)
 correction does not guarantee reliable few-cluster inference. Current data edits
 do not alter the result. The command rejects an unknown predictor, a factor
 dummy, an input with values other than 0/1, or a retained sample missing either
-level. It does not add
-factor-variable encoding for the selected contrast, multiple contrasts, factor
-interactions, weights, multilevel changes, or a causal interpretation. CLI-v1 JSON returns
+level. Weights and multilevel numeric changes are unsupported. CLI-v1 JSON returns
 `BinaryDiscreteChangeResult` with the estimand, predictor, covariance and sample
 count. See `examples/binary-discrete-change/README.md` for additive evidence and
 `examples/binary-interaction-discrete-change/README.md` for interaction evidence.
@@ -340,7 +343,7 @@ probability difference for each non-baseline level versus a single baseline.
 With an intercept, the baseline is the retained fit-time omitted reference.
 With `noconstant`, it is the first sorted retained level. Every contrast
 averages over the original retained sample and changes only the selected factor;
-all other continuous and categorical terms stay at their observed row values.
+products are rebuilt at each level while all other source inputs stay fixed.
 Current data edits do not change the estimand.
 
 For level `l` and baseline `b`, the estimate is
@@ -352,7 +355,7 @@ test and 95% interval; the contrast is conditional on observed X and is not a
 causal effect. JSON returns `BinaryFactorContrastsResult` with the factor,
 baseline and ordered level contrasts.
 
-The selected term must be a retained factor. Interactions, weights, multiway
+The selected term must be a retained factor. Weights, multiway
 clustering, simultaneous intervals and factor effects after a nonbinary family
 remain unsupported. A missing fit, absent factor term, invalid retained layout
 or unavailable delta variance fails without changing the fit.

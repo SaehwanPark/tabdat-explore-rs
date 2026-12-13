@@ -620,7 +620,7 @@ bounds. Residuals and other prediction forms are not installed after logit. See
 `estat margins` returns `LogitMarginalEffectsResult` with `estimator: "logit"`,
 `effect: "average_continuous_predictor_column_derivative"` for additive
 designs, and `effect: "average_original_continuous_variable_derivative"` when
-the design includes continuous products,
+the design includes two-way products,
 `sample: "retained_estimation_design"`, N and ordered `effects` (the same normal
 inference fields as coefficients). It averages
 `p_i*(1-p_i) * d eta_i/dx` over the retained design. `uncertainty:
@@ -641,13 +641,16 @@ factor levels and other covariates unchanged. The full gradient still includes
 all factor coefficients and their covariance. A factor-only design fails
 because it has no continuous predictor. Continuous interactions report effects
 for original source variables; discrete changes can also change an exact 0/1
-original input and rebuild its product columns. Factor interactions and `##`
-expansion remain unsupported.
+original input and rebuild its product columns. For `i.group##c.x`, the derivative includes the group-specific slope adjustment on each retained row.
+
+When one numeric source is used both as a factor and as a continuous input,
+prediction still uses both encodings. Binary margins that would change or
+differentiate that source fail because the two encodings cannot vary independently.
 
 `estat margins, discrete(variable)` after either family returns
 `BinaryDiscreteChangeResult`. It accepts one retained original numeric source
 with exactly both 0 and 1 represented, including when it appears in continuous
-product terms or an additive factor design. Expanded factor dummy columns are
+products or products with treatment-coded indicators. Expanded factor dummy columns are
 not selectable. For each retained row it changes the source to 0 and 1,
 rebuilds every product involving it, leaves all other source values and factor
 levels fixed, and averages
@@ -661,8 +664,7 @@ asymptotic-normal. `causal_interpretation` is false. Current-data edits do not
 change the stored-design result. Unknown/nonbinary/single-level predictors and
 calls without a retained logit/probit fit fail without changing the fit. This
 is a numeric binary probability-contrast slice; `factor(variable)` provides
-the separate retained-category method described below. Factor interactions,
-multiway/weighted inference and causal effects remain unsupported. Independent
+the separate retained-category method described below. Multiway/weighted inference and causal effects remain unsupported. Independent
 synthetic R references for additive and continuous-product designs are in
 [`examples/binary-discrete-change`](../../examples/binary-discrete-change/README.md)
 and
@@ -672,8 +674,8 @@ and
 logit/probit fit with the named retained factor. It reports an average fitted
 probability difference for each other level against the fit-time omitted
 reference; for `noconstant`, it uses the first sorted retained level. Each
-contrast changes only that factor on each retained design row, leaving all
-other continuous and factor terms at their observed values. Current-data edits
+contrast sets the factor on each retained row and rebuilds every affected
+product while keeping the other source values fixed. Current-data edits
 do not rescan or change the estimand.
 
 The full contrast gradient uses the fitted model-based, row-robust or one-way
@@ -681,7 +683,7 @@ cluster covariance, including coefficient cross terms. Output includes ordered
 `contrasts` with level labels and normal-inference `effect` estimates,
 `baseline_level`, `sample: "retained_estimation_design"`, covariance metadata,
 N, and `causal_interpretation: false`. Inference is conditional on observed X
-with a two-sided asymptotic-normal z test and 95% interval. Interactions,
+with a two-sided asymptotic-normal z test and 95% interval. Higher-order interactions,
 weighted/multiway inference and simultaneous intervals are unsupported. A
 missing fit, absent factor, malformed design or unavailable variance fails
 without mutating the fit. See the independent synthetic reference in
@@ -700,7 +702,7 @@ convergence fields) and `ProbitMarginalEffectsResult` after `estat margins`
 (`estimator: "probit"`; margins average `phi(eta_i) * d eta_i/dx` over the
 retained design, using `effect: "average_continuous_predictor_column_derivative"`
 for additive designs and `effect: "average_original_continuous_variable_derivative"`
-when the design includes continuous products).
+when the design includes two-way products).
 `predict ... , pr` computes probabilities with the same
 registered `tabdat_gauss_phi` Gaussian function the fit used, keeping SQL
 probabilities bit-identical to engine probabilities under the same index; `, xb`
@@ -712,7 +714,7 @@ probit wording. Continuous `estat margins` returns
 `estat margins` keeps the established prior-logit message.
 
 See the [exact fishing-mode contract and R reference](../../examples/mma14p1binary/README.md).
-Weighted/survey/multiway binary inference, factor interactions and broader
+Weighted/survey/multiway binary inference and broader
 interaction semantics remain required work where applicable. The bounded Figure14.1 SVG
 workflow below does not complete broader illustration graphics.
 
@@ -1662,11 +1664,23 @@ terms in the predictor list:
 - An intercept model whose factor has one retained level, and a reference level
   absent from the estimation sample, fail with explicit diagnostics.
 
+Two-way `##` adds missing main effects in order and then all pairwise products
+of their expanded columns. For example, `ib(West).region##c.x` includes region
+indicators, x and one slope adjustment per nonreference region. A later
+`i.region##i.period` reuses the fitted reference. The left operand varies
+slowest. Single `#` contributes only products. With a factor, both main effects
+must precede it. Factor products require an intercept. Three-way syntax,
+repeated pairs, generated product name collisions and singular fits fail.
+Product names join the two expanded names with `__interaction__`.
+Stored `factor_interaction` terms carry `first_column` and `second_column`,
+zero-based indices into preceding expanded predictors excluding the intercept.
+See the [workflow and R evidence](../../examples/factor-interactions/README.md).
+
 Retained metadata is additive. A factor fit records `design_terms` in
 `RegressionResult` and `LinearRegressionState`, or in `BinaryLogitState` for a
 logit/probit fit; stored `EstimateSnapshot` reports expose the ordered terms as
 `linear_design_terms`, listing each factor's typed levels and reference label.
-Continuous-only fits keep the previous envelopes and omit the field. Linear and
+Plain numeric main-effect fits keep the previous envelopes and omit the field. Linear and
 stored-table text reports add a factor-design block naming levels and references.
 
 `predict` after a factor fit reconstructs the retained contrast columns from

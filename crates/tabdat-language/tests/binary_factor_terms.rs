@@ -49,8 +49,32 @@ fn regression_and_binary_models_accept_typed_continuous_interaction_terms() {
 }
 
 #[test]
-fn count_models_and_factor_interactions_remain_outside_the_parser_slice() {
+fn typed_two_way_interactions_are_limited_to_linear_and_binary_models() {
   assert!(parse_command("poisson y i.region").is_err());
   assert!(parse_command("nbreg y i.region").is_err());
-  assert!(parse_command("logit y x i.region#i.year").is_err());
+  for term in [
+    "i.region#i.year",
+    "ib(North East).region##c.x",
+    "c.x##ib(1).year",
+    "c.x##c.z",
+  ] {
+    let Command::Logit { command } = parse_command(&format!("logit y {term}, robust")).unwrap()
+    else {
+      panic!("expected logit")
+    };
+    assert_eq!(command.predictors, [term]);
+    assert!(command.robust);
+  }
+  for term in [
+    "i.x##z",
+    "i.x#i.y#i.z",
+    "c.x###c.z",
+    "i.x##",
+    "i.x#ib().region",
+  ] {
+    assert!(
+      parse_command(&format!("probit y {term}")).is_err(),
+      "{term}"
+    );
+  }
 }

@@ -137,6 +137,12 @@ pub enum LinearDesignTerm {
   /// Product of two numeric predictors; contributes one column named
   /// `first__interaction__second`.
   ContinuousInteraction { first: String, second: String },
+  /// A product of two preceding main-effect columns, at least one categorical.
+  /// Indices refer to the expanded predictor matrix (excluding the intercept).
+  FactorInteraction {
+    first_column: usize,
+    second_column: usize,
+  },
   /// An explicitly declared categorical predictor.
   Factor {
     variable: String,
@@ -149,10 +155,24 @@ pub enum LinearDesignTerm {
 }
 
 impl LinearDesignTerm {
+  /// Number of expanded predictor columns, excluding any intercept.
+  pub fn width(&self) -> usize {
+    match self {
+      Self::Factor {
+        reference, levels, ..
+      } => levels
+        .len()
+        .saturating_sub(usize::from(reference.is_some())),
+      _ => 1,
+    }
+  }
+
   /// Stable factor metadata for reports, if this term is categorical.
   pub fn factor(&self) -> Option<(&str, Option<&str>, &[LinearFactorLevel])> {
     match self {
-      Self::Continuous { .. } | Self::ContinuousInteraction { .. } => None,
+      Self::Continuous { .. }
+      | Self::ContinuousInteraction { .. }
+      | Self::FactorInteraction { .. } => None,
       Self::Factor {
         variable,
         reference,

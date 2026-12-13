@@ -34,8 +34,7 @@ designs. Expanded factor dummy columns cannot be selected. Discrete changes
 also support original exact 0/1 sources in continuous product terms; see the
 [interaction discrete-change evidence](../binary-interaction-discrete-change/README.md).
 Continuous product-term AMEs have separate
-[method evidence](../continuous-interaction/README.md), while factor
-interactions remain unsupported. This synthetic method fixture does not claim
+[method evidence](../continuous-interaction/README.md), with [factor interactions](../factor-interactions/README.md) tested separately. This synthetic method fixture does not claim
 a textbook illustration replication.
 
 ## Factor probability contrasts
@@ -74,8 +73,7 @@ including in these additive factor designs. It changes only the selected
 column in each retained design row, so factor indicators and other covariates
 remain observed. This additive-factor formula does not cover continuous
 product terms, whose source-variable derivatives use the separate
-[continuous-interaction method](../continuous-interaction/README.md). Factor
-interactions, weights, multiway clustering and simultaneous intervals remain
+[continuous-interaction method](../continuous-interaction/README.md). Weights, multiway clustering and simultaneous intervals remain
 unsupported here.
 
 ## Discrete changes in mixed designs

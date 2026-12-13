@@ -11140,7 +11140,11 @@ fn parse_simple_body_with_factor_terms(
             text.extend(&characters[identifier_start..index]);
             continue;
           }
-          if allow_factor_terms && !quoted && characters[index] == '(' && text == "ib" {
+          if allow_factor_terms
+            && !quoted
+            && characters[index] == '('
+            && text.rsplit('#').next() == Some("ib")
+          {
             let base_start = index + 1;
             let mut close = base_start;
             while close < characters.len() && characters[close] != ')' {
@@ -11230,21 +11234,28 @@ fn parse_simple_body_with_factor_terms(
             ));
           }
           if allow_factor_terms && !quoted && characters[index] == '#' {
-            let left = text.rsplit('#').next().unwrap_or_default();
-            let left_is_continuous = left
-              .get(..2)
-              .is_some_and(|prefix| prefix.eq_ignore_ascii_case("c."));
-            let right_is_continuous = characters
-              .get(index + 1)
-              .is_some_and(|character| character.eq_ignore_ascii_case(&'c'))
-              && characters.get(index + 2) == Some(&'.');
-            if !left_is_continuous || !right_is_continuous {
+            let width = if characters.get(index + 1) == Some(&'#') {
+              2
+            } else {
+              1
+            };
+            let right = &characters[index + width..];
+            let typed = |value: &str| {
+              value.starts_with("ib(")
+                || value.get(..2).is_some_and(|prefix| {
+                  prefix.eq_ignore_ascii_case("c.") || prefix.eq_ignore_ascii_case("i.")
+                })
+            };
+            if !typed(&text)
+              || text.contains('#')
+              || !typed(&right.iter().take(3).collect::<String>())
+            {
               return Err(ParseError::new(
-                "only two-variable continuous interactions are supported; expected c.x#c.z",
+                "interactions require two typed variables, e.g. i.group##c.x or c.x#c.z",
               ));
             }
-            text.push('#');
-            index += 1;
+            text.push_str(if width == 2 { "##" } else { "#" });
+            index += width;
             continue;
           }
           if is_unsupported_simple_symbol(characters[index], allow_symbols) {

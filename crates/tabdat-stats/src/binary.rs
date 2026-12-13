@@ -1934,6 +1934,18 @@ pub fn binary_average_factor_contrasts(
   result: &BinaryMleResult,
   design: &BinaryFactorContrastDesign,
 ) -> Result<BinaryFactorContrasts, StatsError> {
+  binary_average_factor_contrasts_with_products(problem, result, design, &[])
+}
+
+/// Recompute treatment-coded interaction columns under each counterfactual.
+/// Triples are (output, left input, right input) in the predictor matrix,
+/// without an intercept. Both inputs must precede their product.
+pub fn binary_average_factor_contrasts_with_products(
+  problem: &EstimationProblem,
+  result: &BinaryMleResult,
+  design: &BinaryFactorContrastDesign,
+  products: &[(usize, usize, usize)],
+) -> Result<BinaryFactorContrasts, StatsError> {
   problem.validate()?;
   let model = result.model;
   let n = problem.observation_count();
@@ -2031,6 +2043,26 @@ pub fn binary_average_factor_contrasts(
     }
   }
 
+  let mut previous = None;
+  for &(output, left, right) in products {
+    if output >= problem.predictor_names.len()
+      || left >= output
+      || right >= output
+      || left == right
+      || previous.is_some_and(|index| index >= output)
+      || design.predictor_columns.contains(&Some(output))
+      || problem
+        .design_matrix
+        .iter()
+        .any(|row| row[output] != row[left] * row[right])
+    {
+      return Err(invalid(
+        model,
+        "factor products do not match the retained design",
+      ));
+    }
+    previous = Some(output);
+  }
   let design_rows = full_design(problem);
   for row in &problem.design_matrix {
     let matching_levels = (0..design.levels.len())
@@ -2064,6 +2096,10 @@ pub fn binary_average_factor_contrasts(
       if let Some(column) = column {
         design_row[column + parameter_offset] = f64::from(index == level_index);
       }
+    }
+    for &(output, left, right) in products {
+      design_row[output + parameter_offset] =
+        design_row[left + parameter_offset] * design_row[right + parameter_offset];
     }
     let eta = design_row
       .iter()

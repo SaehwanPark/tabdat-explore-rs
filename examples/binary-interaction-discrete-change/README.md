@@ -43,6 +43,6 @@ Rscript examples/binary-interaction-discrete-change/reference.R \
   > crates/tabdat-runtime/tests/fixtures/binary_interaction_discrete_change_reference.csv
 ```
 
-Factor interactions, `##` expansion, weights and multiway clustering remain
+[Factor interactions and `##` expansion](../factor-interactions/README.md) have separate evidence. Weights and multiway clustering remain
 unsupported. This is synthetic method evidence and does not claim an exact
 Cameron–Trivedi illustration replication.
