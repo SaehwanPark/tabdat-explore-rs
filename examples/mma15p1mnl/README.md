@@ -4,6 +4,9 @@ The [Table 15.1 data summary](data_summary.md) reproduces the original pooled
 and chosen-mode descriptive statistics from all 1,182 records.
 The [Hausman–McFadden audit](iia.md) checks four outcome exclusions on the
 same people using the retained multinomial fit.
+The [LIMDEP companion](limdep.md) checks zero-based outcomes, probabilities
+and classification. It explains the convergence and historical uncertainty
+differences for eight derivatives at the mean.
 
 The first workflow reproduces the **MNL column of Table15.2, p.493**, §15.2.1–3 of Cameron
 and Trivedi (2005), under float64/converged-information conventions. It adds

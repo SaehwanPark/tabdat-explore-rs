@@ -71,7 +71,7 @@ printed book.
 | [`mma14p2maxscore.lim`](https://cameron.econ.ucdavis.edu/mmabook/mma14p2maxscore.lim) | 14.7.5 · 486 | mma14p1binary | [MMA-MAXSCORE](../../examples/mma14p1binary/README.md) | One-slope maximum score and classifications |
 | [`mma15p1mnl.do`](https://cameron.econ.ucdavis.edu/mmabook/mma15p1mnl.do) | 15.2.1–3 · 491–495 | Nldata fishing | [MMA-CHOICE](../../examples/mma15p1mnl/README.md) | Table 15.1 and main Table 15.2 fits, effects and diagnostics |
 | [`mma15p2gev.do`](https://cameron.econ.ucdavis.edu/mmabook/mma15p2gev.do) | 15.6.3 · 511 | Nldata fishing | [MMA-NESTED](../../examples/mma15p1mnl/README.md) | Two nests under an explicit likelihood convention. Wider specifications remain open |
-| [`mma15p3mnl.lim`](https://cameron.econ.ucdavis.edu/mmabook/mma15p3mnl.lim) | 15.2.2 · 491–495 | Nldata fishing | [MMA-CHOICE](../../examples/mma15p1mnl/README.md) | Related MNL fits and income effects. **Open** separate LIMDEP output audit |
+| [`mma15p3mnl.lim`](https://cameron.econ.ucdavis.edu/mmabook/mma15p3mnl.lim) | 15.2.2 · 491–495 | Nldata fishing | [MMA-CHOICE-LIMDEP](../../examples/mma15p1mnl/limdep.md) | Zero-based MNL and classification. Four Newton updates recover the printed points. Eight historical effect SEs differ from numerical delta inference |
 | [`mma15p4gev.lim`](https://cameron.econ.ucdavis.edu/mmabook/mma15p4gev.lim) | 15.2, 15.6 · 491–495, 511 | mma15p4gev | [MMA-NESTED](../../examples/mma15p1mnl/README.md) | Long-form conditional and nested comparison. Parameter conventions differ |
 
 ## Limited outcomes and duration, Chapters 16–19

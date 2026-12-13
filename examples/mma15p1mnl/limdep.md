@@ -96,8 +96,8 @@ iteration audit](reference_limdep.R) outside production. It checks all 18,912
 source cells as parsed doubles, 80 descriptive cells, the two 6×6 covariance
 matrices, mean-design inference, 4,728 probabilities and 25 classification
 cells. Numerical bounds allow 1e−9 absolute for the independent R solve and
-differentiation, 1e−12 for per-person probabilities and 1e−14 for the small
-LR tail. The analytic and extrapolated central-difference gradients agree
+differentiation, 1e−12 for per-person probabilities and relative error of
+1e−8 for p-values including small tails. The analytic and extrapolated central-difference gradients agree
 within 1e−10. Printed comparisons use half the last reported unit. Source
 IDs, coding and counts match exactly. Historical starting-value standard
 errors and the internal optimizer path are outside the claim.

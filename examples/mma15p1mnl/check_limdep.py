@@ -74,7 +74,8 @@ def check_models(work, fits, margins):
         continue
       else:
         value = fit[key]
-      close(value,row["value"],1e-14 if key=="likelihood_ratio_p_value" else 1e-9)
+      expected = float(row["value"])
+      close(value,expected,abs(expected)*1e-8 if key.endswith("p_value") else 1e-9)
     require(margin["uncertainty"]=="conditional_on_predictor_means_delta_method"
             and margin["sample"]=="retained_estimation_design", "evaluation cohort")
     require([(c["category"],c["name"]) for c in margin["effects"]]==
@@ -83,7 +84,8 @@ def check_models(work, fits, margins):
       ref = atmeans[c["category"],c["name"]]
       close(margin["probabilities_at_means"][c["category"]],ref["probability"],1e-12)
       for key in INFERENCE:
-        close(c[key],ref[key])
+        expected = float(ref[key])
+        close(c[key],expected,abs(expected)*1e-8 if key=="p_value" else 1e-9)
   return atmeans
 
 
@@ -164,6 +166,7 @@ def check_log(log, summary, fit, margin, refs, iterations):
         require(not rounded(c["standard_error"],tokens[2]), "expected historical SE discrepancy")
         for key,token in zip(("reversed_se","reversed_z","reversed_p"),tokens[2:5],strict=True):
           require(rounded(float(ref[key]),token),(key,ref[key],token))
+  require(len(discrepancies)==13, "expected 13 last-digit differences")
   print(len(discrepancies),"point differences beyond display rounding at convergence.",
         "Largest absolute difference",max(abs(row[2]) for row in discrepancies))
   print("Six OLS starts and four Newton updates reproduce the six coefficients and eight effects.")
