@@ -108,7 +108,7 @@ tests or change their evidence.
 | I-RE-REPEAT / 111–112 | Repeat RE with explicit i(COMMUNE) | Source repetition, not a separate covariance method: executable command has no cluster option despite the preceding comment. Native [RE workflow](../mma24p2poiscluster/individual_gamma_re.md) specifies id(commune); no robust-RE coverage inferred. |
 | I-FE / 117–119 | Conditional Poisson FE, slopes/information/normal95, stored poisfe | Validated bounded [FE workflow](../mma24p2poiscluster/individual_conditional_fe.md), [script](../mma24p2poiscluster/individual_conditional_fe.td): R dummy-GLM/direct conditional audit, 179 quantities, 20 printed DTA facts, retained-normalization predictions and zero-total exclusion. |
 | I-REPORT-POOLED / 124–130 | poisiid/poishet/poisclust coefficient/statistic/R²/N comparison | Validated [named comparison](../mma24p2poiscluster/README.md#named-pooled-comparison) on 27,765 selected records and 194 communes. All 516 stored R quantities and 69 compact author cells checked on ASCII and DTA. Detailed ACTDAYS SE and printed Table 24.6 differences remain separate. |
-| I-REPORT-MIXED / 131–132 | poisre/poisfe coefficient/statistic/R²/N comparison | Open: no unified independently audited source comparison. Distinguish the FE cohort/conditional likelihood, RE full cohort/integrated likelihood and unavailable statistics. |
+| I-REPORT-MIXED / 131–132 | poisre/poisfe coefficient/statistic/R²/N comparison | Validated [two named columns](../mma23p1pannonlin/mixed_poisson.md) on ASCII and DTA with 339 R checks per source, 46 printed values and six blanks. Conditional FE removes 94 zero-group rows. Integrated gamma RE retains them. |
 | I-BOOT-POOLED / 134–147 | Whole-commune pooled-Poisson bootstrap and tpois ratios | Validated bounded [pooled bootstrap](../mma24p2poiscluster/individual_pooled_bootstrap.md), [script](../mma24p2poiscluster/individual_pooled_bootstrap.td): 500 independent R QR refits/full covariance/type7 intervals/97,000 native-stream draws. Author executable/log B50, not claimed same uncertainty/RNG; separate tpois display unaudited. |
 | I-BOOT-FE / 149–155 | Whole-commune conditional-FE bootstrap and tpoisfe ratios | Validated bounded [FE bootstrap](../mma24p2poiscluster/individual_conditional_fe_bootstrap.md), [script](../mma24p2poiscluster/individual_conditional_fe_bootstrap.td): 500 R refits/96,500 ordered draws, distinct-copy IDs and193-group sample. Nine of ten author original points match; MARRIED final-digit discrepancy and historical display/draw ambiguity remain. |
 | I-BOOT-RE / 157–160 | Whole-commune shared-gamma-RE bootstrap and tpoisre ratios | Validated bounded [RE bootstrap](../mma24p2poiscluster/individual_gamma_re_bootstrap.md), [script](../mma24p2poiscluster/individual_gamma_re_bootstrap.td): 500 R joint refits/97,000 draws/full covariance, all194 groups. Ten of twelve author original points match; two final digits and historical repeated-ID treatment remain unresolved. |
@@ -143,8 +143,8 @@ the printed parameter centres; the official2005 wrapper delegates covariance to
 or compatible licensed reference run is available locally; the cause remains
 unverified. Do not change native inference or tolerances to manufacture parity.
 
-**Next independent source candidate:** I-REPORT-MIXED, comparing conditional
-FE and integrated gamma RE with separate estimation samples and likelihoods.
+**Next independent source candidate:** I-BOOT-POOLED, I-BOOT-FE and I-BOOT-RE
+point-to-bootstrap-SE ratios, with separate checks for the historical draws.
 Native summaries do not close printed-book URBAN/MEDEXP/LNHHEXP or ML SE reconciliation. Request a scope/reference
 decision when essential missing evidence blocks progress; do not count it complete.
 This inventory closes neither Chapter24 nor

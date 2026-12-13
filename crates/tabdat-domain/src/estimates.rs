@@ -6,7 +6,8 @@ pub const MAX_STORED_ESTIMATES: usize = 32;
 pub const MAX_COMPARISON_MODELS: usize = 8;
 pub const MAX_COMPARISON_TERMS: usize = 64;
 
-/// Gaussian GEE retains two inferences; storing one requires an explicit choice.
+/// Both Gaussian and Poisson GEE require an explicit covariance selection.
+/// The original Rust name and command wire tag are retained for compatibility.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GaussianGeeReportCovariance {
@@ -74,6 +75,38 @@ pub struct PanelEstimateProvenance {
   pub intercept_convention: String,
 }
 
+/// Group-level conventions that change the interpretation of a Poisson report.
+/// Zero-total groups are excluded only for conditional fixed effects.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum PanelPoissonDetails {
+  ConditionalFe {
+    joint_finite_observation_count: usize,
+    candidate_group_count: usize,
+    zero_total_group_count: usize,
+    zero_total_observation_count: usize,
+    null_conditional_log_likelihood: f64,
+  },
+  SharedGammaRe {
+    zero_total_group_count: usize,
+    alpha: f64,
+    alpha_standard_error: f64,
+  },
+  NormalInterceptRe {
+    zero_total_group_count: usize,
+    sigma: f64,
+    sigma_standard_error: f64,
+    max_relative_quadrature_difference: f64,
+  },
+  ExchangeableGee {
+    zero_total_group_count: usize,
+    group_size: usize,
+    rho: f64,
+    working_scale: f64,
+    pearson_normalizer: f64,
+  },
+}
+
 /// NB2 retains a joint beta/lnalpha covariance and a dispersion parameter that
 /// is not an ordinary mean-model predictor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -126,6 +159,8 @@ pub struct EstimateSnapshot {
   pub linear_specification: Option<LinearReportSpecification>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel: Option<PanelEstimateProvenance>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub panel_poisson: Option<PanelPoissonDetails>,
   pub name: String,
   pub estimator: String,
   pub outcome: String,

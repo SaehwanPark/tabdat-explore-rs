@@ -1,5 +1,7 @@
 use crate::*;
 
+mod panel_poisson;
+
 fn failure(message: impl Into<String>) -> RuntimeError {
   RuntimeError::EstimatesFailed {
     message: message.into(),
@@ -89,6 +91,15 @@ fn validate_panel_report(report: &EstimateSnapshot) -> Result<(), RuntimeError> 
     .as_ref()
     .ok_or_else(|| failure("panel group provenance is unavailable; refit before storing"))?;
   let k = report.coefficients.len();
+  let intercept = !matches!(
+    report.panel_poisson,
+    Some(PanelPoissonDetails::ConditionalFe { .. })
+  );
+  let ancillary = match report.panel_poisson {
+    Some(PanelPoissonDetails::SharedGammaRe { .. }) => Some("lnalpha"),
+    Some(PanelPoissonDetails::NormalInterceptRe { .. }) => Some("lnsigma2"),
+    _ => None,
+  };
   if sample.weights.is_some()
     || sample.retained_indices.len() != report.observation_count
     || sample
@@ -124,10 +135,18 @@ fn validate_panel_report(report: &EstimateSnapshot) -> Result<(), RuntimeError> 
         .iter()
         .map(|c| c.name.clone())
         .collect::<Vec<_>>()
-    || report.covariance_parameter_names
-      != std::iter::once("intercept".to_owned())
-        .chain(report.predictors.iter().cloned())
-        .collect::<Vec<_>>()
+    || report.include_intercept != intercept
+    || report
+      .covariance_parameter_names
+      .iter()
+      .map(String::as_str)
+      .ne(
+        intercept
+          .then_some("intercept")
+          .into_iter()
+          .chain(report.predictors.iter().map(String::as_str))
+          .chain(ancillary),
+      )
   {
     return Err(failure(
       "panel report provenance/dimensions are inconsistent or weighted; refit an unweighted supported model before storing",
@@ -260,6 +279,7 @@ fn linear_snapshot(
     .filter(|value| estimator == "ols" && value.is_finite());
   Ok(EstimateSnapshot {
     linear_specification,
+    panel_poisson: None,
     panel: None,
     name: name.into(),
     estimator: estimator.into(),
@@ -320,10 +340,11 @@ fn snapshot(
       EstimationState::GaussianGee(_)
         | EstimationState::GaussianGeeUnstructured(_)
         | EstimationState::GaussianGeeAr1(_)
+        | EstimationState::PoissonGee(_)
     )
   {
     return Err(failure(
-      "covariance(working|sandwich) is only available for Gaussian GEE reports",
+      "covariance(working|sandwich) is only available for Gaussian GEE or Poisson GEE reports",
     ));
   }
   let mut report = match state {
@@ -349,6 +370,7 @@ fn snapshot(
       };
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: None,
         name: name.into(),
         estimator: estimator.into(),
@@ -402,6 +424,10 @@ fn snapshot(
         df_residual: None,
       }
     }
+    EstimationState::ConditionalPoisson(_)
+    | EstimationState::GammaPoisson(_)
+    | EstimationState::NormalPoisson(_)
+    | EstimationState::PoissonGee(_) => panel_poisson::snapshot(name, state, selection)?,
     EstimationState::PoissonFit(state) => {
       let result = &state.result;
       let sample = result
@@ -442,6 +468,7 @@ fn snapshot(
       };
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: None,
         name: name.into(),
         estimator: "poisson".into(),
@@ -596,6 +623,7 @@ fn snapshot(
       });
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: None,
         name: name.into(),
         estimator: "nb2".into(),
@@ -709,6 +737,7 @@ fn snapshot(
       coefficients.extend(fit.coefficients.clone());
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -786,6 +815,7 @@ fn snapshot(
       };
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -887,6 +917,7 @@ fn snapshot(
         .collect();
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: None,
@@ -974,6 +1005,7 @@ fn snapshot(
         .collect();
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(result.time_variable.clone()),
@@ -1026,6 +1058,7 @@ fn snapshot(
       }
       EstimateSnapshot {
         linear_specification: None,
+        panel_poisson: None,
         panel: None,
         name: name.into(),
         estimator: if gaussian.is_some() {
@@ -1098,7 +1131,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, and explicitly selected Gaussian GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };
@@ -1145,7 +1178,7 @@ impl Session {
           ));
         }
         let state = self.estimation.as_ref().ok_or_else(|| {
-          failure("store requires a successful current supported fit; Gaussian GEE additionally requires covariance(working|sandwich)")
+          failure("store requires a successful current supported fit; Gaussian GEE and Poisson GEE require covariance(working|sandwich)")
         })?;
         let selection = match command {
           EstimatesCommand::StoreGaussianGee { covariance, .. } => Some(*covariance),

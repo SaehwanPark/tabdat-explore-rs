@@ -367,10 +367,14 @@ fn owned_normal_predictions_labels_reports_and_export_no_clobber() {
     session
       .execute(parse_command("label variable logr \"Original LOGR\"").unwrap())
       .unwrap();
+    session
+      .execute(parse_command("estimates store poisrenormal").unwrap())
+      .unwrap();
     let before = session.state();
     for text in [
       "summarize native_re_mean native_re_residual",
-      "estimates store unsupported",
+      "estimates store poisrenormal",
+      "estimates store unsupported, covariance(working)",
       "predict native_re_mean, n",
     ] {
       let result = session.execute(parse_command(text).unwrap());

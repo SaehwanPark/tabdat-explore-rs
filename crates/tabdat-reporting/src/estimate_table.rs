@@ -114,6 +114,64 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
         .map_or("NA".into(), |p| p.intercept_convention.clone())
     });
   }
+  if models.iter().any(|m| m.panel_poisson.is_some()) {
+    use tabdat_domain::PanelPoissonDetails::*;
+    row(
+      &mut output,
+      "Zero-total groups before conditioning",
+      models,
+      |m| match &m.panel_poisson {
+        Some(
+          ConditionalFe {
+            zero_total_group_count,
+            ..
+          }
+          | SharedGammaRe {
+            zero_total_group_count,
+            ..
+          }
+          | NormalInterceptRe {
+            zero_total_group_count,
+            ..
+          }
+          | ExchangeableGee {
+            zero_total_group_count,
+            ..
+          },
+        ) => zero_total_group_count.to_string(),
+        None => "NA".into(),
+      },
+    );
+    row(
+      &mut output,
+      "Rows removed by conditioning",
+      models,
+      |m| match &m.panel_poisson {
+        Some(ConditionalFe {
+          zero_total_observation_count,
+          ..
+        }) => zero_total_observation_count.to_string(),
+        Some(_) => "0".into(),
+        None => "NA".into(),
+      },
+    );
+    if models
+      .iter()
+      .any(|m| matches!(m.panel_poisson, Some(ExchangeableGee { .. })))
+    {
+      row(
+        &mut output,
+        "Poisson GEE working correlation",
+        models,
+        |m| {
+          number(match m.panel_poisson {
+            Some(ExchangeableGee { rho, .. }) => Some(rho),
+            _ => None,
+          })
+        },
+      );
+    }
+  }
   if models.iter().any(|m| m.nls_model.is_some()) {
     row(&mut output, "NLS covariance correction", models, |m| {
       number(m.nls_covariance_correction)
@@ -155,6 +213,11 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     row(&mut output, "Poisson null log likelihood", models, |m| {
       number(m.poisson_null_log_likelihood)
     });
+  }
+  if models
+    .iter()
+    .any(|m| m.poisson_covariance_correction.is_some())
+  {
     row(&mut output, "Poisson covariance correction", models, |m| {
       number(m.poisson_covariance_correction)
     });
@@ -347,8 +410,31 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
   if models.iter().any(|m| m.nb2.is_some()) {
     output.push_str("NB2 covariance is the full joint beta/lnalpha matrix; the `lnalpha` coefficient is dispersion, not a mean predictor, and has no invented normal-Wald z/p. Alpha intervals exponentiate the log-alpha interval. The Poisson-boundary LR p-value uses a 50:50 chi-square(0)/chi-square(1) mixture and is unavailable for robust/clustered fits.\n");
   }
-  if models.iter().any(|m| m.panel.is_some()) {
-    output.push_str("Panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
+  if models.iter().any(|m| m.panel_poisson.is_some()) {
+    output.push_str("Panel Poisson coefficients use asymptotic normal z. Conditional and integrated likelihoods cannot be combined in an LR test.\n");
+    let has = |estimator| models.iter().any(|m| m.estimator == estimator);
+    if has("conditional_poisson_fe") {
+      output.push_str(
+        "Conditional FE conditions on positive group totals and has no common intercept.\n",
+      );
+    }
+    if has("shared_gamma_poisson_re") {
+      output.push_str(
+        "Gamma RE uses a mean-one multiplier. The lnalpha z statistic tests unit variance.\n",
+      );
+    }
+    if has("normal_random_intercept_poisson_re") {
+      output.push_str("Normal RE uses a mean-zero log effect. The population log mean adds variance/2. The lnsigma2 z statistic tests unit variance.\n");
+    }
+    if has("poisson_log_exchangeable_gee") {
+      output.push_str("Poisson GEE estimates population means with working scale 1. Group sandwiches use G/(G-1). GEE has no joint likelihood.\n");
+    }
+  }
+  if models
+    .iter()
+    .any(|m| m.panel.is_some() && m.panel_poisson.is_none())
+  {
+    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. Gaussian GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
   }
   output
 }

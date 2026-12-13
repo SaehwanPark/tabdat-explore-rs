@@ -100,6 +100,14 @@ numerically distinguish the boundary, not as a significance cutoff. Boundary,
 rank, quadrature, unrepresentable inference or convergence failure is an error;
 use `poisson` explicitly if a zero-variance model is appropriate.
 
+## Named comparisons
+
+`estimates store NAME` copies the model-based fit, exact sample positions and
+groups, normal z inference and full covariance. FE has no common intercept.
+Gamma RE includes `lnalpha` and normal RE includes `lnsigma2`. Both log
+parameters test variance equal to one. Conditional and integrated log
+likelihoods have different conditioning sets. See `help estimates`.
+
 ## State, prediction and limits
 
 A failed new fit clears stale estimation state without changing data; a parser

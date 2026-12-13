@@ -539,11 +539,21 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
         "Student t(N-G-p)",
         "uncorrected unit sandwich",
         "actual marginal Gaussian",
+        "Poisson GEE uses fixed working scale 1",
+        "panel_poisson",
       ],
     ),
     (
+      "xtpoisson",
+      vec!["estimates store NAME", "lnsigma2", "lnalpha"],
+    ),
+    (
       "xtgee",
-      vec!["explicit covariance choice", "Plain store is rejected"],
+      vec![
+        "explicit covariance choice",
+        "Plain store is rejected",
+        "sandwich uses G/(G−1)",
+      ],
     ),
     (
       "xtreg",
