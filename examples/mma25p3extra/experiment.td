@@ -41,4 +41,10 @@ regress re78 treat, robust
 lincom treat
 estimates store hc1
 estimates table benchmark hc1
+# Export the exact binary32 earnings as binary64 values for CSV consumers.
+sql """
+SELECT file_row,treat,age,edu,black,hisp,married,nodegree,
+  re74::DOUBLE AS re74,re75::DOUBLE AS re75,re78::DOUBLE AS re78,
+  u74,u75,fitted FROM active ORDER BY treat,file_row
+""" into trial_report
 export trial_predictions.csv

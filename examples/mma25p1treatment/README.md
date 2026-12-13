@@ -1,7 +1,9 @@
 # NSW/PSID treatment comparison
 
 For the program's treated-range restriction and adaptive block tests, see
-[Table 25.5 score balance](../mma25p2matching/README.md).
+[Table 25.5 score balance](../mma25p2matching/README.md). Compare with the
+[445-person NSW experiment](../mma25p3extra/README.md) using the original
+experimental control group.
 
 This bounded workflow reproduces the first two rows of Cameron and Trivedi
 (2005), Table 25.4, using the authors' [program](https://cameron.econ.ucdavis.edu/mmabook/mma25p1treatment.do),
