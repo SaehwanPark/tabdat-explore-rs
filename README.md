@@ -88,6 +88,7 @@ not transactions: later failures do not undo completed effects.
 | CLI modes, paths, scripts, editing and recovery | [User guide](docs/guides/cli-and-editor.md) |
 | Samples, missingness, state and structured fields | [Command and JSON contracts](docs/reference/command-results.md) |
 | Current priorities | [Outcome roadmap](docs/TABDAT_RUST_PORT_ROADMAP.md) |
+| Find a textbook program, dataset or related example | [MMA companion programs](docs/reference/mma-program-inventory.md) |
 | Graduate-method gaps and textbook replication status | [Coverage ledger](docs/reference/microeconometrics-coverage.md) |
 | Build checks and contribution workflow | [Contributing](CONTRIBUTING.md) |
 | Module ownership and design boundaries | [Architecture](ARCHITECTURE.md) |
