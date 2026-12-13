@@ -7,6 +7,8 @@ controls. Replacing the comparison group changes the question. The CPS
 differences are observational. Balance on measured predictors cannot establish
 exchangeability or rule out unmeasured confounding.
 
+The [resampling comparison](cps_bootstrap.md) holds sampled rows fixed across designs.
+
 ## What changes with the assignment model
 
 [Run the comparisons](cps.td). DW02 and DW99 have identical predictor sets
