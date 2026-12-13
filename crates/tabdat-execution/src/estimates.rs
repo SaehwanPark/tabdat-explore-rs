@@ -6,6 +6,79 @@ fn failure(message: impl Into<String>) -> RuntimeError {
   }
 }
 
+fn validate_gaussian_nls(
+  result: &tabdat_stats::NlsResult,
+  joint: &tabdat_stats::GaussianNlsInference,
+) -> Result<(), RuntimeError> {
+  let names = &result.model.parameter_names;
+  let p = names.len();
+  let sample = &result.sample;
+  let n = result.observation_count;
+  if p == 0
+    || n <= p
+    || result.residual_degrees_of_freedom != n - p
+    || sample.weights.is_some()
+    || sample.cluster_groups.is_some()
+    || sample.retained_indices.len() != n
+    || n.checked_add(sample.dropped_observations) != Some(sample.total_observations)
+    || sample
+      .retained_indices
+      .iter()
+      .any(|i| *i >= sample.total_observations)
+    || sample.retained_indices.windows(2).any(|w| w[0] >= w[1])
+  {
+    return Err(failure(
+      "Gaussian nonlinear fit has inconsistent sample provenance",
+    ));
+  }
+  let correction = if result.robust {
+    n as f64 / (n - 1) as f64
+  } else {
+    1.0
+  };
+  let cov = &joint.joint_covariance_matrix;
+  if result.covariance_correction != correction
+    || names.iter().any(|name| name == "sigma")
+    || joint.sigma.name != "sigma"
+    || joint.sigma.value <= 0.0
+    || joint.sigma.statistic.is_some()
+    || joint.sigma.p_value.is_some()
+    || !joint.log_likelihood.is_finite()
+    || !joint
+      .joint_parameter_names
+      .iter()
+      .map(String::as_str)
+      .eq(names.iter().map(String::as_str).chain(["sigma"]))
+    || !result.coefficients.iter().map(|c| &c.name).eq(names)
+    || cov.len() != p + 1
+    || cov.iter().any(|row| row.len() != p + 1)
+    || result.covariance_matrix.len() != p
+    || result
+      .covariance_matrix
+      .iter()
+      .enumerate()
+      .any(|(i, row)| row != &cov[i][..p])
+    || result
+      .coefficients
+      .iter()
+      .chain([&joint.sigma])
+      .enumerate()
+      .any(|(i, c)| {
+        !c.value.is_finite()
+          || c.standard_error != cov[i][i].sqrt()
+          || cov[i]
+            .iter()
+            .enumerate()
+            .any(|(j, v)| !v.is_finite() || *v != cov[j][i])
+      })
+  {
+    return Err(failure(
+      "Gaussian nonlinear fit has inconsistent joint inference",
+    ));
+  }
+  Ok(())
+}
+
 fn validate_panel_report(report: &EstimateSnapshot) -> Result<(), RuntimeError> {
   let Some(panel) = &report.panel else {
     return Ok(());
@@ -947,11 +1020,20 @@ fn snapshot(
       }
     }
     EstimationState::NonlinearFit(result) => {
+      let gaussian = result.gaussian.as_ref();
+      if let Some(g) = gaussian {
+        validate_gaussian_nls(result, g)?;
+      }
       EstimateSnapshot {
         linear_specification: None,
         panel: None,
         name: name.into(),
-        estimator: "nls".into(),
+        estimator: if gaussian.is_some() {
+          "gaussian_nls"
+        } else {
+          "nls"
+        }
+        .into(),
         outcome: result.model.outcome.clone(),
         linear_design_terms: Vec::new(),
         nls_model: Some(result.model.clone()),
@@ -971,19 +1053,19 @@ fn snapshot(
         predictors: result.model.predictor_names.clone(),
         // NLS has no implicit intercept; the formula alone defines its parameters.
         include_intercept: false,
-        covariance: if result.robust {
-          "hc1_gauss_newton"
-        } else {
-          "working_homoskedastic_gauss_newton"
-        }
-        .into(),
+        covariance: result.covariance_name().into(),
         cluster_variable: None,
         cluster_count: None,
-        covariance_parameter_names: result.model.parameter_names.clone(),
-        covariance_matrix: result.covariance_matrix.clone(),
+        covariance_parameter_names: gaussian
+          .map_or(&result.model.parameter_names, |g| &g.joint_parameter_names)
+          .clone(),
+        covariance_matrix: gaussian
+          .map_or(&result.covariance_matrix, |g| &g.joint_covariance_matrix)
+          .clone(),
         coefficients: result
           .coefficients
           .iter()
+          .chain(gaussian.map(|g| &g.sigma))
           .map(|c| tabdat_stats::CoefficientEstimate {
             name: c.name.clone(),
             value: c.value,
@@ -995,10 +1077,18 @@ fn snapshot(
         observation_count: result.observation_count,
         event_count: None,
         sample: result.sample.clone(),
-        reference_distribution: "approximate_student_t".into(),
-        inference_degrees_of_freedom: Some(result.residual_degrees_of_freedom),
-        log_likelihood: None,
-        log_likelihood_convention: None,
+        reference_distribution: if gaussian.is_some() {
+          "asymptotic_standard_normal"
+        } else {
+          "approximate_student_t"
+        }
+        .into(),
+        inference_degrees_of_freedom: gaussian
+          .is_none()
+          .then_some(result.residual_degrees_of_freedom),
+        log_likelihood: gaussian.map(|g| g.log_likelihood),
+        log_likelihood_convention: gaussian
+          .map(|_| "gaussian_working_model_ml_variance_rss_over_n".into()),
         // The existing table labels this field as OLS R-squared.
         r_squared: None,
         mcfadden_r_squared: None,
@@ -1117,6 +1207,41 @@ impl Session {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn gaussian_nls_snapshot_rejects_inconsistent_samples_and_joint_blocks() {
+    let fit = tabdat_stats::fit_gaussian_nls(
+      &tabdat_stats::NlsModel {
+        outcome: "y".into(),
+        predictor_names: vec![],
+        parameter_names: vec!["m".into()],
+        expression: tabdat_stats::NlsExpression::Parameter(0),
+      },
+      &[1., 2., 4.],
+      &[vec![], vec![], vec![]],
+      &[1.],
+      &tabdat_stats::EstimationSample::all_retained(3),
+      true,
+    )
+    .unwrap();
+    let store = |r| snapshot("model", &EstimationState::NonlinearFit(Box::new(r)), None);
+    assert!(store(fit.clone()).is_ok());
+    for change in 0..8 {
+      let mut bad = fit.clone();
+      let g = bad.gaussian.as_mut().unwrap();
+      match change {
+        0 => bad.sample.retained_indices.swap(0, 1),
+        1 => bad.sample.dropped_observations = usize::MAX,
+        2 => bad.covariance_correction = 1.,
+        3 => g.joint_covariance_matrix[0].clear(),
+        4 => g.joint_covariance_matrix[1][0] += 1.,
+        5 => g.sigma.standard_error += 1.,
+        6 => g.joint_parameter_names.swap(0, 1),
+        _ => bad.coefficients[0].value = f64::NAN,
+      }
+      assert!(store(bad).is_err(), "accepted corruption {change}");
+    }
+  }
 
   fn problem() -> tabdat_stats::EstimationProblem {
     let rows: Vec<_> =

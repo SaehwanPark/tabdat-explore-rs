@@ -1343,21 +1343,39 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::Nl(result) => {
       let mut data = serde_json::to_value(result).expect("finite NLS result");
-      data["method"] = json!("nonlinear_least_squares");
-      data["covariance"] = json!(if result.robust {
-        "hc1_gauss_newton"
+      data["covariance"] = json!(result.covariance_name());
+      if let Some(g) = &result.gaussian {
+        data["method"] = json!("profiled_gaussian_nonlinear_regression");
+        data["covariance_bread"] = json!("inverse_joint_observed_information");
+        data["covariance_assumptions"] = json!(if result.robust {
+          "independent_rows_gaussian_quasi_likelihood"
+        } else {
+          "independent_homoskedastic_gaussian_errors"
+        });
+        data["inference"] = json!({"reference_distribution":"asymptotic_standard_normal","degrees_of_freedom":null,
+          "confidence_level":0.95,"null_hypothesis":"mean_parameter_equals_zero","zero_standard_error":"inference_unavailable",
+          "scale_interval":"symmetric_delta_method","scale_test":null});
+        data["log_likelihood"] = json!(g.log_likelihood);
+        data["log_likelihood_convention"] = json!("gaussian_working_model_ml_variance_rss_over_n");
       } else {
-        "working_homoskedastic_gauss_newton"
-      });
-      data["covariance_bread"] = json!("inverse_jacobian_cross_product");
-      data["covariance_assumptions"] = json!("independent_rows_correct_conditional_mean");
-      data["inference"] = json!({"reference_distribution":"approximate_student_t", "degrees_of_freedom":result.residual_degrees_of_freedom, "confidence_level":0.95, "null_hypothesis":"parameter_equals_zero", "zero_standard_error":"inference_unavailable"});
+        data["method"] = json!("nonlinear_least_squares");
+        data["covariance_bread"] = json!("inverse_jacobian_cross_product");
+        data["covariance_assumptions"] = json!("independent_rows_correct_conditional_mean");
+        data["inference"] = json!({"reference_distribution":"approximate_student_t", "degrees_of_freedom":result.residual_degrees_of_freedom, "confidence_level":0.95, "null_hypothesis":"parameter_equals_zero", "zero_standard_error":"inference_unavailable"});
+        data["log_likelihood"] = Value::Null;
+      }
       data["mean_definition"] = json!("explicit_formula_no_automatic_intercept");
       data["solution_scope"] = json!("regular_local_full_rank_positive_observed_loss_curvature");
-      data["log_likelihood"] = Value::Null;
       data["likelihood_ratio"] = Value::Null;
       data["omnibus_f"] = Value::Null;
-      (data, "NlsResult")
+      (
+        data,
+        if result.gaussian.is_some() {
+          "GaussianNlsResult"
+        } else {
+          "NlsResult"
+        },
+      )
     }
     ExecutionResult::DifferenceGmm(fit) => (
       json!(fit),

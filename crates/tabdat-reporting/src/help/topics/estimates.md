@@ -56,10 +56,13 @@ a covariance for subsequent active-model operations. Missing provenance,
 malformed dimensions and weighted panel states fail without registry effects.
 
 NLS reports additionally retain the explicit typed mean expression and its ordered
-parameter/predictor bindings, its Gauss–Newton covariance correction, plus
-centered response-scale R-squared when defined. NLS inference assumes
+parameter/predictor bindings, the selected covariance correction, plus
+centered response-scale R-squared when defined. Ordinary NLS inference assumes
 independent rows and the stated conditional mean; working covariance additionally
 assumes homoskedasticity, while HC1 permits heteroskedasticity.
+`nl ..., gaussian` adds a final `sigma` row, its full joint covariance with the
+mean, and the Gaussian working log likelihood at ML variance RSS/N. The scale
+has no zero-null test. Its robust option uses joint scores and N/(N-1).
 NLS `include_intercept` is false because no intercept is inserted implicitly;
 an intercept-like term may still appear in the explicit formula. Transformed
 responses and scale columns remain named as fitted, not relabeled as weighted
@@ -100,8 +103,8 @@ rename a predictor that conflicts with the intercept name and refit.
 Tables preserve requested model order and align coefficients by exact name in
 first-seen order. Missing terms/statistics are NA/null, never zero. Binary,
 Poisson and NB2 statistics are normal z. OLS, WLS, diagonal GLS and 2SLS use
-Student t with residual df or G−1 for one-way clustering. NLS uses its
-approximate Student t with N−P df.
+Student t with residual df or G−1 for one-way clustering. Ordinary NLS uses its
+approximate Student t with N−P df. Gaussian NLS mean coefficients use normal z.
 Selected covariance and reference are disclosed per column. No model is refitted
 and no cross-model test is made; FE common-intercept inference uses its retained
 normalized model, never current data.

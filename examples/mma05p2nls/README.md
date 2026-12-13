@@ -10,7 +10,9 @@ uses transformed responses and fixed preliminary weights. A separate
 [model-variance sandwich](model_variance.md),
 [OLS/exponential comparison](../mma05p1mle/README.md), and bounded
 [§5.9.4 marginal-effects workflow](../mma05p4margeffects/README.md) are also
-available; remaining methods still require work.
+available. See [NLS by Gaussian ML](gaussian.md) for the distinct companion
+comparison of joint observed information and robust joint scores. The ordinary
+`nl` contract below remains the default without the `gaussian` flag.
 
 ## Exact source, model and evidence selected before implementation
 

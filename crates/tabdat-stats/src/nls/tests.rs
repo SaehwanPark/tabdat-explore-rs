@@ -291,6 +291,151 @@ fn near_stationary_start_is_refined_to_the_closed_form_mean() {
 }
 
 #[test]
+fn gaussian_joint_inference_matches_six_native_scale_r_references() {
+  let references = rows(include_str!("../../../../tests/fixtures/nls/gaussian.csv"));
+  let mut checked = 0;
+  for meta in rows(METADATA).into_iter().filter(|r| r["status"] == "fit") {
+    let model = model(&meta);
+    let (y, x, start) = data(&meta);
+    let sample = EstimationSample::all_retained(y.len());
+    let ordinary = fit_nls(&model, &y, &x, &start, &sample, false).unwrap();
+    assert!(ordinary.gaussian.is_none());
+    let p = start.len();
+    for (mode, robust) in [("observed", false), ("robust", true)] {
+      let result = fit_gaussian_nls(&model, &y, &x, &start, &sample, robust).unwrap();
+      assert_eq!(result.sample, sample);
+      assert_eq!(result.residual_degrees_of_freedom, y.len() - p);
+      assert_eq!(result.fitted_values, ordinary.fitted_values);
+      assert_eq!(result.residuals, ordinary.residuals);
+      assert_eq!(
+        result.root_mean_squared_error,
+        ordinary.root_mean_squared_error
+      );
+      let g = result.gaussian.as_ref().unwrap();
+      let n = y.len() as f64;
+      close(g.sigma.value, (result.residual_sum_of_squares / n).sqrt());
+      close(
+        result.covariance_correction,
+        if robust { n / (n - 1.) } else { 1. },
+      );
+      assert_eq!(g.joint_covariance_matrix.len(), p + 1);
+      assert_eq!(g.joint_parameter_names.len(), p + 1);
+      let expected: Vec<_> = references
+        .iter()
+        .filter(|r| r["case"] == meta["case"] && r["mode"] == mode)
+        .collect();
+      assert_eq!(expected.len(), p + 1);
+      for (i, (ref_row, parameter)) in expected
+        .into_iter()
+        .zip(result.coefficients.iter().chain([&g.sigma]))
+        .enumerate()
+      {
+        assert_eq!(g.joint_parameter_names[i], ref_row["parameter"]);
+        assert_eq!(parameter.name, ref_row["parameter"]);
+        close(g.log_likelihood, number(ref_row, "ll"));
+        close(parameter.value, number(ref_row, "estimate"));
+        close(parameter.standard_error, number(ref_row, "se"));
+        close(
+          parameter.confidence_lower.unwrap(),
+          number(ref_row, "lower"),
+        );
+        close(
+          parameter.confidence_upper.unwrap(),
+          number(ref_row, "upper"),
+        );
+        if i == p {
+          assert_eq!(parameter.statistic, None);
+          assert_eq!(parameter.p_value, None);
+          close(g.sigma_over_standard_error.unwrap(), number(ref_row, "z"));
+        } else {
+          assert_eq!(parameter.value, ordinary.coefficients[i].value);
+          assert_eq!(
+            result.covariance_matrix[i],
+            g.joint_covariance_matrix[i][..p]
+          );
+          close(parameter.statistic.unwrap(), number(ref_row, "z"));
+          let expected = number(ref_row, "p_value");
+          let actual = parameter.p_value.unwrap();
+          // Compare even extreme normal tails relatively, including exact underflow.
+          assert!(
+            (actual - expected).abs() <= 1e-7 * expected,
+            "{actual:e} vs {expected:e}"
+          );
+        }
+        assert_eq!(g.joint_covariance_matrix[i].len(), p + 1);
+        assert_eq!(ref_row["cov_row"].split(';').count(), p + 1);
+        for (j, v) in ref_row["cov_row"].split(';').enumerate() {
+          let actual = g.joint_covariance_matrix[i][j];
+          assert_eq!(actual, g.joint_covariance_matrix[j][i]);
+          close(actual, v.parse().unwrap());
+        }
+        checked += 1;
+      }
+    }
+  }
+  assert_eq!(checked, 32);
+  assert_eq!(checked, references.len());
+}
+
+#[test]
+fn gaussian_scale_changes_units_with_the_response_and_zero_score_variance_has_no_test() {
+  let meta = rows(METADATA).remove(0);
+  let (y, x, start) = data(&meta);
+  let linear = model(&meta);
+  let sample = EstimationSample::all_retained(y.len());
+  for robust in [false, true] {
+    let base = fit_gaussian_nls(&linear, &y, &x, &start, &sample, robust)
+      .unwrap()
+      .gaussian
+      .unwrap();
+    for unit in [1e-100, 1e100] {
+      let y: Vec<_> = y.iter().map(|v| v * unit).collect();
+      let g = fit_gaussian_nls(&linear, &y, &x, &start, &sample, robust)
+        .unwrap()
+        .gaussian
+        .unwrap();
+      close(g.sigma.value / unit, base.sigma.value);
+      close(g.sigma.standard_error / unit, base.sigma.standard_error);
+      close(
+        g.log_likelihood + y.len() as f64 * unit.ln(),
+        base.log_likelihood,
+      );
+      for i in 0..3 {
+        for j in 0..3 {
+          close(
+            g.joint_covariance_matrix[i][j] / unit / unit,
+            base.joint_covariance_matrix[i][j],
+          );
+        }
+      }
+    }
+  }
+  // At the exact constant mean, |residual|=sigma on each row. All row
+  // scale scores vanish, even though the information is positive definite.
+  let constant = NlsModel {
+    outcome: "y".into(),
+    parameter_names: vec!["a".into()],
+    predictor_names: vec![],
+    expression: parameter(0),
+  };
+  let g = fit_gaussian_nls(
+    &constant,
+    &[-1., 1.],
+    &[vec![], vec![]],
+    &[0.],
+    &EstimationSample::all_retained(2),
+    true,
+  )
+  .unwrap()
+  .gaussian
+  .unwrap();
+  assert_eq!(g.sigma.standard_error, 0.);
+  assert_eq!(g.sigma_over_standard_error, None);
+  assert_eq!(g.sigma.confidence_lower, None);
+  assert_eq!(g.sigma.confidence_upper, None);
+}
+
+#[test]
 fn stationary_maximum_zero_variance_rank_and_unattained_infimum_are_rejected() {
   let expected = [
     (
@@ -313,16 +458,18 @@ fn stationary_maximum_zero_variance_rank_and_unattained_infimum_are_rejected() {
     let (y, x, start) = data(&meta);
     let original = (model.clone(), y.clone(), x.clone(), start.clone());
     for robust in [false, true] {
-      let error = fit_nls(
-        &model,
-        &y,
-        &x,
-        &start,
-        &EstimationSample::all_retained(y.len()),
-        robust,
-      )
-      .unwrap_err();
-      assert!(error.to_string().contains(message), "{name}: {error}");
+      for fit in [fit_nls, fit_gaussian_nls] {
+        let error = fit(
+          &model,
+          &y,
+          &x,
+          &start,
+          &EstimationSample::all_retained(y.len()),
+          robust,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains(message), "{name}: {error}");
+      }
     }
     assert_eq!((model, y, x, start), original);
   }

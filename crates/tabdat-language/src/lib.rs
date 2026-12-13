@@ -4799,7 +4799,7 @@ fn parse_nl_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "params" | "start" | "robust" | "noconstant"
+        "params" | "start" | "robust" | "noconstant" | "gaussian"
       )
     })
     .map(|option| option.name.as_str())
@@ -4814,7 +4814,7 @@ fn parse_nl_command(body: &str) -> Result<Command, ParseError> {
   }
 
   for option in &options {
-    if matches!(option.name.as_str(), "robust" | "noconstant")
+    if matches!(option.name.as_str(), "robust" | "noconstant" | "gaussian")
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -4824,6 +4824,15 @@ fn parse_nl_command(body: &str) -> Result<Command, ParseError> {
     }
   }
 
+  let gaussian = options
+    .iter()
+    .filter(|option| option.name == "gaussian")
+    .count();
+  if gaussian > 1 {
+    return Err(ParseError::new(
+      "nl option gaussian may only be supplied once",
+    ));
+  }
   let params_matches = options
     .iter()
     .filter(|option| option.name == "params")
@@ -4908,6 +4917,7 @@ fn parse_nl_command(body: &str) -> Result<Command, ParseError> {
       expression,
       parameter_names,
       start_values,
+      gaussian: gaussian == 1,
       robust,
       include_intercept,
     },
@@ -15072,6 +15082,7 @@ mod tests {
       parse_command("nl y = a + b*x, params(a b) start(1 2)").unwrap(),
       Command::Nl {
         command: NlCommand {
+          gaussian: false,
           outcome: "y".to_owned(),
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Identifier("a".to_owned())),
@@ -15094,6 +15105,7 @@ mod tests {
         .unwrap(),
       Command::Nl {
         command: NlCommand {
+          gaussian: false,
           outcome: "outcome".to_owned(),
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::UnaryMinus(Box::new(
@@ -15117,6 +15129,7 @@ mod tests {
       parse_command("NL `y var` = exp(a + b*`x var`), params(a b) start(1 2) robust").unwrap(),
       Command::Nl {
         command: NlCommand {
+          gaussian: false,
           outcome: "y var".to_owned(),
           expression: GenerateExpression::FunctionCall {
             name: "exp".to_owned(),
@@ -15141,6 +15154,7 @@ mod tests {
       parse_command("nl y = a, start(1) params(a)").unwrap(),
       Command::Nl {
         command: NlCommand {
+          gaussian: false,
           outcome: "y".to_owned(),
           expression: GenerateExpression::Identifier("a".to_owned()),
           parameter_names: vec!["a".to_owned()],
@@ -15153,8 +15167,28 @@ mod tests {
   }
 
   #[test]
+  fn nl_gaussian_accepts_one_bare_flag_and_preserves_explicit_mean_order() {
+    let Command::Nl { command } =
+      parse_command("nl y = a+b*x, robust gaussian params(b a) start(0 1)").unwrap()
+    else {
+      panic!("nl command expected")
+    };
+    assert!(command.gaussian && command.robust);
+    assert_eq!(command.parameter_names, ["b", "a"]);
+    assert_eq!(command.start_values, ["0", "1"]);
+  }
+
+  #[test]
   fn rejects_invalid_nl_syntax_with_exact_diagnostics() {
     let cases = [
+      (
+        "nl y = a, params(a) start(0) gaussian gaussian",
+        "nl option gaussian may only be supplied once",
+      ),
+      (
+        "nl y = a, params(a) start(0) gaussian(true)",
+        "nl option gaussian does not accept a value",
+      ),
       (
         "nl",
         "nl expects syntax: nl <y> = <expr>, params(<params>) start(<values>)",

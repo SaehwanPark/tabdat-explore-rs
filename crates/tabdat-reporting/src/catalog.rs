@@ -1467,10 +1467,11 @@ fn get_command_schema(
           name: "start".to_string(),
           required: true,
         },
+        OptionDescriptor { name: "gaussian".to_string(), required: false },
         OptionDescriptor { name: "robust".to_string(), required: false },
         OptionDescriptor { name: "noconstant".to_string(), required: false },
       ],
-      syntax: "nl y = expression, params(names) start(values) [robust noconstant]".to_string(),
+      syntax: "nl y = expression, params(names) start(values) [gaussian robust noconstant]".to_string(),
     }),
     "panel" => Ok(CommandSchemaResult {
       arguments: vec![

@@ -12,7 +12,7 @@ export "nls_predictions.csv"
 ```
 
 Syntax:
-`nl y = expression, params(name...) start(value...) [robust noconstant]`
+`nl y = expression, params(name...) start(value...) [gaussian robust noconstant]`
 
 ## Formula and sample
 
@@ -42,7 +42,7 @@ positive observed-loss curvature are required at the solution. A regular local
 solution is not a global-optimum or uniqueness guarantee: try scientifically
 meaningful alternative starts when nonlinear shape permits multiple minima.
 
-Classical covariance is the homoskedastic working formula
+Without `gaussian`, classical covariance is the homoskedastic working formula
 `RSS/(N-P) * inverse(J'J)`. `robust` requests the independent-row HC1 Gauss–Newton
 sandwich with multiplier `N/(N-P)`, **under a correctly specified conditional mean**.
 The observed-loss Hessian checks the minimum; it is not substituted as covariance
@@ -51,10 +51,29 @@ reference, not exact nonlinear finite-sample inference or a normal-reference tes
 A genuine zero SE has unavailable t/p/intervals, not certain inference.
 
 The report includes sample exclusions, RSS, residual variance, RMSE, centred R²
-(when defined), covariance correction and convergence/work diagnostics. There is
-no invented likelihood, LR or omnibus F test; prediction uncertainty, weighted or
-feasible generalized NLS, marginal effects and generic linear-model post-estimation
-are not installed for this owned fit.
+(when defined), covariance correction and convergence/work diagnostics. Ordinary
+NLS omits the likelihood. Neither mode supplies LR or omnibus F tests, prediction
+uncertainty, weighted or feasible generalized NLS, marginal effects or generic
+linear-model post-estimation.
+
+## Gaussian working likelihood
+
+`nl y = exp(-a-b*x), params(a b) start(1 0) gaussian robust` fits the same
+explicit mean and profiles the common error scale `sigma = sqrt(RSS/N)`.
+Reserve `sigma` for this extra output when using `gaussian`. The mean still
+has P parameters. Residual variance and RMSE keep their N-P denominator.
+
+`gaussian` uses inverse joint observed information for independent Gaussian
+errors with constant variance. `gaussian robust` uses that same curvature and
+a sandwich of independent row scores with multiplier N/(N-1). Both retain the
+mean and scale cross-covariances. Mean coefficients use asymptotic normal z
+tests and 95% intervals. The symmetric 95% scale interval can extend below
+zero. The sigma/SE ratio is descriptive because sigma=0 lies outside the model.
+A zero SE leaves the corresponding inference unavailable. For non-Gaussian
+outcomes, interpret the Gaussian log likelihood as a working criterion.
+
+`estimates store` saves the expanded joint covariance. Predictions always use
+only the mean formula. See also `help estimates`.
 
 ## Prediction and state
 

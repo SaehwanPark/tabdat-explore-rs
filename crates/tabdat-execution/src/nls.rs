@@ -182,7 +182,12 @@ impl Session {
     let sample =
       tabdat_stats::EstimationSample::new(retained, total, total - response.len(), None, None)
         .map_err(|e| nls_error(e.to_string()))?;
-    let result = tabdat_stats::fit_nls(&model, &response, &data, &start, &sample, command.robust)
+    let fit = if command.gaussian {
+      tabdat_stats::fit_gaussian_nls
+    } else {
+      tabdat_stats::fit_nls
+    };
+    let result = fit(&model, &response, &data, &start, &sample, command.robust)
       .map_err(|e| nls_error(e.to_string()))?;
     self.estimation = Some(EstimationState::NonlinearFit(Box::new(result.clone())));
     Ok(ExecutionResult::Nl(Box::new(result)))
