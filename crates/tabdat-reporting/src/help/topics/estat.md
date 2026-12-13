@@ -305,6 +305,10 @@ selects the family; with no supported fit the call keeps the established
 prior-logit error wording. Refit successfully after a failed new runtime
 estimation attempt; see `help logit`, `help probit`, `help poisson` and `help predict`.
 
+When one numeric source is used both as a factor and as a continuous input,
+prediction still uses both encodings. Binary margins that would change or
+differentiate that source fail because the two encodings cannot vary independently.
+
 ## Binary discrete probability changes
 
 After logit or probit, run `estat margins, discrete(variable)` for one retained

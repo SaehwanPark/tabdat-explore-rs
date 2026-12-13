@@ -33,6 +33,10 @@ Run [analysis.td](analysis.td) from this directory after building at the root.
   for East versus West is 0.08483 (SE 0.07484). This contrast holds the
   remaining inputs fixed and has no causal interpretation.
 
+When one numeric source is used both as a factor and as a continuous input,
+prediction still uses both encodings. Binary margins that would change or
+differentiate that source fail because the two encodings cannot vary independently.
+
 ## Reproduction and scope
 
 [reference.R](reference.R) uses base R 4.6.2 on the existing

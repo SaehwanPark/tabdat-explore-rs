@@ -643,6 +643,10 @@ because it has no continuous predictor. Continuous interactions report effects
 for original source variables; discrete changes can also change an exact 0/1
 original input and rebuild its product columns. For `i.group##c.x`, the derivative includes the group-specific slope adjustment on each retained row.
 
+When one numeric source is used both as a factor and as a continuous input,
+prediction still uses both encodings. Binary margins that would change or
+differentiate that source fail because the two encodings cannot vary independently.
+
 `estat margins, discrete(variable)` after either family returns
 `BinaryDiscreteChangeResult`. It accepts one retained original numeric source
 with exactly both 0 and 1 represented, including when it appears in continuous

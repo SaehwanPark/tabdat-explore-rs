@@ -231,3 +231,28 @@ fn explicit_terms_match_shorthand_and_bad_designs_clear_stale_fits() {
     assert_eq!(s.state().active_dataset, before);
   }
 }
+
+#[test]
+fn changing_only_one_encoding_of_a_mixed_role_source_is_rejected() {
+  let mut session = load();
+  run(&mut session, "logit y i.period##c.x c.treated#c.period");
+  run(&mut session, "predict p, pr");
+  let before = session.state();
+  for command in [
+    "estat margins",
+    "estat margins, factor(period)",
+    "estat margins, discrete(period)",
+  ] {
+    let error = session
+      .execute(parse_command(command).unwrap())
+      .unwrap_err();
+    assert!(
+      error
+        .to_string()
+        .contains("both a factor and a continuous input")
+    );
+    assert_eq!(session.state(), before);
+  }
+  run(&mut session, "estat margins, discrete(treated)");
+  assert_eq!(session.state(), before);
+}

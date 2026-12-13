@@ -939,11 +939,44 @@ impl Session {
   }
 }
 
+/// A numerical factor code can also occur in a product-only continuous
+/// term. Scoring such a fit is unambiguous, but changing only one encoding
+/// would construct an impossible counterfactual for that source.
+fn check_binary_effect_roles(
+  terms: &[LinearDesignTerm],
+  target: Option<&str>,
+) -> Result<(), String> {
+  let factors = terms
+    .iter()
+    .filter_map(|term| term.factor().map(|(name, ..)| name))
+    .filter(|name| target.is_none_or(|selected| *name == selected))
+    .collect::<BTreeSet<_>>();
+  for term in terms {
+    let conflict = match term {
+      LinearDesignTerm::Continuous { name } if factors.contains(name.as_str()) => name,
+      LinearDesignTerm::ContinuousInteraction { first, .. } if factors.contains(first.as_str()) => {
+        first
+      }
+      LinearDesignTerm::ContinuousInteraction { second, .. }
+        if factors.contains(second.as_str()) =>
+      {
+        second
+      }
+      _ => continue,
+    };
+    return Err(format!(
+      "margins for '{conflict}' are ambiguous because it is both a factor and a continuous input"
+    ));
+  }
+  Ok(())
+}
+
 fn binary_factor_contrast_design(
   problem: &tabdat_stats::EstimationProblem,
   design_terms: &[LinearDesignTerm],
   variable: &str,
 ) -> Result<tabdat_stats::BinaryFactorContrastDesign, String> {
+  check_binary_effect_roles(design_terms, Some(variable))?;
   let mut predictor_column = 0usize;
   let mut selected = None;
   for term in design_terms {
@@ -1050,6 +1083,7 @@ fn binary_discrete_change_design(
   interaction_source_values: &[tabdat_domain::BinaryInteractionSourceValues],
   predictor: &str,
 ) -> Result<tabdat_stats::BinaryDiscreteChangeDesign, String> {
+  check_binary_effect_roles(design_terms, Some(predictor))?;
   problem.validate().map_err(|error| error.to_string())?;
   let observation_count = problem.observation_count();
   let predictor_count = problem.predictor_names.len();
@@ -1326,6 +1360,7 @@ fn binary_continuous_marginal_effects(
   design_terms: &[LinearDesignTerm],
   interaction_source_values: &[tabdat_domain::BinaryInteractionSourceValues],
 ) -> Result<tabdat_stats::LogitMarginalEffects, String> {
+  check_binary_effect_roles(design_terms, None)?;
   if design_terms.iter().any(|term| {
     matches!(
       term,
