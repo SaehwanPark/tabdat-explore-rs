@@ -1302,6 +1302,29 @@ fn render_xtdes(result: &XtDesResult) -> String {
   output
 }
 
+fn line_plot(result: &tabdat_domain::LinePlotResult) -> String {
+  let mut output = format!(
+    "SVG line plot saved to {} ({} x {})\nCandidate rows = {}. Horizontal axis = {}.\n",
+    result.path.to_string_lossy().escape_debug(),
+    result.width,
+    result.height,
+    result.candidate_rows,
+    result.x_variable.escape_debug(),
+  );
+  for series in &result.lines {
+    writeln!(
+      output,
+      "{}   {} finite vertices, {} omitted rows",
+      series.variable.escape_debug(),
+      series.point_count,
+      series.omitted_rows
+    )
+    .unwrap();
+  }
+  output.push_str("Lines use ascending x and original row order for ties. Missing values at finite x break a line. SVG metadata includes float64 coordinates and source row indices.\n");
+  output
+}
+
 fn plot_artifact(result: &tabdat_domain::PlotArtifactResult) -> String {
   let mut output = format!(
     "SVG scatter saved to {} ({} x {})\nCandidate rows = {}; scatter {} versus {}: finite points = {}; omitted missing/nonfinite = {}\n",
@@ -2500,6 +2523,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.path.to_string_lossy().escape_debug()
     ),
     ExecutionResult::Plot(result) => plot_artifact(result),
+    ExecutionResult::LinePlot(result) => line_plot(result),
     ExecutionResult::Histogram(result) => histogram_artifact(result),
     ExecutionResult::QuantileSlopePlot(result) => quantile_slope_plot(result),
     ExecutionResult::Export(result) => format!(

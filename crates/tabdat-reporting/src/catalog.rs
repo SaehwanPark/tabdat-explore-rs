@@ -46,6 +46,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "label",
   "lasso",
   "lincom",
+  "line",
   "logit",
   "lowess",
   "maxscore",
@@ -303,6 +304,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "lincom".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Plot],
+      name: "line".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1280,6 +1285,20 @@ fn get_command_schema(
       name: "lincom".to_string(),
       options: vec![],
       syntax: "lincom spec".to_string(),
+    }),
+    "line" => Ok(CommandSchemaResult {
+      arguments: vec![
+        ArgumentDescriptor {name: "line_variables".to_string(),required:true},
+        ArgumentDescriptor {name: "x_variable".to_string(),required:true},
+      ],
+      help_topic,
+      name:"line".to_string(),
+      options:vec![
+        OptionDescriptor { name: "saving".to_string(), required: true },
+        OptionDescriptor { name: "noopen".to_string(), required: true },
+        OptionDescriptor { name: "title".to_string(), required: false },
+      ],
+      syntax: "line y1 [y2 y3 y4] x, saving(\"file.svg\") noopen [title(\"text\")]".to_string(),
     }),
     "logit" => Ok(CommandSchemaResult {
       arguments: vec![

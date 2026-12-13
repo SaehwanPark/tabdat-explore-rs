@@ -178,6 +178,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "test",
       "histogram",
       "scatter",
+      "line",
       "bar",
       "bayesplot",
     ]
@@ -319,6 +320,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "test",
       "histogram",
       "scatter",
+      "line",
       "bar",
       "bayesplot",
     ]
@@ -431,6 +433,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "lincom" => parse_lincom_command(body),
     "test" => parse_test_command(body),
     "histogram" => parse_histogram_command(body),
+    "line" => parse_line_command(body),
     "scatter" => parse_scatter_command(body),
     "qregplot" => parse_qregplot_command(body),
     "bar" => parse_bar_command(body),
@@ -8788,6 +8791,67 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
       saving,
       open_artifact,
       density,
+    },
+  })
+}
+
+fn parse_line_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "line expects one to four y variables followed by x, saving(file.svg) noopen";
+  let comma = first_top_level_comma(body).ok_or_else(|| ParseError::new(syntax))?;
+  let parts = parse_simple_body(&body[..comma], false)?;
+  if parts.has_options
+    || parts.has_assignment
+    || parts.has_condition
+    || parts.missing_condition_expression
+    || !(2..=5).contains(&parts.arguments.len())
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let mut line_variables = parts
+    .arguments
+    .into_iter()
+    .map(|arg| arg.text)
+    .collect::<Vec<_>>();
+  let x_variable = line_variables.pop().unwrap();
+  if line_variables
+    .iter()
+    .collect::<std::collections::BTreeSet<_>>()
+    .len()
+    != line_variables.len()
+  {
+    return Err(ParseError::new("line requires unique y variables"));
+  }
+  let mut saving = None;
+  let mut title = None;
+  let mut noopen = false;
+  let mut seen = std::collections::BTreeSet::new();
+  for option in parse_use_options(&body[comma + 1..])? {
+    if !seen.insert(option.name.clone()) {
+      return Err(ParseError::new(format!(
+        "line option {} may only be supplied once",
+        option.name
+      )));
+    }
+    match (option.name.as_str(), option.value) {
+      ("saving", UseOptionValue::String(s)) if !s.is_empty() => saving = Some(s),
+      ("title", UseOptionValue::String(s)) if !s.is_empty() => title = Some(s),
+      ("noopen", UseOptionValue::Flag) => noopen = true,
+      ("saving", _) => return Err(ParseError::new("line saving expects a path")),
+      ("title", _) => return Err(ParseError::new("line title expects nonempty text")),
+      ("noopen", _) => return Err(ParseError::new("line noopen does not accept a value")),
+      (name, _) => return Err(ParseError::new(format!("line unsupported option: {name}"))),
+    }
+  }
+  if !noopen {
+    return Err(ParseError::new("line requires noopen"));
+  }
+  let saving = saving.ok_or_else(|| ParseError::new("line requires saving(file.svg)"))?;
+  Ok(Command::Line {
+    command: LineCommand {
+      x_variable,
+      line_variables,
+      saving,
+      title,
     },
   })
 }

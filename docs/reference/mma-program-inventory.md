@@ -54,7 +54,7 @@ printed book.
 | [`mma08p3diagnostics.do`](https://cameron.econ.ucdavis.edu/mmabook/mma08p3diagnostics.do) | 8.7.3 · 290–291 | mma08p3diagnostics | [MMA-DIAG-POISSON](../../examples/mma08p3diagnostics/README.md) | Two Poisson diagnostic specifications |
 | [`mma09p1np.do`](https://cameron.econ.ucdavis.edu/mmabook/mma09p1np.do) | 9.2–9.3 · 295–300 | PSID psidf3050 | [MMA-NONPARAM](../../examples/mma09p1np/README.md) | Density and LOWESS. Historical tie handling remains open |
 | [`mma09p2npmore.do`](https://cameron.econ.ucdavis.edu/mmabook/mma09p2npmore.do) | 9.4–9.5 · 307–319 | mma09p2npmore | [MMA-NONPARAM-REGRESSION](../../examples/mma09p2npmore/README.md) | Regression and finite differences in Figures 9.5–9.7 |
-| [`mma09p3kernels.do`](https://cameron.econ.ucdavis.edu/mmabook/mma09p3kernels.do) | 9.3.3 · 300 | 251 grid points | [MMA-NONPARAM-KERNELS](../../examples/mma09p1np/kernels.md) | **Open supplement** Ten kernel shapes. The PSID kernel estimates use different inputs |
+| [`mma09p3kernels.do`](https://cameron.econ.ucdavis.edu/mmabook/mma09p3kernels.do) | 9.3.3 · 300 | 251 grid points | [MMA-KERNEL-SHAPES](../../examples/mma-curves/README.md#kernel-functions) | Supplement with ten kernel shapes and three line graphs |
 | [`mma10p1gradient.do`](https://cameron.econ.ucdavis.edu/mmabook/mma10p1gradient.do) | 10.2.4 · 338–339 | analytic iterations | [MMA-OPT-SCORING](../../examples/mma10p1gradient/README.md) | Six scoring updates against a closed-form solution |
 | [`mma11p1boot.do`](https://cameron.econ.ucdavis.edu/mmabook/mma11p1boot.do) | 11.3 · 366–368 | mma11p1boot | [MMA-BOOT-EXP](../../examples/mma11p1boot/README.md) | Studentized exponential pairs bootstrap and plot |
 
@@ -79,11 +79,11 @@ printed book.
 | Program | Section · pages | Input | Evidence | Scope and gaps |
 | --- | --- | --- | --- | --- |
 | [`mma16p1tobit.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p1tobit.do) | 16.2.1 · 530–531, 565 | mma16p1tobit | [MMA-TOBIT](../../examples/mma16p1tobit/README.md) | Censored Gaussian fit and two-step selection comparison. CLAD remains open |
-| [`mma16p2mills.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p2mills.do) | 16.3.4 · 540 | 100 grid points | — | **Open** Corrected lower-tail inverse Mills ratio, density and CDF |
+| [`mma16p2mills.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p2mills.do) | 16.3.4 · 540 | 100 grid points | [MMA-MILLS](../../examples/mma-curves/README.md#inverse-mills-ratio) | Corrected lower-tail inverse Mills ratio, density and CDF |
 | [`mma16p3selection.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p3selection.do) | 16.6 · 553–556, 565 | RAND mma16p3selection | [MMA-SELECTION](../../examples/mma16p3selection/README.md) | Selected spending, two-part and joint selection fits. Additional specifications remain open |
 | [`mma17p1km.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p1km.do) | 17.2, 17.5.1 · 574–575, 581–583 | strkdur | [MMA-DURATION](../../examples/mma17p1km/README.md) | Strike spells, Kaplan–Meier and Nelson–Aalen steps |
 | [`mma17p2kmextra.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p2kmextra.do) | 17.5.1 · 581–582 | 80 artificial spells | [MMA-DURATION-CENSOR](../../examples/mma17p2kmextra/README.md) | Censoring, ties and survival risk sets |
-| [`mma17p3weib.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p3weib.do) | 17.6.1 · 584–586 | 800 grid points | — | **Open** Weibull density, survival, hazard and cumulative hazard |
+| [`mma17p3weib.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p3weib.do) | 17.6.1 · 584–586 | 800 grid points | [MMA-WEIBULL-CURVES](../../examples/mma-curves/README.md#weibull-curves) | Weibull density, survival, hazard and cumulative hazard |
 | [`mma17p4duration.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p4duration.do) | 17.11 · 603–608 | ema1996 | [MMA-DURATION-WEIBULL](../../examples/mma17p4duration/README.md) | Exponential, Weibull, Gompertz and Cox regressions |
 | [`mma18p1heterogeneity.do`](https://cameron.econ.ucdavis.edu/mmabook/mma18p1heterogeneity.do) | 18.8 · 632–636 | ema1996 | [MMA-HAZARDS](../../examples/mma18p1heterogeneity/README.md) | Cox–Snell diagnostics and selected frailty analyses |
 | [`mma19p1comprisks.do`](https://cameron.econ.ucdavis.edu/mmabook/mma19p1comprisks.do) | 19.5 · 658–662 | ema1996 | [MMA-HAZARDS](../../examples/mma19p1comprisks/README.md) | Cause-specific hazards and cumulative incidence |

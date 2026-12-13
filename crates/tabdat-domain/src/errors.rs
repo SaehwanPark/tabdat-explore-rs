@@ -142,6 +142,8 @@ pub enum RuntimeError {
   EstimatesFailed { message: String },
   /// The bounded scatter request or selected numeric data could not be rendered.
   ScatterFailed { message: String },
+  /// A line request or selected numerical series could not be rendered.
+  LineFailed { message: String },
   /// A histogram request or selected numeric sample could not be rendered.
   HistogramFailed { message: String },
   /// Invalid difference-GMM design, sample or numerical fit.
@@ -751,6 +753,7 @@ impl fmt::Display for RuntimeError {
       ),
       Self::ExportFailed { path } => write!(formatter, "export failed: {}", path.display()),
       Self::EstimatesFailed { message } => write!(formatter, "estimates: {message}"),
+      Self::LineFailed { message } => write!(formatter, "line: {message}"),
       Self::ScatterFailed { message } => write!(formatter, "scatter: {message}"),
       Self::HistogramFailed { message } => write!(formatter, "histogram: {message}"),
       Self::DifferenceGmmFailed { message } => write!(formatter, "xtabond: {message}"),

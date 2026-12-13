@@ -17,7 +17,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
-- SVG scatter plots with optional line overlays and count or density histograms.
+- [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
+  scatter plots with line overlays, and count or density histograms in SVG.
 - Versioned JSON results for the supported command subset.
 
 **Work in progress:** command discovery and parsing include forms that do not

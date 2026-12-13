@@ -62,3 +62,5 @@ scatter/line counts and per-series exclusions, coordinate precision and jitter
 convention. No estimator is fitted, modified or inferred from arbitrary line
 columns. The native Figure14.1 workflow and independent development-only checks
 are in examples/mma14p1binary/figure.td and its README.
+
+For one to four connected series without scatter marks, see `help line`.

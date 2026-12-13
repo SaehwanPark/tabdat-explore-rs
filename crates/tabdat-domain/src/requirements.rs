@@ -52,7 +52,7 @@ impl Command {
           required.insert(FileIo);
         }
       }
-      Self::Histogram { .. } | Self::Scatter { .. } | Self::Bar { .. } => {
+      Self::Histogram { .. } | Self::Line { .. } | Self::Scatter { .. } | Self::Bar { .. } => {
         required.extend([Data, Plotting, FileIo]);
       }
       Self::QregPlot { .. } => {
