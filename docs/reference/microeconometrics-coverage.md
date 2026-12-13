@@ -89,6 +89,8 @@ now maps29 analysis/preparation/reporting requirements and verifies the live
 companion filenames against the publisher index. It distinguishes canonical
 FE/ML from fixed transformed-OLS inference, B200/no preceding seed reset from
 B500/reset10001, and the logged GLS-HC1 row stored under an ML label.
+The [combined manual workflow](../../examples/mma21p1panel/manual_comparisons.md)
+covers four comparison tables, the prepared data and both auxiliary tests.
 [Residual](../../examples/mma21p1panel/residual_inventory.md) and [GLS](../../examples/mma21p1panel/gls_inventory.md)
 program inventories now separately map source blocks and bounded validations;
 complete comparisons and remaining blocks stay open.
@@ -1166,6 +1168,20 @@ MOM and an interleaved ragged control. All 33 reported numbers and nine
 blank data cells of the manual program's comparison match. Of 20 detailed
 values, only the last digit of the slope differs. Rounding inputs through
 binary32 reproduces it. This leaves the separate resampling rules intact.
+
+**P2-DATA / PREP / BASE / REPORT-FE / GLS / ML / DIAG.** The
+[manual panel comparisons](../../examples/mma21p1panel/manual_comparisons.md)
+use the original joint sample for absorbed FE, Swamy–Arora GLS, marginal ML
+and the auxiliary OLS designs. They preserve the program's GLS-HC1 column
+under `remlehet` and the distinct fit and inference denominators. The extra
+within-wage test gives F(1,5317) = 13.690345 under working IID and F(1,531)
+= 1.649507 under person CR1. Independent R checks 236 additional fields and
+all 5,320 × 17 prepared cells. With Between included, 158 of 159 numeric
+entries and 83 blank cells agree. Source, wide and long summaries agree on
+212 of 215 fields and the clustered diagnostic rounds to the logged value.
+Binary32 storage accounts for the other three diagnostics, three descriptive
+summaries and marginal ML log likelihood. This does not resolve historical
+ML detailed SEs or establish identical random streams.
 
 ### MMA-PANEL bounded native RE-GLS portion
 

@@ -62,7 +62,9 @@ historical author output, so exact Stata unstructured parity, the historical
 The [manual-program inventory](manual_inventory.md) now
 separates29 auxiliary-OLS/reporting requirements, resolves the actual companion
 filenames, and records the source/log GLS-HC1 row stored under an ML label.
-Canonical FE/ML inference does not close those auxiliary covariance targets.
+[Run all four manual comparisons](manual_comparisons.md) to export the
+prepared `MOM2.csv`, compare the two quasi-demeaning weights, and inspect
+the working and person-clustered extra-slope tests together.
 The [manual FE auxiliary covariance workflow](manual_fe_covariance.md) now validates
 its three IID/HC1/person-CR1 rows, full covariance/slope intervals, named reports
 and all5,320 predictions. Working5318/cluster531 DF and centered-intercept artifacts
@@ -73,8 +75,8 @@ R/plm on all5,320 rows; native population/normal versus quasi-intercept/Student-
 scaling and valid negative raw unit-variance/theta0 controls are explicit.
 The [manual fixed-ML-theta comparison](manual_ml_covariance.md) separately
 validates ordinary/person-CR1 auxiliary matrices and both intervals against
-independent ML likelihood/QR, including constrained theta0. These are not native
-ML observed-information covariances or a complete mixed report. The distinct
+independent ML likelihood/QR, including constrained theta0. These fixed-design
+comparisons have different covariance targets from native ML. The distinct
 [fixed-ML-theta whole-person bootstrap](manual_ml_bootstrap.md) validates its
 B500 native-stream auxiliary uncertainty and original predictions against
 independent likelihood/QR and indices, without re-estimating theta per draw.

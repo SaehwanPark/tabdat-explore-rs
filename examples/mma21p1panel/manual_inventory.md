@@ -124,12 +124,12 @@ generic parser/OLS capability alone does not close that requirement.
 
 | ID / .do lines | Exact outcome / inference or artifact | Current status and evidence |
 | --- | --- | --- |
-| P2-DATA / 80–92 | Load exact MOM source, describe/sample counts, declare global500 | Partial: prepare/source/key guards and EDA exist; source-wide manual preparation artifact remains below |
+| P2-DATA / 80–92 | Load exact MOM source, describe/sample counts, declare global500 | [Source, wide and prepared summaries](manual_comparisons.md) cover 43 rows on the exact keyed sample. Bootstrap sizes are specified separately. |
 | P2-BASE-BE / 101–102 | Native Between baseline/store, balanced sample and panel metadata | Validated [native equal-unit fit](native_between.md) with source and mean positions, panel keys and retained comparison |
-| P2-BASE-FE / 104–105 | Canonical absorbed FE baseline/store | Partial: BASE-FE core/covariance/effects supported; complete saved comparison remains absent |
-| P2-BASE-GLS / 107–112 | Native RE-GLS baseline/store and original component-derived theta | Partial: BASE-GLS core validated; no named RE snapshots/full saved comparison or whole historical table equivalence |
-| P2-BASE-ML / 114–119 | Marginal ML baseline/store and separate ML-derived theta | Partial: BASE-ML point/component/information targets validated; old Stata SE and manual auxiliary targets remain distinct |
-| P2-PREP / 125–144,159–235 | Ordered ten-year person means, FE deviations and both fixed quasi-transforms; long prepared-data artifact | Partial: individual long-form SQL workflows cover subsets; no complete all-transform/MOM2-equivalent reproduction artifact. Literal wide reshape syntax/binary Stata format is not the analytical target |
+| P2-BASE-FE / 104–105 | Canonical absorbed FE baseline/store | [Canonical and centered columns](manual_comparisons.md) retain normalized FE, absorbed DF and the distinct centered intercept. |
+| P2-BASE-GLS / 107–112 | Native RE-GLS baseline/store and original component-derived theta | [Named GLS baseline](manual_comparisons.md) and original fitted theta agree with R/plm. |
+| P2-BASE-ML / 114–119 | Marginal ML baseline/store and separate ML-derived theta | [Marginal ML baseline](manual_comparisons.md) uses joint curvature and a separate fitted theta. Printed uncertainty details remain separately qualified. |
+| P2-PREP / 125–144,159–235 | Ordered ten-year person means, FE deviations and both fixed quasi-transforms; long prepared-data artifact | [Ordered MOM2.csv](manual_comparisons.md) checks all 5,320 × 17 cells including the 14 source columns, original row number and both weights. Binary DTA identity stays outside scope. |
 | P2-BE-IID / 146–147 | Equal-person mean OLS, classical covariance/DF530, stored fit | Validated bounded: BE; see separate comparison requirement |
 | P2-BE-HC1 / 150–151 | Same mean-record design, independent-person HC1, stored fit | Validated bounded: BE |
 | P2-BE-BOOT / 154–155 | B200 mean-record pairs, no prior seed reset, both coefficient SEs | Validated bounded native-stream: BE-BOOT; explicit native seed extension, not historical draw replay |
@@ -144,15 +144,15 @@ generic parser/OLS capability alone does not close that requirement.
 | P2-ML-IID / 288–289 | Fixed original ML-theta quasi OLS, transformed intercept/DF5318 | Validated bounded working comparison: [ML-AUX-COV](manual_ml_covariance.md); marginal ML information is not this covariance |
 | P2-ML-CL / 292–293 | Same fixed ML quasi design, person-cluster OLS | Validated bounded: ML-AUX-COV, CR1/exact samples/both intervals; not native joint ML score sandwich |
 | P2-ML-BOOT / 297–299 | Fixed ML quasi design, whole-person B500/reset10001 | Validated bounded native-stream: [ML-AUX-BOOT](manual_ml_bootstrap.md); component-refitting marginal-ML bootstrap remains a different target |
-| P2-ML-HC1-SOURCE / 302–303 | Source-as-written GLS HC1 stored under ML label | GLS-HC1 values now audited in GLS-AUX-COV; source ML label remains erroneous, not validated ML-HC1. Full reporting still requires explicit source-as-written/corrected distinction |
+| P2-ML-HC1-SOURCE / 302–303 | Source-as-written GLS HC1 stored under ML label | [Source-as-written comparison](manual_comparisons.md) keeps the original name and explicitly shows the GLS outcome, slope and HC1 covariance. This is a duplicate of the GLS HC1 design. |
 | P2-HM-IID / 314–316 | GLS quasi response/design plus within wage, ordinary auxiliary coefficient t² | Validated bounded: [HM-IID](iid_hausman.md), working F versus asymptotic chi-square explicit; not covariance-difference Hausman |
 | P2-HM-CL / 320–322 | Same augmented design, clustered auxiliary coefficient t² | Validated bounded: HM-CL, with calibration/assumptions explicitly labelled |
 | P2-REPORT-BE / 331–332 | Stored native/OLS/HC1 comparison, named coefficients and N/ll/R²/sums/RMSE/DF | Validated [three-column comparison](native_between.md) against all 33 numbers and nine blanks, including 5,320 source rows and 532 means |
-| P2-REPORT-FE / 333–334 | Canonical/auxiliary-iid/HC1/cluster comparison with correct intercepts/DF | Partial: three auxiliary named columns/canonical context in FE-AUX-COV; full mixed saved table still missing, no native FE snapshots |
-| P2-REPORT-GLS / 335–336 | Native/quasi iid/HC1/cluster comparison and scale-aware coefficients | Partial: three auxiliary named columns/native population context in GLS-AUX-COV; full mixed saved table still missing, no native RE snapshots or panel-likelihood substitution |
-| P2-REPORT-ML / 337–338 | Marginal-ML/quasi iid/source-labelled GLS-HC1/quasi cluster comparison | Partial: ML-AUX-COV compares IID/cluster, but full mixed table remains missing; preserve source anomaly and different likelihood/covariance meanings |
+| P2-REPORT-FE / 333–334 | Canonical/auxiliary-iid/HC1/cluster comparison with correct intercepts/DF | [Four columns](manual_comparisons.md) validated with normalized and centered intercepts, overall and within TSS and three distinct DF conventions. |
+| P2-REPORT-GLS / 335–336 | Native/quasi iid/HC1/cluster comparison and scale-aware coefficients | [Four columns](manual_comparisons.md) validated with separate population and transformed intercepts and no native GLS likelihood. |
+| P2-REPORT-ML / 337–338 | Marginal-ML/quasi iid/source-labelled GLS-HC1/quasi cluster comparison | [Four columns](manual_comparisons.md) validated with the original GLS-HC1 anomaly. Marginal LL rounds to −266.911 in double precision and −266.912 on binary32 input. |
 | P2-REPORT-BOOT / 341–346 | Four coefficient-SE matrices, named ordering, separate fixed-transform targets | Partial: BE/FE/GLS/fixed-ML summaries exist separately; complete combined report remains missing |
-| P2-REPORT-DIAG / 349–354 | Both original theta values and robust/nonrobust auxiliary H scalars together | Partial: separate GLS/ML component and HM-CL/HM-IID outputs exist; combined source report missing |
+| P2-REPORT-DIAG / 349–354 | Both original theta values and robust/nonrobust auxiliary H scalars together | [Combined diagnostics](manual_comparisons.md#interpret-the-extra-within-wage-term) cross-check both weights, auxiliary F tests and partial regressions. The binary32 sensitivity matches all four printed values. |
 
 ## Delivery and verification limits
 
@@ -174,6 +174,6 @@ by native covariance-difference Hausman. The [fixed-ML auxiliary covariance comp
 adds66 original likelihood/QR fields and all5,320x22 cells, including boundary
 and interior controls. The [fixed-ML auxiliary bootstrap](manual_ml_bootstrap.md)
 adds22 independent aggregate fields,500 QR refits and all5,320x22 cells; it does
-not re-estimate components or close mixed reporting. Remaining residual/GLS
-inventories, complete mixed reporting and full book inventory stay required;
-do not make every remaining inventory a prerequisite to analytical delivery.
+not re-estimate components. The [combined comparison](manual_comparisons.md)
+checks all four compact tables and the auxiliary contrast. The combined
+fixed-transform bootstrap report remains separate.

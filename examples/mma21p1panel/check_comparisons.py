@@ -151,8 +151,8 @@ def historical(log, models, stats, single):
   print("108/109 printed numbers agree, ML log likelihood agrees on binary32 input, 73 blanks verified")
 
 
-def audit_text(text, tables):
-  for table, names in zip(tables, TABLES, strict=True):
+def audit_text(text, tables, selections=TABLES):
+  for table, names in zip(tables, selections, strict=True):
     _, block = text.split("Estimate\t" + "\t".join(names) + "\n")
     block = block.split("Statistics use each model", 1)[0].splitlines()
     models = table["models"]
@@ -171,14 +171,15 @@ def audit_text(text, tables):
       for suffix, field in [("coefficient","value"), ("standard error","standard_error"), ("statistic","statistic")]:
         row(f"{term} {suffix}", [next((c[field] for c in m["coefficients"] if c["name"] == term), None)
                                   for m in models])
-    if "feiid" in names:
+    panel = [m.get("linear_panel_statistics", {}) for m in models]
+    if any(s.get("method")=="within" for s in panel):
       for label, field in [("FE within R-squared","r_squared"), ("FE within TSS","total_sum_of_squares"),
                            ("FE within RSS","residual_sum_of_squares"), ("FE root MSE","root_mse")]:
-        row(label, [None]*4+[models[-1]["linear_panel_statistics"][field]])
-    if "remleiid" in names:
+        row(label, [s.get(field) if s.get("method")=="within" else None for s in panel])
+    if any(s.get("method")=="gaussian_marginal_ml" for s in panel):
       for key in ("sigma_u", "sigma_e"):
         for suffix, field in [("","estimate"), (" delta SE","standard_error"), (" / SE","estimate_se_ratio")]:
-          row("ML " + key + suffix, [None]*4+[models[-1]["linear_panel_statistics"][key][field]])
+          row("ML " + key + suffix, [s[key][field] if key in s else None for s in panel])
 
 
 def audit(events, text, ref, log):
