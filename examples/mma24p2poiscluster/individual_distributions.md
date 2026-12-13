@@ -7,6 +7,7 @@ It uses each variable's own nonmissing observations before any model selection.
 
 Of 27,766 source records, 27,765 report visits. **20,668 (74.44%) report zero**,
 3,829 report one and 1,716 report two. There are 22 observed levels through 30.
+The [histogram and density overlay](individual_histogram.md) include the gaps.
 The precise DTA log measure has median 2.535, mean 2.603, sample SD 0.624,
 skewness 0.493 and Pearson kurtosis 3.584. The authors renamed `lnhhinc` to
 `LNHHEXP`. We keep their values without assigning units or settling the
