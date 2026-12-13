@@ -78,7 +78,7 @@ closure even where a bounded SE/covariance workflow is validated below.
 | C21-P1-REML-BOOT / 301–303 | Resample people with distinct copied unit identities; refit marginal ML/components | B500, seed10001; slope/intercept bootstrap SEs and report; convergence/boundary failure policy | [Bounded workflow/evidence](random_effects_ml_bootstrap.md), [script](random_effects_ml_bootstrap.td), [R reference](random_effects_ml_bootstrap_reference.R) | Validated bounded native-stream coefficient target: all500 refits/266,000 draws, full B−1 covariance/type7 intervals and original predictions audited; boundary fits retained. Historical Stata RNG/duplicate-ID/all-interval parity unresolved; no general ML bootstrap API |
 | C21-P1-PA / 307–308 | Same original panel; Gaussian identity-link population-averaged exchangeable GEE | Working correlation/scale, coefficient covariance and report for author `xtreg ..., pa` | [Workflow/evidence](gaussian_pa.md), [script](gaussian_pa.td), [R gee/dense reference](gaussian_pa_reference.R) | Validated bounded coefficient/covariance/normal95 target: legacy Pearson/RSS-N, full working and uncorrected unit-sandwich matrices, all5,320 predictions/532 scores and12 printed facts. Negative-correlation controls pass; not relabelled RE. This composition retains OLS; separate native `xtgee` GEE state is available, while exact historical iteration/output replay remains open |
 | C21-P1-HAUSMAN / 310–322 | Same-sample classical FE versus RE-GLS | Covariance-difference Hausman statistic; explicit efficiency assumptions | [Classical Hausman](classical_hausman.md), [script](classical_hausman.td), [R reference](classical_hausman_reference.R) | Validated bounded one-slope classical comparison; not robust to arbitrary within-person dependence; companion robust auxiliary workflow is separate |
-| C21-P1-REPORT / 327–339 | Saved model estimates and six bootstrap SE matrices | Two multi-model tables plus PA table; N/ll/r2/tss/rss/mss/rmse/df_r where defined; six bootstrap SE reports | [Current reporting limits](README.md), [pooled](pooled.td)/[FD](first_difference.td)/[Between](between.td) named reports | Partial: no exact full-source comparison table or six-matrix report; FE/RE/PA snapshots, fit-statistic conventions and unresolved bootstrap rows must be settled before closure |
+| C21-P1-REPORT / 327–339 | Saved model estimates and six bootstrap SE matrices | Two multi-model tables plus PA table; N/ll/r2/tss/rss/mss/rmse/df_r where defined; six bootstrap SE reports | [Three named comparisons](comparisons.md) | Eleven fits and four decompositions validated against R. 108/109 printed numbers and 73 blanks agree directly. Binary32 input accounts for the ML likelihood rounding. The six-matrix report and historical bootstrap parity remain open. |
 
 ## Next implementation and remaining inventory
 
@@ -99,15 +99,13 @@ installs a general resampling API or establishes historical Stata draw/duplicate
 all-interval parity. The [Gaussian PA composition](gaussian_pa.md) now validates
 the independently specified legacy moment/scale convention, both full coefficient
 covariances/normal95, every original prediction and unit score, with negative-rho
-controls and explicit retained pooled-OLS state. No general/owned GEE API or
-p-values are installed. The distinct [normalized FE level-intercept bootstrap](fe_level_bootstrap.md)
+controls and explicit retained pooled-OLS state. The [native comparison](comparisons.md) uses a separately retained GEE fit. The distinct [normalized FE level-intercept bootstrap](fe_level_bootstrap.md)
 now validates all500 raw-copy QR refits and original native FE predictions,
 including zero empirical variance and failed-draw guards. The old centered
 auxiliary-OLS workflow is unchanged. The separate [classical analytic normalized
 common-intercept workflow](classical_intercept.md) now adds full joint covariance,
 Student-t95/_cons restrictions and independent full dummy QR evidence, without
-manufacturing unit-cluster common inference. Next reassess companion-program inventory/source alignment and complete
-comparison/reporting.
+manufacturing unit-cluster common inference. See the three comparison tables linked above for the normalized FE column.
 The separate [first-program B500 Between workflow](between_bootstrap_b500.md)
 now validates its native replication-count target while retaining manual B200;
 historical replay and full first-program coverage remain unclaimed.

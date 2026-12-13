@@ -7,7 +7,8 @@ portions of the March2005 author
 and [output](https://cameron.econ.ucdavis.edu/mmabook/mma21p1panfeandre.txt).
 The header's “Table21.1” is inconsistent with the explicit Table21.2 labels in
 the POLS/FD sections and final table block; the latter identifies this slice.
-This is linear-panel chapter **21**, not clustered-sample chapter24.
+The [three comparison tables](comparisons.md) retain eleven named estimates
+across levels, person means and annual differences, with a common keyed export.
 The [source-pinned first-program inventory](inventory.md) separates its 20
 analysis/reporting requirements, links current workflows and independent evidence,
 and explicitly retains missing full reporting and historical-parity requirements. It is not a complete chapter
