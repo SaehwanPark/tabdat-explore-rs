@@ -62,6 +62,7 @@ fn old_states_default_missing_report_registry_and_unknown_estimator_without_gues
   .unwrap();
   let state = LinearRegressionState {
     estimator: Some("ols".into()),
+    weight_variable: None,
     outcome: "y".into(),
     predictors: vec!["x".into()],
     predictor_design: problem.design_matrix.clone(),
@@ -73,6 +74,7 @@ fn old_states_default_missing_report_registry_and_unknown_estimator_without_gues
   old.as_object_mut().unwrap().remove("estimator");
   let decoded: LinearRegressionState = serde_json::from_value(old.clone()).unwrap();
   assert_eq!(decoded.estimator, None);
+  assert_eq!(decoded.weight_variable, None);
   assert_eq!(serde_json::to_value(decoded).unwrap(), old);
   for (request, effect) in [
     (EstimatesCommand::Store("a".into()), CommandEffect::Control),

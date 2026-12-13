@@ -1,7 +1,7 @@
 //! Presentation of owned reports only: no fitting or current-data access.
 
 use std::fmt::Write;
-use tabdat_domain::{EstimateSnapshot, EstimateTableResult};
+use tabdat_domain::{EstimateSnapshot, EstimateTableResult, LinearReportSpecification};
 
 fn number(value: Option<f64>) -> String {
   match value.filter(|v| v.is_finite()) {
@@ -70,6 +70,27 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
   row(&mut output, "Estimator", models, |m| m.estimator.clone());
   row(&mut output, "Outcome", models, |m| m.outcome.clone());
   row(&mut output, "Covariance", models, |m| m.covariance.clone());
+  if models.iter().any(|m| m.linear_specification.is_some()) {
+    row(&mut output, "Linear specification", models, |m| {
+      match &m.linear_specification {
+        Some(LinearReportSpecification::Wls { variable }) => format!("weight = {variable}"),
+        Some(LinearReportSpecification::Gls { variable }) => format!("weight = 1/{variable}"),
+        Some(LinearReportSpecification::TwoStageLeastSquares {
+          exogenous,
+          endogenous,
+          instruments,
+        }) => {
+          format!(
+            "exogenous({}) endog({}) iv({})",
+            exogenous.join(" "),
+            endogenous.join(" "),
+            instruments.join(" ")
+          )
+        }
+        None => "NA".into(),
+      }
+    });
+  }
   if models.iter().any(|m| m.panel.is_some()) {
     row(&mut output, "Panel entity", models, |m| {
       m.panel
@@ -280,8 +301,26 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     m.log_likelihood_convention.clone().unwrap_or("NA".into())
   });
   row(&mut output, "OLS R-squared", models, |m| {
-    number(m.r_squared)
+    number(m.r_squared.filter(|_| m.estimator == "ols"))
   });
+  if models
+    .iter()
+    .any(|m| matches!(m.estimator.as_str(), "wls" | "gls"))
+  {
+    row(&mut output, "Weighted R-squared", models, |m| {
+      number(
+        m.r_squared
+          .filter(|_| matches!(m.estimator.as_str(), "wls" | "gls")),
+      )
+    });
+    output.push_str("WLS and diagonal GLS use effective analytic weights and Student t inference (clustered df G-1). Weighted fit measures depend on the weights.\n");
+  }
+  if models.iter().any(|m| m.estimator == "2sls") {
+    row(&mut output, "2SLS structural R-squared", models, |m| {
+      number(m.r_squared.filter(|_| m.estimator == "2sls"))
+    });
+    output.push_str("2SLS uses structural residuals and conventional Student t inference (clustered df G-1). Weak instruments can invalidate this reference.\n");
+  }
   if models.iter().any(|m| m.nls_model.is_some()) {
     row(&mut output, "NLS centered R-squared", models, |m| {
       number(m.nls_centered_r_squared)

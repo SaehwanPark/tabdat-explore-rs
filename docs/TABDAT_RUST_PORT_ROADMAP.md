@@ -61,7 +61,7 @@ Deliver these with the estimator that needs them.
 | Deliberate samples and weights | Report exclusions and retain selected-cohort versus current-data prediction semantics. Distinguish analytic, frequency, probability and design weights. Existing WLS/diagonal GLS and one-way clustering are bounded methods, not general survey estimation. |
 | Interpretable results | Preserve model-appropriate diagnostics, covariance corrections, inference degrees of freedom, coefficient uncertainty and defined prediction/effect uncertainty. |
 | Analytical graphics | SVG scatter plots with supplied or fitted line overlays, count/density histograms and source-validated quantile-slope plots are installed. Add further fitted/residual and model-specific plots when a selected workflow has a defined output and geometry contract. |
-| Reusable reporting | Retain named estimates, covariance, sample provenance and model metadata without silent refits or invented restoration guarantees. Preserve stable JSON contracts. |
+| Reusable reporting | Retain named estimates, covariance, sample provenance and model metadata without silent refits or invented restoration guarantees. Preserve stable JSON contracts. [MMA Tables 4.3 and 4.4](../examples/mma04linear/README.md) exercise named OLS, WLS, diagonal GLS and 2SLS comparisons including effective weights and instrument roles. |
 | Reproducible data access | Keep local preparation and persistence tested. Add a reproducible source conversion or native reader when an identified illustration requires it, with explicit type, label and missingness losses. |
 
 Ordinary finite summaries must remain distinct from SQL NULL missingness. Data,

@@ -100,9 +100,30 @@ pub struct Nb2EstimateDetails {
   pub dispersion_test: Option<tabdat_stats::Nb2DispersionTest>,
 }
 
+/// Fit-time source roles that cannot be recovered from coefficient labels.
+/// The sample contains the effective weights (reciprocals for diagonal GLS).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LinearReportSpecification {
+  Wls {
+    variable: String,
+  },
+  Gls {
+    variable: String,
+  },
+  #[serde(rename = "2sls")]
+  TwoStageLeastSquares {
+    exogenous: Vec<String>,
+    endogenous: Vec<String>,
+    instruments: Vec<String>,
+  },
+}
+
 /// Reporting uses retained inference, never refits or current-data reconstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstimateSnapshot {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub linear_specification: Option<LinearReportSpecification>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel: Option<PanelEstimateProvenance>,
   pub name: String,

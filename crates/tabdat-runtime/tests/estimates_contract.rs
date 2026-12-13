@@ -78,6 +78,7 @@ fn copies_fit_inference_and_sample_without_mutating_active_model_data_or_labels(
   );
   assert!(saved.mcfadden_r_squared.is_none());
   let legacy = serde_json::to_value(&saved).unwrap();
+  assert!(legacy.get("linear_specification").is_none());
   assert!(legacy.get("nls_model").is_none());
   assert!(legacy.get("nls_centered_r_squared").is_none());
   assert!(legacy.get("nls_covariance_correction").is_none());
@@ -223,7 +224,13 @@ fn all_registry_errors_are_atomic_and_multi_drop_does_not_remove_known_prefix() 
   ] {
     run(&mut session, request);
     let before = session.state();
-    assert!(error(&mut session, "estimates store unsupported").contains("supports"));
+    assert!(
+      error(
+        &mut session,
+        "estimates store unsupported, covariance(working)"
+      )
+      .contains("Gaussian GEE")
+    );
     assert_eq!(session.state(), before);
   }
   run(&mut session, "regress y x");
@@ -507,4 +514,95 @@ fn poisson_named_snapshot_preserves_missing_offset_and_cluster_sample() {
   assert_eq!(saved.sample.cluster_groups.as_ref().unwrap().len(), 9);
   assert_eq!(saved.cluster_count, Some(5));
   assert_eq!(saved.poisson_offset_variable.as_deref(), Some("w"));
+}
+
+#[test]
+fn weighted_and_iv_reports_keep_fit_time_roles_covariance_weights_and_samples() {
+  use tabdat_domain::LinearReportSpecification as Spec;
+  let fixture = Fixture::new();
+  let mut session = fixture.load();
+  let requests = [
+    (
+      "weighted",
+      "regress y x if x > 0, wls(w) robust",
+      Spec::Wls {
+        variable: "w".into(),
+      },
+      4,
+    ),
+    (
+      "diagonal",
+      "regress y x, gls(w) cluster(g)",
+      Spec::Gls {
+        variable: "w".into(),
+      },
+      4,
+    ),
+    (
+      "structural",
+      "ivregress 2sls y w, endog(x) iv(z) cluster(g)",
+      Spec::TwoStageLeastSquares {
+        exogenous: vec!["w".into()],
+        endogenous: vec!["x".into()],
+        instruments: vec!["z".into()],
+      },
+      4,
+    ),
+  ];
+  for (name, command, spec, df) in requests {
+    let ExecutionResult::Regression(fit) = run(&mut session, command) else {
+      panic!()
+    };
+    let before = session.state().estimation;
+    run(&mut session, &format!("estimates store {name}"));
+    let saved = table(&mut session, name).models.remove(0);
+    assert_eq!(saved.linear_specification, Some(spec));
+    assert_eq!(saved.estimator, fit.estimator);
+    assert_eq!(saved.predictors, fit.predictors);
+    assert_eq!(saved.coefficients, fit.coefficients);
+    assert_eq!(saved.covariance, fit.covariance);
+    assert_eq!(saved.covariance_matrix, fit.least_squares.covariance.matrix);
+    assert_eq!(
+      saved.covariance_parameter_names,
+      fit.least_squares.parameter_names
+    );
+    assert_eq!(saved.r_squared, fit.r_squared);
+    assert_eq!(saved.root_mse, fit.root_mse);
+    assert_eq!(saved.reference_distribution, "student_t");
+    assert_eq!(saved.inference_degrees_of_freedom, Some(df));
+    assert_eq!(
+      saved.df_residual,
+      Some(fit.least_squares.degrees_of_freedom())
+    );
+    assert_eq!(saved.sample, fit.least_squares.sample.unwrap());
+    assert_eq!(saved.cluster_count, (name != "weighted").then_some(5));
+    assert!(saved.log_likelihood.is_none() && saved.log_likelihood_convention.is_none());
+    assert_eq!(session.state().estimation, before);
+    let json = serde_json::to_value(&saved).unwrap();
+    assert_eq!(
+      serde_json::from_value::<tabdat_domain::EstimateSnapshot>(json).unwrap(),
+      saved
+    );
+  }
+  let names = "structural weighted diagonal";
+  let comparison = table(&mut session, names);
+  assert_eq!(comparison.parameter_names, ["intercept", "w", "x"]);
+  assert!(comparison.models[0].sample.weights.is_none());
+  assert_eq!(
+    comparison.models[1].sample.retained_indices,
+    [3, 4, 5, 6, 7, 9]
+  );
+  assert_eq!(
+    comparison.models[1].sample.weights.as_deref().unwrap(),
+    [1., 2., 3., 1., 2., 1.]
+  );
+  assert_eq!(
+    comparison.models[2].sample.weights.as_deref().unwrap(),
+    [1., 0.5, 1. / 3., 1., 0.5, 1. / 3., 1., 0.5, 1. / 3., 1.]
+  );
+  run(&mut session, "replace w = 0");
+  run(&mut session, "regress y x");
+  assert!(!error(&mut session, "regress y x, gls(w)").is_empty());
+  assert!(session.state().estimation.is_none());
+  assert_eq!(table(&mut session, names), comparison);
 }

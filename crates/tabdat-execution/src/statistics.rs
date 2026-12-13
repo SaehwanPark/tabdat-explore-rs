@@ -521,6 +521,7 @@ impl Session {
 
     let predictor_names = problem.predictor_names.clone();
     self.estimation = Some(EstimationState::Linear(Box::new(LinearRegressionState {
+      weight_variable: command.weight_variable.clone(),
       estimator: Some(
         match command.estimator {
           RegressEstimator::Ols => "ols",
@@ -824,6 +825,7 @@ impl Session {
       InstrumentalVariablesState {
         linear: LinearRegressionState {
           estimator: Some("2sls".into()),
+          weight_variable: None,
           outcome: command.outcome.clone(),
           predictors: predictor_names.clone(),
           predictor_design,

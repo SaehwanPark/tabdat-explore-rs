@@ -6,7 +6,8 @@ Installed syntax:
 - `estimates table NAME [NAME ...]`
 - `estimates drop NAME [NAME ...]`
 
-Keep immutable reporting snapshots of successful current unweighted OLS, logit,
+Keep immutable reporting snapshots of successful current OLS, WLS,
+diagonal GLS, 2SLS, logit,
 probit, Poisson, NB2, explicit-formula NLS, model-based FE/RE fits, or an
 explicitly selected Gaussian GEE inference, and compare them without refitting.
 Example:
@@ -62,9 +63,20 @@ assumes homoskedasticity, while HC1 permits heteroskedasticity.
 NLS `include_intercept` is false because no intercept is inserted implicitly;
 an intercept-like term may still appear in the explicit formula. Transformed
 responses and scale columns remain named as fitted, not relabeled as weighted
-original-scale estimates. Generic WLS/diagonal-GLS/IV and unknown linear
-estimator provenance are rejected, not guessed as OLS; native RE-GLS above is a
-distinct supported model.
+original-scale estimates.
+
+WLS and diagonal GLS retain the input variable and the effective weight on each
+fitted row. For `wls(w)` the weight is w. For `gls(v)` the weight is 1/v.
+Weighted R-squared depends on those weights. 2SLS retains the ordered exogenous
+regressors, endogenous regressors and excluded instruments. Structural R-squared
+uses the observed endogenous variables. Regressing on first-stage predictions
+generally gives different residuals and invalid IV standard errors. Weak
+instruments can invalidate ordinary 2SLS inference. None of these three
+estimators supplies a stored likelihood. Refit old weighted states missing
+the weight variable. Unknown linear estimator provenance fails explicitly.
+
+Try the complete comparisons in examples/mma04linear/weighted.td and iv.td.
+
 Poisson reports retain the fixed offset variable (coefficient one), count-likelihood
 coefficient, null-model likelihood/convention, zero/total counts, McFadden
 pseudo-R-squared and selected covariance
@@ -87,8 +99,9 @@ rename a predictor that conflicts with the intercept name and refit.
 
 Tables preserve requested model order and align coefficients by exact name in
 first-seen order. Missing terms/statistics are NA/null, never zero. Binary,
-Poisson and NB2 statistics are normal z; OLS statistics use Student t with residual df, or G−1
-for one-way clustered OLS; NLS uses its approximate Student t with N−P df.
+Poisson and NB2 statistics are normal z. OLS, WLS, diagonal GLS and 2SLS use
+Student t with residual df or G−1 for one-way clustering. NLS uses its
+approximate Student t with N−P df.
 Selected covariance and reference are disclosed per column. No model is refitted
 and no cross-model test is made; FE common-intercept inference uses its retained
 normalized model, never current data.

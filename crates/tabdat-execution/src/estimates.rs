@@ -63,6 +63,179 @@ fn validate_panel_report(report: &EstimateSnapshot) -> Result<(), RuntimeError> 
   Ok(())
 }
 
+fn linear_snapshot(
+  name: &str,
+  state: &LinearRegressionState,
+  iv: Option<&tabdat_stats::InstrumentalVariablesProblem>,
+) -> Result<EstimateSnapshot, RuntimeError> {
+  let result = &state.result;
+  let sample = result
+    .sample
+    .as_ref()
+    .ok_or_else(|| failure("fit sample is unavailable; refit before storing"))?;
+  let estimator = state.estimator.as_deref().unwrap_or_default();
+  let weights = sample.weights.as_deref();
+  let variable = state
+    .weight_variable
+    .as_deref()
+    .filter(|v| !v.trim().is_empty());
+  let linear_specification = match (estimator, variable, weights, iv) {
+    ("ols", None, None, None) => None,
+    ("wls" | "gls", Some(variable), Some(w), None)
+      if w.len() == result.observation_count() && w.iter().all(|v| v.is_finite() && *v > 0.0) =>
+    {
+      let variable = variable.to_owned();
+      Some(if estimator == "wls" {
+        LinearReportSpecification::Wls { variable }
+      } else {
+        LinearReportSpecification::Gls { variable }
+      })
+    }
+    ("2sls", None, None, Some(problem)) => {
+      problem
+        .validate()
+        .map_err(|error| failure(error.to_string()))?;
+      if problem.sample != result.sample
+        || problem.outcome != state.outcome
+        || problem.include_intercept != state.include_intercept
+        || problem.response.len() != result.observation_count()
+        || !problem
+          .exogenous_names
+          .iter()
+          .chain(&problem.endogenous_names)
+          .eq(&state.predictors)
+      {
+        return Err(failure(
+          "2SLS specification does not match the retained fit",
+        ));
+      }
+      Some(LinearReportSpecification::TwoStageLeastSquares {
+        exogenous: problem.exogenous_names.clone(),
+        endogenous: problem.endogenous_names.clone(),
+        instruments: problem.instrument_names.clone(),
+      })
+    }
+    _ => {
+      return Err(failure(
+        "linear estimator or weight provenance is unavailable or inconsistent; refit before storing",
+      ));
+    }
+  };
+  let n = result.observation_count();
+  let k = state.predictors.len() + usize::from(state.include_intercept);
+  if n != sample.retained_indices.len()
+    || n.checked_add(sample.dropped_observations) != Some(sample.total_observations)
+    || sample
+      .retained_indices
+      .iter()
+      .any(|&i| i >= sample.total_observations)
+    || sample
+      .retained_indices
+      .windows(2)
+      .any(|pair| pair[0] >= pair[1])
+    || sample
+      .cluster_groups
+      .as_ref()
+      .is_some_and(|groups| groups.len() != n)
+    || n <= k
+    || result.degrees_of_freedom() != n - k
+    || result.coefficients.len() != k
+    || result.coefficients.iter().any(|c| !c.value.is_finite())
+    || result.covariance.matrix.len() != k
+    || result
+      .covariance
+      .matrix
+      .iter()
+      .enumerate()
+      .any(|(i, r)| r.len() != k || r.iter().any(|v| !v.is_finite()) || r[i] < 0.0)
+    || result.covariance.parameter_names != result.parameter_names
+    || !result
+      .coefficients
+      .iter()
+      .map(|c| &c.name)
+      .eq(&result.parameter_names)
+    || !state
+      .include_intercept
+      .then_some("intercept")
+      .into_iter()
+      .chain(state.predictors.iter().map(String::as_str))
+      .eq(result.parameter_names.iter().map(String::as_str))
+  {
+    return Err(failure(
+      "linear sample or inference dimensions do not match the retained fit",
+    ));
+  }
+  let (covariance, df) = match &result.covariance.covariance_type {
+    tabdat_stats::CovarianceType::NonRobust => ("nonrobust".into(), result.degrees_of_freedom()),
+    tabdat_stats::CovarianceType::RobustHc1 => ("robust".into(), result.degrees_of_freedom()),
+    tabdat_stats::CovarianceType::Cluster(variable) => {
+      let groups = sample
+        .cluster_groups
+        .as_ref()
+        .ok_or_else(|| failure("cluster provenance is unavailable"))?;
+      let count = groups.iter().collect::<BTreeSet<_>>().len();
+      let df = count
+        .checked_sub(1)
+        .filter(|df| *df > 0)
+        .ok_or_else(|| failure("cluster inference requires at least two groups"))?;
+      (format!("cluster({variable})"), df)
+    }
+  };
+  let likelihood = result
+    .fit_statistics
+    .log_likelihood
+    .filter(|value| estimator == "ols" && value.is_finite());
+  Ok(EstimateSnapshot {
+    linear_specification,
+    panel: None,
+    name: name.into(),
+    estimator: estimator.into(),
+    outcome: state.outcome.clone(),
+    linear_design_terms: state.design_terms.clone(),
+    nls_model: None,
+    nls_centered_r_squared: None,
+    nls_covariance_correction: None,
+    poisson_offset_variable: None,
+    poisson_offset_coefficient: None,
+    poisson_exposure_variable: None,
+    poisson_exposure_coefficient: None,
+    poisson_null_log_likelihood: None,
+    poisson_null_model: None,
+    poisson_covariance_correction: None,
+    poisson_mcfadden_r_squared: None,
+    poisson_zero_count: None,
+    poisson_count_sum: None,
+    nb2: None,
+    predictors: state.predictors.clone(),
+    include_intercept: state.include_intercept,
+    cluster_variable: match &result.covariance.covariance_type {
+      tabdat_stats::CovarianceType::Cluster(variable) => Some(variable.clone()),
+      _ => None,
+    },
+    cluster_count: matches!(
+      result.covariance.covariance_type,
+      tabdat_stats::CovarianceType::Cluster(_)
+    )
+    .then_some(df + 1),
+    covariance,
+    covariance_parameter_names: result.covariance.parameter_names.clone(),
+    covariance_matrix: result.covariance.matrix.clone(),
+    coefficients: result.coefficients.clone(),
+    observation_count: result.observation_count(),
+    event_count: None,
+    sample: sample.clone(),
+    reference_distribution: "student_t".into(),
+    inference_degrees_of_freedom: Some(df),
+    log_likelihood: likelihood,
+    log_likelihood_convention: likelihood
+      .map(|_| "gaussian_working_model_ml_variance_rss_over_n".into()),
+    r_squared: result.r_squared().filter(|v| v.is_finite()),
+    mcfadden_r_squared: None,
+    root_mse: result.root_mse().filter(|v| v.is_finite()),
+    df_residual: Some(result.degrees_of_freedom()),
+  })
+}
+
 fn snapshot(
   name: &str,
   state: &EstimationState,
@@ -81,90 +254,9 @@ fn snapshot(
     ));
   }
   let mut report = match state {
-    EstimationState::Linear(state) => {
-      if state.estimator.as_deref() != Some("ols") {
-        return Err(failure(
-          "store supports unweighted OLS for linear reports; refit if estimator provenance is unavailable",
-        ));
-      }
-      let result = &state.result;
-      let sample = result
-        .sample
-        .as_ref()
-        .ok_or_else(|| failure("fit sample is unavailable; refit before storing"))?;
-      if sample.weights.is_some() {
-        return Err(failure("weighted linear reports are not installed"));
-      }
-      let (covariance, df) = match &result.covariance.covariance_type {
-        tabdat_stats::CovarianceType::NonRobust => {
-          ("nonrobust".into(), result.degrees_of_freedom())
-        }
-        tabdat_stats::CovarianceType::RobustHc1 => ("robust".into(), result.degrees_of_freedom()),
-        tabdat_stats::CovarianceType::Cluster(variable) => {
-          let groups = sample
-            .cluster_groups
-            .as_ref()
-            .ok_or_else(|| failure("cluster provenance is unavailable"))?;
-          let count = groups.iter().collect::<BTreeSet<_>>().len();
-          let df = count
-            .checked_sub(1)
-            .filter(|df| *df > 0)
-            .ok_or_else(|| failure("cluster inference requires at least two groups"))?;
-          (format!("cluster({variable})"), df)
-        }
-      };
-      let likelihood = result
-        .fit_statistics
-        .log_likelihood
-        .filter(|value| value.is_finite());
-      EstimateSnapshot {
-        panel: None,
-        name: name.into(),
-        estimator: "ols".into(),
-        outcome: state.outcome.clone(),
-        linear_design_terms: state.design_terms.clone(),
-        nls_model: None,
-        nls_centered_r_squared: None,
-        nls_covariance_correction: None,
-        poisson_offset_variable: None,
-        poisson_offset_coefficient: None,
-        poisson_exposure_variable: None,
-        poisson_exposure_coefficient: None,
-        poisson_null_log_likelihood: None,
-        poisson_null_model: None,
-        poisson_covariance_correction: None,
-        poisson_mcfadden_r_squared: None,
-        poisson_zero_count: None,
-        poisson_count_sum: None,
-        nb2: None,
-        predictors: state.predictors.clone(),
-        include_intercept: state.include_intercept,
-        cluster_variable: match &result.covariance.covariance_type {
-          tabdat_stats::CovarianceType::Cluster(variable) => Some(variable.clone()),
-          _ => None,
-        },
-        cluster_count: matches!(
-          result.covariance.covariance_type,
-          tabdat_stats::CovarianceType::Cluster(_)
-        )
-        .then_some(df + 1),
-        covariance,
-        covariance_parameter_names: result.covariance.parameter_names.clone(),
-        covariance_matrix: result.covariance.matrix.clone(),
-        coefficients: result.coefficients.clone(),
-        observation_count: result.observation_count(),
-        event_count: None,
-        sample: sample.clone(),
-        reference_distribution: "student_t".into(),
-        inference_degrees_of_freedom: Some(df),
-        log_likelihood: likelihood,
-        log_likelihood_convention: likelihood
-          .map(|_| "gaussian_working_model_ml_variance_rss_over_n".into()),
-        r_squared: result.r_squared().filter(|v| v.is_finite()),
-        mcfadden_r_squared: None,
-        root_mse: result.root_mse().filter(|v| v.is_finite()),
-        df_residual: Some(result.degrees_of_freedom()),
-      }
+    EstimationState::Linear(state) => linear_snapshot(name, state, None)?,
+    EstimationState::InstrumentalVariables(state) => {
+      linear_snapshot(name, &state.linear, Some(&state.problem))?
     }
     EstimationState::Logit(state) | EstimationState::Probit(state) => {
       let result = &state.result;
@@ -183,6 +275,7 @@ fn snapshot(
         "model_based_observed_information"
       };
       EstimateSnapshot {
+        linear_specification: None,
         panel: None,
         name: name.into(),
         estimator: estimator.into(),
@@ -275,6 +368,7 @@ fn snapshot(
         ("model_based_poisson_information", 1.0)
       };
       EstimateSnapshot {
+        linear_specification: None,
         panel: None,
         name: name.into(),
         estimator: "poisson".into(),
@@ -428,6 +522,7 @@ fn snapshot(
         p_value: None,
       });
       EstimateSnapshot {
+        linear_specification: None,
         panel: None,
         name: name.into(),
         estimator: "nb2".into(),
@@ -540,6 +635,7 @@ fn snapshot(
       }];
       coefficients.extend(fit.coefficients.clone());
       EstimateSnapshot {
+        linear_specification: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -616,6 +712,7 @@ fn snapshot(
         Method::GaussianMarginalMl => "gaussian_random_intercept_marginal_ml",
       };
       EstimateSnapshot {
+        linear_specification: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -716,6 +813,7 @@ fn snapshot(
         })
         .collect();
       EstimateSnapshot {
+        linear_specification: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: None,
@@ -802,6 +900,7 @@ fn snapshot(
         })
         .collect();
       EstimateSnapshot {
+        linear_specification: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(result.time_variable.clone()),
@@ -849,6 +948,7 @@ fn snapshot(
     }
     EstimationState::NonlinearFit(result) => {
       EstimateSnapshot {
+        linear_specification: None,
         panel: None,
         name: name.into(),
         estimator: "nls".into(),
@@ -908,7 +1008,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports unweighted OLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, and explicitly selected Gaussian GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, and explicitly selected Gaussian GEE reports",
       ));
     }
   };
@@ -1047,6 +1147,59 @@ mod tests {
     .unwrap()
     .with_sample(sample)
   }
+  #[test]
+  fn inconsistent_weight_metadata_and_damaged_inference_fail_before_storage() {
+    let mut p = problem();
+    let n = p.response.len();
+    let sample = p.sample.as_mut().unwrap();
+    sample.weights = Some(vec![2.0; n]);
+    sample.cluster_groups = None;
+    let original = LinearRegressionState {
+      estimator: Some("wls".into()),
+      weight_variable: Some("w".into()),
+      outcome: p.outcome.clone(),
+      predictors: p.predictor_names.clone(),
+      predictor_design: p.design_matrix.clone(),
+      include_intercept: true,
+      design_terms: Vec::new(),
+      result: tabdat_stats::fit_least_squares(&p).unwrap(),
+    };
+    linear_snapshot("valid", &original, None).unwrap();
+    for mode in 0..12 {
+      let mut state = original.clone();
+      let sample = state.result.sample.as_mut().unwrap();
+      match mode {
+        0 => state.weight_variable = None,
+        1 => state.estimator = Some("ols".into()),
+        2 => state.estimator = None,
+        3 => sample.weights = None,
+        4 => sample.weights.as_mut().unwrap()[0] = -0.1,
+        5 => {
+          sample.weights.as_mut().unwrap().pop();
+        }
+        6 => sample.retained_indices[1] = 0,
+        7 => sample.dropped_observations = usize::MAX,
+        8 => state.result.covariance.matrix[0][0] = -1.0,
+        9 => state.result.covariance.parameter_names.swap(0, 1),
+        10 => state.result.coefficients[0].name = "wrong".into(),
+        _ => state.predictors.swap(0, 1),
+      }
+      let mut session = Session::new();
+      session.estimation = Some(EstimationState::Linear(Box::new(state)));
+      let before = session.state();
+      assert!(
+        session
+          .execute(Command::Estimates {
+            command: EstimatesCommand::Store("damaged".into()),
+          })
+          .is_err(),
+        "case {mode}"
+      );
+      assert_eq!(session.state(), before);
+      assert!(session.backend.is_none());
+    }
+  }
+
   fn states() -> Vec<EstimationState> {
     let p = problem();
     vec![
