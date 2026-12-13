@@ -70,7 +70,7 @@ does not invent covariance, operation or materialization tracking. See `help sta
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
-session-local report registry: unweighted OLS, logit, probit, Poisson, NB2,
+session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2,
 explicit-formula NLS, model-based FE/RE, or an explicitly selected Gaussian GEE
 inference. `estimates table NAME [NAME ...]`
 returns the explicitly requested columns in that order; `estimates drop NAME
@@ -79,7 +79,7 @@ returns the explicitly requested columns in that order; `estimates drop NAME
 explicit names per table and a 64-name coefficient union. There is no implicit
 all/latest, silent overwrite, wildcard, restore, persistence or formatting option.
 For intentional reuse, explicitly drop a name first. Missing/duplicate names and
-multi-drop failures validate before any registry mutation. WLS/GLS/IV, missing
+multi-drop failures validate before any registry mutation. Missing or inconsistent
 estimator provenance and ambiguous duplicate coefficient names fail explicitly.
 
 CLI-v1 adds three result types, with the existing envelope version/shapes unchanged:
@@ -95,8 +95,16 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   `sample` (fit-time retained candidate indices, total/dropped counts, weights
   and cluster groups), `reference_distribution`, nullable
   `inference_degrees_of_freedom`, `log_likelihood`/`log_likelihood_convention`,
-  OLS `r_squared`/`root_mse`/`df_residual`, and binary `mcfadden_r_squared`.
+  linear `r_squared`/`root_mse`/`df_residual`, and binary `mcfadden_r_squared`.
   Inapplicable/undefined/nonfinite optional quantities are null, not zero.
+  WLS/diagonal GLS include `linear_specification` with `kind` (`wls` or `gls`)
+  and `variable` (the supplied weight or variance scale). `sample.weights` stores
+  the effective weights, reciprocals for GLS. 2SLS uses `kind: "2sls"` with
+  ordered `exogenous`, `endogenous` and excluded `instruments` arrays. Other
+  reports omit this block. The comparison separates weighted, structural IV and
+  ordinary OLS R². Weighted fit measures depend on the weights. Structural
+  residuals use observed endogenous regressors. WLS, diagonal GLS and 2SLS
+  have null likelihood and convention. See the [source and R checks](../../examples/mma04linear/README.md).
   NB2 additionally adds an optional `nb2` block with fixed-term offset/exposure identity, selected
   covariance correction, zero/count sum, refitted-dispersion null metadata,
   alpha/SE/interval, McFadden pseudo-R² and the retained boundary-LR object.
@@ -105,7 +113,8 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
 
 Coefficients and covariance are copied from the selected fit, never refitted or
 reinferred. Binary reference is `asymptotic_standard_normal` with null inference
-DF; OLS is `student_t` with residual DF except clustered OLS uses G−1.
+DF. OLS, WLS, diagonal GLS and 2SLS use `student_t` with residual DF or
+G−1 under one-way clustering.
 `df_residual` is separately retained and must not be substituted for G−1.
 Covariance labels match the original fit results: linear nonrobust/robust/cluster,
 binary model-based information or N/(N−1)/G/(G−1) sandwich; NB2 uses
@@ -132,8 +141,9 @@ or row order and require no backend reads/initialization. Reports survive data
 reloads/edits, successful/failed refits and active-model invalidation, but do not
 restore model caches. Failed refits still clear active estimation under existing
 semantics. Domain `ExecutionState.stored_estimates` defaults empty and is omitted
-when empty; retained linear state adds optional `estimator` provenance. Old states
-remain readable with unknown estimator provenance, never guessed to be OLS.
+when empty; retained linear state has optional `estimator` and `weight_variable`
+provenance. Old states remain readable. Unknown methods and weighted fits with
+no weight-variable identity require refitting before storage.
 This adds no status staleness flag or saved-dataset registry metadata.
 
 The [native Table14.2 workflow and independent R reference](../../examples/mma14p1binary/README.md)

@@ -405,7 +405,8 @@ covariance and fit-time sample positions/groups, not a current-data identity or
 staleness guarantee. Names are case-sensitive ASCII identifiers of 1–32 bytes;
 at most 32 reports, 1–8 explicit unique models per table, and 64 coefficients per
 report/union. Name collisions require an explicit drop; a failed multi-drop is
-atomic. WLS/GLS/IV, restore, disk persistence, implicit all/latest and formatting
+atomic. [WLS, diagonal GLS and 2SLS](../mma04linear/README.md) have separate
+reporting examples. Restore, disk persistence, implicit all/latest and formatting
 options are uninstalled. Missing terms are NA/null, not zero. No cross-model or
 robust LR inference is supplied. See `help estimates` and the
 [structured contract](../../docs/reference/command-results.md#named-fit-reports-and-comparison).

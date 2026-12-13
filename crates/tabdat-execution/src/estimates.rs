@@ -75,7 +75,10 @@ fn linear_snapshot(
     .ok_or_else(|| failure("fit sample is unavailable; refit before storing"))?;
   let estimator = state.estimator.as_deref().unwrap_or_default();
   let weights = sample.weights.as_deref();
-  let variable = state.weight_variable.as_deref().filter(|v| !v.is_empty());
+  let variable = state
+    .weight_variable
+    .as_deref()
+    .filter(|v| !v.trim().is_empty());
   let linear_specification = match (estimator, variable, weights, iv) {
     ("ols", None, None, None) => None,
     ("wls" | "gls", Some(variable), Some(w), None)
@@ -134,13 +137,17 @@ fn linear_snapshot(
       .cluster_groups
       .as_ref()
       .is_some_and(|groups| groups.len() != n)
+    || n <= k
+    || result.degrees_of_freedom() != n - k
     || result.coefficients.len() != k
+    || result.coefficients.iter().any(|c| !c.value.is_finite())
     || result.covariance.matrix.len() != k
     || result
       .covariance
       .matrix
       .iter()
-      .any(|r| r.len() != k || r.iter().any(|v| !v.is_finite()))
+      .enumerate()
+      .any(|(i, r)| r.len() != k || r.iter().any(|v| !v.is_finite()) || r[i] < 0.0)
     || result.covariance.parameter_names != result.parameter_names
     || !result
       .coefficients
@@ -1140,6 +1147,59 @@ mod tests {
     .unwrap()
     .with_sample(sample)
   }
+  #[test]
+  fn inconsistent_weight_metadata_and_damaged_inference_fail_before_storage() {
+    let mut p = problem();
+    let n = p.response.len();
+    let sample = p.sample.as_mut().unwrap();
+    sample.weights = Some(vec![2.0; n]);
+    sample.cluster_groups = None;
+    let original = LinearRegressionState {
+      estimator: Some("wls".into()),
+      weight_variable: Some("w".into()),
+      outcome: p.outcome.clone(),
+      predictors: p.predictor_names.clone(),
+      predictor_design: p.design_matrix.clone(),
+      include_intercept: true,
+      design_terms: Vec::new(),
+      result: tabdat_stats::fit_least_squares(&p).unwrap(),
+    };
+    linear_snapshot("valid", &original, None).unwrap();
+    for mode in 0..12 {
+      let mut state = original.clone();
+      let sample = state.result.sample.as_mut().unwrap();
+      match mode {
+        0 => state.weight_variable = None,
+        1 => state.estimator = Some("ols".into()),
+        2 => state.estimator = None,
+        3 => sample.weights = None,
+        4 => sample.weights.as_mut().unwrap()[0] = -0.1,
+        5 => {
+          sample.weights.as_mut().unwrap().pop();
+        }
+        6 => sample.retained_indices[1] = 0,
+        7 => sample.dropped_observations = usize::MAX,
+        8 => state.result.covariance.matrix[0][0] = -1.0,
+        9 => state.result.covariance.parameter_names.swap(0, 1),
+        10 => state.result.coefficients[0].name = "wrong".into(),
+        _ => state.predictors.swap(0, 1),
+      }
+      let mut session = Session::new();
+      session.estimation = Some(EstimationState::Linear(Box::new(state)));
+      let before = session.state();
+      assert!(
+        session
+          .execute(Command::Estimates {
+            command: EstimatesCommand::Store("damaged".into()),
+          })
+          .is_err(),
+        "case {mode}"
+      );
+      assert_eq!(session.state(), before);
+      assert!(session.backend.is_none());
+    }
+  }
+
   fn states() -> Vec<EstimationState> {
     let p = problem();
     vec![

@@ -13,6 +13,11 @@ Fits linear two-stage least squares (2SLS). Included exogenous regressors are
 also included instruments; `iv()` lists excluded instruments. Multiple endogenous
 regressors are supported when the instrument matrix identifies the full design.
 
+After 2SLS, `estimates store NAME` retains the fit-time sample, full selected
+covariance and ordered regressor and excluded instrument lists for comparison.
+Use `estimates table` to compare the structural fit with alternatives.
+The first-stage tests are available on the original fit.
+
 Sample and inference:
 Rows with missing or non-finite values in the outcome, regressors, excluded
 instruments, or requested cluster variable are excluded together. Default

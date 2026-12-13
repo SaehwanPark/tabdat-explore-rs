@@ -64,6 +64,9 @@ Prediction after a factor or interaction fit:
   current outcome.
 
 Stored reports:
+- WLS and diagonal GLS preserve the source variable and effective analytic
+  weights in `estimates store`. Compare weighted R-squared only with care
+  when weights differ. See `help estimates`.
 - `estimates store` retains the ordered factor/interaction terms, and
   `estimates table` prints an explicit reference-level row. Continuous-only fits
   keep the established report shape without design metadata.
