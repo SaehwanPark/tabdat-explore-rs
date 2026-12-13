@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from check_linear_panel import audit, rows, student_two_tail
+from check_linear_comparison import compare
 
 ROOT=Path(__file__).resolve().parents[2]
 REFERENCE=ROOT/'tests/fixtures/mma23_linear_panel'
@@ -56,6 +57,38 @@ class LinearPanelAudit(unittest.TestCase):
       for row in predictions: row['ardssic']=''
       write(reference/'predictions.csv',predictions);run(native)
       self.assertEqual(audit(native,reference,native/'result.jsonl'),(200,106,0))
+
+  def test_named_results_and_decomposition_reject_mismatched_provenance(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      native = Path(tmp)/"linear"
+      prepare(native)
+      run(native)
+      groups = [r["id"] for r in rows(native/"patents.csv")]
+      reference = rows(REFERENCE/"comparison.csv")
+      events = [json.loads(line) for line in (native/"result.jsonl").read_text().splitlines()]
+      reports, _ = compare(events, groups, reference)
+      summary, = [r["data"] for r in events if r["result_type"]=="TableResult"
+                  and r["data"]["headers"][0]=="estimate"]
+      for target, key, wrong in [
+        (reports[0], "inference_degrees_of_freedom", 198),
+        (reports[0]["sample"]["retained_indices"], 1, 0),
+        (reports[1]["sample"]["cluster_groups"], 3, "missing"),
+        (reports[1]["covariance_matrix"][0], 1, 0),
+        (reports[1]["coefficients"][0], "p_value", 0),
+        (reports[2], "reference_distribution", "student_t"),
+        (reports[2], "log_likelihood", 0),
+        (summary["rows"][0], 10, 39),
+        (summary["rows"][1], 6, summary["rows"][1][5]),
+        (summary["rows"][2], 4, 0),
+      ]:
+        with self.subTest(field=key, changed=wrong):
+          saved = target[key]
+          target[key] = wrong
+          try:
+            with self.assertRaises(AssertionError):
+              compare(events, groups, reference)
+          finally:
+            target[key] = saved
 
   def test_thirty_frozen_independent_r_student_t_tails(self):
     oracle=rows(REFERENCE/'student_t_tails.csv');self.assertEqual(len(oracle),30)

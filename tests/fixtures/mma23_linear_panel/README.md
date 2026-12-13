@@ -10,6 +10,11 @@ R4.6.2/plm2.6.7 normalized-intercept/full-covariance fields,106 total. Existing
 `predictions.csv` is unchanged. Fresh independent R still reproduces all106 at
 fixed scalar1e-9+1e-10*abs(ref), nonzero-p relative1e-9; no tolerance widening.
 
+`comparison.csv` adds the overall and within sums of squares, Gaussian
+profile likelihoods and separate residual and coefficient df. Blank quasi-GLS
+cells are intentional. The reference uses R `logLik` on the pooled and
+explicit firm-dummy fits and the within R² from plm.
+
 Generate in a fresh directory:
 
 ```sh

@@ -423,6 +423,13 @@ fn malformed_input_model_failure_and_file_state() {
   let ev = events(&out);
   assert!(ev.iter().any(|e| e["result_type"] == "RegressionResult"));
   assert!(!ev.iter().any(|e| e["result_type"] == "FixedEffectsResult"));
+  assert_eq!(
+    ev.iter()
+      .filter(|e| e["result_type"] == "EstimateStoreResult")
+      .count(),
+    1
+  );
+  assert!(!ev.iter().any(|e| e["result_type"] == "EstimateTableResult"));
   assert_eq!(fs::read_to_string(&path).unwrap(), invariant);
   assert_eq!(fs::read(&export).unwrap(), b"sentinel");
   let mut s = Session::new();
@@ -433,13 +440,18 @@ fn malformed_input_model_failure_and_file_state() {
     "sql \"\"\"SELECT * EXCLUDE(lpat),LN(CASE WHEN pat=0 THEN 0.5 ELSE pat END) AS lpat FROM active\"\"\" into panel",
   );
   exec(&mut s, "regress lpat logr, cluster(id)");
+  exec(&mut s, "estimates store linolspan");
   exec(&mut s, "predict pooled_xb, xb");
+  let saved = exec(&mut s, "estimates table linolspan");
   let rows = exec(&mut s, "head 100");
+  let prior_reports = s.state().stored_estimates;
   assert!(
     s.execute(parse_command("xtreg lpat logr, fe id(id) time(year)").unwrap())
       .is_err()
   );
   assert_eq!(exec(&mut s, "head 100"), rows);
+  assert_eq!(prior_reports, s.state().stored_estimates);
+  assert_eq!(exec(&mut s, "estimates table linolspan"), saved);
   assert!(s.state().estimation.is_none());
 
   // Identical panels identify pooled and within fits, but the RE between design is singular.
@@ -455,6 +467,13 @@ fn malformed_input_model_failure_and_file_state() {
   assert!(ev.iter().any(|e| e["result_type"] == "RegressionResult"));
   assert!(ev.iter().any(|e| e["result_type"] == "FixedEffectsResult"));
   assert!(!ev.iter().any(|e| e["result_type"] == "RandomEffectsResult"));
+  assert_eq!(
+    ev.iter()
+      .filter(|e| e["result_type"] == "EstimateStoreResult")
+      .count(),
+    2
+  );
+  assert!(!ev.iter().any(|e| e["result_type"] == "EstimateTableResult"));
   assert_eq!(fs::read_to_string(&path).unwrap(), between_singular);
   assert_eq!(fs::read(&export).unwrap(), b"sentinel");
   let mut s = Session::new();
@@ -465,15 +484,21 @@ fn malformed_input_model_failure_and_file_state() {
     "sql \"\"\"SELECT * EXCLUDE(lpat),LN(CASE WHEN pat=0 THEN 0.5 ELSE pat END) AS lpat FROM active\"\"\" into panel",
   );
   exec(&mut s, "regress lpat logr, cluster(id)");
+  exec(&mut s, "estimates store linolspan");
   exec(&mut s, "predict pooled_xb, xb");
   exec(&mut s, "xtreg lpat logr, fe id(id) time(year)");
+  exec(&mut s, "estimates store linfe");
   exec(&mut s, "predict fe_xbu, xbu");
+  let saved = exec(&mut s, "estimates table linolspan linfe");
   let rows = exec(&mut s, "head 100");
+  let prior_reports = s.state().stored_estimates;
   assert!(
     s.execute(parse_command("xtreg lpat logr, re id(id) time(year)").unwrap())
       .is_err()
   );
   assert_eq!(exec(&mut s, "head 100"), rows);
+  assert_eq!(prior_reports, s.state().stored_estimates);
+  assert_eq!(exec(&mut s, "estimates table linolspan linfe"), saved);
   assert!(s.state().estimation.is_none());
 }
 #[test]
