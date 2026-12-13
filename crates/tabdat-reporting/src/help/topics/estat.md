@@ -309,8 +309,8 @@ estimation attempt; see `help logit`, `help probit`, `help poisson` and `help pr
 
 After logit or probit, run `estat margins, discrete(variable)` for one retained
 original numeric input whose values are exactly 0 and 1, with both levels
-present. The input may appear as a main effect or in products with other
-continuous inputs or factor indicators. Product columns involving it are rebuilt for each
+present. The input may appear as a main effect or in product terms with
+other continuous inputs or factor indicators. Product columns involving it are rebuilt for each
 counterfactual. It can also be used beside additive factor terms, whose levels
 stay fixed. Expanded factor dummy columns are not selectable; use
 `factor(variable)` for a retained categorical predictor.

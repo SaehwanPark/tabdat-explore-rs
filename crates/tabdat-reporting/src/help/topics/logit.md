@@ -94,7 +94,8 @@ Convergence and supported limits:
   intercept. With a single `#`, specify both main effects first for factor
   interactions. `c.x#c.z` also works without main effects.
 - Bare `estat margins` differentiates original continuous inputs, applying the
-  product rule. `factor(var)` compares retained levels with the baseline.
+  product rule, including in mixed designs. `factor(var)` compares retained
+  levels with the baseline.
   `discrete(var)` requires an original numeric input with both 0 and 1 and
   no other values. Both contrasts rebuild all affected products and use the
   full delta gradient. Expanded dummy columns are not selectable.
