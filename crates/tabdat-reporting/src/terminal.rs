@@ -478,6 +478,23 @@ fn inference_number(value: f64) -> String {
   }
 }
 
+fn append_poisson_bootstrap_ratios(
+  text: &mut String,
+  coefficients: &[tabdat_stats::BootstrapCoefficient],
+  slopes: usize,
+) {
+  text.push_str("Original estimate / bootstrap SE (descriptive ratios only)\n");
+  for (_, name, ratio) in crate::poisson_bootstrap::ratios(coefficients, slopes) {
+    writeln!(
+      text,
+      "{}\t{}",
+      name.escape_debug(),
+      optional_inference(ratio)
+    )
+    .unwrap();
+  }
+}
+
 fn optional_inference(value: Option<f64>) -> String {
   value
     .map(inference_number)
@@ -1831,6 +1848,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       for b in &result.coefficients {
         writeln!(text, "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]", b.name.escape_debug(), inference_number(b.estimate), inference_number(b.bootstrap_mean), inference_number(b.bias), inference_number(b.standard_error), inference_number(b.ci_lower), inference_number(b.ci_upper)).unwrap();
       }
+      append_poisson_bootstrap_ratios(&mut text, &result.coefficients, result.predictors.len());
       text.push_str("Resamples complete groups including zero-total and singleton groups; each copy has a distinct mean-zero Gaussian log effect. Joint regression/log-variance refits; lnsigma2 = 0 means variance = 1, not no heterogeneity. Failed refits abort without redraw. Not mean-one gamma, FE, survey, residual or wild bootstrap. Data, reports and the retained fit are unchanged.\n");
       text
     }
@@ -1849,6 +1867,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       for b in &result.coefficients {
         writeln!(text, "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]", b.name.escape_debug(), inference_number(b.estimate), inference_number(b.bootstrap_mean), inference_number(b.bias), inference_number(b.standard_error), inference_number(b.ci_lower), inference_number(b.ci_upper)).unwrap();
       }
+      append_poisson_bootstrap_ratios(&mut text, &result.coefficients, result.predictors.len());
       text.push_str("Resamples complete groups including zero-total groups; every copy has a distinct shared gamma effect. Failed refits abort without redraw. Not FE, survey design, residual or wild bootstrap. Data and the retained fit are unchanged.\n");
       text
     }
@@ -1867,6 +1886,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       for b in &result.coefficients {
         writeln!(text, "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]", b.name.escape_debug(), inference_number(b.estimate), inference_number(b.bootstrap_mean), inference_number(b.bias), inference_number(b.standard_error), inference_number(b.ci_lower), inference_number(b.ci_upper)).unwrap();
       }
+      append_poisson_bootstrap_ratios(&mut text, &result.coefficients, result.predictors.len());
       text.push_str("Resamples positive-total estimation groups with replacement; each copy has a distinct FE identity. Failed refits abort without redraw. Not RE, survey design, residual or wild bootstrap. Data and the retained fit are unchanged.\n");
       text
     }
@@ -1883,6 +1903,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       for b in &result.coefficients {
         writeln!(text, "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]", b.name.escape_debug(), inference_number(b.estimate), inference_number(b.bootstrap_mean), inference_number(b.bias), inference_number(b.standard_error), inference_number(b.ci_lower), inference_number(b.ci_upper)).unwrap();
       }
+      append_poisson_bootstrap_ratios(&mut text, &result.coefficients, result.predictors.len());
       text.push_str("Resamples whole independent clusters with replacement; refits pooled Poisson each time. Not FE/RE, survey design, residual or wild bootstrap. Data and the retained fit are unchanged.\n");
       text
     }

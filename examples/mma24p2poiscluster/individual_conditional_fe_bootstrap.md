@@ -1,5 +1,7 @@
 # Chapter 24 individual conditional Poisson FE whole-commune bootstrap
 
+See also the [three estimate / SE lists](individual_bootstrap_ratios.md) and their independent checks.
+
 This bounded workflow delivers the commune-pairs bootstrap of the individual
 conditional Poisson fixed-effects column in Cameron–Trivedi (2005) §24.7/Table
 24.6. It loads and audits the source, fits/retains native conditional FE, refits

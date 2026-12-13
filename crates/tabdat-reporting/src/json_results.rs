@@ -285,6 +285,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let mut data = serde_json::to_value(result).expect("finite normal Poisson bootstrap result");
       data["estimator"] = json!("cluster_pairs_bootstrap_normal_poisson_re");
       data["random_effect_distribution"] = json!("mean_zero_normal_log_effect");
+      data["estimate_se_ratios"] =
+        crate::poisson_bootstrap::json_ratios(&result.coefficients, result.predictors.len());
       data["seed"] = json!(result.seed.to_string());
       data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
       data["cluster_count"] = json!(result.cluster_labels.len());
@@ -296,6 +298,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::GammaPoissonBootstrap(result) => {
       let mut data = serde_json::to_value(result).expect("finite shared-gamma bootstrap result");
       data["estimator"] = json!("cluster_pairs_bootstrap_shared_gamma_poisson_re");
+      data["estimate_se_ratios"] =
+        crate::poisson_bootstrap::json_ratios(&result.coefficients, result.predictors.len());
       data["seed"] = json!(result.seed.to_string());
       data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
       data["cluster_count"] = json!(result.cluster_labels.len());
@@ -308,6 +312,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let mut data =
         serde_json::to_value(result).expect("finite conditional Poisson bootstrap result");
       data["estimator"] = json!("cluster_pairs_bootstrap_conditional_poisson_fe");
+      data["estimate_se_ratios"] =
+        crate::poisson_bootstrap::json_ratios(&result.coefficients, result.predictors.len());
       data["seed"] = json!(result.seed.to_string());
       data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
       data["cluster_count"] = json!(result.cluster_labels.len());
@@ -319,6 +325,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::ClusterPoissonBootstrap(result) => {
       let mut data = serde_json::to_value(result).expect("finite Poisson bootstrap result");
       data["estimator"] = json!("cluster_pairs_bootstrap_poisson");
+      data["estimate_se_ratios"] =
+        crate::poisson_bootstrap::json_ratios(&result.coefficients, result.predictors.len());
       data["seed"] = json!(result.seed.to_string());
       data["sample"] = result.sample.as_ref().map_or(Value::Null, |s| json!({"total_observations":s.total_observations,"dropped_observations":s.dropped_observations}));
       data["cluster_count"] = json!(result.cluster_labels.len());

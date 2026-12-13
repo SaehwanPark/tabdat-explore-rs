@@ -1,5 +1,7 @@
 # Chapter 24 individual shared-gamma Poisson RE whole-commune bootstrap
 
+See also the [three estimate / SE lists](individual_bootstrap_ratios.md) and their independent checks.
+
 This bounded workflow delivers the whole-commune pairs bootstrap of the
 individual shared-gamma random-effects column of Cameron–Trivedi (2005) §24.7.
 It loads and audits the source, retains the original native RE fit, refits 500
