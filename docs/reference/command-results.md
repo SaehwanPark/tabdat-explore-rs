@@ -73,7 +73,7 @@ does not invent covariance, operation or materialization tracking. See `help sta
 
 `estimates store NAME` snapshots a successful current supported fit into a
 session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2,
-ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, conditional Poisson FE,
+ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
 or Poisson GEE inference. `estimates table NAME [NAME ...]`
 returns the explicitly requested columns in that order; `estimates drop NAME
@@ -118,6 +118,10 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   may have a `linear_panel_statistics` object. Older reports and other
   estimators omit it. These values stay separate from the common OLS
   `r_squared`, `root_mse` and coefficient/covariance axes.
+  - `method: "between"` records `fit_count` (G), `total_sum_of_squares`,
+    `residual_sum_of_squares`, `r_squared` and `root_mse` on the unit means.
+    Snapshot N and `sample` refer to retained source rows. The mean-row
+    Gaussian likelihood uses `gaussian_unit_means_ml_variance_rss_over_g`.
   - `method: "within"` records `total_sum_of_squares`, `residual_sum_of_squares`,
     nullable `r_squared` relative to within variation, and `root_mse` using
     N−G−p. Zero within total variation leaves R² undefined.
@@ -2463,11 +2467,49 @@ still reject as before. Other auxiliary failures remain execution errors. This c
 the former valid-fit diagnostic failure, so subsequent script/batch commands can proceed
 (MIG-0011). JSON null does not distinguish unavailable/infinite cells. See `help estat`.
 
+## Between regression results
+
+`xtreg y xvars, be id(unit) time(year) [robust]` returns CLI-v1
+`BetweenEffectsResult`. Explicit distinct keys follow the raw-key audit
+[below](#one-way-within-fixed-effects-results). The model uses an intercept
+and unweighted numeric columns with distinct names. Both `_cons` and
+`intercept` are reserved for the constant. The source may be ragged or
+interleaved. A unit with no jointly finite y/X rows drops. Singletons remain.
+
+- `sample` gives original zero-based positions, candidate and excluded
+  counts, and unit labels in `cluster_groups`. `observation_count` is the
+  retained source count. `group_count` and `mean_fit.observation_count`
+  count equally weighted mean rows. `units` carries each key, retained
+  count, response mean and ordered predictor means in first retained
+  occurrence order. `mean_fitted_values` and `mean_residuals` align to
+  those keys. `entity_variable`, `entity_data_type` and `time_variable`
+  retain the key specification.
+- `estimator` is `between_effects`. `covariance` is `model_based_between`
+  or `hc1_between_unit_means`. `covariance_correction` is 1 or G/(G−p−1)
+  for p slopes. `covariance_parameter_names`, `covariance_matrix`,
+  `coefficients` and `confidence_intervals_95` follow intercept-first order.
+  Both covariances use `student_t` with G−p−1 df. The selected-covariance
+  joint slope F is `mean_fit.f_statistic`, with `slope_test_numerator_df`
+  and `slope_test_p_value`. Singular restrictions can leave the F and p
+  null. A zero SE has no t, p or interval.
+- `mean_fit` gives the mean regression's centered R², sums, root MSE
+  and Gaussian profile likelihood with RSS/G. `overall_correlation_squared`
+  and `within_correlation_squared` use the between slopes on original
+  levels and unit deviations. Constant series have null correlations.
+- G must exceed p+1. Rank failure, nonfinite fit arithmetic, weights,
+  `cluster()` and unresolved residual variation are rejected. To avoid
+  treating rounding error as precision, require ||e||₂ above
+  64 times machine epsilon times (p+1) times the norm of the mean response.
+  A failed fit clears the live estimate while preserving stored reports.
+- `test`, `lincom` and `estimates store` use the retained fit. `predict`
+  (default or `xb`) and `predict ..., residuals` use current predictors and,
+  for residuals, the current outcome. Missing or nonfinite inputs/results
+  yield NULL. See the [worked comparison](../../examples/mma21p1panel/native_between.md).
+
 ## One-way within fixed-effects results
 
 Bounded unweighted `xtreg y xvars, fe id(unit) time(year) [robust | cluster(unit)]`
-adds CLI-v1 **FixedEffectsResult**, `estimator: "within_fixed_effects"`. RE remains
-unsupported. Explicit distinct keys are mandatory for execution; both absent
+adds CLI-v1 **FixedEffectsResult**, `estimator: "within_fixed_effects"`. Explicit distinct keys are mandatory for execution; both absent
 remain parseable legacy syntax. All raw keys are audited (nonmissing/finite,
 unique pair, exact numeric integer time) before joint-finite y/X selection and
 unit centering. Source order is preserved; gaps/unbalanced units/singletons are
