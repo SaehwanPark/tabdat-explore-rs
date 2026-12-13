@@ -364,3 +364,34 @@ abort with original/replicate index and quantile. No draws are discarded/retried
 The original data and retained model stay unchanged. Fit qreg explicitly for
 current-row predictions; the bootstrap report does not replace that fit.
 See examples/mma04p2qreg/bootstrap.md for the original 19-quantile workflow.
+
+## IID matching comparisons
+
+`bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(h)] [strata(K) [alpha(p)]] [comsup]`
+
+Choose one or more methods. Use one to five distinct whitespace-separated radii
+in (0,1], positive Gaussian bandwidth, 1..256 initial blocks and 0 < alpha < 1
+(default 0.005). The treatment must be exactly 0 or 1 on the joint finite
+sample. Supply 1..16 numeric predictors for the assignment logit with intercept.
+Draw complete rows with replacement, sharing the ordered draws across methods.
+
+Nearest, strict radius and Gaussian kernel reuse one refit per draw. Strata
+carry the original fitted probabilities and original full-sample adaptive block
+IDs with each copy. In both cases comsup reselects controls in the inclusive
+draw-specific treated range. See `help psmatch` for ties, reuse and weighting.
+Only radius also reports the raw control-pair frequency comparison.
+
+Report the original, draw mean, bias, B-1 sample SD, original/SD when defined,
+and empirical type 7 percentiles. These are descriptive. In particular, the
+usual IID bootstrap can fail for fixed-neighbor matching. No p-values or
+confidence intervals are supplied. JSON includes zero-based complete-sample
+draw indices, assignment diagnostics and matched counts in method order.
+
+Use 2..500 draws. Limits include 100000 input rows, 20000 complete cases,
+N*(B+1) <= 4000000, N*(B+1)*(predictors+1)^2 <= 1000000000 and 3000000000
+treated-control candidate pairs before support across samples and methods.
+The psmatch limits apply per method and sample. A failed replication aborts
+with its one-based number. There are no retries, discarded draws or changes
+to data or estimates.
+
+`bootstrap earnings treated age educ, model(psmatch) seed(10101) kernel(0.06) strata(5) comsup`

@@ -1221,6 +1221,75 @@ fn render_summary_rows(rows: &[SummaryRow]) -> String {
   output
 }
 
+fn render_psmatch_bootstrap(result: &tabdat_domain::PsMatchBootstrapResult) -> String {
+  use tabdat_stats::matching::{MatchMethod, bootstrap::Spread};
+  let b = &result.bootstrap;
+  let predictors = result
+    .predictors
+    .iter()
+    .map(|s| s.escape_debug().to_string())
+    .collect::<Vec<_>>()
+    .join(" ");
+  let n = result.complete_indices.len();
+  let mut out = format!(
+    "IID pairs matching for {} by {}\nAssignment logit with intercept   {predictors}\nRows {}   complete {n}   excluded {}   comsup {}\nReplications {}   seed {}   {}\n",
+    result.outcome.escape_debug(),
+    result.treatment.escape_debug(),
+    result.candidate_rows,
+    result.candidate_rows - n,
+    b.common_support,
+    b.replications,
+    b.seed,
+    b.rng
+  );
+  for c in &b.comparisons {
+    let method = match c.method {
+      MatchMethod::Nearest => "Nearest".into(),
+      MatchMethod::Radius { radius } => format!("Radius < {radius}"),
+      MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel h={bandwidth}"),
+      MatchMethod::Strata {
+        initial_blocks,
+        alpha,
+      } => format!("Strata K={initial_blocks} alpha={alpha}"),
+    };
+    let strategy = if c.fixed_scores_and_blocks {
+      "fixed scores and blocks"
+    } else {
+      "refitted logit"
+    };
+    let m = &c.original;
+    let _ = writeln!(
+      out,
+      "\n{method} ({strategy})\nOriginal matches   treated {}/{}   controls {}/{}   pairs {}",
+      m.matched_treated, m.selected_treated, m.matched_controls, m.selected_controls, m.pairs
+    );
+    let mut row = |name: &str, value: f64, s: &Spread| {
+      let ratio = s
+        .original_over_sd
+        .map(|x| format!("{x:.6}"))
+        .unwrap_or_else(|| ".".into());
+      let _ = writeln!(
+        out,
+        "{name}   observed {value:.6}   mean {:.6}   bias {:.6}\n  SD {:.6}   observed/SD {ratio}   p2.5 {:.6}   p97.5 {:.6}",
+        s.mean, s.bias, s.sample_sd, s.p025, s.p975
+      );
+    };
+    row("Equal treated", m.equal_treated, &c.equal_treated);
+    if let (Some(y), Some(s)) = (m.pair_frequency, &c.pair_frequency) {
+      row("Pair frequency", y, s);
+    }
+  }
+  out.push_str("\nDescriptive draws only. SD uses B-1. Type 7 percentiles do not imply coverage.");
+  if b
+    .comparisons
+    .iter()
+    .any(|c| matches!(c.method, MatchMethod::Nearest))
+  {
+    out.push_str("\nThe usual IID bootstrap can fail for nearest-neighbor inference.");
+  }
+  out
+}
+
 fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
   use tabdat_stats::matching::{Contrast, MatchMethod, MatchStatus};
   let b = &result.matching;
@@ -2594,6 +2663,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Count(count) => format!("{} rows\n", count.row_count),
     ExecutionResult::Summarize(summary) => render_summary_rows(&summary.rows),
+    ExecutionResult::PsMatchBootstrap(result) => render_psmatch_bootstrap(result),
     ExecutionResult::PsMatch(result) => render_psmatch(result),
     ExecutionResult::PsBalance(result) => render_psbalance(result),
     ExecutionResult::XtSum(result) => render_xtsum_rows(result),

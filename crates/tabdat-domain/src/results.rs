@@ -184,6 +184,18 @@ pub struct PsBalanceResult {
   pub balance: tabdat_stats::propensity::Balance,
 }
 
+/// Distribution of matching contrasts under ordered IID row draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PsMatchBootstrapResult {
+  pub outcome: String,
+  pub treatment: String,
+  pub predictors: Vec<String>,
+  pub candidate_rows: usize,
+  pub complete_indices: Vec<usize>,
+  #[serde(flatten)]
+  pub bootstrap: tabdat_stats::matching::bootstrap::MatchingBootstrap,
+}
+
 /// Matched observations and partners use positions in the complete sample.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PsMatchResult {
@@ -1072,6 +1084,7 @@ pub enum ExecutionResult {
   SummarizeDetail(SummarizeDetailResult),
   PsBalance(Box<PsBalanceResult>),
   PsMatch(Box<PsMatchResult>),
+  PsMatchBootstrap(Box<PsMatchBootstrapResult>),
   /// Overall, between-panel, and within-panel descriptive statistics.
   XtSum(XtSumResult),
   /// Explicit-key panel structure and participation pattern counts.

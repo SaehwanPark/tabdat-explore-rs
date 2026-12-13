@@ -188,6 +188,7 @@ impl Session {
       Command::NormalPoissonBootstrap { command } => {
         self.execute_normal_poisson_bootstrap(&command)
       }
+      Command::PsMatchBootstrap { command } => self.execute_psmatch_bootstrap(command),
       Command::Ar1GeeBootstrap { command } => self.execute_ar1_gee_bootstrap(&command),
       Command::ExchangeableGeeBootstrap { command } => {
         self.execute_exchangeable_gee_bootstrap(&command)

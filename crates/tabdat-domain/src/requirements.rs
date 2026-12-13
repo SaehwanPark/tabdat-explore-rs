@@ -79,6 +79,7 @@ impl Command {
       | Self::NormalPoissonBootstrap { .. }
       | Self::Ar1GeeBootstrap { .. }
       | Self::ExchangeableGeeBootstrap { .. }
+      | Self::PsMatchBootstrap { .. }
       | Self::XtReg { .. }
       | Self::XtAbond { .. }
       | Self::XtLogit { .. }

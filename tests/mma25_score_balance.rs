@@ -468,3 +468,207 @@ fn matching_script_runs_all_source_variants_on_paired_synthetic_rows() {
   assert_eq!(csv.lines().count(), 161);
   assert!(csv.lines().next().unwrap().ends_with(",p02,p02extra,p99"));
 }
+
+#[test]
+fn matching_bootstrap_requires_explicit_methods_and_literal_draw_options() {
+  use tabdat_domain::{Capability, PsMatchMethod};
+  let line = "bootstrap y t x z, model(psmatch) seed(18446744073709551615) alpha(0.01) nearest radii(1e-3 0.1) kernel(0.06) strata(200) comsup";
+  let parsed = parse_command(line).unwrap();
+  assert_eq!(parsed.effects(), &[CommandEffect::Read]);
+  assert!(
+    parsed
+      .requirements()
+      .contains(&Capability::ClassicalStatistics)
+  );
+  assert!(
+    Session::new()
+      .execute(parsed.clone())
+      .unwrap_err()
+      .to_string()
+      .contains("bootstrap")
+  );
+  let Command::PsMatchBootstrap { command } = parsed else {
+    panic!()
+  };
+  assert_eq!(command.seed, u64::MAX);
+  assert_eq!(command.replications, 200);
+  assert!(command.common_support);
+  assert_eq!(command.predictors, ["x", "z"]);
+  assert_eq!(
+    command.methods,
+    [
+      PsMatchMethod::Nearest,
+      PsMatchMethod::Radius {
+        radius: "1e-3".into()
+      },
+      PsMatchMethod::Radius {
+        radius: "0.1".into()
+      },
+      PsMatchMethod::Kernel {
+        bandwidth: "0.06".into()
+      },
+      PsMatchMethod::Strata {
+        initial_blocks: 200,
+        alpha: "0.01".into()
+      },
+    ]
+  );
+  for bad in [
+    "y t, model(psmatch) seed(1) nearest",
+    "y t x, model(psmatch) seed(1)",
+    "y t x, model(psmatch) nearest",
+    "y t x, seed(1) nearest",
+    "y t x, seed(1) model(psmatch) model(psmatch) nearest",
+    "y t x if x, model(psmatch) nearest seed(1)",
+    "y t x, model(psmatch) nearest seed(1 2)",
+    "y t x, model(psmatch) nearest seed(1)=2",
+    "y t x, model(psmatch) nearest seed(\"1\")",
+  ] {
+    assert!(parse_command(&format!("bootstrap {bad}")).is_err(), "{bad}");
+  }
+  for bad in [
+    "alpha(.1)",
+    "nearest",
+    "comsup(1)",
+    "cluster(t)",
+    "time(t)",
+    "noconstant",
+    "quantiles(.1 .2)",
+    "reps(501)",
+    "reps(1)",
+    "radii(0)",
+    "radii(1.0001)",
+    "radii(NaN)",
+    "radii(0.1 1e-1)",
+    "radii(0.1,0.2)",
+    "radii(\"0.1\")",
+    "radii(0.1 0.2 0.3 0.4 0.5 0.6)",
+    "radius(0.05)",
+    "kernel(0)",
+    "kernel(1e999)",
+    "strata(257)",
+    "strata(2 0)",
+    "strata(1) alpha(0)",
+  ] {
+    assert!(
+      parse_command(&format!(
+        "bootstrap y t x, model(psmatch) nearest seed(1) {bad}"
+      ))
+      .is_err(),
+      "{bad}"
+    );
+  }
+}
+
+fn groups(n: usize) -> String {
+  let mut data = "t,x,y,tag\n2,0,,a\n".to_string();
+  for i in 0..n {
+    let x = 2 * i / n;
+    let t = usize::from(i % (n / 2) < n / 8 + n / 4 * x);
+    let y = i % 7 + 6 * x + t * (5 + 3 * x);
+    data.push_str(&format!("{t},{x},{y},a\n"));
+  }
+  data
+}
+
+#[test]
+fn matching_bootstrap_preserves_sample_and_state_on_refit_and_input_errors() {
+  let d = TestDir::new();
+  let mut s = load(&d, &groups(8));
+  run(
+    &mut s,
+    "sql SELECT *, y::DECIMAL(10,2) AS income, '1.00000000000000000001'::DECIMAL(23,20) AS almost, CASE WHEN y IS NULL THEN 'Infinity'::DOUBLE ELSE y END AS amount FROM active into sample",
+  );
+  run(&mut s, "regress y x");
+  run(&mut s, "estimates store saved");
+  let before = s.state();
+  for outcome in ["income", "amount"] {
+    let result = run(
+      &mut s,
+      &format!("bootstrap {outcome} t x, model(psmatch) seed(0) reps(2) strata(2) comsup"),
+    );
+    let ExecutionResult::PsMatchBootstrap(b) = result else {
+      panic!()
+    };
+    assert_eq!(b.candidate_rows, 9);
+    assert_eq!(b.complete_indices, (1..=8).collect::<Vec<_>>());
+    assert_eq!(b.bootstrap.draws[0].indices, [7, 7, 4, 2, 2, 2, 6, 1]);
+    assert!(b.bootstrap.draws.iter().all(|d| d.refitted_logit.is_none()));
+    assert_eq!(s.state(), before);
+  }
+  for (vars, why) in [
+    ("y t x", "replication 2:"),
+    ("y almost x", "treatment"),
+    ("x t x", "repeated"),
+    ("y t bad", "unknown"),
+    ("y t tag", "numeric"),
+  ] {
+    let parsed = parse_command(&format!(
+      "bootstrap {vars}, model(psmatch) seed(1) reps(2) nearest"
+    ))
+    .unwrap();
+    let message = s.execute(parsed).unwrap_err().to_string();
+    assert!(message.contains(why), "{message}");
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "predict fitted");
+  run(&mut s, "estimates table saved");
+}
+
+#[test]
+fn matching_bootstrap_cli_labels_spread_and_round_trips_the_seed() {
+  let d = TestDir::new();
+  fs::write(d.path().join("x.csv"), groups(64)).unwrap();
+  fs::write(d.path().join("audit.td"),"use x.csv\nbootstrap y t x, model(psmatch) seed(42) reps(6) nearest radii(0.58) kernel(0.3) strata(2) comsup\nbootstrap y t x, model(psmatch) seed(18446744073709551615) reps(2) nearest\n").unwrap();
+  let script = |mode: &str| {
+    let out = tabdat_bin()
+      .current_dir(d.path())
+      .args([mode, "-f", "audit.td"])
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "{} {}",
+      String::from_utf8_lossy(&out.stderr),
+      String::from_utf8_lossy(&out.stdout)
+    );
+    String::from_utf8(out.stdout).unwrap()
+  };
+  let text = script("--text");
+  for part in [
+    "fixed scores and blocks",
+    "refitted logit",
+    "Pair frequency",
+    "SD 1.303960",
+    "p2.5 8.519867",
+    "Descriptive draws only",
+    "can fail for nearest-neighbor",
+  ] {
+    assert!(text.contains(part), "{part}: {text}");
+  }
+  let rows = script("--json");
+  assert_eq!(rows, script("--json"));
+  let result: Vec<Value> = rows
+    .lines()
+    .map(|l| serde_json::from_str(l).unwrap())
+    .filter(|v: &Value| v["result_type"] == "PsMatchBootstrapResult")
+    .collect();
+  assert_eq!(result.len(), 2);
+  let b = &result[0]["data"];
+  assert_eq!(b["seed"], "42");
+  assert_eq!(b["sd_denominator"], 5);
+  assert_eq!(b["quantile_method"], "type_7");
+  assert_eq!(b["comparisons"][1]["method"]["radius"], 0.58);
+  assert_eq!(b["draws"][1]["measurements"][1]["pairs"], 334);
+  assert_eq!(b["draws"][0]["indices"][0], 31);
+  assert_eq!(result[1]["data"]["seed"], u64::MAX.to_string());
+  for flag in ["--describe-command", "--help-topic"] {
+    let out = tabdat_bin()
+      .args(["--json", flag, "bootstrap"])
+      .output()
+      .unwrap();
+    assert!(out.status.success());
+    let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(row["data"].to_string().contains("model(psmatch)"));
+  }
+}
