@@ -38,7 +38,7 @@ an ordered implementation backlog or a requirement to repeat every historical ga
 ## Optional agent tooling
 
 See [specialist skills](harness/tabdat/team-spec.md) for domain-specific checks
-and [subscription budgets](ai-usage-policy.md) for quota-managed work.
+and [subscription budgets](../.agents/skills/slice-workflow/SKILL.md#구독-사용량) for quota-managed work.
 
 Keep entry points brief. Put detailed usage in `guides/`, public result/state
 contracts in `reference/`, current priorities in the roadmap and historical
