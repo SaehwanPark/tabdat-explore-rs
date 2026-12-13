@@ -612,6 +612,35 @@ and `splits` follow the full-sample score grid. Its occupied `blocks` have
 missing arm leaves its mean, difference and SE null. A singleton leaves
 the block SE and aggregate SE null when both arms contribute.
 
+## Resampled matching comparisons
+
+[`bootstrap y treatment xvars, model(psmatch)`](../commands/psmatch.md#iid-resampling)
+returns CLI-v1 `PsMatchBootstrapResult`. Its `estimator` is
+`iid_pairs_matching_descriptive`. The report supplies `outcome`, `treatment`,
+ordered `predictors`, `candidate_rows`, `complete_indices`, `common_support`,
+decimal string `seed`, `rng`, `replications`, `draw_index_base` (0),
+`sd_denominator` (B−1) and `quantile_method` (`type_7`).
+
+`original_scores` follows the joint complete sample. `original_blocks` is
+the aligned array of one-based pre-restriction block IDs for strata and
+null otherwise. `original_logit` and each non-null `refitted_logit` have
+intercept-first `coefficients`, `log_likelihood`, `iterations`,
+`max_abs_scaled_score` and `max_abs_scaled_newton_step`.
+
+Each `comparisons` entry has a `method` in the same format as `PsMatchResult`,
+a `fixed_scores_and_blocks` flag for strata, an `original` measurement and
+descriptive `equal_treated` and `pair_frequency` distributions. Each
+distribution gives `mean`, `bias`, `sample_sd`, `original_over_sd` (null
+for zero SD), `p025` and `p975`. These percentiles carry no coverage claim.
+
+`draws` is in replication order. Map `indices[j]` to active row
+`complete_indices[indices[j]]` for each sampled position. `refitted_logit`
+is null for strata-only requests. `measurements` follows the same order as
+`comparisons`. Each measurement, including `original`, has `selected_treated`,
+`selected_controls`, `matched_treated`, `matched_controls`, `pairs` and the
+scalar differences `equal_treated` and `pair_frequency`. All `pair_frequency`
+fields are null outside radius matching. Repeated indices count separately.
+
 ## Propensity score balance
 
 [`psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]`](../commands/psbalance.md)

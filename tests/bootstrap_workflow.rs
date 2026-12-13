@@ -87,14 +87,18 @@ fn discovery_exposes_the_new_read_only_seeded_report_without_rewriting_pinned_co
   let v: Value = serde_json::from_slice(&o.stdout).unwrap();
   assert_eq!(
     v["data"]["syntax"],
-    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)]"
+    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] | bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]"
   );
-  assert!(
-    v["data"]["options"]
-      .as_array()
-      .unwrap()
-      .contains(&serde_json::json!({"name":"time","required":false}))
-  );
+  for name in [
+    "time", "nearest", "radii", "kernel", "strata", "alpha", "comsup",
+  ] {
+    assert!(
+      v["data"]["options"]
+        .as_array()
+        .unwrap()
+        .contains(&serde_json::json!({"name":name,"required":false}))
+    );
+  }
   let o = tabdat_bin()
     .args(["--json", "--help-topic", "bootstrap"])
     .output()
