@@ -1,6 +1,6 @@
+#[path = "common/bootstrap_ratios.rs"]
+mod bootstrap_ratios;
 mod common;
-#[path = "common/poisson_ratios.rs"]
-mod poisson_ratios;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -220,7 +220,7 @@ fn all_joint_r_refits_and_reports_preserve_original_predictions_text_and_files()
     "{}",
     String::from_utf8_lossy(&out.stderr)
   );
-  poisson_ratios::verify(
+  bootstrap_ratios::verify(
     report(&log),
     &String::from_utf8(out.stdout).unwrap(),
     &[1, 0, 2],

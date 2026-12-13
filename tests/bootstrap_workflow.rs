@@ -1,3 +1,5 @@
+#[path = "common/bootstrap_ratios.rs"]
+mod bootstrap_ratios;
 mod common;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
@@ -63,6 +65,12 @@ fn bootstrap_cli_matches_r_reports_exact_u64_seed_and_preserves_prediction_expor
       .unwrap();
     assert!(text.status.success());
     let text = String::from_utf8(text.stdout).unwrap();
+    let order: &[usize] = if case == "noconstant" {
+      &[0, 1]
+    } else {
+      &[1, 2, 0]
+    };
+    bootstrap_ratios::verify(r, &text, order);
     assert!(text.contains("95% percentile intervals (R type7)"));
     assert!(text.contains(seed));
     assert_eq!(fs::read(d.path().join("predictions.csv")).unwrap(), csv);

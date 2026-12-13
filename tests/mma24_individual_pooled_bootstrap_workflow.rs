@@ -1,6 +1,6 @@
+#[path = "common/bootstrap_ratios.rs"]
+mod bootstrap_ratios;
 mod common;
-#[path = "common/poisson_ratios.rs"]
-mod poisson_ratios;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -205,7 +205,7 @@ fn actual_script_audits_all_refits_covariance_draws_predictions_and_text_mode() 
     String::from_utf8_lossy(&out.stderr)
   );
   let display = String::from_utf8(out.stdout).unwrap();
-  poisson_ratios::verify(r, &display, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
+  bootstrap_ratios::verify(r, &display, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0]);
   assert!(display.contains("Whole-cluster pairs-bootstrap Poisson"));
   for c in r["coefficients"].as_array().unwrap() {
     let number = |key: &str| c[key].as_f64().unwrap();

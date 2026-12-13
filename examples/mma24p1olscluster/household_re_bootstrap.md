@@ -4,8 +4,8 @@ The [actual workflow](household_re_bootstrap.td) covers the third household
 bootstrap block in `mma24p1olscluster.do`, §24.7. The author notes that these
 B500 results are not reported in Table24.4. The separate household
 [pooled-OLS](household_ols_bootstrap.md) and [FE](household_fe_bootstrap.md)
-bootstraps are validated. Other household RE outputs, the individual Poisson
-bootstrap blocks, survey design and other illustrations remain required.
+bootstraps are validated. The [household comparison](household_bootstrap_ratios.md)
+also lists `tre`. Survey design and other illustrations remain open.
 
 ## Sample, estimator and inference
 

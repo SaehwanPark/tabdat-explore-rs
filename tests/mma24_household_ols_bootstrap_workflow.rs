@@ -1,3 +1,5 @@
+#[path = "common/bootstrap_ratios.rs"]
+mod bootstrap_ratios;
 mod common;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
@@ -165,6 +167,11 @@ fn actual_script_matches_r_full_inference_all_rows_and_every_replicate_size() {
     text.status.success(),
     "{}",
     String::from_utf8_lossy(&text.stderr)
+  );
+  bootstrap_ratios::verify(
+    &fit,
+    &String::from_utf8(text.stdout).unwrap(),
+    &[1, 2, 3, 4, 5, 6, 0],
   );
   assert_eq!(fs::read(t.path().join(OUTPUT)).unwrap(), csv.as_bytes());
   let again = TestDir::new();

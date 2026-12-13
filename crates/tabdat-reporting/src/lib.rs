@@ -1,12 +1,12 @@
 #![forbid(unsafe_code)]
 //! Shared deterministic discovery, help and CLI-v1 JSON from owned domain results.
 
+mod bootstrap_ratios;
 pub mod catalog;
 mod estimate_table;
 pub mod help;
 pub mod histogram_svg;
 pub mod json_results;
-mod poisson_bootstrap;
 pub mod quantile_slope_svg;
 pub mod scatter_svg;
 pub mod terminal;
