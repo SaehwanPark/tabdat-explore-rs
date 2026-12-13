@@ -17,6 +17,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
   [Between regression](examples/mma21p1panel/native_between.md) gives
   each retained unit equal weight with classical or HC1 inference.
+  [Predict panel unit effects](examples/mma21p1panel/random_effects_residual_correlations.md#predict-after-fitting)
+  and distinguish population residuals from idiosyncratic errors.
   [Compare eleven hours and wages estimates](examples/mma21p1panel/comparisons.md)
   across levels, person means and annual differences with
   [six paired bootstrap matrices](examples/mma21p1panel/bootstrap_matrices.md).

@@ -34,7 +34,7 @@ not by implementing every estimator mentioned in a chapter.
 | 16: Censoring, truncation, selection | [Corrected inverse Mills ratio](../../examples/mma-curves/README.md#inverse-mills-ratio), validated bounded Gaussian Tobit, lower-truncated Gaussian ML, default joint IID Gaussian Heckman ML for the RAND illustration, and corrected explicit two-step author-program workflows, with declared covariance and current point predictions | Remaining censoring/truncation, general selection/two-part/CLAD workflows and illustrations; bounded Heckman fits are not causal or general Chapter16 coverage |
 | 17–19: Survival, heterogeneity, multiple hazards | [Four Weibull curves](../../examples/mma-curves/README.md#weibull-curves), validated composed566-strike/artificial80-spell KM/NA workflows plus original3343-spell exponential/Weibull/Gompertz/Cox-Breslow cause-specific regression, Weibull with unshared inverse-Gaussian frailty, robust inference, net-survival predictions and an owned Cox reference baseline | General declarations, additional mixtures and frailty families, richer parametric/Cox and multiple-event analyses, and competing-risk incidence |
 | 20: Counts | Model-based/independent-row robust unweighted Poisson and joint beta/lnalpha NB2, fixed offsets and bounded `exposure(var)`, means/xb, descriptive deviance/Pearson and retained-X continuous delta effects; retained-fit Wald restrictions and covariance-aware `lincom`; Poisson NB1- and NB2-direction score tests with model/row/cluster score variance; model-based unclustered and one-way cluster-robust score-adjusted NB2 grouped goodness-of-fit tests; validated Table20.5 coefficient/inference portions, audited original-person clustered extensions and descriptive retained observed/fitted probability-frequency bins; current-row PMF/CDF cutoffs0..100000 with a bounded expanded-work contract | Exposure integrations beyond unweighted Poisson/NB2, household/site/multiway/survey/panel inference, unresolved printed Table20.6 NB2 row, other formal NB specification tests and robust/clustered NB boundary-LR reference, hurdle/zero-inflated/mixture and remaining illustrated outputs |
-| 21: Linear panels | Native [equal-unit Between regression](../../examples/mma21p1panel/native_between.md), bounded legacy-convention Gaussian PA SQL composition with working/uncorrected unit-sandwich normal95 and independently validated source predictions, native SQL/OLS POLS, annual FD and Between classical/HC1 portions, native balanced/unbalanced Swamy–Arora model-based/unit-cluster RE-GLS and balanced/unbalanced Gaussian RE-ML with interior full joint unit-score inference, plus bounded explicit-key within FE slope/conditional-prediction workflow and normalized-level-intercept pairs bootstrap (raw-copy R QR evidence, full coefficient covariance/type7 intervals, retained original FE state), the conventional pooled-versus-within unit-effects F test for nonclustered fits (clustered fits withhold this classical reference), retained effects and independent original-source evidence | Persistent panel declaration/general lags, remaining illustrated ML inference, individual FE intercept uncertainty, cluster-robust unit-effects tests, two-way effects, panel-specific diagnostics/comparisons, bootstrap and remaining table/figure illustrations |
+| 21: Linear panels | Native [keyed linear RE predictions and conditional residuals](../../examples/mma21p1panel/random_effects_residual_correlations.md), [equal-unit Between regression](../../examples/mma21p1panel/native_between.md), bounded legacy-convention Gaussian PA SQL composition with working/uncorrected unit-sandwich normal95 and independently validated source predictions, native SQL/OLS POLS, annual FD and Between classical/HC1 portions, native balanced/unbalanced Swamy–Arora model-based/unit-cluster RE-GLS and balanced/unbalanced Gaussian RE-ML with interior full joint unit-score inference, plus bounded explicit-key within FE slope/conditional-prediction workflow and normalized-level-intercept pairs bootstrap (raw-copy R QR evidence, full coefficient covariance/type7 intervals, retained original FE state), the conventional pooled-versus-within unit-effects F test for nonclustered fits (clustered fits withhold this classical reference), retained effects and independent original-source evidence | Persistent panel declaration/general lags, remaining illustrated ML inference, individual FE intercept uncertainty, cluster-robust unit-effects tests, two-way effects, panel-specific diagnostics/comparisons, bootstrap and remaining table/figure illustrations |
 | 22–23: Extended/nonlinear panels | Bounded clustered two-step linear IV GMM and source-specific first-difference panel workflow; Chapter 23 full-decade patents preparation with pre-restriction lags/summaries, log-patents pooled/FE/RE linear panels, pooled Poisson with a whole-firm bootstrap, native one-slope conditional-FE Poisson source replay and a separate SQL whole-firm bootstrap, exponential-mean NLS with auxiliary firm sandwich and a whole-firm bootstrap, bounded native balanced exchangeable Poisson GEE with owned marginal predictions and a separate SQL distinct-copy whole-firm bootstrap, a bounded shared-gamma random-effects Poisson composition with a distinct-copy whole-firm bootstrap, and a bounded normal random-intercept Poisson composition | General dynamic GMM, broader conditional-FE inference and broader native normal random-effects count panels, general GEE and other nonlinear panels with instrument controls and appropriate inference |
 | 24: Stratified/clustered samples | Bounded household OLS/FE/RE/GEE and individual Poisson workflows with one-way cluster covariance and audited whole-cluster bootstrap compositions; no design-based survey estimator | Probability weights, strata/PSUs, finite-population corrections and design-based workflows |
 | 25: Treatment evaluation | [NSW experimental benchmark](../../examples/mma25p3extra/README.md), [CPS](../../examples/mma25p3extra/cps.md) and bounded NSW/PSID comparisons, DID, assignment-logit overlap diagnostics, [adaptive score balance](../../examples/mma25p2matching/README.md), normalized IPW ATT, [nearest, radius, kernel and stratified comparisons](../../examples/mma25p2matching/matching.md) and [descriptive resampling](../../examples/mma25p2matching/bootstrap.md) with independent R checks | General treatment estimators, matching uncertainty, sensitivity/overlap extensions and remaining illustrations |
@@ -1177,7 +1177,7 @@ subtraction, negative unit variance truncated/reported), transforms the
 intercept/slopes/outcome, and uses transformed RSS/(N-p-1) covariance scale.
 Normal coefficient intervals and joint chi-square slope Wald are explicit;
 DF5318 is a residual-scale DF, not a t reference. Population xb/residuals use
-current rows and retained coefficients; no recovered conditional effects.
+current rows and retained coefficients. The [conditional selectors](../../examples/mma21p1panel/random_effects_residual_correlations.md#predict-after-fitting) add fitted unit effects by key.
 
 R4.6.1/plm2.6.7 and explicit matrix algebra validate **30 quantities**, every
 **58,520 exported cells/5,320 source/design/prediction rows**, and eight
@@ -1189,11 +1189,11 @@ protect raw-key auditing, joint-case/balanced retained membership, fully omitted
 units, current predictions, state on error and text/JSON/export preservation.
 
 For the published balanced fit, retained counts must be equal T>=2 and both
-within/between designs must be full rank. Time-invariant predictors, unit effects,
-remaining illustrated ML inference, Hausman, bootstrap and remaining table/figure outputs remain required.
+within/between designs must be full rank. See the [inventory](../../examples/mma21p1panel/inventory.md)
+for the separate ML, Hausman, bootstrap and table evidence.
 Model-based inference assumes exogenous unit effects and the specified
-error-components covariance with independent units. No panel likelihood,
-within/between/overall R², general restrictions or named RE reports are supplied.
+error-components covariance with independent units. The GLS result omits
+panel likelihood, within/between/overall R² and general restrictions.
 
 The separately validated [unit-cluster RE extension](../../examples/mma21p1panel/README.md#unit-cluster-re-extension)
 uses grouped quasi-demeaned scores with multiplier G/(G-1)*(N-1)/(N-K),
@@ -1230,8 +1230,8 @@ retained source identity and model inputs plus **71,070 exported cells** across
 per-unit transforms, predictions/residuals, and exact `cluster(id)`/`robust`
 alias equality; text and JSON data exports are byte-identical. Synthetic
 unequal/interleaved/boundary references add321 comparisons. Singleton units are
-permitted only when rank/DF checks pass; no RE unit effects, time-invariant
-predictors, general restrictions are added by that GLS slice; interior ML unit-score evidence is separate below.
+permitted only when rank/DF checks pass. Time-invariant predictors and general
+restrictions remain unsupported. See the separate interior ML unit-score evidence below.
 
 ### MMA-PANEL interior Gaussian RE-ML portion
 
@@ -1249,8 +1249,8 @@ analytic information. Runtime tests protect retained sample/state and failures.
 
 Explicit limits: balanced, full within rank;
 eta[0,24]/0.5-grid with polished detected maxima is not a general global-optimum
-guarantee. Zero-unit fits use the constrained extension below. No boundary ML sandwich inference, non-unit clustering, unit effects,
-Hausman, general restrictions or bootstrap. The exact stationary observed SEs
+guarantee. Zero-unit fits use the constrained extension below. Boundary ML
+sandwich inference, non-unit clustering and general restrictions remain unsupported. The exact stationary observed SEs
 have a small unresolved discrepancy with old printed Stata8 uncertainty;
 **not a validated published uncertainty column or whole-table replication**.
 Assumptions include Gaussian error components, exogenous unit effects and
@@ -2810,9 +2810,9 @@ Table21.6 versus executable Table21.7 discrepancy is preserved.
 ### MMA-PANEL combined residual snapshot and summary
 
 The [bounded joint residual workflow](../../examples/mma21p1panel/residual_summary.md)
-fits pooled, within FE and balanced RE on all5,320 source rows, reports their
-distinct residuals and55 overall/year summaries, and retains final RE population
-prediction state. Independent QR/full-dummy QR/plm checks64 fit fields and all
+fits pooled, within FE and balanced RE on all 5,320 source rows. It uses
+`predict ..., e` after both FE and RE, reports 55 overall/year summaries
+and retains final RE prediction state. Independent QR/full-dummy QR/plm checks64 fit fields and all
 5,320x30 cells/summaries. A separate plausible float32 path matches53 author
 counts and211 of212 printed numeric facts; the near-zero overall RE mean differs
 by8.38e-14 and its exact last historical digit remains unexplained. Source-keyed
@@ -2862,15 +2862,20 @@ is descriptive, not an inferential serial-correlation test. The external FD
 
 ### MMA-PANEL RE idiosyncratic residual correlation matrix
 
-The [bounded source composition](../../examples/mma21p1panel/random_effects_residual_correlations.md)
-uses balanced RE-GLS on all5,320 MOM rows/532 people, reconstructs original-sample
-unit predictions with T*sigma_u²/(sigma_e²+T*sigma_u²), and correlates the
-idiosyncratic residuals across people for all100 year pairs. Independent R/plm
-`ranef` checks30 RE fields, all5,320x24 source/prediction cells and100 matrix/
-table cells;45 author-log off-diagonals agree to four decimals. The native
-population residual is u+e, not this e; no general owned RE unit prediction is
-added. The external FD `mom` binary identity remains open; descriptive
-correlation is neither a test nor covariance correction.
+The [native prediction workflow](../../examples/mma21p1panel/random_effects_residual_correlations.md)
+fits Swamy–Arora RE-GLS on 5,320 MOM rows and 532 people. It predicts
+`theta`, `u`, `xbu` and `e` alongside population xb and residuals.
+Each unit effect uses its original mean population residual times
+T sigma_u²/(sigma_e²+T sigma_u²). Independent R/plm `ranef` checks 30 RE
+fields, all 5,320 by 24 exported cells and 100 correlations of `e`.
+All 45 printed off-diagonals agree to four decimals. Correlations describe
+cross-year dependence. The external FD `mom` binary identity remains open.
+
+Separate [dense R tests](../../crates/tabdat-stats/tests/fixtures/random_effects_unit_predictions.R)
+check 48 random intercepts and 48 weights on unequal-count GLS and ML
+designs including singletons, shifted interleaving and zero unit variance.
+The runtime checks key types, missing and excluded IDs, current edits,
+covariance invariance and failure atomicity. No unit intervals are supplied.
 
 ### MMA-PANEL Table21.4 within-FE residual correlation matrix
 
@@ -2880,8 +2885,8 @@ reports all100 year-pair Pearson correlations of conditional FE residuals across
 people. Independent full-dummy R QR/cor checks25 normalized-covariance/fit/
 inference fields, all5,320x13 source/prediction cells and100 matrix/table cells;
 all45 author-log off-diagonals agree to four decimals. The [source inventory](../../examples/mma21p1panel/residual_inventory.md)
-keeps RE, FD, level and individual-series correlations open, including the
-source's external `mom` reload. Descriptive correlation is neither a formal
+separates RE, FD, level and individual-series checks from the unresolved
+external `mom` reload. Descriptive correlation is neither a formal
 test nor a covariance correction; this does not complete the chapter.
 
 ### MMA-PANEL Table21.3 pooled residual correlation matrix
@@ -3063,9 +3068,8 @@ withheld. This is robust method evidence on the existing illustration's mean
 design, not a newly validated printed uncertainty column, latent-variance claim,
 full panel milestone, non-unit/multiway/survey inference or few-cluster guarantee.
 Boundary robust ML and non-unit clusters remain unsupported; any extension must
-be selected against an exact illustration. Conditional unit effects, general
-restrictions, bootstrap, panel diagnostics and remaining illustration outputs
-remain required.
+be selected against an exact illustration. General restrictions, broader
+panel diagnostics and remaining illustration outputs stay open.
 
 
 ### MMA-QREG joint IID pairs-bootstrap method evidence

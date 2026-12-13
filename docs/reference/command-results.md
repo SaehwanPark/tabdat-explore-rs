@@ -2568,7 +2568,7 @@ DF remains N-G-p. A real slope named `_cons` keeps that name; in that case no
 common parameter is added. Owned moments do not recenter after active-data changes. Predictions append current-row
 DOUBLE columns atomically: `xb` (also bare predict) is common intercept+X beta;
 `xbu` is retained total unit intercept+X beta; `u` is retained normalized deviation;
-`residuals` is current y minus xbu. Conditional modes require matching ID name and
+`e` and `residuals` both give current y minus xbu. Conditional modes require matching ID name and
 exact logical type, not time; xb needs no ID, u needs no y/X. Missing/nonfinite/
 unestimated conditional IDs or required numeric cells yield NULL, never zero
 effects; overflowing calculations also yield NULL. Retained centers/effects do
@@ -2584,6 +2584,29 @@ See [audited Table21.2 Within portion](../../examples/mma21p1panel/README.md).
 return the distinct `UnbalancedRandomEffectsGlsResult`; unbalanced Gaussian
 marginal ML remains `UnbalancedRandomEffectsMlResult`. Balanced result fields and
 the strict balanced statistics entry points retain their existing contracts.
+
+All supported linear RE-GLS and marginal ML variants retain original-sample
+random intercepts and quasi-demeaning weights. `predict` still returns one
+`PredictionResult` with current dataset metadata. The fit report omits unit
+vectors. Export the predicted column to obtain row values.
+
+- Default or `xb` uses current X. `residuals` subtracts xb from current y.
+- `theta` and `u` require only the fitted ID. For retained count T_i and
+  V_i = sigma_e² + T_i sigma_u², theta is 1 − sqrt(sigma_e² / V_i).
+  The random intercept is T_i sigma_u² / V_i times the original mean of y−xb.
+- `xbu` adds that intercept to current xb. `e` subtracts xbu from current y.
+- Keyed predictions require the same ID name and logical type. They use no
+  current time or current group averages. Missing or unseen IDs and missing
+  or nonfinite required inputs give NULL. Zero fitted unit variance gives
+  zero theta and u on known keys. Incorrect types, missing columns, collisions
+  and unavailable retained keys in legacy fit states fail atomically.
+
+The domain state has an optional `unit_predictions` list in first-retained
+order with `key`, `observation_count`, `theta` and `effect`. An absent
+list reads as empty and preserves prior population prediction. Existing
+`fixed_effects_response` and `fixed_effect` wire values continue to represent
+`xbu` and `u`. New `idiosyncratic_residual` and `random_effects_theta`
+select `e` and `theta`. See the [MOM example](../../examples/mma21p1panel/random_effects_residual_correlations.md).
 
 Unbalanced Swamy–Arora uses a T_i-weighted between regression and the trace
 correction
@@ -2621,9 +2644,9 @@ are model-based interior intervals, not profile intervals or boundary tests.
 Interior unit-cluster inference is the separate extension below.
 
 These semantics apply to supported one-way random-intercept workflows with
-explicit audited ID/time keys; they do not install random-effects unit
-predictions, general panel state, weights, time-invariant predictors, general
-restrictions, boundary sandwich covariance or general profile intervals.
+explicit audited ID/time keys. General panel state, weights, time-invariant
+predictors, general restrictions, boundary sandwich covariance and general
+profile intervals remain unsupported.
 The documented MOM sensitivity
 cohort is an altered-sample method check, not a published textbook result.
 

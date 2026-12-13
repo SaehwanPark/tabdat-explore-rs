@@ -22,11 +22,11 @@ The three residuals are deliberately different:
 - `pooled_residual` = y minus intercept-plus-wage pooled fitted value.
 - `fe_residual` = y minus native FE conditional fitted value xb+unit effect; FE
   unit effects use the estimation-observation-weighted zero-mean normalization.
-- Native RE population residual = y−xb = u+e, **not** author `predict ..., e`.
-  With T=10, s=T*sigma_u²/(sigma_e²+T*sigma_u²)=1−(1−theta)², the SQL snapshot
-  computes uhat_i=s*mean(y−xb)_i and `re_e`=(y−xb)−uhat_i. This is an
-  original-estimation-sample composition, not an owned general RE unit-effect
-  predictor or a promise for new observations.
+- `re_e` comes from `predict ..., e` after RE. It subtracts the fitted
+  conditional level from y. `predict ..., residuals` keeps the unit component
+  in the population residual. With T=10 the fitted unit effect uses the
+  original person mean of y−xb times 1−(1−theta)². See the [keyed prediction
+  contract and example](random_effects_residual_correlations.md#predict-after-fitting).
 
 The first export has all original fields, source keys, three fitted/residual
 families, FE unit effects and RE components/shrinkage in30 columns, ordered by

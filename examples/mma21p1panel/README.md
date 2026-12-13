@@ -19,10 +19,10 @@ its distinct level, pooled/FE/RE/FD and individual analyses; the separate
 [Table21.3 pooled residual matrix](pooled_residual_correlations.md) and
 [Table21.4 within-FE residual matrix](within_residual_correlations.md) each
 validate all100 year-pair correlations and5,320 source/prediction rows against R,
-with45 separate printed-log facts per matrix. A distinct [RE idiosyncratic residual
-composition](random_effects_residual_correlations.md) validates the same matrix
-against plm `ranef` and45 logged values; it is not the native population residual
-or a new owned RE unit-effect predictor. Separate [observed-level matrices](level_correlations.md)
+with45 separate printed-log facts per matrix. The [RE idiosyncratic residual
+matrix](random_effects_residual_correlations.md) uses native `predict ..., e`
+and validates the same 100 cells against plm `ranef` and 45 logged values.
+Separate [observed-level matrices](level_correlations.md)
 validate all200 lnhr/lnwg correlations against R and90 author-log values. The
 [annual-FD matrices](fd_residual_correlations.md) validate243 cells and108 logged
 values using explicit calendar pairs; the historical external `mom` binary's
@@ -482,8 +482,10 @@ successful fit. The analytic SE is not the author's panel bootstrap SE.
 
 `predict ..., xb` (also bare predict) evaluates the retained common intercept
 and slopes on **current X**, with no ID/time needed. `residuals` is current y
-minus population xb, including the unit component; it is not an idiosyncratic
-conditional residual. Missing/nonfinite required cells or arithmetic yield NULL.
+minus population xb, including the unit component. For [keyed linear RE
+predictions](random_effects_residual_correlations.md#predict-after-fitting) use
+`theta` for quasi-demeaning, `u` for the fitted random intercept, `xbu` for the
+conditional level and `e` for the idiosyncratic residual. Missing/nonfinite required cells or arithmetic yield NULL.
 Data edits/reordering do not refit the model. Prediction/unsupported restriction
 failures preserve fit/data; failed explicit-key RE fit attempts clear stale
 estimation and preserve data. Legacy bare RE unsupported requests and parse
@@ -511,8 +513,8 @@ predictions after edits/dropped IDs, normal reporting, identical text/JSON expor
 raw-key/unbalanced/sample failures, atomic errors and export/source preservation.
 Full-source text/JSON exports are also byte-identical.
 
-Still required: unit effects/conditional predictions, remaining illustrated ML inference,
-Hausman and other panel diagnostics, bootstrap and remaining table/figure outputs.
+See [the inventory](inventory.md) for separate ML, Hausman, bootstrap
+and table evidence and the outstanding historical discrepancies.
 This bounded balanced classical RE-GLS portion does not complete
 the column/table, panel family or textbook target.
 
@@ -585,8 +587,8 @@ current prediction preservation, unavailable-Wald text/JSON and normal predictio
 from that retained fit, as well as source/export/error contracts. Unbalanced GLS
 and its unit-cluster covariance are documented in the separate sensitivity
 workflow below.
-Unit effects, remaining illustrated ML inference, general restrictions, Hausman, bootstrap and
-remaining table/figure outputs stay required.
+The [inventory](inventory.md) separates the remaining printed inference
+and resampling gaps from this clustered comparison.
 
 ## Interior RE-ML coefficient/likelihood workflow
 
@@ -655,9 +657,8 @@ initialized nlme fit checks that interior solution. Runtime/CLI tests cover join
 sample mapping, current-data predictions, unavailable-mode errors and data/state
 preservation, including zero-component fit failure. No production R/Python is used.
 
-Still required: remaining illustrated ML inference, conditional
-unit effects, general restrictions/named reports, Hausman/panel diagnostics,
-bootstrap and the remaining table/figure analyses. A manual core-only original
+Remaining gaps include the precise historical ML inference and general
+restrictions. A manual core-only original
 probe remains available via `TABDAT_REML_SOURCE` (the historical variable name):
 
 ```sh
@@ -996,7 +997,7 @@ and multiplier G/(G-1)*(N-1)/(N-K). Coefficients and components are unchanged;
 coefficient inference is asymptotic normal and slope Wald inference is
 chi-square, not few-cluster t/F. Independent clusters and exogenous unit effects
 remain assumptions. This GLS slice adds no variance-component uncertainty or ML
-covariance. Time-invariant predictors, unit effects, general restrictions and
+covariance. Time-invariant predictors, general restrictions and
 automatic FE/RE bootstrap remain unsupported.
 
 R4.6.1/plm2.6.7 and explicit original-source equations validate **9,515 scalar
@@ -1025,8 +1026,8 @@ python3 "$root/examples/mma21p1panel/check_random_effects_gls_unbalanced_referen
 ```
 
 This sensitivity estimate does not replace the published balanced estimate.
-Original printed-Stata8 uncertainty differences, ML profile limitations, omitted
-unit effects and broader panel-diagnostic gaps remain as described above.
+Original printed-Stata8 uncertainty differences, ML profile limitations
+and broader panel-diagnostic gaps remain as described above.
 
 
 ## Interior Gaussian ML unit-score inference
@@ -1064,7 +1065,7 @@ the model-based unit-variance mixture p-values are withheld with explicit reason
 A restricted-null boundary is allowed, but a full-model zero-unit-variance
 sandwich request fails explicitly, clearing the prior fit and preserving data.
 Non-unit clusters, survey/multiway inference, time-invariant regressors, general
-restrictions, unit effects and automatic resampling remain unsupported.
+restrictions and automatic resampling remain unsupported.
 
 ### Reproduce
 
