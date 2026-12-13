@@ -898,7 +898,7 @@ pub struct HeckmanCommand {
 }
 
 /// Explicit-formula NLS syntax. The runtime supports bounded numeric arithmetic
-/// and exp, explicit parameters/starts, and classical or HC1 GN covariance.
+/// and exp, explicit parameters/starts, and GN or Gaussian joint inference.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NlCommand {
   /// The dependent variable.

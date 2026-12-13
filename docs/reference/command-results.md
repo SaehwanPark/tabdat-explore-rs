@@ -73,7 +73,7 @@ does not invent covariance, operation or materialization tracking. See `help sta
 
 `estimates store NAME` snapshots a successful current supported fit into a
 session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2,
-explicit-formula NLS, model-based FE/RE, or an explicitly selected Gaussian GEE
+ordinary or Gaussian explicit-formula NLS, model-based FE/RE, or an explicitly selected Gaussian GEE
 inference. `estimates table NAME [NAME ...]`
 returns the explicitly requested columns in that order; `estimates drop NAME
 [NAME ...]` removes reports only. Names are case-sensitive ASCII identifiers of
@@ -1744,7 +1744,25 @@ observed loss Hessian. Independent rows/correct conditional mean are explicit
 assumptions; inference is approximate Student-t(N-P). Genuine zero SE has null
 t/p/CI. Log likelihood, LR and omnibus F are null, not invented nonlinear tests.
 
-The formula defines all parameters; there is no implicit intercept, and
+Adding `gaussian` selects CLI-v1 `GaussianNlsResult`. The mean formula, starts,
+sample, P mean coefficients, P×P `covariance_matrix`, ordered predictions and
+descriptive residual df (N−P) have the same roles. The additional `gaussian`
+object contains `log_likelihood`, `sigma` (estimate with SE and symmetric
+delta-method 95% interval), nullable `sigma_over_standard_error`,
+`joint_parameter_names` and the full `joint_covariance_matrix`. Scale is last
+and its name `sigma` is reserved in `params()` only with this flag. The scale
+has null statistic and p-value. Mean inference uses asymptotic standard normal
+z with null inference df. The top-level likelihood includes all constants and
+uses ML variance RSS/N. LR and omnibus F remain null.
+
+`gaussian_joint_observed_information` uses unit correction.
+`gaussian_joint_score_sandwich_n_over_n_minus_1` uses the same inverse observed
+information, independent joint scores and N/(N−1). The stored `gaussian_nls`
+report has all P+1 coefficients and their full covariance, while `nls_model`
+binds only the mean. Ordinary command and owned fit payloads omit the new field.
+See the [Gaussian comparison](../../examples/mma05p2nls/gaussian.md).
+
+The formula defines all mean parameters. There is no implicit intercept, and
 `noconstant` does not alter it. The owned state uses additive `nonlinear_fit`,
 retaining legacy `nonlinear` wire payload/tag. Default/xb/mean predictions evaluate
 the nonlinear mean on current X; residuals additionally require current y.
@@ -1754,7 +1772,7 @@ but leaves data/labels/files unchanged on failure. Numeric +,-,*,/, unary minus,
 exp and N<=10000/P1..32/node128/depth32/work bounds are explicit; zero residual
 variance, rank deficiency, nonregular curvature, nonrepresentable arithmetic and
 nonconvergence are errors, without pseudoinverse/ridge/approximate-success fallback.
-No weights/FGNLS/ML/general post-estimation/intervals. See `help nl`, MIG-0024 and
+No native weights, feasible GLS, general likelihood or prediction intervals. See `help nl`, MIG-0024 and
 [contract/current evidence](../../examples/mma05p2nls/README.md); original-source
 CLI replay, independent integration/source review and affected/reverse-consumer
 checks pass; this is bounded-column evidence, not whole-method/table coverage.

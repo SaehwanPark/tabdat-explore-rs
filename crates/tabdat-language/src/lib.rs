@@ -15167,8 +15167,28 @@ mod tests {
   }
 
   #[test]
+  fn nl_gaussian_accepts_one_bare_flag_and_preserves_explicit_mean_order() {
+    let Command::Nl { command } =
+      parse_command("nl y = a+b*x, robust gaussian params(b a) start(0 1)").unwrap()
+    else {
+      panic!("nl command expected")
+    };
+    assert!(command.gaussian && command.robust);
+    assert_eq!(command.parameter_names, ["b", "a"]);
+    assert_eq!(command.start_values, ["0", "1"]);
+  }
+
+  #[test]
   fn rejects_invalid_nl_syntax_with_exact_diagnostics() {
     let cases = [
+      (
+        "nl y = a, params(a) start(0) gaussian gaussian",
+        "nl option gaussian may only be supplied once",
+      ),
+      (
+        "nl y = a, params(a) start(0) gaussian(true)",
+        "nl option gaussian does not accept a value",
+      ),
       (
         "nl",
         "nl expects syntax: nl <y> = <expr>, params(<params>) start(<values>)",

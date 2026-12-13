@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -78,6 +79,35 @@ def compare(fit, report, refs, robust):
       close(value,ref["cov_"+parameter],"joint covariance")
 
 
+def check_full_outputs(text, fits):
+  # The author also prints a one-slope Wald test in each model. For one
+  # restriction it is exactly z^2 with the same two-sided tail probability.
+  def rounded(value, token):
+    digits = len(token.partition(".")[2])
+    require(abs(value-float(token)) <= .5 * 10**(-digits), f"{value} vs {token}")
+
+  blocks = text.split("Number of obs   =")
+  require(len(blocks)==3, "expected ordinary and robust ML output")
+  for fit,block in zip(fits,blocks[1:],strict=True):
+    require(fit["observation_count"]==int(block.split()[0]),"author N")
+    lines = block.splitlines()
+    _,slope = fit["coefficients"]
+    rounded(slope["statistic"]**2,lines[1].split("=")[1].strip())
+    rounded(fit["log_likelihood"],lines[2].split("=")[1].split()[0])
+    rounded(slope["p_value"],lines[2].split("=")[2].strip())
+    coeffs = [*reversed(fit["coefficients"]), fit["gaussian"]["sigma"]]
+    printed = [line.split("|")[1].split() for line in lines
+               if re.match(r"^\s*(x|_cons)\s*\|",line)][:3]
+    for j,(row,c) in enumerate(zip(printed,coeffs,strict=True)):
+      require(len(row)==6,"author fit output columns")
+      ratio = fit["gaussian"]["sigma_over_standard_error"] if j==2 else c["statistic"]
+      for value,index in [(c["value"],0),(c["standard_error"],1),(ratio,2),
+                          (c["confidence_lower"],4),(c["confidence_upper"],5)]:
+        rounded(value,row[index])
+      if j!=2:
+        rounded(c["p_value"],row[3])
+
+
 def run(binary, source, work):
   source_file = source/"mma05data.asc"
   convert(source_file, work/"nls.csv")
@@ -113,6 +143,7 @@ def run(binary, source, work):
       close(float(row[key]),ref[key],key)
       for fit in fits:
         close(fit[field][i],ref[key],field)
+  check_full_outputs(log.decode("latin1"), fits)
   # The final comparison prints slope, intercept and sigma in this order.
   block = log.decode("latin1").rsplit("Variable |",1)[1].split("legend:")[0]
   cells = [l.split("|")[1].split() for l in block.splitlines() if "|" in l and l.split("|")[1].strip()]
@@ -126,7 +157,7 @@ def run(binary, source, work):
     vals.extend([fit["observation_count"],fit["log_likelihood"]])
     for value,pair,tol in zip(vals,cells,[5e-5,5e-5,.005]*3+[0,5],strict=True):
       require(abs(value-float(pair[col]))<=tol,f"author table {value} vs {pair[col]}")
-  print("Gaussian NLS: 10000 exact source rows, two full joint covariances, 22 printed cells, 20000 predictions")
+  print("Gaussian NLS: 10000 exact source rows, two full joint covariances, 42 detailed and 22 summary cells, 20000 predictions")
 
 
 if __name__ == "__main__":

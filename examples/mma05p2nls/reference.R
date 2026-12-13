@@ -116,7 +116,7 @@ if (length(args) == 2) {
                                    c(a = 1, b = 0), source_exponential, c(a, -d))))
 }
 
-metadata <- inputs <- parameters <- covariance <- summaries <- projections <- derivatives <- list()
+gaussian <- metadata <- inputs <- parameters <- covariance <- summaries <- projections <- derivatives <- list()
 for (spec in cases) {
   n <- length(spec$y); p <- length(spec$start); param_names <- names(spec$start)
   theta <- as.vector(spec$solution); evaluation <- spec$evaluate(theta, spec$x)
@@ -160,6 +160,30 @@ for (spec in cases) {
               score < 1e-12, full_step < 1e-12)
     projections[[length(projections) + 1]] <- data.frame(
       case = spec$name, row = seq_len(n), mean = evaluation$mean, residual = r)
+    # Direct derivatives in original mean and sigma coordinates. Include
+    # the mean/scale cross block even at a numerically stationary solution.
+    sigma <- sqrt(rss / n)
+    h <- matrix(0, p + 1, p + 1)
+    h[1:p, 1:p] <- observed / sigma^2
+    h[1:p, p+1] <- h[p+1, 1:p] <- 2 * drop(crossprod(j, r)) / sigma^3
+    h[p+1, p+1] <- 2 * n / sigma^2
+    s <- cbind(j * r / sigma^2, (r^2 / sigma^2 - 1) / sigma)
+    v0 <- solve(h)
+    for (mode in c("observed", "robust")) {
+      v <- if (mode == "observed") v0 else
+        v0 %*% crossprod(s) %*% v0 * n / (n - 1)
+      se <- sqrt(diag(v))
+      estimate <- c(theta, sigma)
+      z <- estimate / se
+      gaussian[[length(gaussian) + 1]] <- data.frame(
+        case = spec$name, mode = mode, parameter = c(param_names, "sigma"),
+        estimate = estimate, se = se, z = z,
+        p_value = c(2 * pnorm(-abs(z[1:p])), NA_real_),
+        lower = estimate - qnorm(.975) * se, upper = estimate + qnorm(.975) * se,
+        ll = sum(dnorm(spec$y, evaluation$mean, sigma, log = TRUE)),
+        cov_row = apply(v, 1, function(v) paste(sprintf("%.17g", v), collapse = ";")),
+        row.names = NULL)
+    }
     bread <- chol2inv(qr.R(qrj))
     for (mode in c("classical", "hc1")) {
       v <- if (mode == "classical") rss / (n - p) * bread else
@@ -197,7 +221,7 @@ for (spec in cases) {
   }
 }
 for (name in c("metadata", "inputs", "parameters", "covariance", "summaries",
-               "projections", "derivatives")) {
+               "projections", "derivatives", "gaussian")) {
   write_exact(do.call(rbind, get(name)), paste0(name, ".csv"))
 }
 writeLines(c(R.version.string, paste("stats", packageVersion("stats")),

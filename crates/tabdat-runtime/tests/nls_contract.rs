@@ -443,3 +443,90 @@ fn parameter_only_mean_needs_no_x_or_current_y_but_residual_does() {
   ));
   assert_eq!(s.state(), old);
 }
+
+#[test]
+fn gaussian_flag_is_additive_on_the_nl_command_wire() {
+  for suffix in ["", " gaussian"] {
+    let command = nl(&format!("nl y = a, params(a) start(1){suffix}"));
+    let wire = serde_json::to_value(&command).unwrap();
+    assert_eq!(
+      wire.get("gaussian"),
+      (!suffix.is_empty()).then_some(&serde_json::Value::Bool(true))
+    );
+    assert_eq!(serde_json::from_value::<NlCommand>(wire).unwrap(), command);
+  }
+}
+
+#[test]
+fn gaussian_joint_sample_predictions_and_named_state_survive_refits_and_failure() {
+  let f = Fixture::new("linear");
+  let mut s = f.load();
+  run(
+    &mut s,
+    "sql SELECT ord,x,y,CAST(NULL AS DOUBLE) AS unrelated FROM (SELECT * FROM active UNION ALL SELECT 0,NULL,8 UNION ALL SELECT 8,1,NULL) rows ORDER BY ord into holes",
+  );
+  run(&mut s, "use holes");
+  let result = fit(
+    &mut s,
+    "nl y = a+b*x, params(b a) start(0 1) gaussian robust",
+  );
+  let joint = result.gaussian.as_ref().unwrap();
+  assert_eq!(result.sample.retained_indices, (1..8).collect::<Vec<_>>());
+  assert_eq!(result.sample.total_observations, 9);
+  assert_eq!(result.sample.dropped_observations, 2);
+  assert_eq!(joint.joint_parameter_names, ["b", "a", "sigma"]);
+  close(result.covariance_correction, 7. / 6.);
+  run(&mut s, "estimates store frozen");
+  let ExecutionResult::EstimateTable(t) = run(&mut s, "estimates table frozen") else {
+    panic!()
+  };
+  let saved = &t.models[0];
+  assert_eq!(saved.sample, result.sample);
+  assert_eq!(saved.reference_distribution, "asymptotic_standard_normal");
+  assert_eq!(saved.inference_degrees_of_freedom, None);
+  assert_eq!(saved.df_residual, Some(5));
+  assert_eq!(saved.covariance_matrix, joint.joint_covariance_matrix);
+  assert_eq!(
+    saved.covariance_parameter_names,
+    joint.joint_parameter_names
+  );
+  assert_eq!(saved.coefficients[2].value, joint.sigma.value);
+  assert_eq!(saved.coefficients[2].statistic, None);
+  assert_eq!(saved.log_likelihood, Some(joint.log_likelihood));
+  run(&mut s, "replace x = x+2");
+  run(&mut s, "predict fitmean, mean");
+  run(&mut s, "predict resid, residuals");
+  let rows = table(
+    &mut s,
+    "sql SELECT ord,fitmean,resid FROM active ORDER BY ord",
+  );
+  assert_eq!(rows[0][1..], [CellValue::Null, CellValue::Null]);
+  close(numeric(&rows[8][1]), -0.45 + 3. * 1.6785714285714288);
+  assert_eq!(rows[8][2], CellValue::Null);
+  assert!(
+    s.execute(parse_command("predict fitmean, mean").unwrap())
+      .is_err()
+  );
+  assert_eq!(owned(&s), result);
+  assert!(
+    fit(&mut s, "nl y = sigma+b*x, params(sigma b) start(0 1)")
+      .gaussian
+      .is_none()
+  );
+  let error = s
+    .execute(parse_command("nl y = sigma+b*x, params(sigma b) start(0 1) gaussian").unwrap())
+    .unwrap_err();
+  assert!(error.to_string().contains("reserves sigma"), "{error}");
+  assert!(s.state().estimation.is_none());
+  let ExecutionResult::EstimateTable(after) = run(&mut s, "estimates table frozen") else {
+    panic!()
+  };
+  assert_eq!(after, t);
+  assert_eq!(
+    table(
+      &mut s,
+      "sql SELECT ord,fitmean,resid FROM active ORDER BY ord"
+    ),
+    rows
+  );
+}

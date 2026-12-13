@@ -293,7 +293,21 @@ fn legacy_nonlinear_and_owned_nls_keep_distinct_roundtrippable_tags() {
   let result =
     tabdat_stats::fit_nls(&model, &response, &vec![vec![]; 4], &[1.0], &sample, false).unwrap();
   let owned = EstimationState::NonlinearFit(Box::new(result.clone()));
-  for (state, tag) in [(legacy, "nonlinear"), (owned, "nonlinear_fit")] {
+  assert!(
+    serde_json::to_value(&result)
+      .unwrap()
+      .get("gaussian")
+      .is_none()
+  );
+  let ml =
+    tabdat_stats::fit_gaussian_nls(&model, &response, &vec![vec![]; 4], &[1.0], &sample, true)
+      .unwrap();
+  let gaussian = EstimationState::NonlinearFit(Box::new(ml));
+  for (state, tag) in [
+    (legacy, "nonlinear"),
+    (owned, "nonlinear_fit"),
+    (gaussian, "nonlinear_fit"),
+  ] {
     assert_eq!(state.family(), EstimationFamily::Nonlinear);
     assert!(state.linear().is_none());
     let wire = serde_json::to_value(&state).unwrap();

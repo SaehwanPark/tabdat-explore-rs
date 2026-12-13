@@ -822,12 +822,13 @@ fn nls_discovery_advertises_explicit_roles_covariance_and_bounded_mean_predictio
   assert_eq!(v["data"]["help_topic"], "nl");
   assert_eq!(
     v["data"]["syntax"],
-    "nl y = expression, params(names) start(values) [robust noconstant]"
+    "nl y = expression, params(names) start(values) [gaussian robust noconstant]"
   );
   assert_eq!(
     v["data"]["options"],
     serde_json::json!([
       {"name":"params","required":true}, {"name":"start","required":true},
+      {"name":"gaussian","required":false},
       {"name":"robust","required":false}, {"name":"noconstant","required":false}
     ])
   );
@@ -843,6 +844,8 @@ fn nls_discovery_advertises_explicit_roles_covariance_and_bounded_mean_predictio
     "explicit mean formula",
     "No automatic intercept",
     "Student-t(N-P)",
+    "gaussian robust",
+    "N/(N-1)",
     "correctly specified conditional mean",
     "Gauss–Newton",
     "not a latent linear index",
