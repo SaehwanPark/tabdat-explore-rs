@@ -135,7 +135,7 @@ are not automatically named immutable model comparisons.
 | P-BOOT-NLS / 303–309 | Reseed; whole-firm Gaussian-log/independent NLS B500; save nlsbootse | Validated bounded [bootstrap](exponential_nls_bootstrap.md)/[script](exponential_nls_bootstrap.td):500 R two-parameter refits/full covariance/type7 intervals/173000 draws; native nl cross-checks and bounded local-root policy, not a general bootstrap or historical interval/RNG claim. |
 | P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Partial: linked workflows independently report corresponding native-stream SEs, but no unified audited source-order matrix display/historical uncertainty. Source lists pooled/FE/RE/PA, **not** nlsbootse; do not invent a fifth executed list. |
 | P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Partial: [linear script](linear_panel.td) emits three independently audited fits, not this named immutable source table. Original normalized-intercept-SE/full-covariance audit now passes; common/within/conditional R², transformed GLS scales/unavailable likelihood provenance and complete named-table evidence still must be explicit. |
-| P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Partial: [pooled script](pooled_poisson.td) emits three sequential independently audited covariance fits; no unified source-specific named comparison/printed Table23.1 audit. No count R²/TSS/RSS is invented for blank source cells. |
+| P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
 | P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Open exact source report: individual analytical pieces above do not validate a unified table. Different FE/full cohorts and conditional/integrated/no likelihood, nuisance parameters and missing source normal-RE SEs require typed provenance. The author summary's0.000 does not turn missing primary SEs into zero uncertainty. |
 | P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Open exact source report: linked GEE/NLS outputs are independently audited, but no unified named working/sandwich/auxiliary-NLS report. Normal references, fixed Poisson scale1 versus Gaussian RSS/N, unavailable likelihood/R² and native nl's different default inference must not be conflated. |
 
@@ -200,7 +200,7 @@ and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
 validates all21 overall/between/within rows and source-log display values.
 P-READ/P-SAVE remain partial for historical wide describe/DTA output. Reassess missing graduate methods
 and source priorities before another slice; no inventory ordering is a mandatory
-phase gate. Named pooled/mixed/GEE reports also remain required. Unavailable
+phase gate. The named pooled comparison is complete. Mixed and GEE reports remain required. Unavailable
 historical core/RNG evidence is a blocker to literal parity, not a reason to widen
 tolerances or declare those requirements complete. This37-block companion
 inventory closes neither every Chapter23 nor every book illustration.

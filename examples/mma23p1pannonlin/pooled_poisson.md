@@ -62,6 +62,23 @@ dependence, and offers no few-cluster guarantee. Pooled Poisson ignores firm
 heterogeneity and does not identify a causal R&D effect; robust covariance does
 not repair a misspecified conditional mean.
 
+## Named comparison
+
+The script saves `poisiid`, `poishet` and `poispan` immediately after their
+respective fits. `estimates table poisiid poishet poispan` displays the model,
+independent-row and firm-cluster choices in source order. Coefficients, fitted
+means and log likelihood agree across columns. The LOGR statistic falls from
+308.61 to 34.98 to 16.10 as the covariance changes. The last model stays
+active for prediction. Each report contains its own estimation positions,
+covariance and multiplier, including the 346 cluster IDs where applicable.
+
+All 24 populated cells in the author's pooled comparison match at their
+printed precision. These are two coefficients, two SEs, two ratios, N and
+log likelihood per column. The normal z reference follows the Poisson fits.
+The historical table labels the ratios t. Its OLS-specific cells are blank.
+TabDat separately labels McFadden pseudo-R² and reports residual df as
+descriptive information. This check covers the companion log only.
+
 ## Reproduce and validate
 
 In an empty directory, with R 4.6.1 and Python 3 for development validation:
@@ -75,7 +92,16 @@ sh "$repo/examples/mma23p1pannonlin/prepare.sh" "$work/patr7079.asc" "$work/pate
 (cd "$work" && "$repo/target/debug/tabdat-explore-rs" --json -f "$repo/examples/mma23p1pannonlin/pooled_poisson.td" > result.jsonl)
 Rscript "$repo/examples/mma23p1pannonlin/pooled_poisson_reference.R" "$work/patr7079.asc" "$work/r-reference"
 python3 "$repo/examples/mma23p1pannonlin/check_pooled_poisson.py" "$work" "$work/r-reference" "$work/patr7079.asc"
+curl -fsSL https://cameron.econ.ucdavis.edu/mmabook/mma23p1pannonlin.txt -o "$work/mma23p1pannonlin.txt"
+python3 "$repo/examples/check_pooled_reports.py" "$work" "$work/r-reference" "$work/mma23p1pannonlin.txt"
 ```
+
+[The report audit](../check_pooled_reports.py) verifies model order and
+copies of the fit-time inference, compares all 1,730 firm assignments, checks
+57 stored statistics against the same independent R results and parses the
+SHA-256-pinned log. Author cells use half their last printed unit. Stored
+counts and model order are exact. Numerical comparisons retain the existing
+source-check thresholds, with exact zero for underflowed p-values.
 
 Base R independently reshapes raw source and fits `glm`; an explicit score and
 information calculation supplies all three covariances and delta-effect SEs.

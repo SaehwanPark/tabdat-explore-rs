@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/pooled_reports.rs"]
+mod pooled_reports;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -86,6 +88,7 @@ fn synthetic_reference_text_json_and_non_clobber() {
     assert_eq!(fits[i]["sample"]["dropped_observations"], 0);
     assert_eq!(fits[i]["predictors"], serde_json::json!(["logr"]));
   }
+  pooled_reports::verify(&events, &fits, "poispan");
   assert_eq!(fits[2]["cluster"]["group_count"], 40);
   let mut count = 0;
   for line in include_str!("fixtures/mma23_pooled_poisson/reference.csv")
@@ -142,6 +145,7 @@ fn synthetic_reference_text_json_and_non_clobber() {
   assert_eq!(fs::read(&path).unwrap(), bytes);
   fs::remove_file(&path).unwrap();
   let text = run(&d, "--text");
+  pooled_reports::verify_text(&text.stdout, "poispan");
   assert!(
     text.status.success(),
     "{}",
