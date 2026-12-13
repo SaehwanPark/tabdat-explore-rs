@@ -2,14 +2,15 @@
 
 Installed syntax:
 - `estimates store NAME`
-- `estimates store NAME, covariance(working)` or `covariance(sandwich)` (Gaussian GEE only)
+- `estimates store NAME, covariance(working)` or `covariance(sandwich)` (Gaussian or Poisson GEE)
 - `estimates table NAME [NAME ...]`
 - `estimates drop NAME [NAME ...]`
 
 Keep immutable reporting snapshots of successful current OLS, WLS,
 diagonal GLS, 2SLS, logit,
-probit, Poisson, NB2, explicit-formula NLS, model-based FE/RE fits, or an
-explicitly selected Gaussian GEE inference, and compare them without refitting.
+probit, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
+FE/RE, or an explicitly selected Gaussian or Poisson GEE inference, and
+compare them without refitting.
 Example:
 
 ```
@@ -32,7 +33,7 @@ covariance/parameter order, fit-time sample positions/counts/groups and applicab
 fit statistics. It does not store predictor designs, fitted values or residuals.
 
 Panel reports retain entity name, optional key name, group count and intercept
-convention in additive optional JSON `panel` metadata. FE requires model-based
+convention in additive optional JSON `panel` metadata. Linear FE requires model-based
 covariance and available classical normalized common-intercept inference; old
 states without it require refitting. It copies within slopes and uses the same
 retained normalization/linear-combination inference as native FE reporting for
@@ -41,17 +42,26 @@ the common intercept: Student t(N-G-p), not pooled inference. Native `_cons`
 are rejected rather than silently merged. FE uses observation-weighted zero
 effects; RE/GEE population-mean intercepts have a distinct convention.
 
-Model-based RE reports copy native GLS/ML beta covariance and **normal z**,
+Model-based linear RE reports copy native GLS/ML beta covariance and **normal z**,
 never quasi-regression t. Swamy–Arora/equal-group-between/marginal Gaussian ML
 are labelled separately. Only ML supplies its actual marginal Gaussian
 likelihood; GLS does not inherit a transformed-OLS likelihood. Clustered FE/RE
 report snapshots remain unsupported (native clustered fits/predictions still work).
 
-Gaussian GEE always retains both inference variants, so **plain store is an
-error**, not an implicit default. Choose `covariance(working)` for inverse working
-bread or `covariance(sandwich)` for the uncorrected unit sandwich (multiplier1).
-Both use asymptotic normal z, not G-1 t or CR1. This selector is invalid for other
-estimators. It does not refit GEE, force positive working correlation or select
+Panel Poisson reports additionally retain `panel_poisson` conventions and the
+number of groups with zero totals. Conditional FE drops those groups and has
+no common intercept. Its conditional likelihood and the RE integrated likelihood
+have different meanings. Gamma RE uses a mean-one multiplier. Normal RE uses
+a mean-zero log effect, so the population log mean adds variance/2. Joint
+covariance includes `lnalpha` (gamma) or `lnsigma2` (normal) as the final
+parameter. Their z statistics test unit variance. All use normal z and
+leave R-squared and residual df unavailable.
+
+Gaussian and Poisson GEE retain both inference variants, so **plain store is an
+error**. Choose `covariance(working)` for working inference or
+`covariance(sandwich)` for the unit sandwich. Gaussian GEE uses an uncorrected unit sandwich (multiplier 1).
+Poisson GEE uses fixed working scale 1 and sandwich correction G/(G−1).
+Each uses asymptotic normal z. This selector is invalid for other estimators. It does not refit GEE, force positive working correlation or select
 a covariance for subsequent active-model operations. Missing provenance,
 malformed dimensions and weighted panel states fail without registry effects.
 
@@ -106,7 +116,7 @@ Poisson and NB2 statistics are normal z. OLS, WLS, diagonal GLS and 2SLS use
 Student t with residual df or G−1 for one-way clustering. Ordinary NLS uses its
 approximate Student t with N−P df. Gaussian NLS mean coefficients use normal z.
 Selected covariance and reference are disclosed per column. No model is refitted
-and no cross-model test is made; FE common-intercept inference uses its retained
+and no cross-model test is made; linear FE common-intercept inference uses its retained
 normalized model, never current data.
 OLS R-squared, NLS centered response-scale R-squared and binary/Poisson
 McFadden pseudo-R-squared are different measures; transformed NLS R-squared refers to

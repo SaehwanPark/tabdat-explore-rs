@@ -362,3 +362,143 @@ pub(super) fn snapshot(
     df_residual: None,
   })
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use tabdat_language::parse_command;
+
+  fn command(session: &mut Session, text: &str) -> ExecutionResult {
+    session.execute(parse_command(text).unwrap()).unwrap()
+  }
+
+  fn session() -> Session {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+      .join("../../tests/fixtures/mma23_conditional_fe/predictions.csv");
+    let mut s = Session::new();
+    command(&mut s, &format!("use \"{}\"", path.display()));
+    s
+  }
+
+  #[test]
+  fn malformed_panel_poisson_reports_preserve_active_fit_and_registry() {
+    let mut s = session();
+    for (model, fit, changes) in [
+      ("fe", "xtpoisson pat logr, fe id(id)", 6),
+      ("gamma", "xtpoisson pat logr, re id(id)", 7),
+      (
+        "normal",
+        "xtpoisson pat logr, re id(id) distribution(normal)",
+        5,
+      ),
+      (
+        "gee",
+        "xtgee pat logr, family(poisson) link(log) corr(exchangeable) id(id)",
+        6,
+      ),
+    ] {
+      command(&mut s, fit);
+      let selection = if model == "gee" {
+        ", covariance(sandwich)"
+      } else {
+        ""
+      };
+      command(&mut s, &format!("estimates store {model}{selection}"));
+      let original = s.estimation.clone().unwrap();
+      for i in 0..changes {
+        let mut invalid = original.clone();
+        match &mut invalid {
+          EstimationState::ConditionalPoisson(state) => {
+            let r = &mut state.result;
+            match i {
+              0 => r.zero_total_group_count += 1,
+              1 => r.zero_total_observation_count += 1,
+              2 => r.sample.retained_indices[0] = r.sample.retained_indices[1],
+              3 => r.conditional_log_likelihood = f64::INFINITY,
+              4 => r.sample.weights = Some(vec![1.0; r.observation_count]),
+              _ => r.coefficients[0].name = "wrong".into(),
+            }
+          }
+          EstimationState::GammaPoisson(r) => match i {
+            0 => r.alpha *= 1.5,
+            1 => r.covariance_parameter_names.swap(0, 1),
+            2 => r.covariance[0][2] += 0.1,
+            3 => r.ln_alpha.standard_error *= 2.0,
+            4 => r.coefficients[0].name = "intercept".into(),
+            5 => r.sample.cluster_groups = None,
+            _ => r.covariance[0].clear(),
+          },
+          EstimationState::NormalPoisson(r) => match i {
+            0 => r.sigma *= 1.5,
+            1 => r.sample.dropped_observations += 1,
+            2 => r.ln_variance.p_value = -0.1,
+            3 => r.covariance[0][0] = -1.0,
+            _ => r.ln_variance.name = "lnalpha".into(),
+          },
+          EstimationState::PoissonGee(r) => match i {
+            0 => r.group_size += 1,
+            1 => r.sandwich_correction = 1.0,
+            2 => r.working.coefficients[0].value += 1.0,
+            3 => r.rho = 1.0,
+            4 => r.working_scale = 2.0,
+            _ => r.sandwich.coefficients[0].statistic += 1.0,
+          },
+          _ => panic!("wrong estimator"),
+        }
+        s.estimation = Some(invalid);
+        let before = s.state();
+        let store = parse_command(&format!("estimates store bad{selection}")).unwrap();
+        assert!(
+          matches!(s.execute(store), Err(RuntimeError::EstimatesFailed { .. })),
+          "{model} {i}"
+        );
+        assert_eq!(s.state(), before);
+      }
+    }
+    assert_eq!(s.stored_estimates.len(), 4);
+  }
+
+  #[test]
+  fn panel_poisson_registry_retains_samples_and_works_without_current_data() {
+    let mut s = session();
+    for text in [
+      "xtpoisson pat logr, fe id(id)",
+      "estimates store fe",
+      "xtpoisson pat logr, re id(id)",
+      "estimates store gamma",
+      "xtpoisson pat logr, re distribution(normal) id(id)",
+      "estimates store normal",
+      "xtgee pat logr, family(poisson) link(log) corr(exchangeable) id(id)",
+      "estimates store work, covariance(working)",
+      "estimates store robust, covariance(sandwich)",
+    ] {
+      command(&mut s, text);
+    }
+    let before = s.state();
+    let request = "estimates table fe gamma normal work robust";
+    let table = command(&mut s, request);
+    assert_eq!(s.state(), before);
+    let ExecutionResult::EstimateTable(ref t) = table else {
+      panic!("expected table")
+    };
+    assert_eq!(
+      t.parameter_names,
+      ["logr", "intercept", "lnalpha", "lnsigma2"]
+    );
+    assert_eq!(t.models[0].sample.retained_indices.len(), 50);
+    assert!(
+      t.models[1..]
+        .iter()
+        .all(|m| m.sample.retained_indices == (0..60).collect::<Vec<_>>())
+    );
+    assert_eq!(
+      t.models[3].coefficients[0].value,
+      t.models[4].coefficients[0].value
+    );
+    assert_ne!(t.models[3].covariance_matrix, t.models[4].covariance_matrix);
+    assert_eq!(t.models[4].poisson_covariance_correction, Some(12.0 / 11.0));
+    let mut empty = Session::new();
+    empty.stored_estimates = s.stored_estimates;
+    assert_eq!(command(&mut empty, request), table);
+  }
+}

@@ -141,8 +141,10 @@ pseudoinverse or fallback model. No joint likelihood, LR, R² or nuisance-rho SE
 owned GEE coefficients and current numeric predictors; residuals need current y.
 Current IDs are not required. Missing/nonfinite predictors yield missing output;
 unrepresentable mean/residual fails before adding a column. No group effects,
-PMF/CDF, prediction intervals/std or saved draws. Named estimate snapshots and
-covariance selectors are not supported for this family. A failed new Poisson
+PMF/CDF, prediction intervals/std or saved draws. To store one or both reports
+from this fit, use `estimates store work, covariance(working)` and
+`estimates store robust, covariance(sandwich)`. The sandwich uses G/(G−1).
+Plain store is rejected. A failed new Poisson
 GEE fit clears stale estimation but preserves data/labels/stored reports; parser,
 prediction and store errors preserve the current fit. Gaussian behavior is not
 changed. The bounded original patents companion is independently validated;
