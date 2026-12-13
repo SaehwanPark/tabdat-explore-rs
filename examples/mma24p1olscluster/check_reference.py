@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
 """Audit the actual structured run, source CSV and predictions against R."""
-import csv
-import hashlib
 import json
 import math
-import shlex
 import sys
 from pathlib import Path
-
-
-def csv_rows(path):
-  with path.open(newline='') as f:
-    return list(csv.DictReader(f))
+from check_household_bp_lm import audit_source, rows as csv_rows
 
 
 def close(a, b, pvalue=False):
@@ -21,11 +14,11 @@ def close(a, b, pvalue=False):
   assert abs(a-b) <= tol, (a, b, tol)
 
 
-def main():
-  if len(sys.argv) != 4:
-    raise SystemExit('usage: check_reference.py run-directory R-reference-directory vietnam_ex1.asc')
-  run, ref, source = map(Path, sys.argv[1:])
-  assert hashlib.sha256(source.read_bytes()).hexdigest() == '74cb37e8c14609e382d334e368a54f63bccd4e952d02bcbf535baf19115d4061'
+def audit(run, ref, source, mode):
+  assert mode in ('--ascii', '--dta')
+  original = audit_source(run, ref/'source.csv', source, mode)
+  assert sum(r['lnexp12m']=='' for r in original) == 993
+  assert all(int(row['source_row']) == i for i, row in enumerate(original, 1))
   events = [json.loads(line) for line in (run/'run.jsonl').read_text().splitlines()]
   assert all(e['schema_version'] == 1 and 'error' not in e for e in events)
   select = lambda name: [e['data'] for e in events if e['result_type'] == name]
@@ -46,31 +39,6 @@ def main():
     for key in row['path'].strip('/').split('/'):
       actual = actual[int(key)] if isinstance(actual, list) else actual[key]
     close(actual, row['value'], row['path'].endswith('p_value'))
-  source_rows, source_expected = csv_rows(run/'vietnam.csv'), csv_rows(ref/'source.csv')
-  assert len(source_rows) == len(source_expected) == 5999
-  assert sum(r['lnexp12m']=='' for r in source_rows) == 993
-  tokens = shlex.split(source.read_text(encoding='ascii'))
-  assert len(tokens)==5999*8
-  farms = {'non farm':0, 'farm':1}
-  educ = {'Never':0, 'Nhatre':1, '<cap I':2, 'Cap I':3, 'Cap II':4,
-          'Cap III':5, 'Nghe SC':6, 'THCN':7, 'DHDC':8, 'DHCD':9,
-          'Thac sy':10, 'PTS':11, 'TS':12}
-  for i, (a,b) in enumerate(zip(source_rows,source_expected),1):
-    assert set(a)==set(b) and int(a['source_row'])==i
-    y,age,sex,size,farm,education,x,commune = tokens[8*(i-1):8*i]
-    original = {'lnexp12m': '' if y=='.' else y, 'age':age, 'sex':sex,
-                'hhsize':size, 'farm':farms[farm], 'educ':educ[education],
-                'lnhhexp':x, 'commune':commune}
-    for k, value in original.items():
-      if value=='':
-        assert a[k]==''
-      else:
-        assert float(a[k])==float(value), (i,k,a[k],value)
-    for k in a:
-      if b[k] == '':
-        assert a[k] == ''
-      else:
-        assert float(a[k]) == float(b[k]), (i,k,a[k],b[k])
   actual, expected = csv_rows(run/'household_ols_predictions.csv'), csv_rows(ref/'predictions.csv')
   assert len(actual)==len(expected)==5006
   for a,b in zip(actual, expected):
@@ -102,4 +70,6 @@ def main():
 
 
 if __name__ == '__main__':
-  main()
+  if len(sys.argv) not in (4,5) or (len(sys.argv)==5 and sys.argv[4]!='--dta'):
+    raise SystemExit('usage: check_reference.py run-directory R-reference-directory source [--dta]')
+  audit(*map(Path, sys.argv[1:4]), '--dta' if len(sys.argv)==5 else '--ascii')
