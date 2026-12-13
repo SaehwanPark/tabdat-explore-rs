@@ -76,6 +76,46 @@ random-effect exogeneity. These analyses are not causal identification and
 neither their differences nor a working Gaussian likelihood establishes model
 adequacy.
 
+## Named comparison
+
+`estimates table linolspan linfe linre` reads three stored reports. OLS uses
+the firm-cluster covariance, FE uses the normalized intercept and slope
+covariance, and RE uses the Swamy–Arora quasi-GLS covariance. Each report
+keeps the input positions and firm IDs at fit time, before the final sort.
+The separate read-only SQL table computes diagnostics from the observations
+and fitted residuals on that same cohort.
+
+| Measure | linolspan | linfe | linre |
+| --- | ---: | ---: | ---: |
+| Observations | 1,730 | 1,730 | 1,730 |
+| Gaussian profile log likelihood | −2531.658 | −1100.267 | — |
+| R² basis | overall | within firm | — |
+| R² | 0.719152 | 0.002617 | — |
+| Overall total sum of squares | 6732.584 | 6732.584 | — |
+| Sum of squares for the stated basis | 6732.584 | 362.348 | — |
+| Residual sum of squares | 1890.831 | 361.400 | — |
+| Model sum of squares | 4841.753 | 0.948 | — |
+| RMSE | 1.046 | 0.511 | — |
+| RMSE denominator | 1,728 | 1,383 | — |
+| Coefficient reference | t(345) | t(1,383) | normal z |
+
+The log prints overall TSS only in the FE column. Its within R² and model
+sum of squares use the much smaller within TSS. Conditional residuals
+subtract the firm effects. The Gaussian criterion uses RSS/N, including
+the normalizing constant. For FE it corresponds to fitting a separate
+intercept per firm. This descriptive calculation leaves the generic
+stored FE likelihood empty. The pooled cluster df in the historical
+`df_r` row is G−1, while the pooled RMSE uses N−2. The transformed RE
+residual scale and R² have no place in this common decomposition. See the
+separate RE fit for transformed RSS and RMSE.
+
+[The comparison audit](check_linear_comparison.py) checks all 34 populated
+cells of the first linear comparison and all eight blank positions in the
+pinned log. The supplementary OLS total is an explicit additional statistic.
+Half a final displayed unit is allowed for printed numbers. The unrounded
+diagnostics are checked against R `logLik`, model residuals, full-dummy
+predictions and the plm within result at the scalar tolerances below.
+
 ## Predictions, state and files
 
 The sorted `linear_panel_predictions.csv` retains all source columns, `lpat`,
@@ -97,8 +137,9 @@ Input may be reversed or interleaved; the export is sorted by
 
 Script execution is **not transactional**. After successful execution, the
 active data include all prediction columns and the retained native model is
-RE-GLS, not pooled OLS or FE. Earlier fits/predictions are not restorable model
-snapshots. In an actual time-invariant-X fixture, pooled OLS and predictions
+RE-GLS. The immutable comparison columns are for reporting only. If a later
+fit fails, previously stored reports remain readable in the session. The
+three-model comparison runs only after all three fits succeed. In an actual time-invariant-X fixture, pooled OLS and predictions
 succeed but FE fails; in an identical-panel fixture pooled/FE succeed but RE's
 between design is singular. In either fit failure the failed native fit clears
 previous estimation state, while earlier data columns remain and the failed
@@ -118,6 +159,8 @@ sh "$repo/examples/mma23p1pannonlin/prepare.sh" "$work/patr7079.asc" "$work/pate
 (cd "$work" && "$repo/target/debug/tabdat-explore-rs" --json -f "$repo/examples/mma23p1pannonlin/linear_panel.td" > result.jsonl)
 Rscript "$repo/examples/mma23p1pannonlin/linear_panel_reference.R" "$work/patr7079.asc" "$work/r-reference"
 python3 "$repo/examples/mma23p1pannonlin/check_linear_panel.py" "$work" "$work/r-reference" "$work/result.jsonl" "$work/patr7079.asc"
+curl -fsSL https://cameron.econ.ucdavis.edu/mmabook/mma23p1pannonlin.txt -o "$work/mma23p1pannonlin.txt"
+python3 "$repo/examples/mma23p1pannonlin/check_linear_comparison.py" "$work" "$work/r-reference" "$work/patr7079.asc" "$work/mma23p1pannonlin.txt"
 ```
 
 Development-only R4.6.2/`plm`2.6.7 (original91-field reference R4.6.1)
@@ -141,7 +184,7 @@ Maximum original prediction difference is `4.0e-14`. Twenty-four selected
 historical logged numbers now agree at their printed precision, including
 normalized-intercept SE/t/CI and p rounding to0.000. The actual tiny nonzero p is
 compared to R with the relative gate, not silently replaced by zero. This is not
-a claim that all Stata storage, graphical output, named reporting or individual-
+a claim that all Stata storage, graphical output, other named tables or individual-
 effect uncertainty has been reproduced. Original text/JSON exports are byte-identical.
 
 An inspectable 40-firm fixture, including eight all-zero firms and missing

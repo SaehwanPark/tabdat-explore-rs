@@ -50,7 +50,7 @@ fn close(a: f64, b: f64) {
     "{a} != {b}"
   );
 }
-fn check_results(ev: &[Value]) {
+fn check_results(ev: &[Value], input: &str) {
   let data = |kind: &str| {
     ev.iter()
       .filter(|e| e["result_type"] == kind)
@@ -97,6 +97,84 @@ fn check_results(ev: &[Value]) {
   assert_eq!(res[0]["reference_distribution"], "normal");
   for model in [pools[0], fes[0], res[0]] {
     assert_eq!(model["sample"]["dropped_observations"], 0);
+  }
+  let tables = data("EstimateTableResult");
+  assert_eq!(tables.len(), 1);
+  let table = tables[0];
+  let reports = table["models"].as_array().unwrap();
+  assert_eq!(reports.len(), 3);
+  let stores = data("EstimateStoreResult");
+  assert_eq!(stores.len(), 3);
+  let groups: Vec<_> = input
+    .lines()
+    .skip(1)
+    .map(|r| r.split(',').next().unwrap())
+    .collect();
+  let terms = serde_json::json!(["intercept", "logr"]);
+  assert_eq!(table["parameter_names"], terms);
+  let models = [pools[0], fes[0], res[0]];
+  for (i, name) in ["linolspan", "linfe", "linre"].iter().enumerate() {
+    let report = &reports[i];
+    assert_eq!(report["name"], *name);
+    assert_eq!(stores[i]["name"], *name);
+    assert_eq!(stores[i]["stored_count"], i + 1);
+    assert_eq!(report["covariance_parameter_names"], terms);
+    assert_eq!(
+      report["sample"]["cluster_groups"],
+      serde_json::json!(groups)
+    );
+    assert_eq!(
+      report["sample"]["retained_indices"],
+      serde_json::json!((0..200).collect::<Vec<_>>())
+    );
+    assert_eq!(report["df_residual"], [198, 159, 198][i]);
+    assert_eq!(
+      report["inference_degrees_of_freedom"],
+      serde_json::json!([39, 159, null])[i]
+    );
+    assert_eq!(
+      report["reference_distribution"],
+      ["student_t", "student_t", "asymptotic_standard_normal"][i]
+    );
+    let fit = models[i];
+    assert_eq!(
+      &report["covariance_matrix"],
+      if i == 1 {
+        &level["covariance_matrix"]
+      } else {
+        &fit["covariance_matrix"]
+      }
+    );
+    let original = if i == 1 {
+      [common, &fit["coefficients"][0]]
+    } else {
+      [&fit["coefficients"][0], &fit["coefficients"][1]]
+    };
+    for (j, c) in original.iter().enumerate() {
+      assert_eq!(report["coefficients"][j]["name"], terms[j]);
+      for key in ["value", "standard_error", "statistic", "p_value"] {
+        assert_eq!(report["coefficients"][j][key], c[key]);
+      }
+    }
+  }
+  let stats = data("TableResult")
+    .into_iter()
+    .find(|t| t["headers"][0] == "estimate")
+    .unwrap();
+  let mut reference = include_str!("fixtures/mma23_linear_panel/comparison.csv").lines();
+  let headers = reference.next().unwrap().split(',').collect::<Vec<_>>();
+  assert_eq!(stats["headers"], serde_json::json!(headers));
+  assert_eq!(stats["rows"].as_array().unwrap().len(), 3);
+  for (i, line) in reference.enumerate() {
+    let row = &stats["rows"][i];
+    assert_eq!(row.as_array().unwrap().len(), headers.len());
+    for (j, expected) in line.split(',').enumerate() {
+      match j {
+        0 | 2 => assert_eq!(row[j], expected),
+        _ if expected.is_empty() => assert!(row[j].is_null()),
+        _ => close(row[j].as_f64().unwrap(), expected.parse().unwrap()),
+      }
+    }
   }
   let mut n = 0;
   for line in include_str!("fixtures/mma23_linear_panel/reference.csv")
@@ -189,7 +267,7 @@ fn independent_panel_models_predictions_text_json_order_and_no_clobber() {
     "{}",
     String::from_utf8_lossy(&out.stderr)
   );
-  check_results(&events(&out));
+  check_results(&events(&out), &input);
   let path = d.path().join("linear_panel_predictions.csv");
   let bytes = fs::read(&path).unwrap();
   check_predictions(std::str::from_utf8(&bytes).unwrap(), &input);
@@ -210,6 +288,8 @@ fn independent_panel_models_predictions_text_json_order_and_no_clobber() {
   );
   let text = String::from_utf8(out.stdout).unwrap();
   assert!(text.contains("fixed") || text.contains("Fixed"));
+  assert!(text.contains("linolspan\tlinfe\tlinre"));
+  assert!(text.contains("gaussian_profile_ll") && text.contains("basis_ss"));
   assert_eq!(fs::read(&path).unwrap(), bytes);
   check_predictions(&fs::read_to_string(&path).unwrap(), &input);
   fs::remove_file(&path).unwrap();
@@ -228,7 +308,10 @@ fn independent_panel_models_predictions_text_json_order_and_no_clobber() {
     "{}",
     String::from_utf8_lossy(&out.stderr)
   );
-  check_results(&events(&out));
+  check_results(
+    &events(&out),
+    &fs::read_to_string(d.path().join("patents.csv")).unwrap(),
+  );
   check_predictions(&fs::read_to_string(&path).unwrap(), &input);
 }
 fn rewrite<F: FnMut(&mut Vec<String>)>(input: &str, mut f: F) -> String {
@@ -340,6 +423,13 @@ fn malformed_input_model_failure_and_file_state() {
   let ev = events(&out);
   assert!(ev.iter().any(|e| e["result_type"] == "RegressionResult"));
   assert!(!ev.iter().any(|e| e["result_type"] == "FixedEffectsResult"));
+  assert_eq!(
+    ev.iter()
+      .filter(|e| e["result_type"] == "EstimateStoreResult")
+      .count(),
+    1
+  );
+  assert!(!ev.iter().any(|e| e["result_type"] == "EstimateTableResult"));
   assert_eq!(fs::read_to_string(&path).unwrap(), invariant);
   assert_eq!(fs::read(&export).unwrap(), b"sentinel");
   let mut s = Session::new();
@@ -350,13 +440,18 @@ fn malformed_input_model_failure_and_file_state() {
     "sql \"\"\"SELECT * EXCLUDE(lpat),LN(CASE WHEN pat=0 THEN 0.5 ELSE pat END) AS lpat FROM active\"\"\" into panel",
   );
   exec(&mut s, "regress lpat logr, cluster(id)");
+  exec(&mut s, "estimates store linolspan");
   exec(&mut s, "predict pooled_xb, xb");
+  let saved = exec(&mut s, "estimates table linolspan");
   let rows = exec(&mut s, "head 100");
+  let prior_reports = s.state().stored_estimates;
   assert!(
     s.execute(parse_command("xtreg lpat logr, fe id(id) time(year)").unwrap())
       .is_err()
   );
   assert_eq!(exec(&mut s, "head 100"), rows);
+  assert_eq!(prior_reports, s.state().stored_estimates);
+  assert_eq!(exec(&mut s, "estimates table linolspan"), saved);
   assert!(s.state().estimation.is_none());
 
   // Identical panels identify pooled and within fits, but the RE between design is singular.
@@ -372,6 +467,13 @@ fn malformed_input_model_failure_and_file_state() {
   assert!(ev.iter().any(|e| e["result_type"] == "RegressionResult"));
   assert!(ev.iter().any(|e| e["result_type"] == "FixedEffectsResult"));
   assert!(!ev.iter().any(|e| e["result_type"] == "RandomEffectsResult"));
+  assert_eq!(
+    ev.iter()
+      .filter(|e| e["result_type"] == "EstimateStoreResult")
+      .count(),
+    2
+  );
+  assert!(!ev.iter().any(|e| e["result_type"] == "EstimateTableResult"));
   assert_eq!(fs::read_to_string(&path).unwrap(), between_singular);
   assert_eq!(fs::read(&export).unwrap(), b"sentinel");
   let mut s = Session::new();
@@ -382,15 +484,21 @@ fn malformed_input_model_failure_and_file_state() {
     "sql \"\"\"SELECT * EXCLUDE(lpat),LN(CASE WHEN pat=0 THEN 0.5 ELSE pat END) AS lpat FROM active\"\"\" into panel",
   );
   exec(&mut s, "regress lpat logr, cluster(id)");
+  exec(&mut s, "estimates store linolspan");
   exec(&mut s, "predict pooled_xb, xb");
   exec(&mut s, "xtreg lpat logr, fe id(id) time(year)");
+  exec(&mut s, "estimates store linfe");
   exec(&mut s, "predict fe_xbu, xbu");
+  let saved = exec(&mut s, "estimates table linolspan linfe");
   let rows = exec(&mut s, "head 100");
+  let prior_reports = s.state().stored_estimates;
   assert!(
     s.execute(parse_command("xtreg lpat logr, re id(id) time(year)").unwrap())
       .is_err()
   );
   assert_eq!(exec(&mut s, "head 100"), rows);
+  assert_eq!(prior_reports, s.state().stored_estimates);
+  assert_eq!(exec(&mut s, "estimates table linolspan linfe"), saved);
   assert!(s.state().estimation.is_none());
 }
 #[test]

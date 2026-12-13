@@ -134,7 +134,7 @@ are not automatically named immutable model comparisons.
 | P-BOOT-PA / 300–302 | Whole-firm PA GEE, requested B500; save poispabootse | Partial historical: [distinct-copy bootstrap](exchangeable_gee_bootstrap.md)/[script](exchangeable_gee_bootstrap.td) validates500 legacy-R/base-R refits/173000 draws with explicit fail-abort policy. Author log1135–1157 requests500 but reports338 usable values for each statistic, slope SE.1072904 versus distinct-copy.0418896. Failure/omission/duplicate-ID/RNG mechanism is unverified; no equivalence or all500-author-success claim. |
 | P-BOOT-NLS / 303–309 | Reseed; whole-firm Gaussian-log/independent NLS B500; save nlsbootse | Validated bounded [bootstrap](exponential_nls_bootstrap.md)/[script](exponential_nls_bootstrap.td):500 R two-parameter refits/full covariance/type7 intervals/173000 draws; native nl cross-checks and bounded local-root policy, not a general bootstrap or historical interval/RNG claim. |
 | P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Partial: linked workflows independently report corresponding native-stream SEs, but no unified audited source-order matrix display/historical uncertainty. Source lists pooled/FE/RE/PA, **not** nlsbootse; do not invent a fifth executed list. |
-| P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Partial: [linear script](linear_panel.td) emits three independently audited fits, not this named immutable source table. Original normalized-intercept-SE/full-covariance audit now passes; common/within/conditional R², transformed GLS scales/unavailable likelihood provenance and complete named-table evidence still must be explicit. |
+| P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Validated [named comparison](linear_panel.md#named-comparison) on 346 firms. OLS cluster, FE normalized and RE quasi-GLS reports and supplementary overall/within decompositions match 34 populated author-log cells and eight blank positions. Independent R and explicit firm dummies verify unrounded diagnostics. |
 | P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
 | P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Open exact source report: individual analytical pieces above do not validate a unified table. Different FE/full cohorts and conditional/integrated/no likelihood, nuisance parameters and missing source normal-RE SEs require typed provenance. The author summary's0.000 does not turn missing primary SEs into zero uncertainty. |
 | P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Open exact source report: linked GEE/NLS outputs are independently audited, but no unified named working/sandwich/auxiliary-NLS report. Normal references, fixed Poisson scale1 versus Gaussian RSS/N, unavailable likelihood/R² and native nl's different default inference must not be conflated. |
@@ -175,7 +175,7 @@ are not automatically named immutable model comparisons.
   FE/gamma RE, GEE working, group sandwich and bootstrap remain different.
 - Historical gamma lnalpha precision, GEE slope/stopping, repeated-ID/bootstrap
   SE/interval/RNG behavior, normal-RE missing inference/unverified convergence,
-  Figure23.1 tied-curve/style and named-report/statistic
+  Figure23.1 tied-curve/style and mixed/GEE report
   reconciliation remain required. Normal-RE bootstrap is not executed in this
   program; its existing roadmap requirement is not erased by this inventory.
 
@@ -192,8 +192,8 @@ not resolve missing historical normal SEs or add a sixth publisher bootstrap.
 
 **Completed follow-ups:** the original linear FE normalized-intercept covariance/
 SE/t/CI audit (P-LIN-FE) passes independent full-dummy R and raw-design checks;
-P-REPORT-LIN remains partial rather than being closed by those scalar/matrix
-facts. The [full-decade preparation](decade_preparation.md) now closes the
+P-REPORT-LIN additionally verifies stored coefficients, all three covariance
+matrices, fit-time firm order and source-specific diagnostics. The [full-decade preparation](decade_preparation.md) now closes the
 bounded P-RESHAPE/P-LPAT/P-DPAT/P-RANDD/P-LAGS/P-YEAR gaps with all3460/1730
 records, pre-restriction lags, variable-wise summaries, independent R/raw checks
 and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
