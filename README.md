@@ -21,6 +21,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
   with the same predictors under Gaussian and Poisson working models.
+  [Whole-firm bootstrap tables](examples/mma23p1pannonlin/bootstrap_matrices.md)
+  report uncertainty for four patent models.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,

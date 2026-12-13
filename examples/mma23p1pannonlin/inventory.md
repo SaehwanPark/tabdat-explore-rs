@@ -133,7 +133,7 @@ are not automatically named immutable model comparisons.
 | P-BOOT-RE / 295–297 | Whole-firm gamma RE B500, slope/intercept, save poisrebootse | Validated bounded [SQL bootstrap](gamma_re_bootstrap.md)/[script](gamma_re_bootstrap.td):500 independent R joint coefficient/lnalpha refits/full covariance/173000 draws, distinct effects per copy. Nuisance lnalpha is refit even though source requests only two coefficient statistics. The separate [native bootstrap](native_gamma_re_bootstrap.md)/[script](native_gamma_re_bootstrap.td) now admits all346 firms/22 zero-total firms at cap512. All500 joint R refits/31 fields/full3x3 covariance,173000 independent draws and unchanged original predictions pass; raw-score/empirical identities reject30 forgeries including shared nuisance/covariance corruption. Historical repeated-ID/material SE/interval differences remain unresolved; native/SQL streams differ, and pooled remains256. |
 | P-BOOT-PA / 300–302 | Whole-firm PA GEE, requested B500; save poispabootse | Partial historical: [distinct-copy bootstrap](exchangeable_gee_bootstrap.md)/[script](exchangeable_gee_bootstrap.td) validates500 legacy-R/base-R refits/173000 draws with explicit fail-abort policy. Author log1135–1157 requests500 but reports338 usable values for each statistic, slope SE.1072904 versus distinct-copy.0418896. Failure/omission/duplicate-ID/RNG mechanism is unverified; no equivalence or all500-author-success claim. |
 | P-BOOT-NLS / 303–309 | Reseed; whole-firm Gaussian-log/independent NLS B500; save nlsbootse | Validated bounded [bootstrap](exponential_nls_bootstrap.md)/[script](exponential_nls_bootstrap.td):500 R two-parameter refits/full covariance/type7 intervals/173000 draws; native nl cross-checks and bounded local-root policy, not a general bootstrap or historical interval/RNG claim. |
-| P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Partial: linked workflows independently report corresponding native-stream SEs, but no unified audited source-order matrix display/historical uncertainty. Source lists pooled/FE/RE/PA, **not** nlsbootse; do not invent a fifth executed list. |
+| P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Validated [ordered matrices](bootstrap_matrices.md) for pooled, FE, RE and PA, with seven native-stream SEs and independent R checks on every draw. The historical SEs and its 338 usable PA results remain separate. The source saves nlsbootse without listing it. |
 | P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Validated [named comparison](linear_panel.md#named-comparison) on 346 firms. OLS cluster, FE normalized and RE quasi-GLS reports and supplementary overall/within decompositions match 34 populated author-log cells and eight blank positions. Independent R and explicit firm dummies verify unrounded diagnostics. |
 | P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
 | P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Validated [five named columns](mixed_poisson.md) with 80 independent R checks and 6,920 predicted rows. All 31 comparable populated and 89 blank positions agree. The ten historical normal-RE discrepancies, including three placeholder SEs, are retained separately. |
@@ -168,8 +168,10 @@ are not automatically named immutable model comparisons.
   Existing float32/nine-step probes support possible contributors, not proof
   of historical internals. Log1149's PA-bootstrap observed slope is.5595301;
   its338 usable statistics and500 nominal header must both be retained. Other
-  four bootstrap tables show500 usable values. The cause of the PA shortfall
-  is not established; no silent omission/redraw is licensed in native workflows.
+  four bootstrap tables show500 usable values. A [merged-ID probe](bootstrap_matrices.md#why-338-usable-values-matter)
+  obtains 337 valid pair-weighted fits at 100 steps and 338 at 1,000.
+  Its conditional spread differs from the log. The historical cause remains
+  uncertain and native workflows still abort on failed resamples.
 - Source31–36 explicitly distinguishes default panel SEs from panel-robust SEs;
   Table23.1-style “panel” labels are not a blanket firm-robust claim. Model-based
   FE/gamma RE, GEE working, group sandwich and bootstrap remain different.
@@ -200,7 +202,7 @@ and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
 validates all21 overall/between/within rows and source-log display values.
 P-READ/P-SAVE remain partial for historical wide describe/DTA output. Reassess missing graduate methods
 and source priorities before another slice; no inventory ordering is a mandatory
-phase gate. All four named comparisons are available. The four bootstrap-SE matrices still need a joint display. Unavailable
+phase gate. All four named comparisons are available. The [four bootstrap matrices](bootstrap_matrices.md) are available in source order. Unavailable
 historical core/RNG evidence is a blocker to literal parity, not a reason to widen
 tolerances or declare those requirements complete. This37-block companion
 inventory closes neither every Chapter23 nor every book illustration.

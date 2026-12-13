@@ -72,6 +72,12 @@ fits succeeded, nor permission to omit/redraw failed native fits. RNG and/or
 historical panel identity and estimator behavior remain unresolved. The historical output and the remaining
 Chapter 23 illustration requirements are not counted as completely reproduced.
 
+The [four-matrix workflow](bootstrap_matrices.md) compares the original
+lists with the distinct-copy estimates. A separate 500-draw diagnostic
+compares group-weighted and pair-weighted correlation on merged copies.
+It reports every rejected correlation and iteration limit. Only the latter
+equation with the extended cap produces 338 usable fits on these draws.
+
 ## Numerical, state and file boundaries
 
 The script requires unique integer `(id,year)`, IDs 1–346, one row per year
