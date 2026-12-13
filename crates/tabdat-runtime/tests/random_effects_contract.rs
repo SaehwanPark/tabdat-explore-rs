@@ -203,8 +203,10 @@ fn prediction_and_restriction_failures_are_atomic_and_new_fit_failures_clear_onl
   fit(&mut s);
   for text in [
     "predict y, xb",
-    "predict bad, xbu",
-    "predict bad, u",
+    "predict x, xbu",
+    "predict id, u",
+    "predict year, e",
+    "predict y, theta",
     "predict bad, pr",
     "predict bad, posterior_predictive interval",
     "lincom x",
@@ -390,12 +392,22 @@ fn robust_alias_equals_unit_clustering_with_unchanged_sample_and_predictions() {
   for row in rows(&mut s, "SELECT cluster_xb,robust_xb FROM active") {
     assert_eq!(row[0], row[1]);
   }
-  let before = s.state();
-  assert!(
-    s.execute(parse_command("predict bad, xbu").unwrap())
-      .is_err()
-  );
-  assert_eq!(s.state(), before);
+  run(&mut s, "predict robust_conditional, xbu");
+  run(&mut s, "predict robust_effect, u");
+  assert_eq!(cluster.unit_predictions, classical.unit_predictions);
+  for row in rows(
+    &mut s,
+    "SELECT id,robust_xb,robust_effect,robust_conditional FROM active",
+  ) {
+    if number(&row[0]) == Some(7.0) {
+      assert_eq!(&row[2..], &[CellValue::Null, CellValue::Null]);
+    } else {
+      assert_eq!(
+        number(&row[3]).unwrap(),
+        number(&row[1]).unwrap() + number(&row[2]).unwrap()
+      );
+    }
+  }
 }
 
 #[test]
@@ -433,7 +445,7 @@ fn ml_joint_sample_predictions_and_failure_state_preserve_data() {
     }
   }
   for text in [
-    "predict bad, xbu",
+    "predict ml_xb, xbu",
     "predict bad, posterior_predictive std",
     "lincom x",
     "test x = 0",
@@ -480,6 +492,20 @@ fn ml_boundary_success_replaces_fit_and_degenerate_failure_preserves_the_dataset
   assert_eq!(r.result.rho, 0.0);
   assert_eq!(rows(&mut s, "SELECT * FROM active"), data);
   run(&mut s, "predict boundary_xb");
+  run(&mut s, "predict boundary_xbu, xbu");
+  run(&mut s, "predict boundary_effect, u");
+  run(&mut s, "predict boundary_theta, theta");
+  run(&mut s, "predict boundary_e, e");
+  run(&mut s, "predict boundary_residual, residuals");
+  for row in rows(
+    &mut s,
+    "SELECT boundary_xb,boundary_xbu,boundary_effect,boundary_theta,boundary_e,boundary_residual FROM active",
+  ) {
+    assert_eq!(row[0], row[1]);
+    assert_eq!(number(&row[2]), Some(0.0));
+    assert_eq!(number(&row[3]), Some(0.0));
+    assert_eq!(row[4], row[5]);
+  }
   let b = &r.result.gls.coefficients;
   for row in rows(&mut s, "SELECT x,boundary_xb FROM active") {
     assert!(
@@ -744,4 +770,119 @@ fn equal_group_runtime_guards_and_rank_failure_clear_fit_but_preserve_data() {
   );
   assert!(s.state().estimation.is_none());
   assert_eq!(rows(&mut s, "SELECT * FROM active"), data);
+}
+
+#[test]
+fn re_unit_predictions_follow_retained_keys_across_edits_without_reestimating() {
+  let f = Fixture::new();
+  for mode in [
+    "re",
+    "re vcmethod(equal_group_between)",
+    "mle",
+    "mle robust",
+  ] {
+    let mut s = f.load();
+    run(
+      &mut s,
+      "sql SELECT (CAST(9007199254740992 AS BIGINT)+id)::DECIMAL(22,1) AS id,year,x,y + 0.3*((id*id+1)%5) AS y FROM active WHERE NOT (id=1 AND year=1979) into ragged",
+    );
+    let ExecutionResult::RandomEffects(model) =
+      run(&mut s, &format!("xtreg y x, {mode} id(id) time(year)"))
+    else {
+      panic!()
+    };
+    let state = s.state().estimation;
+    let b = &model.result.gls.coefficients;
+    assert_eq!(model.unit_predictions.len(), 6);
+    assert_eq!(model.unit_predictions[0].key, "90071992547409980e-1");
+    assert_eq!(model.unit_predictions[5].observation_count, 2);
+    let [lo, hi] = model.result.theta_range().map(|(lo, hi)| [lo, hi]).unwrap();
+    assert!(hi > lo, "{mode}");
+    run(&mut s, "predict original_u, u");
+    run(&mut s, "predict original_theta, theta");
+    run(
+      &mut s,
+      "sql SELECT CASE WHEN year=1980 THEN NULL ELSE id END AS id, x+1 AS x, y-0.5 AS y,original_u,original_theta FROM active ORDER BY year,id into edited",
+    );
+    for kind in ["xbu", "e", "theta", "u", "xb", "residuals"] {
+      run(&mut s, &format!("predict current_{kind}, {kind}"));
+    }
+    let data = rows(
+      &mut s,
+      "SELECT id::VARCHAR,x,y,original_u,original_theta,current_xbu,current_e,current_theta,current_u,current_xb,current_residuals FROM active",
+    );
+    assert_eq!(data.len(), 27);
+    let mut counts = [0, 0, 0];
+    for row in data {
+      let xb = b[0].value + b[1].value * number(&row[1]).unwrap();
+      assert_eq!(number(&row[9]), Some(xb));
+      let y = number(&row[2]);
+      assert_eq!(number(&row[10]), y.map(|y| y - xb));
+      if row[0] == CellValue::Null || row[0] == CellValue::Text("9007199254740999.0".into()) {
+        assert!(row[5..9].iter().all(|v| *v == CellValue::Null));
+        counts[0] += 1;
+      } else {
+        assert_eq!(row[3], row[8]);
+        assert_eq!(row[4], row[7]);
+        let xbu = xb + number(&row[3]).unwrap();
+        assert_eq!(number(&row[5]), Some(xbu));
+        assert_eq!(number(&row[6]), y.map(|y| y - xbu));
+        let short = row[0] == CellValue::Text("9007199254740993.0".into());
+        assert_eq!(number(&row[7]), Some(if short { lo } else { hi }));
+        counts[1 + usize::from(short)] += 1;
+      }
+    }
+    assert_eq!(counts, [10, 15, 2]);
+    run(&mut s, "drop x y");
+    run(&mut s, "predict key_u, u");
+    run(&mut s, "predict key_theta, theta");
+    for row in rows(
+      &mut s,
+      "SELECT key_u,current_u,key_theta,current_theta FROM active",
+    ) {
+      assert_eq!(row[0], row[1]);
+      assert_eq!(row[2], row[3]);
+    }
+    assert_eq!(s.state().estimation, state);
+    for change in [
+      "sql SELECT id::VARCHAR AS id FROM active into bad_type",
+      "rename id other",
+    ] {
+      run(&mut s, change);
+      for kind in ["e", "xbu", "u", "theta"] {
+        let before = s.state();
+        let data = rows(&mut s, "SELECT * FROM active");
+        assert!(
+          s.execute(parse_command(&format!("predict bad, {kind}")).unwrap())
+            .is_err()
+        );
+        assert_eq!(s.state(), before);
+        assert_eq!(rows(&mut s, "SELECT * FROM active"), data);
+      }
+    }
+  }
+}
+
+#[test]
+fn new_panel_selectors_require_the_corresponding_fit() {
+  let f = Fixture::new();
+  let mut s = f.load();
+  for estimator in [
+    "regress y x",
+    "xtreg y x, be id(id) time(year)",
+    "xtreg y x, fe id(id) time(year)",
+  ] {
+    run(&mut s, estimator);
+    for kind in ["theta", "e"] {
+      if estimator.contains(", fe") && kind == "e" {
+        continue;
+      }
+      let before = s.state();
+      assert!(
+        s.execute(parse_command(&format!("predict bad, {kind}")).unwrap())
+          .is_err()
+      );
+      assert_eq!(s.state(), before);
+    }
+  }
 }

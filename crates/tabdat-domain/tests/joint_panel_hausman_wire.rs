@@ -61,11 +61,16 @@ fn joint_result_has_additive_lossless_tag_and_owned_equal_group_state_is_legacy_
   let state = RandomEffectsState {
     time_variable: "source_row".into(),
     entity_data_type: "BIGINT".into(),
+    unit_predictions: re.unit_predictions(&problem).unwrap(),
     result: re,
     hausman_problem: Some(problem),
   };
   let mut value = serde_json::to_value(&state).unwrap();
   assert!(value.get("hausman_problem").is_some());
+  assert_eq!(
+    value["unit_predictions"].as_array().unwrap().len(),
+    state.result.group_count
+  );
   let roundtrip: RandomEffectsState = serde_json::from_value(value.clone()).unwrap();
   assert_eq!(roundtrip, state);
   assert_eq!(
@@ -77,7 +82,9 @@ fn joint_result_has_additive_lossless_tag_and_owned_equal_group_state_is_legacy_
     joint
   );
   value.as_object_mut().unwrap().remove("hausman_problem");
+  value.as_object_mut().unwrap().remove("unit_predictions");
   let old: RandomEffectsState = serde_json::from_value(value.clone()).unwrap();
   assert!(old.hausman_problem.is_none());
+  assert!(old.unit_predictions.is_empty());
   assert_eq!(serde_json::to_value(old).unwrap(), value);
 }

@@ -25,6 +25,8 @@ fn explicit_fe_keys_and_prediction_kinds_preserve_legacy_forms() {
   for (text, kind) in [
     ("predict p, xbu", PredictKind::FixedEffectsResponse),
     ("predict p, u", PredictKind::FixedEffect),
+    ("predict p, theta", PredictKind::RandomEffectsTheta),
+    ("predict p, e", PredictKind::IdiosyncraticResidual),
     ("predict p, xb", PredictKind::Xb),
   ] {
     let Command::Predict { command } = parse_command(text).unwrap() else {
@@ -52,6 +54,13 @@ fn malformed_fe_keys_and_conflicting_prediction_modes_are_rejected() {
     "predict p, u residuals",
     "predict p, u pr",
     "predict p, u(1)",
+    "predict p, e(1)",
+    "predict p, theta(0.6)",
+    "predict p, theta xbu",
+    "predict p, theta e",
+    "predict p, e residuals",
+    "predict p, theta interval",
+    "predict p, e se",
     "predict p, xbu(1)",
   ] {
     assert!(parse_command(text).is_err(), "accepted {text}");

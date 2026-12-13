@@ -3,12 +3,44 @@
 [random_effects_residual_correlations.td](random_effects_residual_correlations.td)
 implements the RE residual block of Cameron–Trivedi (2005) §21.3.4 pp713–715,
 author [residual program](residual_inventory.md) lines85–87 and95–109, output
-lines344–362. It fits native balanced Swamy–Arora RE-GLS, composes original-sample
-unit predictions and idiosyncratic residuals, then reports all100 ordered
-cross-person year-pair correlations. These are descriptive, **not** a serial-
-correlation test, covariance correction or causal inference. Existing native RE/
-SQL/predict/export only; no production API/dependency or generic RE unit-effect
-prediction is added.
+lines 344–362. It fits Swamy–Arora RE-GLS, predicts unit effects and
+idiosyncratic residuals, then reports all 100 cross-person year-pair
+correlations. These measures describe dependence across years. They do
+not supply a serial-correlation test, covariance correction or causal inference.
+
+## Predict after fitting
+
+```text
+xtreg lnhr lnwg, re id(id) time(year)
+predict population_xb, xb
+predict population_residual, residuals
+predict fitted_theta, theta
+predict fitted_unit, u
+predict fitted_conditional, xbu
+predict fitted_idiosyncratic, e
+```
+
+The same selectors work after one-way `mle` and `re vcmethod(equal_group_between)`,
+including supported unit-cluster fits. After FE, `e` aliases `residuals`.
+Only linear RE supplies `theta`.
+
+| Request after linear RE | Value | Required current columns |
+| --- | --- | --- |
+| `xb` or default | Fitted intercept plus current X times slopes | X |
+| `residuals` | y − xb, including the unit component | y, X |
+| `theta` | Quasi-demeaning weight for the fitted unit count | ID |
+| `u` | Predicted random intercept | ID |
+| `xbu` | xb + u | ID, X |
+| `e` | y − xbu | ID, X, y |
+
+The ID name and logical type must match. Lookup uses retained keys even after
+reordering, edits or loading different rows. Missing and unseen IDs yield
+NULL for all four keyed selectors. Current time is unnecessary. A missing
+required column, incompatible type or existing target fails atomically.
+When the unit variance is zero, known units have zero `u` and `theta`.
+The predictions depend on the fitted working covariance. Unit-cluster
+inference changes coefficient uncertainty without changing these predictions.
+The command supplies no intervals for individual effects.
 
 ## Sample, prediction and state
 
@@ -23,16 +55,22 @@ regressors or imputation. Negative raw unit variance is truncated to zero: theta
 and shrink0 are valid. Source rows preserve all nine raw/key fields and original
 order; the matrix/table has100 ordered `(year_a,year_b,people,correlation)` rows.
 
-The native population prediction xb excludes unit effects, so the native
-population residual y-xb is **u+e**, not the author's `predict ..., e`.
-[Stata's xtreg postestimation documentation](https://www.stata.com/manuals/xtxtregpostestimation.pdf)
-distinguishes `e`, `ue` and the unit component `u`. On this balanced estimation
-sample, let s=T*sigma_u²/(sigma_e²+T*sigma_u²)=1-(1-theta)². The SQL composition
-computes uhat_i=s*mean(y-xb)_i, conditional_xbu=xb+uhat_i and
-ehat_it=(y-xb)-uhat_i. **s is not theta**. Both components and theta are computed
-once from the original source sample; this is an estimation-sample snapshot, not
-an owned native RE random-effect predictor for current/new rows. Independent
-`plm::ranef` and the historical output validate this formula and source target.
+For the [author's conditional residual](https://www.stata.com/manuals/xtxtregpostestimation.pdf)
+use `e`. With T equal to each person's retained count,
+s = T sigma_u² / (sigma_e² + T sigma_u²) = 1 − (1 − theta)².
+The fitted intercept deviation equals s times the person's original mean
+population residual. This uses fitted level residuals before quasi-demeaning.
+The script independently derives the balanced variance components in SQL
+and checks the resulting theta against the fitted weight. On this sample
+theta is 0.58470924 and the random-intercept multiplier is 0.82753358.
+
+An [independent dense R calculation](../../crates/tabdat-stats/tests/fixtures/random_effects_unit_predictions.R)
+uses the 24 by 24 marginal covariance and its symmetric inverse square root
+on six unequal-count GLS and ML designs. The [Rust tests](../../crates/tabdat-stats/tests/random_effects_unit_predictions.rs)
+check 48 unit effects and 48 weights including singletons, shifted interleaved
+data and exact zero-variance boundaries. The 1e-9 absolute tolerance allows
+for independent component fits, stored decimal precision and eigendecomposition.
+
 Native RE covariance uses quasi-RSS/(N-2) and normal inference, not FE/cluster
 inference. After the matrix is materialized, the script returns to its saved source
 frame and verifies native RE xb prediction still matches the original; general

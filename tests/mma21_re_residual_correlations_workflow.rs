@@ -49,6 +49,8 @@ fn check(input: &str, reference: &str, predictions: &str, correlations: &str, bo
       .map(|e| &e["data"])
       .collect::<Vec<_>>()
   };
+  // Population xb and residuals, unit theta/u/xbu/e, then a retained xb.
+  assert_eq!(select("PredictionResult").len(), 7);
   let fits = select("RandomEffectsResult");
   assert_eq!(fits.len(), 1);
   let fit = fits[0];
@@ -283,7 +285,16 @@ fn invalid_keys_samples_rank_and_constant_year_fail_before_export() {
     assert!(!result.status.success(), "variant {i}");
     assert!(!result.stderr.is_empty());
     if i == 6 {
-      assert!(String::from_utf8_lossy(&result.stderr).contains(":49: sql failed"));
+      let line = include_str!("../examples/mma21p1panel/random_effects_residual_correlations.td")
+        .lines()
+        .position(|line| line.contains("WITH years AS"))
+        .unwrap()
+        + 1;
+      assert!(
+        String::from_utf8_lossy(&result.stderr).contains(&format!(":{line}: sql failed")),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+      );
       assert!(
         String::from_utf8_lossy(&result.stdout)
           .contains("Every year requires positive finite cross-person e variance")

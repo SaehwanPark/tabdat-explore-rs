@@ -1283,10 +1283,14 @@ pub enum PredictKind {
   PearsonResiduals,
   /// Deviance residuals for fitted Poisson/NB2 count models.
   DevianceResiduals,
-  /// Conditional FE response including the retained unit intercept (`xbu`).
+  /// Conditional FE or RE response (`xbu`). Keeps the original FE wire name.
   FixedEffectsResponse,
-  /// Retained normalized unit deviation (`u`) after within FE.
+  /// Retained FE deviation or RE random intercept (`u`). Keeps the FE wire name.
   FixedEffect,
+  /// Current outcome minus the fitted conditional response after FE or RE (`e`).
+  IdiosyncraticResidual,
+  /// Fitted RE quasi-demeaning coefficient for the retained unit (`theta`).
+  RandomEffectsTheta,
   /// Family-defined probabilities: binary/choice, Tobit uncensoring or selection.
   Pr,
   /// Delta-method standard error of a current-row logit/probit probability.

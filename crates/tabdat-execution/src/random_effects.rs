@@ -54,6 +54,9 @@ impl Session {
     };
     let result =
       fit(&input.problem, &input.entity).map_err(|error| fit_error(error.to_string()))?;
+    let unit_predictions = result
+      .unit_predictions(&input.problem)
+      .map_err(|error| fit_error(error.to_string()))?;
     let legacy_hausman = command.estimator == XtRegEstimator::RandomEffects
       && !unbalanced
       && command.predictors.len() == 1;
@@ -67,6 +70,7 @@ impl Session {
       time_variable: input.time,
       entity_data_type: input.entity_data_type,
       result,
+      unit_predictions,
       hausman_problem,
     };
     self.estimation = Some(EstimationState::RandomEffects(Box::new(state.clone())));
@@ -94,7 +98,7 @@ impl Session {
     Ok(ExecutionResult::HausmanTaylor(Box::new(report)))
   }
 
-  pub(crate) fn execute_population_panel_prediction(
+  pub(crate) fn execute_linear_panel_prediction(
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
@@ -130,11 +134,48 @@ impl Session {
       }
       _ => RuntimeError::RandomEffectsPredictionFailed { message },
     };
-    if command.interval
-      || command.std
-      || command.saving.is_some()
-      || !matches!(command.kind, PredictKind::Xb | PredictKind::Residuals)
-    {
+    let conditional = !matches!(command.kind, PredictKind::Xb | PredictKind::Residuals);
+    let mut unit_values = HashMap::new();
+    let mut entity_type = None;
+    if let Some(EstimationState::RandomEffects(model)) = &self.estimation {
+      if command.interval
+        || command.std
+        || command.saving.is_some()
+        || (conditional
+          && !matches!(
+            command.kind,
+            PredictKind::FixedEffectsResponse
+              | PredictKind::FixedEffect
+              | PredictKind::RandomEffectsTheta
+              | PredictKind::IdiosyncraticResidual
+          ))
+      {
+        return Err(prediction_error(
+          "RE supports xb, residuals, xbu, u, e or theta without intervals, std or saved draws"
+            .into(),
+        ));
+      }
+      if conditional {
+        for unit in &model.unit_predictions {
+          if unit_values.insert(unit.key.as_str(), unit).is_some() {
+            return Err(prediction_error("duplicate fitted unit key".into()));
+          }
+        }
+        if unit_values.is_empty() || unit_values.len() != model.result.group_count {
+          return Err(prediction_error(
+            "unit predictions unavailable in this state, refit the RE model".into(),
+          ));
+        }
+        if matches!(
+          command.kind,
+          PredictKind::FixedEffect | PredictKind::RandomEffectsTheta
+        ) {
+          required.clear();
+        }
+        required.insert(0, model.result.entity_variable.clone());
+        entity_type = Some(model.entity_data_type.as_str());
+      }
+    } else if command.interval || command.std || command.saving.is_some() || conditional {
       return Err(prediction_error(format!(
         "{name} supports population xb or residuals only; no conditional unit effects, intervals, std or saved draws",
       )));
@@ -153,7 +194,10 @@ impl Session {
         variable: command.target_variable.clone(),
       });
     }
-    let residual = command.kind == PredictKind::Residuals;
+    let residual = matches!(
+      command.kind,
+      PredictKind::Residuals | PredictKind::IdiosyncraticResidual
+    );
     if residual {
       required.push(outcome.clone());
     }
@@ -170,7 +214,15 @@ impl Session {
     if !missing.is_empty() {
       return Err(RuntimeError::PredictUnknownVariable { variables: missing });
     }
-    if required
+    if let Some(fitted_type) = entity_type
+      && types[required[0].as_str()] != fitted_type
+    {
+      return Err(prediction_error(
+        "current entity type must match the fitted entity type".into(),
+      ));
+    }
+    let x_start = usize::from(conditional);
+    if required[x_start..]
       .iter()
       .any(|n| !is_numeric_data_type(types[n.as_str()]))
     {
@@ -195,11 +247,37 @@ impl Session {
       .visit_rows(
         &query,
         |row| {
+          let effect = if conditional {
+            let key = cluster_key(
+              row
+                .cell(0)
+                .map_err(|_| prediction_error("could not read entity key".into()))?,
+            )
+            .map_err(|message| prediction_error(message.into()))?;
+            let Some(unit) = key.as_deref().and_then(|key| unit_values.get(key)) else {
+              values.push(None);
+              return Ok(());
+            };
+            if matches!(
+              command.kind,
+              PredictKind::FixedEffect | PredictKind::RandomEffectsTheta
+            ) {
+              values.push(Some(if command.kind == PredictKind::FixedEffect {
+                unit.effect
+              } else {
+                unit.theta
+              }));
+              return Ok(());
+            }
+            unit.effect
+          } else {
+            0.0
+          };
           let mut xb = beta[0];
           for (j, b) in beta[1..].iter().enumerate() {
             let Some(x) = cell_to_f64(
               row
-                .cell(j)
+                .cell(x_start + j)
                 .map_err(|_| prediction_error("could not read predictor".into()))?,
             )
             .filter(|v| v.is_finite()) else {
@@ -208,15 +286,16 @@ impl Session {
             };
             xb += b * x;
           }
+          let fitted = xb + effect;
           let value = if residual {
             cell_to_f64(
               row
-                .cell(beta.len() - 1)
+                .cell(x_start + beta.len() - 1)
                 .map_err(|_| prediction_error("could not read outcome".into()))?,
             )
-            .map(|y| y - xb)
+            .map(|y| y - fitted)
           } else {
-            Some(xb)
+            Some(fitted)
           };
           values.push(value.filter(|v| v.is_finite()));
           Ok(())

@@ -1585,6 +1585,8 @@ fn get_command_schema(
         },
         OptionDescriptor { name: "xbu".to_string(), required: false },
         OptionDescriptor { name: "u".to_string(), required: false },
+        OptionDescriptor { name: "e".to_string(), required: false },
+        OptionDescriptor { name: "theta".to_string(), required: false },
         OptionDescriptor {
           name: "residuals".to_string(),
           required: false,
@@ -1608,7 +1610,7 @@ fn get_command_schema(
         OptionDescriptor { name: "interval".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

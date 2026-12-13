@@ -6343,6 +6343,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         "xb"
           | "xbu"
           | "u"
+          | "e"
+          | "theta"
           | "residuals"
           | "pearson"
           | "deviance"
@@ -6386,6 +6388,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       "xb"
         | "xbu"
         | "u"
+        | "e"
+        | "theta"
         | "residuals"
         | "pearson"
         | "deviance"
@@ -6421,6 +6425,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       "xb"
         | "xbu"
         | "u"
+        | "e"
+        | "theta"
         | "residuals"
         | "pearson"
         | "deviance"
@@ -6451,6 +6457,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         .any(|k| matches!(*k, "hazard" | "cumhaz" | "survival" | "kpsurvival"))
       {
         "predict hazard, cumhaz, survival and kpsurvival cannot be combined with another prediction kind"
+      } else if kinds_present.contains(&"theta") || kinds_present.contains(&"e") {
+        "predict cannot combine theta or e with another prediction kind"
       } else if kinds_present.contains(&"xbu") || kinds_present.contains(&"u") {
         "predict cannot combine xbu or u with another prediction kind"
       } else if kinds_present.contains(&"pmf") || kinds_present.contains(&"cdf") {
@@ -6540,6 +6548,10 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::FixedEffectsResponse
   } else if options.iter().any(|opt| opt.name == "u") {
     PredictKind::FixedEffect
+  } else if options.iter().any(|opt| opt.name == "e") {
+    PredictKind::IdiosyncraticResidual
+  } else if options.iter().any(|opt| opt.name == "theta") {
+    PredictKind::RandomEffectsTheta
   } else if options.iter().any(|opt| opt.name == "residuals") {
     PredictKind::Residuals
   } else if options.iter().any(|opt| opt.name == "pearson") {

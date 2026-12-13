@@ -4,10 +4,14 @@ isid id year
 isid source_row
 sql """SELECT CASE WHEN COUNT(*)=0 OR COUNT(*)>5320 OR COUNT(*) FILTER (WHERE id IS NULL OR year IS NULL OR source_row IS NULL OR lnhr IS NULL OR lnwg IS NULL OR NOT isfinite(id) OR NOT isfinite(year) OR NOT isfinite(source_row) OR NOT isfinite(lnhr) OR NOT isfinite(lnwg) OR id!=floor(id) OR id<1 OR id>532 OR year!=floor(year) OR year<1979 OR year>1988 OR source_row!=floor(source_row) OR source_row<1 OR source_row>5320 OR ABS(lnhr)>20 OR ABS(lnwg)>20)>0 THEN error('RE residual correlations require finite bounded MOM model fields and exact keys') ELSE COUNT(*) END AS observations FROM active"""
 sql """SELECT CASE WHEN COUNT(*)<3 OR COUNT(*)>532 OR MIN(t)!=10 OR MAX(t)!=10 THEN error('RE residual correlations require complete ten-year people') ELSE COUNT(*) END AS people FROM (SELECT id,COUNT(*) AS t FROM active GROUP BY id)"""
-sql """SELECT 'The native population residual includes the random effect. This estimation-sample SQL composition predicts u as shrinkage times mean population residual and e as population residual minus u. Correlations are descriptive across people, not a test or covariance correction. Every year requires positive finite cross-person e variance.' AS correlation_scope"""
+sql """SELECT 'The native population residual includes the random effect. Use e for the idiosyncratic residual. The fitted unit effect u uses shrinkage times the original mean population residual. Correlations are descriptive across people, not a test or covariance correction. Every year requires positive finite cross-person e variance.' AS correlation_scope"""
 xtreg lnhr lnwg, re id(id) time(year)
 predict population_xb, xb
 predict population_residual, residuals
+predict fitted_theta, theta
+predict fitted_unit, u
+predict fitted_conditional, xbu
+predict fitted_idiosyncratic, e
 sql """
 WITH means AS (
   SELECT *,AVG(lnhr ORDER BY year) OVER (PARTITION BY id) AS mean_lnhr,
@@ -40,10 +44,12 @@ WITH means AS (
   SELECT sigma_e_squared,raw_sigma_u_squared,sigma_u_squared,
     CASE WHEN theta IS NULL OR NOT isfinite(theta) OR theta<0 OR theta>=1 THEN error('RE residual correlations require finite theta in [0,1)') ELSE theta END AS theta FROM candidate
 )
-SELECT centered.*,parameters.*,1-(1-theta)^2 AS shrink,
-  (1-(1-theta)^2)*mean_population_residual AS re_unit_effect,
-  population_xb+(1-(1-theta)^2)*mean_population_residual AS conditional_xbu,
-  population_residual-(1-(1-theta)^2)*mean_population_residual AS re_e
+SELECT centered.* EXCLUDE(fitted_theta,fitted_unit,fitted_conditional,fitted_idiosyncratic),
+  parameters.* EXCLUDE(theta),
+  CASE WHEN fitted_theta IS NULL OR ABS(fitted_theta-theta)>1e-9
+    THEN error('fitted theta disagrees with balanced variance decomposition') ELSE fitted_theta END AS theta,
+  1-(1-theta)^2 AS shrink, fitted_unit AS re_unit_effect,
+  fitted_conditional AS conditional_xbu, fitted_idiosyncratic AS re_e
 FROM centered CROSS JOIN parameters ORDER BY source_row
 """ into re_residual_rows
 sql """WITH years AS (SELECT year,COUNT(*) AS n,VAR_POP(re_e) AS v FROM active GROUP BY year) SELECT CASE WHEN COUNT(*)!=10 OR COUNT(*) FILTER (WHERE n!=(SELECT COUNT(DISTINCT id) FROM active) OR v IS NULL OR NOT isfinite(v) OR v<=0)>0 THEN error('RE residual correlations require positive finite cross-person e variance in every year') ELSE COUNT(*) END AS validated_years FROM years"""
