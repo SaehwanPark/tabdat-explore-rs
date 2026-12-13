@@ -60,7 +60,7 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 98);
+  assert_eq!(commands.len(), 99);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["help_topic"], "maxscore");
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -98,6 +98,7 @@ fn cli_json_lists_commands() {
   // Check specific entries
   assert!(names.contains(&"summarize"));
   assert!(names.contains(&"lincom"));
+  assert!(names.contains(&"line"));
   assert!(names.contains(&"qregplot"));
   assert!(names.contains(&"test"));
   assert!(names.contains(&"ttest"));
@@ -148,7 +149,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 98);
+  assert_eq!(commands.len(), 99);
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -180,6 +181,8 @@ fn cli_json_lists_command_effects() {
   assert_eq!(mlogit["effects"], serde_json::json!(["read"]));
   let estimates = commands.iter().find(|c| c["name"] == "estimates").unwrap();
   assert_eq!(estimates["effects"], serde_json::json!(["read", "control"]));
+  let line = commands.iter().find(|c| c["name"] == "line").unwrap();
+  assert_eq!(line["effects"], serde_json::json!(["read", "plot"]));
   let qregplot = commands.iter().find(|c| c["name"] == "qregplot").unwrap();
   assert_eq!(qregplot["effects"], serde_json::json!(["read", "plot"]));
 

@@ -45,6 +45,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "label",
   "lasso",
   "lincom",
+  "line",
   "logit",
   "lowess",
   "maxscore",
@@ -151,6 +152,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "label" => Some(include_str!("help/topics/label.md")),
     "lasso" => Some(include_str!("help/topics/lasso.md")),
     "lincom" => Some(include_str!("help/topics/lincom.md")),
+    "line" => Some(include_str!("help/topics/line.md")),
     "logit" => Some(include_str!("help/topics/logit.md")),
     "maxscore" => Some(include_str!("help/topics/maxscore.md")),
     "mlogit" => Some(include_str!("help/topics/mlogit.md")),
@@ -216,7 +218,7 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 99);
+    assert_eq!(available_help_topics().len(), 100);
     assert!(available_help_topics().contains(&"ologit"));
     assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"mi"));

@@ -575,6 +575,19 @@ pub struct PlotArtifactResult {
   pub coordinate_precision: String,
 }
 
+/// Published SVG with independently selected lines and no scatter series.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinePlotResult {
+  pub path: PathBuf,
+  pub format: String,
+  pub width: u32,
+  pub height: u32,
+  pub candidate_rows: usize,
+  pub x_variable: String,
+  pub lines: Vec<PlotSeriesSummary>,
+  pub coordinate_precision: String,
+}
+
 /// Left-closed bin with an exclusive upper edge except at the final bin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HistogramBinResult {
@@ -1075,6 +1088,7 @@ pub enum ExecutionResult {
   Export(ExportResult),
   /// Publishes a generated SVG without changing data, labels or estimation state.
   Plot(PlotArtifactResult),
+  LinePlot(LinePlotResult),
   Histogram(HistogramArtifactResult),
   /// Fits and publishes pointwise quantile-slope bands without changing state.
   QuantileSlopePlot(Box<QuantileSlopePlotResult>),

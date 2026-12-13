@@ -135,15 +135,40 @@ fn py(domain: Domain, value: f64) -> f64 {
 /// retains raw coordinates and original candidate-row indices, including when
 /// display-only jitter is requested. No estimator, seed or dataset is changed.
 pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, String> {
+  render_xy(data, true)
+}
+
+/// Render one to four lines without a scatter layer. The row y and jitter fields
+/// are unused. Each line has independent missing-value breaks and provenance.
+pub fn render_line_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, String> {
+  render_xy(data, false)
+}
+
+fn render_xy(data: &ScatterSvgData, scatter: bool) -> Result<RenderedScatterSvg, String> {
   if data.rows.len() > MAX_SCATTER_ROWS {
-    return Err("scatter exceeds 10000 candidate rows".into());
+    return Err(
+      if scatter {
+        "scatter exceeds 10000 candidate rows"
+      } else {
+        "line exceeds 10000 candidate rows"
+      }
+      .into(),
+    );
   }
   let series = data.line_variables.len();
-  if series > 3
+  if (scatter && series > 3)
+    || (!scatter && !(1..=4).contains(&series))
     || data.line_labels.len() != series
     || data.rows.iter().any(|r| r.lines.len() != series)
   {
-    return Err("scatter requires at most three aligned line series".into());
+    return Err(
+      if scatter {
+        "scatter requires at most three aligned line series"
+      } else {
+        "line requires one to four aligned series"
+      }
+      .into(),
+    );
   }
   if data
     .line_variables
@@ -154,12 +179,14 @@ pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, S
   {
     return Err("line variables must be unique".into());
   }
-  if !data.jitter_y.is_finite() || data.jitter_y < 0.0 {
+  if scatter && (!data.jitter_y.is_finite() || data.jitter_y < 0.0) {
     return Err("jitter must be finite and nonnegative".into());
   }
   let x_label = label(&data.x_label)?;
   let y_label = label(&data.y_label)?;
-  let default_title = if series == 0 {
+  let default_title = if !scatter {
+    "Line plot"
+  } else if series == 0 {
     "Scatter plot"
   } else {
     "Scatter plot with line overlays"
@@ -178,18 +205,20 @@ pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, S
     .map(|s| xml(s))
     .collect::<Result<Vec<_>, _>>()?;
   let mut points = Vec::new();
-  for (index, row) in data.rows.iter().enumerate() {
-    if let (Some(x), Some(y)) = (finite(row.x), finite(row.y)) {
-      // An ordinal visual pattern, deliberately not a statistical RNG/seed.
-      let display_y = y + data.jitter_y * ((index * 73 % 251) as f64 / 125.0 - 1.0);
-      if !display_y.is_finite() {
-        return Err("jittered coordinate is nonfinite".into());
+  if scatter {
+    for (index, row) in data.rows.iter().enumerate() {
+      if let (Some(x), Some(y)) = (finite(row.x), finite(row.y)) {
+        // An ordinal visual pattern, deliberately not a statistical RNG/seed.
+        let display_y = y + data.jitter_y * ((index * 73 % 251) as f64 / 125.0 - 1.0);
+        if !display_y.is_finite() {
+          return Err("jittered coordinate is nonfinite".into());
+        }
+        points.push((index, x, y, display_y));
       }
-      points.push((index, x, y, display_y));
     }
-  }
-  if points.is_empty() {
-    return Err("scatter has no complete finite points".into());
+    if points.is_empty() {
+      return Err("scatter has no complete finite points".into());
+    }
   }
   let mut lines = Vec::new();
   let mut line_points = Vec::new();
@@ -235,14 +264,19 @@ pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, S
       .flat_map(|p| [p.2, p.3])
       .chain(lines.iter().flatten().filter_map(|p| p.2)),
   )?;
+  let description = if scatter {
+    "Finite scatter observations with optional line overlays. Lines sorted by x then original row index; missing line values break paths. Jitter changes display y only, not raw float64 coordinates. Numeric coordinates are float64, not lossless wide-integer or decimal identities. Overlaid values are not clipped."
+  } else {
+    "Lines sorted by x then original row index. Missing line values break paths. Each line includes float64 coordinates and source row indices."
+  };
   let mut svg = format!(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{SVG_WIDTH}\" height=\"{SVG_HEIGHT}\" viewBox=\"0 0 {SVG_WIDTH} {SVG_HEIGHT}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{WIDTH}\" data-plot-height=\"{HEIGHT}\" data-candidate-rows=\"{}\" data-coordinate-precision=\"float64\" data-jitter-y=\"{:e}\"><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">Finite scatter observations with optional line overlays. Lines sorted by x then original row index; missing line values break paths. Jitter changes display y only, not raw float64 coordinates. Numeric coordinates are float64, not lossless wide-integer or decimal identities. Overlaid values are not clipped.</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{SVG_WIDTH}\" height=\"{SVG_HEIGHT}\" viewBox=\"0 0 {SVG_WIDTH} {SVG_HEIGHT}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{WIDTH}\" data-plot-height=\"{HEIGHT}\" data-candidate-rows=\"{}\" data-coordinate-precision=\"float64\" data-jitter-y=\"{:e}\"><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">{description}</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
     xd.low,
     xd.high,
     yd.low,
     yd.high,
     data.rows.len(),
-    data.jitter_y
+    if scatter { data.jitter_y } else { 0.0 }
   );
   writeln!(
     svg,
@@ -263,9 +297,11 @@ pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, S
   for &(i, x, y, display_y) in &points {
     writeln!(svg,"<circle class=\"scatter-point\" data-row-index=\"{i}\" data-x=\"{x:e}\" data-y=\"{y:e}\" data-display-y=\"{display_y:e}\" data-x-variable=\"{x_variable}\" data-y-variable=\"{y_variable}\" cx=\"{}\" cy=\"{}\" r=\"2.4\" fill=\"#707070\" opacity=\"0.45\"/>",px(xd,x),py(yd,display_y)).unwrap();
   }
-  let colors = ["#0072B2", "#D55E00", "#009E73"];
-  let dashes = ["none", "8 4", "3 3"];
-  writeln!(svg,"<circle cx=\"100\" cy=\"553\" r=\"2.4\" fill=\"#707070\"/><text x=\"125\" y=\"557\">{y_label} (scatter)</text>").unwrap();
+  let colors = ["#0072B2", "#D55E00", "#009E73", "#9C4B91"];
+  let dashes = ["none", "8 4", "3 3", "10 3 2 3"];
+  if scatter {
+    writeln!(svg,"<circle cx=\"100\" cy=\"553\" r=\"2.4\" fill=\"#707070\"/><text x=\"125\" y=\"557\">{y_label} (scatter)</text>").unwrap();
+  }
   for (j, rows) in lines.iter().enumerate() {
     let mut path = String::new();
     let (mut indices, mut xs, mut ys) = (Vec::new(), Vec::new(), Vec::new());
@@ -289,10 +325,14 @@ pub fn render_scatter_svg(data: &ScatterSvgData) -> Result<RenderedScatterSvg, S
       }
     }
     writeln!(svg,"<path class=\"line-series\" data-variable=\"{}\" data-row-indices=\"{}\" data-x-values=\"{}\" data-y-values=\"{}\" d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2\" stroke-dasharray=\"{}\"/>",variables[j],indices.join(","),xs.join(","),ys.join(","),colors[j],dashes[j]).unwrap();
-    let y = 576 + j * 19;
+    let y = (if scatter { 576 } else { 553 }) + j * 19;
     writeln!(svg,"<path d=\"M90 {y}h25\" stroke=\"{}\" stroke-width=\"2\" stroke-dasharray=\"{}\"/><text x=\"125\" y=\"{}\">{}</text>",colors[j],dashes[j],y+4,line_labels[j]).unwrap();
   }
-  writeln!(svg,"<text x=\"90\" y=\"642\">Display-only y jitter amplitude: {:e}; raw coordinates retained in mark metadata.</text></g></svg>",data.jitter_y).unwrap();
+  if scatter {
+    writeln!(svg,"<text x=\"90\" y=\"642\">Display-only y jitter amplitude: {:e}; raw coordinates retained in mark metadata.</text></g></svg>",data.jitter_y).unwrap();
+  } else {
+    svg.push_str("<text x=\"90\" y=\"642\" fill=\"#555\">Lines are ordered by x. Missing values break each series independently.</text></g></svg>\n");
+  }
   Ok(RenderedScatterSvg {
     svg,
     width: SVG_WIDTH,

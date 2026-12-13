@@ -102,6 +102,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Select { .. }
     | Command::Save { .. }
     | Command::Export { .. }
+    | Command::Line { .. }
     | Command::Scatter { .. }
     | Command::Histogram { .. }
     | Command::QregPlot { .. }
@@ -561,6 +562,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       persistence_result_data(&result.path, &result.dataset),
       "ExportResult",
     ),
+    ExecutionResult::LinePlot(result) => (json!(result), "LinePlotResult"),
     ExecutionResult::Plot(result) => (json!(result), "PlotArtifactResult"),
     ExecutionResult::Histogram(result) => (json!(result), "HistogramArtifactResult"),
     ExecutionResult::QuantileSlopePlot(result) => {

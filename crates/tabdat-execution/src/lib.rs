@@ -147,6 +147,7 @@ impl Session {
       Command::Select { variables } => self.execute_select(variables),
       Command::Save { path, replace } => self.execute_save(path, replace),
       Command::Export { path, replace } => self.execute_export(path, replace),
+      Command::Line { command } => self.execute_line(&command),
       Command::Scatter { command } => self.execute_scatter(&command),
       Command::Histogram { command } => self.execute_histogram(&command),
       Command::QregPlot { command } => self.execute_qreg_plot(&command),

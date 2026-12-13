@@ -195,6 +195,8 @@ pub enum Command {
   Histogram { command: HistogramCommand },
   /// Save a bounded SVG scatter with optional numeric line overlays.
   Scatter { command: ScatterCommand },
+  /// Publish one to four numeric line series with a common x variable.
+  Line { command: LineCommand },
   /// Compute a bar chart of a categorical variable (visualization execution is deferred).
   Bar { command: BarCommand },
   /// Diagnostic plot of Bayesian MCMC samples (visualization execution is deferred).
@@ -1549,6 +1551,16 @@ pub struct HistogramCommand {
   /// Whether to scale the histogram as a density instead of a count.
   #[serde(default, skip_serializing_if = "is_false")]
   pub density: bool,
+}
+
+/// A bounded line graph. The command always uses explicit, non-opening publication.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineCommand {
+  pub x_variable: String,
+  pub line_variables: Vec<String>,
+  pub saving: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub title: Option<String>,
 }
 
 /// Parsed `scatter` visualization specification.
