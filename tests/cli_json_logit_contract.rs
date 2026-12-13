@@ -459,3 +459,57 @@ fn batch_json_noconstant_and_missing_model_errors_are_not_preflight_rejections()
   );
   assert!(!String::from_utf8_lossy(&failure.stderr).contains("JsonResultUnsupported"));
 }
+
+#[test]
+fn sparse_binary_groups_recover_their_empirical_rates_and_keep_the_fit() {
+  let f = Fixture::new();
+  let mut csv = String::from("grp,event\n");
+  let groups = [(5999, 6), (5999, 113), (2, 1)];
+  for (g, (n, m)) in groups.into_iter().enumerate() {
+    for i in 0..n {
+      writeln!(csv, "{g},{}", u8::from(i < m)).unwrap();
+    }
+  }
+  fs::write(f.0.join("sparse.csv"), csv).unwrap();
+  let output = f.batch(
+    "--json",
+    &[
+      "use sparse.csv",
+      "logit event i.grp",
+      "estimates store grouped",
+      "predict fitted, pr",
+      "estimates table grouped",
+      "export probabilities.csv",
+    ],
+  );
+  let rows = envelopes(&output);
+  let fit = &rows[1]["data"];
+  assert_eq!(rows[1]["result_type"], "BinaryLogitResult");
+  assert_eq!(fit["observation_count"], 12000);
+  assert_eq!(fit["event_count"], 120);
+  assert!(fit["max_abs_scaled_newton_step"].as_f64().unwrap() <= 1e-10);
+  assert!(fit["max_abs_scaled_score"].as_f64().unwrap() <= 1e-10);
+  let saved = &rows[4]["data"]["models"][0];
+  assert_eq!(saved["sample"], fit["sample"]);
+  assert_eq!(saved["covariance_matrix"], fit["covariance_matrix"]);
+  let intercept = (6_f64 / 5993.).ln();
+  close(&fit["coefficients"][0]["value"], intercept);
+  close(
+    &fit["coefficients"][1]["value"],
+    (113_f64 / 5886.).ln() - intercept,
+  );
+  close(&fit["coefficients"][2]["value"], -intercept);
+  let data = fs::read_to_string(f.0.join("probabilities.csv")).unwrap();
+  let mut lines = data.lines();
+  assert_eq!(lines.next(), Some("grp,event,fitted"));
+  for (g, (n, m)) in groups.into_iter().enumerate() {
+    for i in 0..n {
+      let values: Vec<_> = lines.next().unwrap().split(',').collect();
+      assert_eq!(values[0], g.to_string());
+      assert_eq!(values[1], u8::from(i < m).to_string());
+      let p = values[2].parse::<f64>().unwrap();
+      assert!((p - f64::from(m) / f64::from(n)).abs() < 1e-12);
+    }
+  }
+  assert_eq!(lines.next(), None);
+}

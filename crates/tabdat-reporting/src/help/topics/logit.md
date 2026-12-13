@@ -85,7 +85,10 @@ Sample and state:
 Convergence and supported limits:
 - Stable scaled Newton/QR and backtracking require small score AND full undamped
   step (absolute 1e-10 in unit-column-norm coordinates), within 100 information
-  evaluations. Separation/numerical singularity/nonconvergence cannot publish a
+  evaluations. If the ordinary line search fails, one extra logit step can
+  use the largest proposed change in the linear index to limit the update.
+  The same likelihood improvement and convergence checks still apply.
+  Separation/numerical singularity/nonconvergence cannot publish a
   fit merely because likelihood looks flat. This is not an analytic separation
   classifier; extreme finite designs may also fail numerical-resolution bounds.
 - `i.group##c.x` fits group-specific intercepts and slopes. `i.group##i.year`
