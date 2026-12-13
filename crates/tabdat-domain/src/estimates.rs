@@ -152,6 +152,14 @@ pub enum LinearReportSpecification {
   },
 }
 
+/// Independent log-link GEE reports retain the fitted working scale and
+/// the multiplier used for the selected coefficient covariance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GaussianLogGeeDetails {
+  pub working_scale: f64,
+  pub covariance_correction: f64,
+}
+
 /// Reporting uses retained inference, never refits or current-data reconstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstimateSnapshot {
@@ -161,6 +169,8 @@ pub struct EstimateSnapshot {
   pub panel: Option<PanelEstimateProvenance>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel_poisson: Option<PanelPoissonDetails>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub gaussian_log_gee: Option<GaussianLogGeeDetails>,
   pub name: String,
   pub estimator: String,
   pub outcome: String,

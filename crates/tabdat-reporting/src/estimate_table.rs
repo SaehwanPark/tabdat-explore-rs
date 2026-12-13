@@ -114,6 +114,17 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
         .map_or("NA".into(), |p| p.intercept_convention.clone())
     });
   }
+  if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
+    row(&mut output, "Gaussian GEE scale (RSS/N)", models, |m| {
+      number(m.gaussian_log_gee.as_ref().map(|d| d.working_scale))
+    });
+    row(
+      &mut output,
+      "Gaussian GEE covariance correction",
+      models,
+      |m| number(m.gaussian_log_gee.as_ref().map(|d| d.covariance_correction)),
+    );
+  }
   if models.iter().any(|m| m.panel_poisson.is_some()) {
     use tabdat_domain::PanelPoissonDetails::*;
     row(
@@ -430,11 +441,14 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
       output.push_str("Poisson GEE estimates population means with working scale 1. Group sandwiches use G/(G-1). GEE has no joint likelihood.\n");
     }
   }
+  if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
+    output.push_str("Gaussian log-link GEE uses working scale RSS/N, group sandwich G/(G-1) and normal z inference. The comparison has no Gaussian log-link GEE likelihood or residual df.\n");
+  }
   if models
     .iter()
-    .any(|m| m.panel.is_some() && m.panel_poisson.is_none())
+    .any(|m| m.panel.is_some() && m.panel_poisson.is_none() && m.gaussian_log_gee.is_none())
   {
-    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. Gaussian GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
+    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. Gaussian identity-link GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
   }
   output
 }

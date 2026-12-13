@@ -153,3 +153,26 @@ fn incomplete_or_unsupported_gee_forms_are_rejected() {
     assert!(parse_command(text).is_err(), "accepted {text}");
   }
 }
+
+#[test]
+fn gaussian_log_gee_has_a_distinct_untimed_independent_wire() {
+  let text = "xtgee y x z, id(g) family(Gaussian) link(LOG) corr(independent)";
+  let cmd = parse_command(text).unwrap();
+  let Command::XtGeeGaussianLog { command } = &cmd else {
+    panic!()
+  };
+  assert_eq!(cmd.name(), "xtgee");
+  assert_eq!(command.predictors, ["x", "z"]);
+  assert!(command.independent && !command.ar1 && command.time_variable.is_none());
+  let wire = serde_json::to_value(&cmd).unwrap();
+  assert_eq!(wire["kind"], "xt_gee_gaussian_log");
+  assert_eq!(serde_json::from_value::<Command>(wire).unwrap(), cmd);
+  let identity = parse_command(&text.replace("LOG", "identity")).unwrap();
+  assert_eq!(serde_json::to_value(identity).unwrap()["kind"], "xt_gee");
+  for bad in ["exchangeable", "ar1", "unstructured"] {
+    assert!(parse_command(&text.replace("independent", bad)).is_err());
+  }
+  for bad in ["time(year)", "robust", "id(g)", "offset(o)"] {
+    assert!(parse_command(&format!("{text} {bad}")).is_err());
+  }
+}

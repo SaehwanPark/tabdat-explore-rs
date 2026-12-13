@@ -132,6 +132,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Clogit { .. }
     | Command::XtPoisson { .. }
     | Command::XtGee { .. }
+    | Command::XtGeeGaussianLog { .. }
     | Command::XtGeePoisson { .. }
     | Command::Nlogit { .. }
     | Command::NlogitNormalizedCommon(..)
@@ -911,6 +912,32 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .unwrap()
         .extend(metadata.as_object().unwrap().clone());
       (data, "PoissonGeeResult")
+    }
+    ExecutionResult::GaussianLogGee(result) => {
+      let r = &result.fit;
+      let data = json!({
+        "estimator":"gaussian_log_independent_gee", "family":"gaussian", "link":"log",
+        "outcome":r.outcome, "predictors":r.predictor_names, "include_intercept":true,
+        "entity_variable":r.entity_variable,"observation_count":r.observation_count,
+        "group_count":r.group_count,"minimum_group_size":r.minimum_group_size,
+        "maximum_group_size":r.maximum_group_size,"singleton_group_count":r.singleton_group_count,
+        "sample":{"total_observations":r.sample.total_observations,
+          "dropped_observations":r.sample.dropped_observations},
+        "missingness":"joint_finite_outcome_predictors_and_group",
+        "scale":"pearson_rss_over_n","phi":r.phi,
+        "correlation_structure":"independent","correlation":"fixed_identity",
+        "working_covariance":"rss_over_n_times_inverse_j_prime_j",
+        "sandwich_covariance":"group_scores_G_over_G_minus_1",
+        "working_correction":1.0,"sandwich_correction":result.sandwich_correction,
+        "independent_unit":"group","reference_distribution":"asymptotic_standard_normal",
+        "joint_test_reference":"asymptotic_chi_square","confidence_level":95,
+        "working":r.working,"sandwich":r.sandwich,
+        "prediction_scope":"population_marginal_mean_log_link",
+        "start_values":result.start_values,"iterations":r.iterations,"converged":true,
+        "normalized_score":r.max_abs_scaled_score,"evaluation_work":result.evaluation_work,
+        "relative_full_gauss_newton_step":result.relative_full_gauss_newton_step,
+      });
+      (data, "GaussianLogGeeResult")
     }
     ExecutionResult::GaussianGee(r) => {
       let mut data = serde_json::to_value(r).expect("finite Gaussian GEE result");

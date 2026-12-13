@@ -2765,6 +2765,32 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       logit_number(r.sandwich.wald_p_value),
       logit_estimates(&r.sandwich.coefficients)
     ),
+    ExecutionResult::GaussianLogGee(result) => {
+      let r = &result.fit;
+      format!(
+        "Gaussian log-link independent GEE (population averaged)\nOutcome {} · N = {} · excluded = {} · groups = {} · size {}..{} · singletons = {}\nWorking correlation R = I. Pearson scale RSS/N = {}. Fitted mean exp(Xb).\nGauss-Newton converged in {} updates. Normalized score {:.3e}, relative step {:.3e}.\nNormal 95% intervals. Working covariance (RSS/N) times inverse J'J.\nSlope Wald chi2({}) = {}, p = {}\n{}\nGroup-score sandwich with G/(G-1) = {}.\nSlope Wald chi2({}) = {}, p = {}\n{}\nUse predict with mean, xb or residuals. Inference assumes independent groups.\n",
+        r.outcome.escape_debug(),
+        r.observation_count,
+        r.sample.dropped_observations,
+        r.group_count,
+        r.minimum_group_size,
+        r.maximum_group_size,
+        r.singleton_group_count,
+        inference_number(r.phi),
+        r.iterations,
+        r.max_abs_scaled_score,
+        result.relative_full_gauss_newton_step,
+        r.working.wald_df,
+        inference_number(r.working.wald_statistic),
+        logit_number(r.working.wald_p_value),
+        logit_estimates(&r.working.coefficients),
+        inference_number(result.sandwich_correction),
+        r.sandwich.wald_df,
+        inference_number(r.sandwich.wald_statistic),
+        logit_number(r.sandwich.wald_p_value),
+        logit_estimates(&r.sandwich.coefficients)
+      )
+    }
     ExecutionResult::GaussianGee(r)
       if r.correlation == tabdat_stats::GaussianGeeCorrelation::Independent =>
     {

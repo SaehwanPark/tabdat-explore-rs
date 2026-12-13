@@ -4,13 +4,12 @@
 
 Fits bounded, unweighted Gaussian identity-link population-averaged GEE models
 with independent or exchangeable within-group working correlation. All four
-options are required; apart from the bounded Poisson/log case below, other
-families/links are not supported. AR(1) and unstructured Gaussian correlation
-have time-keyed forms below. Other correlations, weights, offsets, factors
+options are required. The two log-link forms and time-keyed AR(1)
+and unstructured correlations are described below. Other correlations, weights, offsets, factors
 and survey design are not supported. No time variable is needed for independent
 or exchangeable correlation. Complete finite outcome, predictor and group rows
-are used; singletons remain. Up to40,000 candidate rows,32 numeric slopes,
-10,000 groups and20,000,000 row-parameter-squared units are allowed. There must
+are used; singletons remain. Up to 40,000 candidate rows, 32 numeric slopes,
+10,000 groups and 20,000,000 row-parameter-squared units are allowed. There must
 be more groups than parameters.
 
 For independent correlation, `R=I` is fixed and no within-group pair moments
@@ -46,6 +45,34 @@ Independent results identify `correlation_structure: independent`,
 `correlation: fixed_identity` and working covariance
 `rss_over_n_times_inverse_x_prime_x`. Named reports distinguish
 `working_gaussian_independent` from `unit_sandwich_uncorrected`.
+
+## Gaussian log link with independent working correlation
+
+`xtgee y xvars, family(gaussian) link(log) corr(independent) id(group)`
+
+The population mean exp(Xb) solves the unweighted nonlinear least-squares
+equations. The response can be signed and must include a positive value.
+The initial intercept is log(mean(max(y,0))) and the initial slopes are zero.
+The guarded Gauss-Newton solver checks a regular local minimum, normalized
+score and relative step at most 1e-13. It makes no global uniqueness claim.
+
+The working covariance uses RSS/N times the inverse Jacobian cross-product.
+The group-score sandwich multiplies by G/(G-1) with no other df correction.
+Both report normal z, 95% intervals and chi-square tests of the slopes.
+Working inference assumes constant variance and independent observations.
+Both rely on a correctly specified mean and independent groups. Neither
+supplies a Gaussian likelihood, a count distribution or a few-cluster test.
+
+Use `predict mu, mean` for exp(Xb), default or `predict eta, xb` for Xb and
+`predict e, residuals` for y minus exp(Xb). Current group IDs are unnecessary.
+Use `estimates store NAME, covariance(working)` or `covariance(sandwich)`.
+
+This form allows up to 10,000 candidate rows and 1–31 numeric slopes.
+The intercept is required. Complete finite rows must supply more groups than
+parameters. Singletons and unequal group sizes are allowed. The NLS work
+limits apply to the exponential expression (2 plus 4 nodes per slope).
+An unidentified fit, nonpositive scale, indeterminate group variance or
+failed convergence leaves the previous model unchanged.
 
 ## Gaussian identity-link: AR(1) correlation
 

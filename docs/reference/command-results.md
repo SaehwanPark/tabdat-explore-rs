@@ -178,7 +178,25 @@ prediction, disk persistence or whole-illustration completion.
 
 ## Gaussian GEE result contracts
 
-The new Gaussian independent-working command uses the existing
+The Gaussian log-link independent command has the distinct command wire
+`xt_gee_gaussian_log` and CLI-v1 result `GaussianLogGeeResult`.
+Its estimator is `gaussian_log_independent_gee`. Both `working` and
+`sandwich` contain full covariance, ordered mean coefficients, z, p,
+95% limits and slope Wald chi-square statistic, df and p. The mean is
+exp(Xb). Independent working correlation is fixed. The Pearson scale
+`phi` is RSS/N and `working_covariance` is
+`rss_over_n_times_inverse_j_prime_j`. The group-score sandwich uses
+`group_scores_G_over_G_minus_1`. Its `sandwich_correction` is G/(G−1)
+and `working_correction` is one. `normalized_score`,
+`relative_full_gauss_newton_step`, `iterations`, `evaluation_work` and
+`start_values` describe the local solve. The fit summary omits row arrays.
+Explicitly selected stored columns retain `panel` plus the optional
+`gaussian_log_gee` object with `working_scale` and the selected
+`covariance_correction`. The [four-column example](../../examples/mma23p1pannonlin/gee_comparison.md)
+checks both covariance laws and current-row prediction. Default/xb reports
+the log mean, mean applies the exponential and residuals use y minus exp(Xb).
+
+The Gaussian identity-link independent-working command uses the existing
 `GaussianGeeResult` result type. For independent fits it adds
 `correlation_structure: "independent"`; exchangeable fits omit that optional
 field, preserving their previous JSON shape. Result metadata identifies

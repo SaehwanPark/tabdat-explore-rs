@@ -267,8 +267,10 @@ pub enum Command {
   Poisson { command: PoissonCommand },
   /// Conditional Poisson fixed effects on explicitly grouped counts.
   XtPoisson { command: XtPoissonCommand },
-  /// Gaussian identity-link exchangeable population-averaged GEE.
+  /// Gaussian identity-link population-averaged GEE.
   XtGee { command: XtGeeCommand },
+  /// Gaussian log-link GEE with independent working correlation.
+  XtGeeGaussianLog { command: XtGeeCommand },
   /// Balanced Poisson log-link exchangeable population-averaged GEE.
   XtGeePoisson { command: XtGeeCommand },
   /// Fit bounded unweighted NB2 with jointly estimated log dispersion.
@@ -1234,7 +1236,7 @@ pub enum PredictKind {
   /// Delta-method standard error of a current-row logit/probit probability.
   PrStandardError,
   /// Family-defined response mean (`mean`): censored/truncated Gaussian means
-  /// or the explicit NLS fitted mean. Retains its legacy wire tag.
+  /// or the explicit NLS or Gaussian log-link GEE fitted mean. Retains its legacy wire tag.
   TobitMean,
   /// Selection inverse Mills ratio phi(Z gamma)/Phi(Z gamma).
   SelectionMills,

@@ -167,6 +167,8 @@ controls and33 rejected forgeries, including shared wrong native/R covariance,
 SE/z/p/CI, mean and rho. Source/moment/information equations reject common
 corruptions rather than accepting native/reference equality as authority.
 
+The [four-column comparison](gee_comparison.md) checks the independent
+Gaussian log-link GEE alongside both Poisson covariances.
 The author's printed slope **.5595302** differs from converged float64
 .5595300704. Existing nine-step/float32 probes support stopping/storage as
 contributors, not exact historical internals. Historical bootstrap SE/repeated-ID

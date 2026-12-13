@@ -4,8 +4,10 @@
 
 mod expression;
 mod gaussian;
+mod log_gee;
 pub use expression::{NlsExpression, NlsModel, NlsRowEvaluation};
 pub use gaussian::GaussianNlsInference;
+pub(crate) use log_gee::log_gee_solution;
 
 use crate::matrix::{
   add_compensated, choice_information_inverse, qr_decompose_with_response, solve_upper_triangular,
@@ -518,10 +520,31 @@ fn solve_nls(
   robust: bool,
   method: Method,
 ) -> Result<NlsResult, StatsError> {
+  validate_sample(sample, response.len())?;
+  let (solution, response_scale) = optimize(model, response, data, start, method)?;
+  finish(
+    model,
+    response,
+    response_scale,
+    sample,
+    robust,
+    solution,
+    start,
+  )
+}
+
+// The mean solver is shared by explicit NLS and independent Gaussian log-link
+// GEE. Each caller validates its own sample and defines its own inference.
+fn optimize(
+  model: &NlsModel,
+  response: &[f64],
+  data: &[Vec<f64>],
+  start: &[f64],
+  method: Method,
+) -> Result<(Solution, f64), StatsError> {
   let nodes = model.validate()?;
   let n = response.len();
   let p = model.parameter_names.len();
-  validate_sample(sample, n)?;
   if n <= p || n > MAX_NLS_OBSERVATIONS || n * p * p * nodes > MAX_NLS_WORK {
     return Err(invalid(
       "requires N>P and observation/parameter/expression work within bounds",
@@ -590,15 +613,7 @@ fn solve_nls(
         step: step_bound,
         work: budget.used,
       };
-      return finish(
-        model,
-        response,
-        response_scale,
-        sample,
-        robust,
-        solution,
-        start,
-      );
+      return Ok((solution, response_scale));
     }
     if iterations == MAX_ITERATIONS {
       break;

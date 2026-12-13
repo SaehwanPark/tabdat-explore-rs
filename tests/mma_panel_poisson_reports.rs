@@ -79,7 +79,10 @@ fn table(dir: &TestDir, script: &str, order: &[&str]) -> Value {
       "df_residual",
       "inference_degrees_of_freedom",
     ] {
-      if key.starts_with("log_likelihood") && m["panel_poisson"]["method"] != "exchangeable_gee" {
+      if key.starts_with("log_likelihood")
+        && m["panel_poisson"]["method"] != "exchangeable_gee"
+        && m.get("gaussian_log_gee").is_none()
+      {
         assert!(!m[key].is_null());
       } else {
         assert_eq!(m.get(key), Some(&Value::Null), "{key}");
@@ -230,4 +233,88 @@ fn failed_source_or_later_export_stops_in_order_without_partial_comparison() {
     assert_eq!(fs::read_to_string(path).unwrap(), source);
     assert_eq!(fs::read_to_string(occupied).unwrap(), "existing");
   }
+}
+
+const GEE: &str = "examples/mma23p1pannonlin/gee_comparison.td";
+
+#[test]
+fn both_links_keep_their_own_working_scale_and_the_same_cluster_correction() {
+  let dir = TestDir::new();
+  prepare_patents(&dir);
+  let report = table(&dir, GEE, &["poisgee", "poisgeepan", "nls", "nlspan"]);
+  assert_eq!(report["parameter_names"], json!(["intercept", "logr"]));
+  let m = report["models"].as_array().unwrap();
+  for (i, se, z, ab) in [
+    (0, 0.208183679488682, -0.30518282309384, -0.0873633960701503),
+    (1, 0.278111876218752, -0.2284479321496, -0.148800135043494),
+    (2, 0.240204571059591, -0.348618239880084, -0.115153518656757),
+    (3, 0.316072397260459, -0.26493833532999, -0.194203693141068),
+  ] {
+    assert_eq!(m[i]["sample"], m[0]["sample"]);
+    assert_eq!(m[i]["panel"]["group_count"], 12);
+    assert_eq!(m[i]["observation_count"], 60);
+    close(&m[i]["coefficients"][1]["standard_error"], se);
+    close(&m[i]["coefficients"][1]["statistic"], z);
+    close(&m[i]["covariance_matrix"][0][1], ab);
+    let adjustment = if i % 2 == 0 { 1.0 } else { 12.0 / 11.0 };
+    if i < 2 {
+      assert_eq!(m[i]["panel_poisson"]["working_scale"], 1.0);
+      assert!(m[i].get("gaussian_log_gee").is_none());
+      close(&m[i]["poisson_covariance_correction"], adjustment);
+    } else {
+      assert_eq!(m[i]["estimator"], "gaussian_log_independent_gee");
+      assert!(m[i].get("panel_poisson").is_none());
+      close(
+        &m[i]["gaussian_log_gee"]["working_scale"],
+        269.646132953781 / 60.0,
+      );
+      close(
+        &m[i]["gaussian_log_gee"]["covariance_correction"],
+        adjustment,
+      );
+      close(&m[i]["coefficients"][0]["value"], 1.03801915837463);
+      close(&m[i]["coefficients"][1]["value"], -0.0837396947739453);
+    }
+  }
+  let csv = fs::read_to_string(dir.path().join("gee_comparison_predictions.csv")).unwrap();
+  let targets = include_str!("fixtures/mma23_exponential_nls/predictions.csv");
+  assert_eq!(csv.lines().count(), 61);
+  for (row, target) in csv.lines().skip(1).zip(targets.lines().skip(1)) {
+    let actual = row.split(',').collect::<Vec<_>>();
+    let expected = target.split(',').collect::<Vec<_>>();
+    assert_eq!(&actual[..2], &expected[..2]);
+    for (index, reference) in [(14, 4), (16, 5)] {
+      let y = actual[index].parse::<f64>().unwrap();
+      assert!((y - expected[reference].parse::<f64>().unwrap()).abs() < 1e-9);
+    }
+  }
+  let text_dir = TestDir::new();
+  prepare_patents(&text_dir);
+  let text = replay(&text_dir, GEE, "--text", true);
+  assert!(text.contains("Gaussian log-link independent GEE"));
+  assert!(text.contains("Gaussian GEE covariance correction\tNA\tNA\t1.000000\t1.090909"));
+  assert!(text.contains("logr standard error\t0.208184\t0.278112\t0.240205\t0.316072"));
+  assert!(!text.contains("unit-sandwich is uncorrected"));
+  assert_eq!(
+    csv,
+    fs::read_to_string(text_dir.path().join("gee_comparison_predictions.csv")).unwrap()
+  );
+}
+
+#[test]
+fn log_gee_comparison_stops_before_the_table_on_a_protected_final_export() {
+  let dir = TestDir::new();
+  prepare_patents(&dir);
+  let final_file = dir.path().join("gee_comparison_predictions.csv");
+  fs::write(&final_file, "protected").unwrap();
+  let output = replay(&dir, GEE, "--json", false);
+  assert!(output.contains("GaussianLogGeeResult"));
+  assert!(!output.contains("EstimateTableResult"));
+  assert!(
+    dir
+      .path()
+      .join("native_poisson_gee_predictions.csv")
+      .is_file()
+  );
+  assert_eq!(fs::read_to_string(final_file).unwrap(), "protected");
 }

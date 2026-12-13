@@ -118,11 +118,11 @@ are not automatically named immutable model comparisons.
 | P-POIS-RE / 245–246 | Shared-gamma RE Poisson/joint dispersion/covariance/boundary LR; store poisre | Validated bounded [native RE](native_gamma_re.md)/[script](native_gamma_re.td):37 unchanged R quantities/full joint covariance/all1730 source/predictions, six printed facts; historical lnalpha precision remains unresolved. [SQL counterpart](gamma_re_poisson.md) retains pooled start, not RE. |
 | P-POIS-NORMAL / 249–250 | Shared Gaussian log-intercept Poisson/joint information; store poisrenormal | Partial: [bounded SQL adaptive-quadrature workflow](normal_re_poisson.md)/[script](normal_re_poisson.td),42 independent direct-R-integral fields/all1730 source/predictions; SQL composition retains pooled state; the [native workflow](native_normal_re.md) now has a bounded Rust statistics API: independent control42/original39-field full-covariance/population-mean evidence plus a two-slope120-row/40-firm/eight-singleton direct-R57-field/full4x4 control, typed parser/execution/owned-state/prediction controls now pass, preserving default gamma and legacy wires; native script now matches all1730 source/prediction records/42 direct-R fields/full covariance and JSON/text exports, with raw Simpson score/information/pooled-null identities and31 forged-artifact rejections. Named poisrenormal snapshot/comparison remains required. Historical fit materially differs and has missing SEs; not validated historical convergence/inference. |
 | P-PA / 253–254 | xtpoisson PA route, exchangeable Poisson/log working covariance; store poispa | Validated bounded analytical route via [native GEE](native_poisson_gee.md)/[script](native_poisson_gee.td):27 unchanged legacy-R quantities/both full matrices/all1730 rows/346 scores. It is population-averaged GEE, not gamma/normal integrated RE; no native xtpoisson-pa syntax claim. Historical slope final digit remains unresolved. |
-| P-PA-ROB / 257–258 | Same PA mean, firm-score covariance; store poispapan | Validated bounded [native GEE](native_poisson_gee.md), fixed working scale1 and G/(G−1) sandwich/normal95, independently audited; distinct from P-PA working covariance and P-BOOT-PA resampling. No alias/snapshot parity claim. |
+| P-PA-ROB / 257–258 | Same PA mean, firm-score covariance; store poispapan | Validated bounded [native GEE](native_poisson_gee.md), fixed working scale1 and G/(G−1) sandwich/normal95, independently audited; distinct from P-PA working covariance and P-BOOT-PA resampling. The [mixed table](mixed_poisson.md) stores this covariance separately. |
 | P-GEE / 263–264 | Explicit exchangeable Poisson/log GEE, working covariance; store poisgee | Validated bounded [native GEE](native_poisson_gee.md): source repeats PA equations through xtgee. Native fit owns actual GEE; [SQL composition](exchangeable_gee.md) instead retains pooled start. General/unbalanced moments remain required. |
-| P-GEE-ROB / 267–268 | Explicit GEE with firm sandwich; store poisgeepan | Validated bounded [native GEE](native_poisson_gee.md): reports both covariance choices, not a separate fitted mean. Paired source routes do not constitute four different mean models. Named comparison/printed precision remain separate. |
-| P-NLS / 271–272 | Independent Gaussian/log GEE exponential NLS, working covariance; store nls | Validated bounded [NLS workflow](exponential_nls.md)/[script](exponential_nls.td): native nl fit plus independently audited SQL RSS/N Gauss–Newton working covariance/normal intervals,27 R fields/all1730 rows/346 scores. Native nl's RSS/(N−2)/t report differs and is separately labeled; no Gaussian-log xtgee alias claim. |
-| P-NLS-ROB / 275–276 | Same exponential mean, firm sandwich; store nlspan | Validated bounded [NLS workflow](exponential_nls.md): G/(G−1) full firm-score Gauss–Newton sandwich with normal intervals, not native clustered-nl fit state. Native SQL auxiliary p-values are not supplied; no invented Gaussian likelihood/global-optimality claim. |
+| P-GEE-ROB / 267–268 | Explicit GEE with firm sandwich; store poisgeepan | Validated bounded [native GEE](native_poisson_gee.md): reports both covariance choices, not a separate fitted mean. Paired source routes do not constitute four different mean models. See the [named comparison and precision probes](gee_comparison.md). |
+| P-NLS / 271–272 | Independent Gaussian/log GEE exponential NLS, working covariance; store nls | Validated [independent Gaussian log-link GEE](gee_comparison.md) with native RSS/N Gauss–Newton working covariance, z and normal intervals. [Ordinary nl and auxiliary SQL](exponential_nls.md) remain a separate cross-check with different default inference. |
+| P-NLS-ROB / 275–276 | Same exponential mean, firm sandwich; store nlspan | Validated [Gaussian log-link GEE](gee_comparison.md) with the same mean and G/(G−1) full firm-score sandwich. Native normal inference and slope Wald test checked independently. No joint likelihood. |
 
 ## Bootstrap and comparison reports:10 blocks
 
@@ -137,7 +137,7 @@ are not automatically named immutable model comparisons.
 | P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Validated [named comparison](linear_panel.md#named-comparison) on 346 firms. OLS cluster, FE normalized and RE quasi-GLS reports and supplementary overall/within decompositions match 34 populated author-log cells and eight blank positions. Independent R and explicit firm dummies verify unrounded diagnostics. |
 | P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
 | P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Validated [five named columns](mixed_poisson.md) with 80 independent R checks and 6,920 predicted rows. All 31 comparable populated and 89 blank positions agree. The ten historical normal-RE discrepancies, including three placeholder SEs, are retained separately. |
-| P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Open exact source report: linked GEE/NLS outputs are independently audited, but no unified named working/sandwich/auxiliary-NLS report. Normal references, fixed Poisson scale1 versus Gaussian RSS/N, unavailable likelihood/R² and native nl's different default inference must not be conflated. |
+| P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Validated [four named columns](gee_comparison.md) from two native fits. All 28 printed and 28 blank compact positions agree. Seven detailed last-digit differences remain separate. All 74 R checks, both predicted series and three diagnostics pass. |
 
 ## Source conflicts, historical evidence and remaining work
 
@@ -175,8 +175,8 @@ are not automatically named immutable model comparisons.
   FE/gamma RE, GEE working, group sandwich and bootstrap remain different.
 - Historical gamma lnalpha precision, GEE slope/stopping, repeated-ID/bootstrap
   SE/interval/RNG behavior, normal-RE missing inference/unverified convergence,
-  Figure 23.1 tied-curve/style and GEE/NLS report
-  reconciliation remain required. Normal-RE bootstrap is not executed in this
+  Figure 23.1 tied-curve/style and the Gaussian working interval
+  endpoint remain open. Normal-RE bootstrap is not executed in this
   program; its existing roadmap requirement is not erased by this inventory.
 
 **Native extension (not a source block):** the separate
@@ -200,7 +200,7 @@ and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
 validates all21 overall/between/within rows and source-log display values.
 P-READ/P-SAVE remain partial for historical wide describe/DTA output. Reassess missing graduate methods
 and source priorities before another slice; no inventory ordering is a mandatory
-phase gate. Named pooled and mixed comparisons are available. The GEE/NLS report remains required. Unavailable
+phase gate. All four named comparisons are available. The four bootstrap-SE matrices still need a joint display. Unavailable
 historical core/RNG evidence is a blocker to literal parity, not a reason to widen
 tolerances or declare those requirements complete. This37-block companion
 inventory closes neither every Chapter23 nor every book illustration.

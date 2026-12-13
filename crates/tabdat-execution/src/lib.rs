@@ -212,6 +212,7 @@ impl Session {
       Command::Poisson { command } => self.execute_poisson(&command),
       Command::XtPoisson { command } => self.execute_xtpoisson(&command),
       Command::XtGee { command } => self.execute_xtgee(&command),
+      Command::XtGeeGaussianLog { command } => self.execute_xtgee_gaussian_log(&command),
       Command::XtGeePoisson { command } => self.execute_xtgee_poisson(&command),
       Command::Nbreg { command } => self.execute_nbreg(&command),
       Command::Qreg { command } => self.execute_qreg(&command),

@@ -181,6 +181,23 @@ impl Session {
     Ok((problem, time_values, period_indices))
   }
 
+  pub(crate) fn execute_xtgee_gaussian_log(
+    &mut self,
+    command: &XtGeeCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    if !command.independent || command.ar1 || command.time_variable.is_some() {
+      return Err(error(
+        "Gaussian log link requires corr(independent) without time",
+      ));
+    }
+    let problem = self.prepare_gee_problem(command)?;
+    let result = tabdat_stats::fit_gaussian_log_gee(&problem, &command.entity_variable)
+      .map_err(|e| error(e.to_string()))?;
+    // As with identity-link Gaussian GEE, only a successful fit replaces state.
+    self.estimation = Some(EstimationState::GaussianLogGee(Box::new(result.clone())));
+    Ok(ExecutionResult::GaussianLogGee(Box::new(result)))
+  }
+
   pub(crate) fn execute_xtgee(
     &mut self,
     command: &XtGeeCommand,
@@ -295,11 +312,13 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    let log_link = matches!(self.estimation, Some(EstimationState::GaussianLogGee(_)));
+    let response_mean = log_link && command.kind == PredictKind::TobitMean;
     if command.interval
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
-      || !matches!(command.kind, PredictKind::Xb | PredictKind::Residuals)
+      || !(response_mean || matches!(command.kind, PredictKind::Xb | PredictKind::Residuals))
     {
       return Err(error(
         "supports marginal mean/xb or residuals only; no intervals, std, count or saved draws",
@@ -309,6 +328,11 @@ impl Session {
       Some(EstimationState::GaussianGee(result)) => {
         (&result.predictor_names, &result.outcome, &result.working)
       }
+      Some(EstimationState::GaussianLogGee(result)) => (
+        &result.fit.predictor_names,
+        &result.fit.outcome,
+        &result.fit.working,
+      ),
       Some(EstimationState::GaussianGeeUnstructured(result)) => {
         (&result.predictor_names, &result.outcome, &result.working)
       }
@@ -398,6 +422,15 @@ impl Session {
           if !xb.is_finite() {
             return Err(error("nonfinite predicted index"));
           }
+          let mean = if log_link && (response_mean || residual) {
+            let mu = xb.exp();
+            if !mu.is_finite() || mu <= 0.0 {
+              return Err(error("nonrepresentable positive Gaussian log-link mean"));
+            }
+            mu
+          } else {
+            xb
+          };
           let value = if residual {
             cell_to_f64(
               row
@@ -405,9 +438,9 @@ impl Session {
                 .map_err(|_| error("could not read outcome"))?,
             )
             .filter(|v| v.is_finite())
-            .map(|y| y - xb)
+            .map(|y| y - mean)
           } else {
-            Some(xb)
+            Some(mean)
           };
           if value.is_some_and(|v| !v.is_finite()) {
             return Err(error("nonfinite predicted residual"));
