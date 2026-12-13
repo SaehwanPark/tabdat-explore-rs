@@ -4,7 +4,8 @@ This validated bounded workflow covers the first of three additional cluster
 bootstrap blocks in the author `mma24p1olscluster.do`; the author notes these
 results are not reported in the book's Table24.4. Separate [FE](household_fe_bootstrap.md)
 and [RE](household_re_bootstrap.md) bootstrap workflows cover the other household
-blocks; complex-survey design remains required.
+blocks. [Compare the three ratio lists](household_bootstrap_ratios.md).
+Complex-survey design remains open.
 
 ## Exact outcome and sample
 
@@ -85,7 +86,10 @@ python3 "$repo/examples/mma24p1olscluster/check_household_ols_bootstrap.py" . re
 precision check, prepare the native CSV with `dta_reference.R`, pass `--dta` to
 the R reference and Python auditor, and run
 `check_household_ols_bootstrap_author.py vietnam_ex1.dta mma24p1olscluster.txt reference result.jsonl`.
-R and Python are optional reference/preparation tools, not runtime dependencies.
+For the full-precision conversion, append `--precise` to both the DTA
+converter and the OLS R reference after `--dta` on the latter. This preserves
+source values in both input and prediction CSVs. The default remains the
+earlier 15-digit output. R and Python are optional reference/preparation tools, not runtime dependencies.
 The reference directory and output files must not already exist.
 
 No automatic FE/RE/Poisson refit, variance-component resampling, survey weights,

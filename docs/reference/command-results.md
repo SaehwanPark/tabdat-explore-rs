@@ -2895,6 +2895,15 @@ fail meaningfully rather than produce a false profile.
 
 ## BootstrapOlsResult
 
+IID and cluster OLS pairs results add `data.estimate_se_ratios`. Every
+entry has a zero-based `coefficient_index`, the matching `name` and a nullable
+`ratio` of the original estimate to the B−1 bootstrap SE. Slopes come first
+and an included intercept comes last. With `noconstant` the list is in
+coefficient order. The [availability rules](#poisson-pairs-bootstrap-ratios)
+are shared with the Poisson reports. These values have no assigned t or
+normal distribution. The [household example](../../examples/mma24p1olscluster/household_bootstrap_ratios.md)
+also reads two distinct FE and RE bootstrap summaries via SQL.
+
 `bootstrap y xvars, seed(integer) [reps(200) noconstant]` returns a read-only
 `BootstrapOlsResult` with estimator `iid_pairs_bootstrap_ols`, current complete
 sample metadata, outcome/predictor/intercept information, N/B, exact decimal-text
@@ -2928,8 +2937,7 @@ and replicate arrays keep their original order. See the
 
 `bootstrap y xvars, cluster(unit) seed(integer) [reps(200) noconstant]` returns
 flat CLI-v1 `ClusterBootstrapOlsResult`, estimator `cluster_pairs_bootstrap_ols`.
-Common coefficient/covariance/seed/sample fields match BootstrapOlsResult, whose
-IID wire contract is unchanged. Additive cluster fields are `cluster_count`,
+Common coefficient, covariance, ratio, seed and sample fields match `BootstrapOlsResult`. Additive cluster fields are `cluster_count`,
 `cluster_sizes` in first-seen retained order, `cluster_order` equal to
 `first_seen_complete_case`, and `replicate_observation_counts` in replication
 order. Each draw selects G whole groups with replacement; unbalanced groups

@@ -87,9 +87,9 @@ tests or change their evidence.
 | H-GEE / 129–133 | Gaussian identity exchangeable population-averaged fit, working inference, stored pa | Validated bounded [GEE workflow](household_gee.md), [script](household_gee.td): dense R/geeM and 16 printed DTA facts; RSS/N/pair moments/normal inference. Native uncorrected commune sandwich is an additional separate uncertainty choice. |
 | H-REPORT-OLS / 135–138 | Named olsiid/olshet/olsclust coefficient/t/R²/N comparison | Partial: [household_ols.td](household_ols.td) produces the independently audited three-fit named comparison, not literal Stata formatting. Full printed-table reconciliation remains distinct. |
 | H-REPORT-MIXED / 139–140 | Named pa/fe/refgls/remle coefficient/t/R²/N comparison | Partial: validated [native four-fit report](household_mixed_report.md)/[script](household_mixed_report.td),327 independent R reporting quantities/full matrices and all source/ML prediction rows on ASCII/precise DTA. Explicit GEE working covariance, normalized FE t versus RE/GEE z, unavailable common R² and ML-only marginal likelihood; no silent refits or invented common statistics. Three controls/state/wire/export/forgery tests included. Printed ML SE discrepancies and literal full-Table24.4 reconciliation remain required, not counted complete. |
-| H-BOOT-OLS / 142–155 | Whole-commune OLS B500, bias/SE/95% intervals and displayed estimate/SE ratios | Validated bounded [OLS bootstrap](household_ols_bootstrap.md), [script](household_ols_bootstrap.td): independent R refits/full B−1 covariance/type7 intervals, native non-Stata stream. Historical draws/interval method and the separate source `tols` display are not audited native outputs. |
-| H-BOOT-FE / 157–166 | Whole-commune FE B500 and tfe display | Validated bounded [FE bootstrap](household_fe_bootstrap.md), [script](household_fe_bootstrap.td): all500 R QR distinct-copy fits, re-normalized intercept/full covariance/ordered draws. Historical repeated-ID/draw/interval parity and separate tfe display remain unclaimed. |
-| H-BOOT-RE / 168–171 | Whole-commune RE-GLS B500 and tre display | Validated bounded [RE bootstrap](household_re_bootstrap.md), [script](household_re_bootstrap.td): all500 R component/quasi-GLS refits with distinct copied IDs/full covariance/draws. Conservative numerical gates apply; not fixed-theta bootstrap, ML bootstrap or historical tre/display parity. |
+| H-BOOT-OLS / 142–155 | Whole-commune OLS B500, bias/SE/95% intervals and displayed estimate/SE ratios | Validated bounded [OLS bootstrap](household_ols_bootstrap.md), [script](household_ols_bootstrap.td): independent R refits/full B−1 covariance/type7 intervals, native non-Stata stream. All seven [tols ratios](household_bootstrap_ratios.md) checked separately for native and historical output. Historical draws and interval method unverified. |
+| H-BOOT-FE / 157–166 | Whole-commune FE B500 and tfe display | Validated bounded [FE bootstrap](household_fe_bootstrap.md), [script](household_fe_bootstrap.td): all500 R QR distinct-copy fits, re-normalized intercept/full covariance/ordered draws. All seven [tfe ratios](household_bootstrap_ratios.md) checked within each stream. Historical repeated-ID, draw and interval behavior unverified. |
+| H-BOOT-RE / 168–171 | Whole-commune RE-GLS B500 and tre display | Validated bounded [RE bootstrap](household_re_bootstrap.md), [script](household_re_bootstrap.td): all500 R component/quasi-GLS refits with distinct copied IDs/full covariance/draws. All seven [tre ratios](household_bootstrap_ratios.md) checked within each stream. Numerical gates apply. Historical draws remain unverified. |
 
 ## Individual program: 17 analytical/preparation/report blocks
 
@@ -143,9 +143,8 @@ the printed parameter centres; the official2005 wrapper delegates covariance to
 or compatible licensed reference run is available locally; the cause remains
 unverified. Do not change native inference or tolerances to manufacture parity.
 
-**Next independent source candidate** is the household OLS, FE and RE
-estimate-to-bootstrap-SE displays. Verify historical and native calculations
-separately.
+**Next independent source candidate** is the compact household comparison
+with separate equation roles and blank cells for unavailable statistics.
 Native summaries do not close printed-book URBAN/MEDEXP/LNHHEXP or ML SE reconciliation. Request a scope/reference
 decision when essential missing evidence blocks progress; do not count it complete.
 This inventory closes neither Chapter24 nor

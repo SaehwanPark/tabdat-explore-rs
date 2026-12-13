@@ -1,5 +1,8 @@
 # Chapter 24 household OLS cluster comparison
 
+[Run the three household bootstrap lists](household_bootstrap_ratios.md)
+for pooled OLS, conditional within estimation and feasible RE GLS.
+
 This bounded workflow covers Cameron–Trivedi (2005) §24.7 Table 24.4,
 OLS columns 1–4: intercept regression of `LNEXP12M` on `LNHHEXP AGE SEX
 HHSIZE FARM EDUC`, comparing IID, HC1 and commune-clustered CR1 covariance.
