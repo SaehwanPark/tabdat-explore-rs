@@ -248,3 +248,57 @@ fn cps_rejects_out_of_order_rows_and_missing_earnings_before_logit() {
     assert!(!d.path().join("cps_scores.csv").exists());
   }
 }
+
+#[test]
+fn cps_resampling_shares_eligible_copies_after_predictor_permutation() {
+  let d = TestDir::new();
+  let script = include_str!("../examples/mma25p3extra/cps_bootstrap.td");
+  assert_eq!(script.matches("reps(200)").count(), 3);
+  let out = comparison(
+    &d,
+    &synthetic_cps(),
+    &script.replace("reps(200)", "reps(2)"),
+  );
+  let stdout = String::from_utf8(out.stdout).unwrap();
+  assert!(
+    out.status.success(),
+    "{:?} {}",
+    String::from_utf8_lossy(&out.stderr),
+    stdout
+      .lines()
+      .last()
+      .unwrap_or("")
+      .chars()
+      .take(260)
+      .collect::<String>()
+  );
+  let actual: Vec<_> = stdout
+    .lines()
+    .map(|s| serde_json::from_str::<Value>(s).unwrap())
+    .filter(|v| v["result_type"] == "PsMatchBootstrapResult")
+    .collect();
+  assert_eq!(actual.len(), 3);
+  let reference = actual[0]["data"]["draws"].as_array().unwrap();
+  assert_eq!(reference.len(), 2);
+  for (i, r) in actual.iter().enumerate() {
+    let b = &r["data"];
+    assert_eq!(b["seed"], "10101");
+    assert_eq!(b["candidate_rows"], 16177);
+    assert_eq!(b["comparisons"].as_array().unwrap().len(), 4);
+    for c in b["comparisons"].as_array().unwrap() {
+      assert_eq!(c["original"]["equal_treated"], 10.);
+      assert_eq!(c["equal_treated"]["sample_sd"], 0.);
+      assert!(c["equal_treated"]["original_over_sd"].is_null());
+    }
+    let draws = b["draws"].as_array().unwrap();
+    assert_eq!(draws.len(), reference.len());
+    for (draw, base) in draws.iter().zip(reference) {
+      assert_eq!(draw["indices"].as_array().unwrap().len(), 16177);
+      assert_eq!(draw["indices"], base["indices"]);
+      assert_eq!(draw["measurements"][1]["pair_frequency"], 10.);
+      if i == 1 {
+        assert_eq!(draw["measurements"], base["measurements"]);
+      }
+    }
+  }
+}

@@ -30,9 +30,9 @@ def indices(n=N, reps=B, seed=SEED):
     yield draw
 
 
-def write_draws(path):
+def write_draws(path, size=N):
   with path.open("x") as out:
-    for draw in indices():
+    for draw in indices(size):
       print(*(i+1 for i in draw),file=out)
 
 
@@ -75,21 +75,23 @@ def check_spread(actual, observed, values, prefix):
     near(actual[key],v,(prefix,key),atol=5e-8 if key!="original_over_sd" else 1e-10,rtol=0)
 
 
-def check_native(model, data, ref, draws):
-  terms = TERMS[model]
+def check_native(model, data, ref, draws, *, size=N, terms=None, variants=None):
+  if terms is None:
+    terms = TERMS[model]
+  if variants is None:
+    variants = methods(model)
   assert data["predictors"]==terms and data["outcome"]=="re78" and data["treatment"]=="treat"
-  assert data["candidate_rows"]==N and data["complete_indices"]==list(range(N))
+  assert data["candidate_rows"]==size and data["complete_indices"]==list(range(size))
   assert data["estimator"]=="iid_pairs_matching_descriptive" and data["common_support"] is True
   assert data["seed"]==str(SEED) and data["rng"]==RNG and data["draw_index_base"]==0
   assert data["replications"]==B and data["sd_denominator"]==B-1 and data["quantile_method"]=="type_7"
   rows = read_csv(ref/f"{model}_original.csv")
-  assert len(rows)==N
+  assert len(rows)==size
   for j,(x,p) in enumerate(zip(rows,data["original_scores"],strict=True),1):
     assert int(x["source_row"])==j
     near(p,x["probability"],(model,j),atol=0)
-  blocks = None if model=="p02extra" else [int(x["block"]) for x in rows]
+  blocks = None if "strata" not in variants else [int(x["block"]) for x in rows]
   assert data["original_blocks"]==blocks
-  variants = methods(model)
   fits = read_csv(ref/f"{model}_fits.csv")
   expected = read_csv(ref/f"{model}_matches.csv")
   assert len(fits)==B+1 and len(expected)==len(variants)*(B+1)
@@ -126,19 +128,18 @@ def overlap(printed,lo,hi):
   return a<=hi and b>=lo
 
 
-def historical(lines,observed):
+def check_tables(lines,observed,locators,size):
   """Check printed identities. No historical vector of draws is supplied."""
-  assert sum(s.strip()==". set seed 10101" for s in lines)==17
-  assert set(observed)==set(LOG_ROWS)
+  assert set(observed)==set(locators)
   point_gaps, changed, usable = set(),set(),0
   # R qt(.975, c(198,199)) with extra printed digits.
   critical = {199:Decimal("1.972017477836313"),200:Decimal("1.971956544251752")}
-  for name,analytic in LOG_ROWS.items():
+  for name,analytic in locators.items():
     method = name.split("_")[1]
     index = analytic-1+(23 if method=="strata" else 26)
     tag,bar,b,point,bias,sd,lower,upper,normal = lines[index].split()
     assert (tag,bar,normal)==(dict(nearest="attnd",kernel="attk",strata="atts").get(method,"attr"),"|","(N)")
-    assert lines[index-6].split()[-1]=="2675" and lines[index-5].split()[-1]=="200"
+    assert lines[index-6].split()[-1]==str(size) and lines[index-5].split()[-1]=="200"
     b = int(b)
     assert b==(199 if name in ("p02_r5","p99_r5") else 200)
     usable += b
@@ -167,19 +168,25 @@ def historical(lines,observed):
     if not rounds(native,est):
       point_gaps.add(name)
       print(f"{name} historical {est}, native {native:.10f}")
+  return usable,changed,point_gaps
+
+
+def historical(lines,observed):
+  assert sum(s.strip()==". set seed 10101" for s in lines)==17
+  usable,changed,point_gaps = check_tables(lines,observed,LOG_ROWS,N)
   assert usable==3398 and changed=={"p02_r3","p02extra_r3"}
   assert point_gaps=={"p02_r3","p02extra_r3","p02extra_r5"}
   print("Historical log: 17 tables, 3398 usable of 3400 requested, 34 normal-reference endpoints")
   print("14 compact estimates agree directly. Three radius displays and DW99 strata counts differ.")
 
 
-def check_text(text,results):
+def check_text(text,results, *, methods=17, distributions=26):
   lines = text.read_text().splitlines()
   assert lines.count(f"Replications {B}   seed {SEED}   {RNG}")==len(results)
   assert sum("can fail for nearest-neighbor inference" in line for line in lines)==3
   counts = [line for line in lines if line.startswith("Original matches")]
   cells = [line for line in lines if line.startswith(("Equal treated","Pair frequency","  SD "))]
-  assert len(counts)==17 and len(cells)==52
+  assert len(counts)==methods and len(cells)==2*distributions
   for b in results:
     assert "Assignment logit with intercept   "+" ".join(b["predictors"]) in lines
     for c in b["comparisons"]:
