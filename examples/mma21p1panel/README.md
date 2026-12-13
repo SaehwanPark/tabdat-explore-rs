@@ -9,9 +9,11 @@ The header's “Table21.1” is inconsistent with the explicit Table21.2 labels 
 the POLS/FD sections and final table block; the latter identifies this slice.
 The [three comparison tables](comparisons.md) retain eleven named estimates
 across levels, person means and annual differences, with a common keyed export.
+The [six bootstrap matrices](bootstrap_matrices.md) compare uncertainty on
+the same ordered person draws and test sensitivity to duplicate labels.
 The [source-pinned first-program inventory](inventory.md) separates its 20
 analysis/reporting requirements, links current workflows and independent evidence,
-and explicitly retains missing full reporting and historical-parity requirements. It is not a complete chapter
+and records the remaining historical-parity requirements. It is not a complete chapter
 or book inventory. The [residual-program inventory](residual_inventory.md) maps
 its distinct level, pooled/FE/RE/FD and individual analyses; the separate
 [Table21.3 pooled residual matrix](pooled_residual_correlations.md) and
