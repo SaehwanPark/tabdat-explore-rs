@@ -48,6 +48,13 @@ are labelled separately. Only ML supplies its actual marginal Gaussian
 likelihood; GLS does not inherit a transformed-OLS likelihood. Clustered FE/RE
 report snapshots remain unsupported (native clustered fits/predictions still work).
 
+Linear FE stores within R-squared, TSS and RSS about group means and
+root MSE based on N-G-p. Gaussian RE ML stores unit and residual standard
+deviations with joint delta-method SEs and descriptive SD / SE ratios.
+At zero unit variance its SD is zero and the associated SE and ratio are
+unavailable. These values live in optional JSON `linear_panel_statistics`.
+Use the native ML variance-component test for inference about a zero effect.
+
 Panel Poisson reports additionally retain `panel_poisson` conventions and the
 number of groups with zero totals. Conditional FE drops those groups and has
 no common intercept. Its conditional likelihood and the RE integrated likelihood

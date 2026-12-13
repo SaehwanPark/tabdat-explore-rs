@@ -1,5 +1,8 @@
 # Chapter 24 household OLS cluster comparison
 
+[Compare all seven named models](household_comparisons.md) with FE within
+fit statistics and Gaussian ML standard deviations.
+
 [Run the three household bootstrap lists](household_bootstrap_ratios.md)
 for pooled OLS, conditional within estimation and feasible RE GLS.
 
@@ -144,8 +147,8 @@ The publisher's [program](https://cameron.econ.ucdavis.edu/mmabook/mma24p1olsclu
 SHA256 `74672f14199ad5925594132e223887db61eb35752624a567818f433e4b38b2d3`
 and [log](https://cameron.econ.ucdavis.edu/mmabook/mma24p1olscluster.txt)
 SHA256 `5e74c8de58eaf833b0070d68b289d61fad43831f3eb8b57c06818a6bf549837e`
-use the DTA's underlying binary floats rather than the rounded ASCII. In a
-separate investigation, R `foreign::read.dta` plus the same independent QR and
+use the DTA's underlying binary floats rather than the rounded ASCII. The [combined audit](household_comparisons.md#reproduce) reads DTA directly with the
+new `reference.R --dta` mode. In a separate investigation, R `foreign::read.dta` plus the same independent QR and
 sandwich formulas matched all 42 displayed OLS coefficient/SE fields within
 `5e-8`. All category codes, keys and missingness agree row-by-row; maximum
 DTA/ASCII numeric difference is `4.99695e-6`. This explains why original

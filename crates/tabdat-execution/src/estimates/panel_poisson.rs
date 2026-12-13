@@ -285,6 +285,7 @@ pub(super) fn snapshot(
       intercept_convention: intercept.into(),
     }),
     panel_poisson: Some(fit.details),
+    linear_panel_statistics: None,
     gaussian_log_gee: None,
     linear_specification: None,
     linear_design_terms: Vec::new(),

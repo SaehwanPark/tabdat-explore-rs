@@ -75,6 +75,31 @@ pub struct PanelEstimateProvenance {
   pub intercept_convention: String,
 }
 
+/// Fit-scale quantities kept outside the coefficient and covariance axes.
+/// FE sums of squares refer to deviations from the fitted sample's group means.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum LinearPanelStatistics {
+  Within {
+    r_squared: Option<f64>,
+    total_sum_of_squares: f64,
+    residual_sum_of_squares: f64,
+    root_mse: f64,
+  },
+  GaussianMarginalMl {
+    sigma_u: PanelStandardDeviation,
+    sigma_e: PanelStandardDeviation,
+  },
+}
+
+/// SD-scale delta-method uncertainty. The ratio has no zero-variance test law.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PanelStandardDeviation {
+  pub estimate: f64,
+  pub standard_error: Option<f64>,
+  pub estimate_se_ratio: Option<f64>,
+}
+
 /// Group-level conventions that change the interpretation of a Poisson report.
 /// Zero-total groups are excluded only for conditional fixed effects.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -167,6 +192,8 @@ pub struct EstimateSnapshot {
   pub linear_specification: Option<LinearReportSpecification>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel: Option<PanelEstimateProvenance>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub linear_panel_statistics: Option<LinearPanelStatistics>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel_poisson: Option<PanelPoissonDetails>,
   #[serde(default, skip_serializing_if = "Option::is_none")]

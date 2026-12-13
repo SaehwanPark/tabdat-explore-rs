@@ -1,8 +1,15 @@
-# Independent QR/sandwich reference for the publisher's wrapped ASCII source.
+# Independent QR/sandwich reference for wrapped ASCII, DTA or converted data.
 args <- commandArgs(trailingOnly=TRUE)
-if (!(length(args) %in% c(2,3)) || (length(args)==3 && args[3]!='--csv'))
-  stop('usage: reference.R source output-directory [--csv]')
-if (length(args)==3) {
+if (!(length(args) %in% c(2,3)) || (length(args)==3 && !args[3] %in% c('--csv','--dta')))
+  stop('usage: reference.R source output-directory [--csv | --dta]')
+direct <- length(args)==3 && args[3]=='--dta'
+if (direct) {
+  raw <- foreign::read.dta(args[1],convert.factors=FALSE)
+  d <- data.frame(source_row=seq_len(nrow(raw)),lnexp12m=raw$lhhex12m,
+    age=raw$age,sex=raw$sex,hhsize=raw$hhsize,farm=raw$farm,
+    educ=raw$comped98,lnhhexp=raw$lhhexp1,commune=raw$commune)
+  stopifnot(nrow(d)==5999, !anyNA(d[,-2]), sum(is.na(d$lnexp12m))==993)
+} else if (length(args)==3) {
   d <- read.csv(args[1])
 } else {
   tokens <- scan(args[1], what=character(), quote='"', quiet=TRUE)
@@ -64,6 +71,12 @@ post <- data.frame(result=c(rep('lincom',6),rep('test',2)),
                           '/ci_lower','/ci_upper','/statistic','/p_value'),
                    value=c(b[2],se,t,p,b[2]-qt(.975,df)*se,b[2]+qt(.975,df)*se,t^2,p))
 write.csv(post, file.path(args[2],'post.csv'), row.names=FALSE, na='')
-write.csv(source, file.path(args[2],'source.csv'), row.names=FALSE, na='')
 d$household_fitted <- fitted; d$household_residual <- e
+if (direct) {
+  # Round trip each original DTA input exactly in both output files.
+  precise <- function(x) ifelse(is.na(x),NA_character_,sprintf('%.17g',x))
+  source[] <- lapply(source,precise)
+  d[] <- lapply(d,precise)
+}
+write.csv(source, file.path(args[2],'source.csv'), row.names=FALSE, na='')
 write.csv(d, file.path(args[2],'predictions.csv'), row.names=FALSE, na='')

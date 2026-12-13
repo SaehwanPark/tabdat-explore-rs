@@ -59,7 +59,7 @@ def reference_gates(model, kind, reference):
   return count
 
 
-def audit(native, reference, raw, mode='--ascii'):
+def audit(native, reference, raw, mode='--ascii', *, previous_reports=0):
   assert mode in ('--ascii','--dta','--csv')
   for kind in ('gee','fe','re_gls','re_ml'):
     source = audit_source(native,reference_file(reference,kind,'input.csv' if kind=='gee' else 'source.csv'),raw,mode)
@@ -129,7 +129,7 @@ def audit(native, reference, raw, mode='--ascii'):
       near(c['statistic'],c['value']/c['standard_error'])
       for k in range(7): near(matrix[j][k],matrix[k][j])
     if i==3: assert m['log_likelihood']==fit['log_likelihood']
-    assert events[6+2*i]['data']=={'name':m['name'],'estimator':m['estimator'],'stored_count':i+1}
+    assert events[6+2*i]['data']=={'name':m['name'],'estimator':m['estimator'],'stored_count':previous_reports+i+1}
     checked = reference_gates(m,kind,rows(reference_file(reference,kind,'reference.csv')))
     assert checked==[79,87,80,81][i]
     gates += checked
