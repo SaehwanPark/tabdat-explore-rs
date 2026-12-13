@@ -184,6 +184,19 @@ pub struct PsBalanceResult {
   pub balance: tabdat_stats::propensity::Balance,
 }
 
+/// Matched observations and partners use positions in the complete sample.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PsMatchResult {
+  pub outcome: String,
+  pub treatment: String,
+  pub score: String,
+  pub detail: bool,
+  pub candidate_rows: usize,
+  pub complete_indices: Vec<usize>,
+  #[serde(flatten)]
+  pub matching: tabdat_stats::matching::Matching,
+}
+
 /// Overall, between-panel and within-panel statistics for one variable.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct XtSumRow {
@@ -1058,6 +1071,7 @@ pub enum ExecutionResult {
   Summarize(SummarizeResult),
   SummarizeDetail(SummarizeDetailResult),
   PsBalance(Box<PsBalanceResult>),
+  PsMatch(Box<PsMatchResult>),
   /// Overall, between-panel, and within-panel descriptive statistics.
   XtSum(XtSumResult),
   /// Explicit-key panel structure and participation pattern counts.

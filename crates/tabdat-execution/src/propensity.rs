@@ -5,12 +5,12 @@ fn failed(message: String) -> RuntimeError {
   RuntimeError::PsBalanceFailed { message }
 }
 
-pub(super) struct ScoreSample {
-  pub candidate_rows: usize,
-  pub complete_indices: Vec<usize>,
-  pub treated: Vec<bool>,
-  pub scores: Vec<f64>,
-  pub columns: Vec<Vec<f64>>,
+struct ScoreSample {
+  candidate_rows: usize,
+  complete_indices: Vec<usize>,
+  treated: Vec<bool>,
+  scores: Vec<f64>,
+  columns: Vec<Vec<f64>>,
 }
 
 impl Session {
@@ -49,7 +49,59 @@ impl Session {
     })))
   }
 
-  pub(super) fn score_sample(
+  pub(crate) fn execute_psmatch(
+    &self,
+    command: PsMatchCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    use tabdat_stats::matching::{MatchMethod, match_outcomes};
+    let failed = |message| RuntimeError::PsMatchFailed { message };
+    let sample = self.score_sample(
+      "psmatch",
+      &command.treatment,
+      &command.score,
+      std::slice::from_ref(&command.outcome),
+      failed,
+    )?;
+    let parse = |s: String| {
+      s.parse::<f64>()
+        .map_err(|_| failed("invalid numeric option".into()))
+    };
+    let method = match command.method {
+      PsMatchMethod::Nearest => MatchMethod::Nearest,
+      PsMatchMethod::Radius { radius } => MatchMethod::Radius {
+        radius: parse(radius)?,
+      },
+      PsMatchMethod::Kernel { bandwidth } => MatchMethod::Kernel {
+        bandwidth: parse(bandwidth)?,
+      },
+      PsMatchMethod::Strata {
+        initial_blocks,
+        alpha,
+      } => MatchMethod::Strata {
+        initial_blocks,
+        alpha: parse(alpha)?,
+      },
+    };
+    let matching = match_outcomes(
+      &sample.treated,
+      &sample.scores,
+      &sample.columns[0],
+      method,
+      command.common_support,
+    )
+    .map_err(|e| failed(e.to_string()))?;
+    Ok(ExecutionResult::PsMatch(Box::new(PsMatchResult {
+      treatment: command.treatment,
+      score: command.score,
+      outcome: command.outcome,
+      detail: command.detail,
+      candidate_rows: sample.candidate_rows,
+      complete_indices: sample.complete_indices,
+      matching,
+    })))
+  }
+
+  fn score_sample(
     &self,
     command: &'static str,
     treatment: &str,

@@ -1177,7 +1177,7 @@ pub fn render_interactive_help(topic: Option<&str>) -> Result<String, String> {
       "  Transform: generate, replace, rename, sort/gsort, keep/drop/select, recode, encode/decode, label\n",
       "  Cohorts/layouts: sql ... into <name>, use <name>, join, append, reshape, collapse\n",
       "  Grouped EDA: by <keys>: count; by <keys>: summarize uses native means\n",
-      "  Propensity scores: logit, predict ..., pr, psbalance\n",
+      "  Propensity scores: logit, predict ..., pr, psbalance, psmatch\n",
       "  Panel diagnostics: xtdes/xtdescribe, xtsum\n",
       "  Linear analysis: regress, predict, lincom, test\n",
       "  Mean comparisons: ttest x == 0; ttest x == y; ttest x, by(group) [welch]\n",
@@ -1219,6 +1219,123 @@ fn render_summary_rows(rows: &[SummaryRow]) -> String {
     .unwrap();
   }
   output
+}
+
+fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
+  use tabdat_stats::matching::{Contrast, MatchMethod, MatchStatus};
+  let b = &result.matching;
+  let complete = result.complete_indices.len();
+  let method = match b.method {
+    MatchMethod::Nearest => "Nearest, equal split across exact ties".to_string(),
+    MatchMethod::Radius { radius } => format!("Radius, distance < {radius}"),
+    MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel, bandwidth {bandwidth}"),
+    MatchMethod::Strata {
+      initial_blocks,
+      alpha,
+    } => format!("Stratification, initial blocks {initial_blocks}, alpha {alpha}"),
+  };
+  let mut out = format!(
+    "Matched outcome {} by {} using {}\n{method}\nRows {}   incomplete {}   outside support {}   comsup {}\nTreated range [{:.9}, {:.9}]   pairs {}\nMatched treated {} of {}   distinct matched controls {} of {}\n",
+    result.outcome.escape_debug(),
+    result.treatment.escape_debug(),
+    result.score.escape_debug(),
+    result.candidate_rows,
+    result.candidate_rows - complete,
+    complete - b.selected_treated - b.selected_controls,
+    b.common_support,
+    b.treated_minimum,
+    b.treated_maximum,
+    b.pairs,
+    b.matched_treated,
+    b.selected_treated,
+    b.matched_controls,
+    b.selected_controls
+  );
+  if matches!(b.method, MatchMethod::Nearest) {
+    let ties = b
+      .observations
+      .iter()
+      .filter(|x| x.treated && x.partners > 1)
+      .count();
+    let _ = writeln!(out, "Treated with tied nearest controls {ties}");
+  }
+  let number = |x: Option<f64>| x.map_or_else(|| "-".into(), |v| format!("{v:.6}"));
+  let mut report = |name: &str, c: &Contrast| {
+    let _ = writeln!(
+      out,
+      "{name}\n  Treated mean {:.6}   control mean {:.6}   difference {:.6}\n  Effective controls {:.3}   largest control share {:.6}\n  Fixed-weight SE {}   difference/SE {}",
+      c.treated_mean,
+      c.control_mean,
+      c.difference,
+      c.effective_controls,
+      c.largest_control_share,
+      number(c.fixed_weight_se),
+      number(c.difference_over_se)
+    );
+  };
+  report("Equal weight per matched treated unit", &b.equal_treated);
+  if let Some(raw) = &b.pair_frequency {
+    report(
+      "Control weights by raw pair frequency (separate comparison)",
+      raw,
+    );
+  }
+  if let Some(table) = &b.stratification {
+    let _ = writeln!(
+      out,
+      "Full-sample grid {} intervals   {} supported after selection",
+      table.final_intervals,
+      table
+        .blocks
+        .iter()
+        .filter(|v| v.difference.is_some())
+        .count()
+    );
+    if result.detail {
+      out.push_str("Block   Controls   Treated   Difference   Fixed-weight SE\n");
+      for cell in &table.blocks {
+        let _ = writeln!(
+          out,
+          "{}   {}   {}   {}   {}",
+          cell.index,
+          cell.controls,
+          cell.treated,
+          number(cell.difference),
+          number(cell.fixed_weight_se)
+        );
+      }
+    }
+  }
+  if result.detail {
+    out.push_str(
+      "Row (one-based)   Arm   Status   Partners   Share   Frequency share   Matched mean\n",
+    );
+    for (index, unit) in result.complete_indices.iter().zip(&b.observations) {
+      let status = match unit.status {
+        MatchStatus::Matched => "matched",
+        MatchStatus::Unmatched => "unmatched",
+        MatchStatus::OutsideSupport => "outside",
+      };
+      let _ = writeln!(
+        out,
+        "{}   {}   {}   {}   {:.6e}   {}   {}",
+        index + 1,
+        if unit.treated { "treated" } else { "control" },
+        status,
+        unit.partners,
+        unit.weight,
+        number(unit.frequency_weight),
+        number(unit.control_mean)
+      );
+    }
+  }
+  if matches!(b.method, MatchMethod::Kernel { .. }) {
+    out.push_str("Kernel uncertainty is unavailable in this comparison.\n");
+  } else {
+    out.push_str("SEs hold scores, selection and weights fixed. A singleton contributing arm leaves SE unavailable.\n");
+  }
+  out.push_str("Descriptive contrasts only. Causal identification and valid matching inference require further assumptions.\n");
+  out
 }
 
 fn render_psbalance(result: &tabdat_domain::PsBalanceResult) -> String {
@@ -2477,6 +2594,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Count(count) => format!("{} rows\n", count.row_count),
     ExecutionResult::Summarize(summary) => render_summary_rows(&summary.rows),
+    ExecutionResult::PsMatch(result) => render_psmatch(result),
     ExecutionResult::PsBalance(result) => render_psbalance(result),
     ExecutionResult::XtSum(result) => render_xtsum_rows(result),
     ExecutionResult::XtDes(result) => render_xtdes(result),

@@ -149,6 +149,8 @@ pub enum Command {
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.
   PsBalance { command: PsBalanceCommand },
+  /// Compare matched outcomes under one supplied-score method.
+  PsMatch { command: PsMatchCommand },
   /// Report overall, between-panel, and within-panel descriptive statistics.
   XtSum { command: XtSumCommand },
   /// Describe explicit-key panel structure and participation patterns.
@@ -615,6 +617,33 @@ pub struct PsBalanceCommand {
   pub alpha: String,
   pub common_support: bool,
   pub detail: bool,
+}
+
+/// A descriptive comparison on a supplied score.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PsMatchCommand {
+  pub outcome: String,
+  pub treatment: String,
+  pub score: String,
+  pub method: PsMatchMethod,
+  pub common_support: bool,
+  pub detail: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PsMatchMethod {
+  Nearest,
+  Radius {
+    radius: String,
+  },
+  Kernel {
+    bandwidth: String,
+  },
+  Strata {
+    initial_blocks: usize,
+    alpha: String,
+  },
 }
 
 /// A bounded explicit-ID panel-summary request.

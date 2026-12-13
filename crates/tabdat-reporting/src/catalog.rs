@@ -63,6 +63,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "predict",
   "probit",
   "psbalance",
+  "psmatch",
   "qreg",
   "qregplot",
   "quit",
@@ -373,6 +374,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "psbalance".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "psmatch".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2249,6 +2254,17 @@ fn get_command_schema(
         name: name.into(), required: false,
       }).collect(),
       syntax: "psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]".into(),
+    }),
+    "psmatch" => Ok(CommandSchemaResult {
+      name: name.to_owned(),
+      help_topic,
+      arguments: ["outcome", "treatment", "score"].into_iter().map(|name| ArgumentDescriptor {
+        name: name.into(), required: true,
+      }).collect(),
+      options: ["nearest", "radius(#)", "kernel(#)", "strata(#)", "alpha(#)", "comsup", "detail"].into_iter().map(|name| OptionDescriptor {
+        name: name.into(), required: false,
+      }).collect(),
+      syntax: "psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]".into(),
     }),
     "xtsum" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

@@ -62,6 +62,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "predict",
   "probit",
   "psbalance",
+  "psmatch",
   "qreg",
   "qregplot",
   "quit",
@@ -171,6 +172,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "predict" => Some(include_str!("help/topics/predict.md")),
     "probit" => Some(include_str!("help/topics/probit.md")),
     "psbalance" => Some(include_str!("help/topics/psbalance.md")),
+    "psmatch" => Some(include_str!("help/topics/psmatch.md")),
     "qreg" => Some(include_str!("help/topics/qreg.md")),
     "qregplot" => Some(include_str!("help/topics/qregplot.md")),
     "quit" => Some(include_str!("help/topics/quit.md")),
@@ -220,7 +222,7 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 101);
+    assert_eq!(available_help_topics().len(), 102);
     assert!(available_help_topics().contains(&"ologit"));
     assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"mi"));
