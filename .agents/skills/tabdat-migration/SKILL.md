@@ -5,10 +5,8 @@ description: Recover important Python TabDat behavior and implement supported Ru
 
 # TabDat behavior migration
 
-Use for a selected supported command, script or interface change. Start with
-[AGENTS.md](../../../AGENTS.md), [current scope](../../../SPEC.md), and the
-[compatibility policy](../../../docs/migration/README.md); do not load the
-historical proposal or full roadmap unless they answer an actual question.
+Apply the [compatibility policy](../../../docs/migration/README.md) to the
+selected command, script or interface.
 
 1. Identify the user-visible workflow and currently implemented Rust path.
 2. Recover Python behavior for the *relevant supported subset*, using the pinned
@@ -30,4 +28,3 @@ observable error categories and useful source locations.
 
 For scripts, cover command order, context, nested inclusion, meaningful line/path
 errors and reproducibility. For CLI/JSON, do not silently break published fields.
-See [migration policy](../../../docs/migration/README.md) for deviation decisions.

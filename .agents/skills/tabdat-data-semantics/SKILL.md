@@ -24,5 +24,4 @@ oracle is optional unless supported behavior is being compared or migrated.
 
 Prefer the smallest meaningful end-to-end fixture over exhaustive combinations
 of every proposed data mode. Document unsupported lazy/remote/DTA behavior
-honestly. See [architecture](../../../ARCHITECTURE.md) and
-[current status](../../../SPEC.md).
+honestly.
