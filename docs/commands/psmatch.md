@@ -1,0 +1,90 @@
+# Comparing matched outcomes
+
+```text
+psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]
+```
+
+Compare outcomes across two groups using a supplied probability of treatment.
+Inspect the score distribution and covariate differences first with
+[`psbalance`](psbalance.md). For example, with numeric `earnings`, a binary
+`treated` variable and pretreatment predictors, try
+
+```text
+logit treated age education income
+predict p, pr
+psbalance treated p age education income, comsup
+psmatch earnings treated p, nearest comsup
+psmatch earnings treated p, radius(0.01) comsup detail
+psmatch earnings treated p, kernel(0.06) comsup
+psmatch earnings treated p, strata(5) alpha(0.005) comsup
+```
+
+The [NSW/PSID example](../../examples/mma25p2matching/matching.md)
+compares methods and shows why the control weighting rule matters.
+
+## Selection and assignment
+
+Use distinct numeric outcome, treatment and score columns. Drop any row
+missing or nonfinite on these three columns. Treatment must be exactly zero
+or one and scores must lie in [0,1] on that sample. Require two or more
+complete observations per arm. The command has no implicit dependence
+on the retained fit. Include any desired sample restriction explicitly
+in the data before computing scores. An outcome missing after fitting the
+assignment model can change the matching sample.
+
+`comsup` restricts controls to the closed range of complete treated scores.
+There is no restriction by default. Report people outside the selected
+range separately from selected people without a match. The latter have
+zero analysis weight. With no matched treated people the comparison fails.
+
+Each matched treated person contributes equal mass. Controls may be reused.
+Within each treated person's set, apply the following rule.
+
+| Method | Partners and weights |
+| --- | --- |
+| `nearest` | All controls at the minimum absolute distance, sharing weight equally. This includes exact ties between distinct scores on opposite sides. |
+| `radius(r)` | Equal shares among controls at distance strictly less than r, with 0 < r ≤ 1. |
+| `kernel(h)` | All selected controls with row-normalized Gaussian weights proportional to `exp(-0.5 * (distance/h)^2)`, where h is finite and positive. |
+| `strata(k)` | Equal shares among the controls in the same block. Fit the adaptive [score partition](psbalance.md#intervals-and-tests) on the complete sample **before** applying `comsup`. Use 1 to 256 initial blocks. `alpha` defaults to 0.005 and applies only here. |
+
+The primary result subtracts the mean of the treated people's matched
+control means from their observed mean. Equivalently, sum each control's
+within-person shares over treated people and divide by the number matched.
+For radius matching, a second result retains the same treated mean but
+weights each control by its raw number of links divided by total links.
+That comparison gives more control-side weight to neighborhoods with more
+eligible controls. Its sign can differ from the primary result.
+
+## Weight concentration and uncertainty
+
+The two arms each have total weight one. If the normalized control shares
+are `w`, effective controls equal `1/sum(w²)`. Compare that number with
+the distinct controls and inspect the largest share. These describe
+concentration, without adjusting for differences in outcomes.
+
+For nearest and radius matching the fixed-weight SE is the square root
+of `s1²/n1 + s0² * sum(w²)`. Use sample variances on the matched treated
+people and the distinct matched controls. For stratification compute the
+within-block variance `s1b²/n1b + s0b²/n0b`, sum it weighted by squared
+matched treated fractions ` (n1b/n1)² ` and take the square root. Omit
+one-arm blocks. A singleton arm in any contributing variance leaves the
+SE unavailable. A zero SE leaves the descriptive difference/SE unavailable.
+The kernel result has no SE.
+
+These are independent-outcome working diagnostics. They condition on
+scores, support, matches and weights and omit uncertainty from estimating
+the assignment model. They supply no test or confidence interval. Causal
+interpretation requires an identification strategy and checks of overlap
+and confounding. The ordinary bootstrap is generally invalid for
+fixed-neighbor matching [as shown by Abadie and Imbens](https://www.nber.org/papers/t0325).
+
+## Limits and state
+
+The limits are 100,000 candidate rows and 5,000,000 selected
+treated-control pairs before matching. Nearest and radius reports can
+store up to 200,000 links. A split limit, underflow of a positive kernel
+weight or an unrepresentable statistic fails explicitly. No partial
+report is published. Success and failure preserve data, named tables,
+labels, current fit and named estimates. `detail` adds one-based active
+row numbers to the terminal report. [CLI-v1](../reference/command-results.md#matched-outcome-comparisons)
+always includes the ordered unit records and zero-based mapping.

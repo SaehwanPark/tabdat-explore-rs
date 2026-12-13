@@ -572,6 +572,46 @@ contrasts/restores. Original fitted λ≈25.009343 is outside (0,1]; terminal wa
 and `random_utility_iv_bounds_satisfied: false` expose that failure. Preferred
 normalization alone does not make this fit a valid RUM or reproduce Stata8.
 
+## Matched outcome comparisons
+
+[`psmatch outcome treatment score, method [comsup detail]`](../commands/psmatch.md)
+returns CLI-v1 `PsMatchResult`. It is read-only. The result echoes `outcome`,
+`treatment`, `score`, `common_support` and `detail`. The `method` object
+has `kind` equal to `nearest`, `radius` (with `radius`), `kernel` (with
+`bandwidth`) or `strata` (with `initial_blocks` and `alpha`).
+
+`candidate_rows` counts all active rows. `complete_indices` maps ordered
+complete cases to zero-based active positions. `treated_minimum` and
+`treated_maximum` describe the score range. `selected_treated` and
+`selected_controls` count units after the optional range restriction.
+`matched_treated` and `matched_controls` count distinct participating people.
+`pairs` counts their links.
+
+`equal_treated` and the radius-only `pair_frequency` (null otherwise) have
+`treated_mean`, `control_mean`, `difference`, `effective_controls`,
+`largest_control_share`, `fixed_weight_se` and `difference_over_se`. Kernel
+or singleton uncertainty is null. A zero SE leaves the ratio null. These
+descriptive ratios have no reference law or test.
+
+`observations` aligns with `complete_indices` even for excluded units.
+Each item gives `treated`, `status` (`outside_support`, `unmatched` or
+`matched`), `partners`, normalized within-arm `weight` and radius-only
+`frequency_weight`. `block` is the one-based pre-restriction interval for
+stratification. `nearest_gap` is a treated unit's smallest selected control
+distance for non-stratified methods, even if the radius admits no partner.
+`control_mean` gives a matched treated unit's own comparison mean.
+For nearest and radius methods `control_indices` on a treated unit is
+the ordered array of zero-based **complete-sample** partner positions.
+Map partner `j` to active position `complete_indices[j]`. Empty means no
+partners. Inapplicable fields are null.
+
+Only `strata` returns a non-null `stratification` object. `final_intervals`
+and `splits` follow the full-sample score grid. Its occupied `blocks` have
+`index`, `lower`, `upper`, post-selection `treated` and `controls` counts,
+`treated_mean`, `control_mean`, `difference` and `fixed_weight_se`. A
+missing arm leaves its mean, difference and SE null. A singleton leaves
+the block SE and aggregate SE null when both arms contribute.
+
 ## Propensity score balance
 
 [`psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]`](../commands/psbalance.md)

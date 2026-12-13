@@ -17,7 +17,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
 - [Propensity score diagnostics](examples/mma25p2matching/README.md) with
   treatment-group counts, adaptive blocks, testable covariate differences
-  and explicit overlap gaps.
+  and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)
+  using nearest neighbors, a radius, Gaussian weights or score strata.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
