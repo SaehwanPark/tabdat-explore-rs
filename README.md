@@ -19,6 +19,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with fit-time samples, uncertainty and prediction exports.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
   for conditional fixed effects, gamma and normal random effects, and GEE.
+  [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
+  with the same predictors under Gaussian and Poisson working models.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,

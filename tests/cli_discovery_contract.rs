@@ -294,7 +294,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     ("count", "count [if expr]", serde_json::json!([]), vec![]),
     (
       "xtgee",
-      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(ar1|unstructured) id(group) time(timevar) | family(poisson) link(log) corr(exchangeable) id(group)",
+      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(ar1|unstructured) id(group) time(timevar) | family(gaussian) link(log) corr(independent) id(group) | family(poisson) link(log) corr(exchangeable) id(group)",
       serde_json::json!([{"name":"outcome","required":true},{"name":"predictors","required":true}]),
       vec!["family", "link", "corr", "id", "time"],
     ),
@@ -403,6 +403,10 @@ fn conditional_discovery_examples_preview_without_data_and_reject_malformed_synt
     (
       "xtgee",
       "xtgee y x, family(gaussian) link(identity) corr(exchangeable) id(i)",
+    ),
+    (
+      "xtgee",
+      "xtgee y x, family(gaussian) link(log) corr(independent) id(i)",
     ),
     (
       "tabulate",
@@ -539,6 +543,7 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
         "Student t(N-G-p)",
         "uncorrected unit sandwich",
         "actual marginal Gaussian",
+        "Gaussian log-link GEE uses working scale RSS/N",
         "Poisson GEE uses fixed working scale 1",
         "panel_poisson",
       ],
@@ -550,6 +555,8 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
     (
       "xtgee",
       vec![
+        "family(gaussian) link(log) corr(independent)",
+        "predict mu, mean",
         "explicit covariance choice",
         "Plain store is rejected",
         "sandwich uses G/(G−1)",

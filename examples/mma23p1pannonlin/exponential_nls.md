@@ -1,5 +1,8 @@
 # Chapter 23 patents: exponential-mean nonlinear least squares
 
+For a retained working or group covariance, run the
+[native Gaussian log-link GEE comparison](gee_comparison.md).
+
 This bounded workflow reproduces the NLS / independent Gaussian GEE mean
 illustration in §23.3/Table 23.1, using native `nl` for the fit and predictions
 and a separate SQL composition for the two author covariance conventions. It is

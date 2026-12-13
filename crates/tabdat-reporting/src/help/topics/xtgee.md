@@ -4,12 +4,12 @@
 
 Fits bounded, unweighted Gaussian identity-link population-averaged GEE models
 with independent or exchangeable within-group working correlation. All four
-options are required; the two log-link forms are described below. AR(1) and unstructured Gaussian correlation
-have time-keyed forms below. Other correlations, weights, offsets, factors
+options are required. The two log-link forms and time-keyed AR(1)
+and unstructured correlations are described below. Other correlations, weights, offsets, factors
 and survey design are not supported. No time variable is needed for independent
 or exchangeable correlation. Complete finite outcome, predictor and group rows
-are used; singletons remain. Up to40,000 candidate rows,32 numeric slopes,
-10,000 groups and20,000,000 row-parameter-squared units are allowed. There must
+are used; singletons remain. Up to 40,000 candidate rows, 32 numeric slopes,
+10,000 groups and 20,000,000 row-parameter-squared units are allowed. There must
 be more groups than parameters.
 
 For independent correlation, `R=I` is fixed and no within-group pair moments
