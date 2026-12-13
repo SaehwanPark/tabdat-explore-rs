@@ -5,6 +5,8 @@ use crate::matrix::add_compensated;
 use crate::propensity::{Balance, ScoreSplit, partition, sum, validate_scores};
 use serde::{Deserialize, Serialize};
 
+pub mod bootstrap;
+
 const MAX_PAIRS: usize = 5_000_000;
 const MAX_STORED_LINKS: usize = 200_000;
 
@@ -260,11 +262,23 @@ pub fn match_outcomes(
   method: MatchMethod,
   common_support: bool,
 ) -> Result<Matching, StatsError> {
+  match_with_grid(treated, scores, outcomes, method, common_support, None)
+}
+
+fn match_with_grid(
+  treated: &[bool],
+  scores: &[f64],
+  outcomes: &[f64],
+  method: MatchMethod,
+  common_support: bool,
+  fixed_grid: Option<Balance>,
+) -> Result<Matching, StatsError> {
   let (treated_minimum, treated_maximum) = validate_scores(treated, scores)?;
   if outcomes.len() != treated.len() || outcomes.iter().any(|y| !y.is_finite()) {
     return Err(invalid("expected aligned finite outcomes"));
   }
   let grid = match method {
+    MatchMethod::Strata { .. } if fixed_grid.is_some() => fixed_grid,
     MatchMethod::Strata {
       initial_blocks,
       alpha,
