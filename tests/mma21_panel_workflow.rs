@@ -1088,3 +1088,68 @@ fn mom_comparisons_require_complete_finite_year_pairs_before_any_estimation() {
     assert!(!dir.path().join("panel_comparison_predictions.csv").exists());
   }
 }
+
+#[test]
+fn native_between_compares_both_covariances_with_explicit_means_and_closes_export_on_failure() {
+  let csv = balanced_panel_summary_fixture();
+  let dir = TestDir::new();
+  fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
+  let output = run(&dir, "native_between.td", true);
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let events: Vec<Value> = String::from_utf8(output.stdout)
+    .unwrap()
+    .lines()
+    .map(|s| serde_json::from_str(s).unwrap())
+    .collect();
+  let data = |name: &str| {
+    events
+      .iter()
+      .filter(|v| v["result_type"] == name)
+      .map(|v| &v["data"])
+      .collect::<Vec<_>>()
+  };
+  let fits = data("BetweenEffectsResult");
+  let reports = data("EstimateTableResult");
+  assert_eq!(fits.len(), 2);
+  assert_eq!(reports.len(), 2);
+  for (i, fit) in fits.iter().enumerate() {
+    assert_eq!(fit["observation_count"], 5320);
+    assert_eq!(fit["mean_fit"]["observation_count"], 532);
+    assert_eq!(fit["inference_degrees_of_freedom"], 530);
+    assert_eq!(fit["units"].as_array().unwrap().len(), 532);
+    assert_eq!(fit["mean_fitted_values"].as_array().unwrap().len(), 532);
+    assert_eq!(fit["mean_residuals"].as_array().unwrap().len(), 532);
+    assert_eq!(fit["confidence_intervals_95"].as_array().unwrap().len(), 2);
+    let models = &reports[i]["models"];
+    assert_eq!(models[0]["sample"], fit["sample"]);
+    assert_eq!(models[0]["linear_panel_statistics"]["fit_count"], 532);
+    assert_eq!(models[1]["observation_count"], 532);
+    for j in 0..2 {
+      for k in ["value", "standard_error"] {
+        let a = fit["coefficients"][j][k].as_f64().unwrap();
+        let b = models[1]["coefficients"][j][k].as_f64().unwrap();
+        assert!((a - b).abs() < 1e-10);
+      }
+    }
+  }
+  let path = dir.path().join("panel_native_between.csv");
+  let original = fs::read(&path).unwrap();
+  assert!(!run(&dir, "native_between.td", false).status.success());
+  assert_eq!(fs::read(&path).unwrap(), original);
+  let other = TestDir::new();
+  fs::write(other.path().join("MOM.csv"), csv).unwrap();
+  let output = run(&other, "native_between.td", false);
+  assert!(output.status.success());
+  let text = String::from_utf8(output.stdout).unwrap();
+  assert!(text.contains("Source rows = 5320 of 5320    Mean rows (G) = 532"));
+  assert!(text.contains("Between mean rows\t532\tNA\tNA\n"));
+  assert!(text.contains("HC1 on unit means"));
+  assert_eq!(
+    fs::read(other.path().join("panel_native_between.csv")).unwrap(),
+    original
+  );
+}

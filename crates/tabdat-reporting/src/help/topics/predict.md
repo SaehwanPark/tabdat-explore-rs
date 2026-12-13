@@ -13,6 +13,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   missing/nonfinite current predictors write NULL. This is sign classification,
   not a probability prediction or inferential interval.
 - Supported regress/2SLS: xb (default) or residuals (outcome minus xb).
+- Between (`xtreg ..., be`) uses current predictors for xb and current
+  y minus xb for residuals. Missing required values give NULL. Fit-time
+  mean predictions remain in the JSON regression report.
 - Within FE: xb (normalized common intercept + current X beta), xbu (retained
   unit intercept + current X beta), u (normalized unit deviation), or residuals
   (current outcome minus xbu). **Use xbu for conditional fitted levels.**

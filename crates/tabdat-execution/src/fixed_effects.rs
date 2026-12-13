@@ -26,6 +26,10 @@ fn integer_time(cell: &CellValue) -> bool {
 fn panel_fit_error(command: &XtRegCommand, message: impl Into<String>) -> RuntimeError {
   if command.estimator == XtRegEstimator::FixedEffects {
     fit_error(message)
+  } else if command.estimator == XtRegEstimator::BetweenEffects {
+    RuntimeError::BetweenEffectsFailed {
+      message: message.into(),
+    }
   } else {
     RuntimeError::RandomEffectsFailed {
       message: message.into(),
@@ -199,6 +203,29 @@ impl Session {
       time: time.clone(),
       entity_data_type: types[entity.as_str()].into(),
     })
+  }
+
+  pub(crate) fn execute_between_effects(
+    &mut self,
+    command: &XtRegCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    if command.cluster_variable.is_some() || !command.correlated_predictors.is_empty() {
+      return Err(panel_fit_error(
+        command,
+        "between regression accepts classical or robust mean-row HC1 inference only",
+      ));
+    }
+    let input = self.prepare_panel_problem(command)?;
+    let result = tabdat_stats::fit_between_effects(&input.problem, &input.entity, command.robust)
+      .map_err(|error| panel_fit_error(command, error.to_string()))?;
+    let state = BetweenEffectsState {
+      time_variable: input.time,
+      entity_data_type: input.entity_data_type,
+      result,
+    };
+    self.estimation = Some(EstimationState::BetweenEffects(Box::new(state.clone())));
+    Ok(ExecutionResult::BetweenEffects(Box::new(state)))
   }
 
   pub(crate) fn execute_fixed_effects(

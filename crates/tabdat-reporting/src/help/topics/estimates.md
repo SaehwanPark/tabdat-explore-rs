@@ -9,8 +9,13 @@ Installed syntax:
 Keep immutable reporting snapshots of successful current OLS, WLS,
 diagonal GLS, 2SLS, logit,
 probit, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
-FE/RE, or an explicitly selected Gaussian or Poisson GEE inference, and
+FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
+
+After `xtreg ..., be`, N counts jointly finite source rows. Between mean
+rows, R-squared, TSS, RSS and root MSE refer to G equally weighted units.
+Likelihood uses RSS/G. The saved t reference uses G-p-1 df for p slopes.
+Both classical and mean-row HC1 covariance are retained as fitted.
 Example:
 
 ```

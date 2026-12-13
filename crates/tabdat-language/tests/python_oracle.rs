@@ -137,14 +137,14 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
-    // The historical capture predates the MLE and Hausman–Taylor estimators.
+    // The historical capture predates the MLE, Hausman–Taylor and between estimators.
     if let Some(expected) = case["error"].as_str()
       && (expected == "xtreg requires exactly one of fe or re"
         || expected == "xtreg expects syntax: xtreg <y> <xvars>, fe|re")
     {
       let current = expected
-        .replace("fe or re", "fe, re, mle or ht")
-        .replace("fe|re", "fe|re|mle|ht");
+        .replace("fe or re", "fe, re, mle, ht or be")
+        .replace("fe|re", "fe|re|mle|ht|be");
       assert_eq!(result.unwrap_err().message(), current);
       continue;
     }

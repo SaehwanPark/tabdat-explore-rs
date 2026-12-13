@@ -314,7 +314,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     ),
     (
       "xtreg",
-      "xtreg y xvars, fe|re|mle|ht id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]",
+      "xtreg y xvars, fe|re|mle|ht|be id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]",
       serde_json::json!([{"name":"depvar","required":true},{"name":"indepvars","required":true}]),
       vec![
         "id",
@@ -323,6 +323,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
         "re",
         "mle",
         "ht",
+        "be",
         "correlated",
         "robust",
         "cluster",
@@ -572,7 +573,11 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
     ),
     (
       "xtreg",
-      vec!["Model-based FE supports", "clustered RE reports remain"],
+      vec![
+        "Model-based FE supports",
+        "clustered RE reports remain",
+        "HC1 on means with G/(G-p-1)",
+      ],
     ),
   ] {
     let output = tabdat_bin()

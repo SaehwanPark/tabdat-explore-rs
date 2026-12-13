@@ -1,12 +1,12 @@
 #![forbid(unsafe_code)]
 
+use crate::panel_means::{PanelGroups, average};
 use crate::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationProblem, LeastSquaresOptions,
   LeastSquaresResult, PostEstimationModel, StatsError, f_distribution_survival_probability,
   fit_least_squares_with_options, student_t_pvalue,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Retained estimation-sample unit center; predictions must not recompute it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,18 +59,6 @@ pub struct FixedEffectsResult {
   /// Why the conventional pooled-versus-within F test was not reported.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub unit_effects_f_test_unavailable_reason: Option<String>,
-}
-
-fn average(values: impl Iterator<Item = f64> + Clone) -> Result<f64, StatsError> {
-  let anchor = values.clone().next().ok_or(StatsError::EmptySample)?;
-  let count = values.clone().count();
-  let mean = anchor + values.map(|value| value - anchor).sum::<f64>() / count as f64;
-  if !mean.is_finite() {
-    return Err(StatsError::NonFiniteValue(
-      "unit centering overflowed".into(),
-    ));
-  }
-  Ok(mean)
 }
 
 fn normalized_level_model(
@@ -243,21 +231,8 @@ pub fn fit_fixed_effects(
       "invalid candidate-row sample mapping".into(),
     ));
   }
-  let mut lookup = BTreeMap::new();
-  let mut members: Vec<Vec<usize>> = Vec::new();
-  let mut unit_keys = Vec::new();
-  let mut group_index = Vec::with_capacity(n);
-  for (row, key) in keys.iter().enumerate() {
-    let index = *lookup.entry(key).or_insert_with(|| {
-      let index = members.len();
-      members.push(Vec::new());
-      unit_keys.push(key.clone());
-      index
-    });
-    members[index].push(row);
-    group_index.push(index);
-  }
-  let g = members.len();
+  let groups = PanelGroups::new(keys);
+  let g = groups.members.len();
   if n <= g + p {
     return Err(StatsError::ZeroDegreesOfFreedom {
       observations: n,
@@ -265,21 +240,20 @@ pub fn fit_fixed_effects(
     });
   }
   let df = n - g - p;
-  let mut effects = Vec::with_capacity(g);
-  for (key, indices) in unit_keys.into_iter().zip(&members) {
-    let response_mean = average(indices.iter().map(|&i| problem.response[i]))?;
-    let predictor_means = (0..p)
-      .map(|j| average(indices.iter().map(|&i| problem.design_matrix[i][j])))
-      .collect::<Result<Vec<_>, _>>()?;
-    effects.push(FixedEffect {
-      key,
-      observation_count: indices.len(),
-      response_mean,
-      predictor_means,
+  let mut effects: Vec<_> = groups
+    .means(problem)?
+    .into_iter()
+    .map(|unit| FixedEffect {
+      key: unit.key,
+      observation_count: unit.observation_count,
+      response_mean: unit.response_mean,
+      predictor_means: unit.predictor_means,
       intercept: 0.0,
       effect: 0.0,
-    });
-  }
+    })
+    .collect();
+  let group_index = groups.group_index;
+  let members = groups.members;
   let mut projected = problem.clone();
   projected.include_intercept = false;
   for (row, &index) in group_index.iter().enumerate() {

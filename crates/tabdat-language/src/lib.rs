@@ -6979,7 +6979,7 @@ fn parse_ivregress_command(body: &str) -> Result<Command, ParseError> {
 }
 
 fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht";
+  let syntax = "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht|be";
   let (argument_body, option_body) = match first_unquoted_comma(body) {
     Some(index) => (&body[..index], Some(&body[index + 1..])),
     None => (body, None),
@@ -7004,6 +7004,7 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
       !matches!(
         option.name.as_str(),
         "fe"
+          | "be"
           | "re"
           | "mle"
           | "ht"
@@ -7027,8 +7028,10 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
   }
 
   for option in &options {
-    if matches!(option.name.as_str(), "fe" | "re" | "mle" | "ht" | "robust")
-      && option.value != UseOptionValue::Flag
+    if matches!(
+      option.name.as_str(),
+      "fe" | "re" | "mle" | "ht" | "be" | "robust"
+    ) && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
         "xtreg option {} does not accept a value",
@@ -7063,6 +7066,11 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new("xtreg id() and time() must be distinct"));
   }
 
+  let be_count = options.iter().filter(|option| option.name == "be").count();
+  if be_count > 1 {
+    return Err(ParseError::new("xtreg option be may only be supplied once"));
+  }
+  let has_be = be_count == 1;
   let has_fe = options.iter().any(|option| option.name == "fe");
   let has_re = options.iter().any(|option| option.name == "re");
   let has_mle = options.iter().any(|option| option.name == "mle");
@@ -7094,15 +7102,25 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
       "xtreg vcmethod(equal_group_between) supports model-based covariance only; omit robust/cluster",
     ));
   }
-  if [has_fe, has_re, has_mle, has_ht]
+  if [has_fe, has_re, has_mle, has_ht, has_be]
     .into_iter()
     .filter(|selected| *selected)
     .count()
     != 1
   {
     return Err(ParseError::new(
-      "xtreg requires exactly one of fe, re, mle or ht",
+      "xtreg requires exactly one of fe, re, mle, ht or be",
     ));
+  }
+  if has_be {
+    if id_variable.is_none() {
+      return Err(ParseError::new("xtreg be requires id() and time()"));
+    }
+    if cluster_variable.is_some() {
+      return Err(ParseError::new(
+        "xtreg be supports classical or robust HC1 inference on unit means",
+      ));
+    }
   }
   if has_ht && id_variable.is_none() {
     return Err(ParseError::new("xtreg ht requires id() and time()"));
@@ -7140,7 +7158,9 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
         .iter()
         .map(|argument| argument.text.clone())
         .collect(),
-      estimator: if has_fe {
+      estimator: if has_be {
+        XtRegEstimator::BetweenEffects
+      } else if has_fe {
         XtRegEstimator::FixedEffects
       } else if has_ht {
         XtRegEstimator::HausmanTaylor

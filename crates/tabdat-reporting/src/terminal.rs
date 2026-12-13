@@ -773,6 +773,76 @@ fn random_effects(state: &tabdat_domain::RandomEffectsState) -> String {
   output
 }
 
+fn between_effects(state: &tabdat_domain::BetweenEffectsState) -> String {
+  let r = &state.result;
+  let fit = &r.regression;
+  let s = &fit.fit_statistics;
+  let g = r.units.len();
+  let n = r.source_sample.retained_indices.len();
+  let sizes = || r.units.iter().map(|u| u.observation_count);
+  let covariance = if matches!(
+    fit.covariance.covariance_type,
+    tabdat_stats::CovarianceType::RobustHc1
+  ) {
+    "HC1 on unit means, G/(G-p-1)"
+  } else {
+    "Classical on unit means"
+  };
+  let mut out = format!(
+    "Between regression of {} on equally weighted unit means\nUnit = {}    Time = {}\nSource rows = {n} of {}    Mean rows (G) = {g}    Rows per unit (min/avg/max) = {}/{:.3}/{}\n",
+    r.outcome.escape_debug(),
+    r.entity_variable.escape_debug(),
+    state.time_variable.escape_debug(),
+    r.source_sample.total_observations,
+    sizes().min().unwrap_or(0),
+    n as f64 / g as f64,
+    sizes().max().unwrap_or(0)
+  );
+  writeln!(
+    out,
+    "{covariance}    Student t({})    F({},{}) = {}    p = {}",
+    s.degrees_of_freedom,
+    r.predictor_names.len(),
+    s.degrees_of_freedom,
+    optional_number(s.f_statistic),
+    optional_number(r.slope_test_p_value)
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "Between R-squared = {}    Within squared correlation = {}    Overall squared correlation = {}",
+    optional_number(s.r_squared),
+    optional_number(r.within_correlation_squared),
+    optional_number(r.overall_correlation_squared)
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "Mean-row RSS = {}    Root MSE = {}    Gaussian profile log likelihood = {}",
+    optional_number(s.residual_sum_of_squares),
+    optional_number(s.root_mse),
+    optional_number(s.log_likelihood)
+  )
+  .unwrap();
+  out.push_str("Parameter\tEstimate\tSE\tt\tP>|t|\t95% lower\t95% upper\n");
+  for (c, ci) in fit.coefficients.iter().zip(&r.confidence_intervals_95) {
+    writeln!(
+      out,
+      "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+      c.name.escape_debug(),
+      c.value,
+      optional_number(c.standard_error),
+      optional_number(c.statistic),
+      optional_number(c.p_value),
+      optional_number(ci.map(|bounds| bounds[0])),
+      optional_number(ci.map(|bounds| bounds[1]))
+    )
+    .unwrap();
+  }
+  out.push_str("Inference assumes independent units. predict uses current rows. JSON retains fitted unit means.\n");
+  out
+}
+
 fn fixed_effects(state: &tabdat_domain::FixedEffectsState) -> String {
   let result = &state.result;
   let fit = &result.within;
@@ -4365,6 +4435,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ),
     ExecutionResult::Nl(result) => nls_report(result),
     ExecutionResult::Regression(result) => regression(result),
+    ExecutionResult::BetweenEffects(result) => between_effects(result),
     ExecutionResult::FixedEffects(result) => fixed_effects(result),
     ExecutionResult::RandomEffects(result) => random_effects(result),
     ExecutionResult::HausmanTaylor(report) => {

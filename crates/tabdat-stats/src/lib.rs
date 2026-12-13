@@ -7,7 +7,11 @@
 
 #![forbid(unsafe_code)]
 
+mod between_effects;
 mod binary;
+mod panel_means;
+pub use between_effects::{BetweenEffectsResult, fit_between_effects};
+pub use panel_means::PanelUnitMean;
 mod bootstrap;
 mod cluster_gmm;
 mod conditional_logit;

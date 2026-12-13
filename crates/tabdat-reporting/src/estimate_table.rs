@@ -24,7 +24,49 @@ fn row(
 }
 
 fn linear_panel_rows(output: &mut String, models: &[EstimateSnapshot]) {
-  use tabdat_domain::LinearPanelStatistics::{GaussianMarginalMl, Within};
+  use tabdat_domain::LinearPanelStatistics::{Between, GaussianMarginalMl, Within};
+
+  if models
+    .iter()
+    .any(|m| matches!(m.linear_panel_statistics, Some(Between { .. })))
+  {
+    row(output, "Between mean rows", models, |m| {
+      match m.linear_panel_statistics {
+        Some(Between { fit_count, .. }) => fit_count.to_string(),
+        _ => "NA".into(),
+      }
+    });
+    for (i, label) in [
+      "Between R-squared",
+      "Between TSS",
+      "Between RSS",
+      "Between root MSE",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+      row(output, label, models, |m| {
+        let Some(Between {
+          r_squared,
+          total_sum_of_squares,
+          residual_sum_of_squares,
+          root_mse,
+          ..
+        }) = m.linear_panel_statistics
+        else {
+          return number(None);
+        };
+        number(
+          [
+            r_squared,
+            Some(total_sum_of_squares),
+            Some(residual_sum_of_squares),
+            Some(root_mse),
+          ][i],
+        )
+      });
+    }
+  }
 
   if models
     .iter()
@@ -506,6 +548,9 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     )
   }) {
     output.push_str("ML sigma_u and sigma_e are unit and residual SDs. SD / SE is descriptive only. Unit SD has no regular SE at zero. Use the fitted variance-component test for inference.\n");
+  }
+  if models.iter().any(|m| m.estimator == "between_effects") {
+    output.push_str("Between N counts retained source rows. Regression, Gaussian likelihood and Student t(G-p-1) inference use G equally weighted unit means and p slopes.\n");
   }
   if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
     output.push_str("Gaussian log-link GEE uses working scale RSS/N, group sandwich G/(G-1) and normal z inference. The comparison has no Gaussian log-link GEE likelihood or residual df.\n");

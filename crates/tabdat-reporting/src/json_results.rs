@@ -2060,6 +2060,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "RandomEffectsResult"
       },
     ),
+    ExecutionResult::BetweenEffects(state) => {
+      (between_effects_result_data(state), "BetweenEffectsResult")
+    }
     ExecutionResult::FixedEffects(result) => {
       (fixed_effects_result_data(result), "FixedEffectsResult")
     }
@@ -2253,6 +2256,32 @@ fn random_effects_result_data(state: &tabdat_domain::RandomEffectsState) -> Valu
     data["wald_unavailable_reason"] = json!(reason);
   }
   data
+}
+
+fn between_effects_result_data(state: &tabdat_domain::BetweenEffectsState) -> Value {
+  let r = &state.result;
+  let fit = &r.regression;
+  let robust = matches!(
+    fit.covariance.covariance_type,
+    tabdat_stats::CovarianceType::RobustHc1
+  );
+  let g = r.units.len();
+  let df = fit.degrees_of_freedom();
+  json!({
+    "estimator":"between_effects", "outcome":r.outcome, "predictors":r.predictor_names,
+    "entity_variable":r.entity_variable,"entity_data_type":state.entity_data_type,"time_variable":state.time_variable,
+    "sample":r.source_sample,"observation_count":r.source_sample.retained_indices.len(),
+    "group_count":g,"units":r.units,"unit_weighting":"equal",
+    "coefficients":fit.coefficients,"confidence_intervals_95":r.confidence_intervals_95,
+    "covariance":if robust {"hc1_between_unit_means"} else {"model_based_between"},
+    "covariance_correction":if robust {g as f64 / df as f64} else {1.0},
+    "covariance_parameter_names":fit.parameter_names,"covariance_matrix":fit.covariance.matrix,
+    "reference_distribution":"student_t","inference_degrees_of_freedom":df,
+    "mean_fit":fit.fit_statistics,"mean_fitted_values":fit.fitted_values,"mean_residuals":fit.residuals,
+    "slope_test_p_value":r.slope_test_p_value,"slope_test_numerator_df":r.predictor_names.len(),
+    "overall_correlation_squared":r.overall_correlation_squared,
+    "within_correlation_squared":r.within_correlation_squared
+  })
 }
 
 fn fixed_effects_result_data(state: &tabdat_domain::FixedEffectsState) -> Value {

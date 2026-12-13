@@ -245,6 +245,14 @@ pub struct InstrumentalVariablesState {
   pub problem: tabdat_stats::InstrumentalVariablesProblem,
 }
 
+/// Equal-unit regression, whose mean-row design is independent of current data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BetweenEffectsState {
+  pub time_variable: String,
+  pub entity_data_type: String,
+  pub result: tabdat_stats::BetweenEffectsResult,
+}
+
 /// Owned within-FE fit and explicit key provenance, independent of current data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FixedEffectsState {
@@ -423,6 +431,7 @@ pub enum EstimationState {
   InstrumentalVariables(Box<InstrumentalVariablesState>),
   ClusterGmm(Box<crate::ClusterGmmFit>),
   PanelLinear(ModelState),
+  BetweenEffects(Box<BetweenEffectsState>),
   FixedEffects(Box<FixedEffectsState>),
   RandomEffects(Box<RandomEffectsState>),
   HausmanTaylor(Box<crate::HausmanTaylorReport>),
@@ -509,6 +518,7 @@ impl EstimationState {
         EstimationFamily::InstrumentalVariables
       }
       Self::PanelLinear(..)
+      | Self::BetweenEffects(..)
       | Self::FixedEffects(..)
       | Self::RandomEffects(..)
       | Self::HausmanTaylor(..) => EstimationFamily::PanelLinear,

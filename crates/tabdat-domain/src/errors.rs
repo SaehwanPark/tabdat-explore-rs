@@ -480,6 +480,10 @@ pub enum RuntimeError {
   RegressRequiresPositiveSigma,
   /// The regress estimation failed.
   RegressFailed { message: String },
+  /// Invalid between regression or source keys.
+  BetweenEffectsFailed { message: String },
+  /// Incompatible current data or prediction kind for between regression.
+  BetweenEffectsPredictionFailed { message: String },
   /// Invalid one-way within specification, panel keys or numerical fit.
   FixedEffectsFailed { message: String },
   /// Invalid bounded random-effects specification, sample or numerical fit.
@@ -1251,6 +1255,8 @@ impl fmt::Display for RuntimeError {
       }
       Self::RegressFailed { message } => write!(formatter, "regress failed: {message}"),
       Self::GaussianImputationFailed(message) => write!(formatter, "mi gaussian failed: {message}"),
+      Self::BetweenEffectsFailed { message } => write!(formatter, "xtreg be failed: {message}"),
+      Self::BetweenEffectsPredictionFailed { message } => write!(formatter, "xtreg be prediction failed: {message}"),
       Self::RandomEffectsFailed { message } => write!(formatter, "xtreg random-effects failed: {message}"),
       Self::RandomEffectsPredictionFailed { message } => write!(formatter, "predict after xtreg random-effects failed: {message}"),
       Self::FixedEffectsFailed { message } => write!(formatter, "xtreg fe failed: {message}"),

@@ -85,7 +85,7 @@ and the final tables identify Table21.2 p710. No publisher program/data is vendo
 
 ## Existing evidence keys
 
-- **BE:** [between.td](between.td), [R inference](between_reference.R), and
+- **BE:** [Native fit and stored comparison](native_between.md), [between.td](between.td), [R inference](between_reference.R), and
   [README evidence](README.md). Classical/HC1 mean-record inference is audited.
 - **BASE-FE:** [within.td](within.td), [within R](within_reference.R), and the
   distinct [classical normalized-intercept increment](classical_intercept.md).
@@ -125,7 +125,7 @@ generic parser/OLS capability alone does not close that requirement.
 | ID / .do lines | Exact outcome / inference or artifact | Current status and evidence |
 | --- | --- | --- |
 | P2-DATA / 80–92 | Load exact MOM source, describe/sample counts, declare global500 | Partial: prepare/source/key guards and EDA exist; source-wide manual preparation artifact remains below |
-| P2-BASE-BE / 101–102 | Native Between baseline/store, balanced sample and panel metadata | Partial: BE validates equivalent mean-record fit; no native Between owner/panel metadata or full saved comparison |
+| P2-BASE-BE / 101–102 | Native Between baseline/store, balanced sample and panel metadata | Validated [native equal-unit fit](native_between.md) with source and mean positions, panel keys and retained comparison |
 | P2-BASE-FE / 104–105 | Canonical absorbed FE baseline/store | Partial: BASE-FE core/covariance/effects supported; complete saved comparison remains absent |
 | P2-BASE-GLS / 107–112 | Native RE-GLS baseline/store and original component-derived theta | Partial: BASE-GLS core validated; no named RE snapshots/full saved comparison or whole historical table equivalence |
 | P2-BASE-ML / 114–119 | Marginal ML baseline/store and separate ML-derived theta | Partial: BASE-ML point/component/information targets validated; old Stata SE and manual auxiliary targets remain distinct |
@@ -147,7 +147,7 @@ generic parser/OLS capability alone does not close that requirement.
 | P2-ML-HC1-SOURCE / 302–303 | Source-as-written GLS HC1 stored under ML label | GLS-HC1 values now audited in GLS-AUX-COV; source ML label remains erroneous, not validated ML-HC1. Full reporting still requires explicit source-as-written/corrected distinction |
 | P2-HM-IID / 314–316 | GLS quasi response/design plus within wage, ordinary auxiliary coefficient t² | Validated bounded: [HM-IID](iid_hausman.md), working F versus asymptotic chi-square explicit; not covariance-difference Hausman |
 | P2-HM-CL / 320–322 | Same augmented design, clustered auxiliary coefficient t² | Validated bounded: HM-CL, with calibration/assumptions explicitly labelled |
-| P2-REPORT-BE / 331–332 | Stored native/OLS/HC1 comparison, named coefficients and N/ll/R²/sums/RMSE/DF | Partial: BE named OLS reports exist, but native Between-panel row/whole source comparison not supplied |
+| P2-REPORT-BE / 331–332 | Stored native/OLS/HC1 comparison, named coefficients and N/ll/R²/sums/RMSE/DF | Validated [three-column comparison](native_between.md) against all 33 numbers and nine blanks, including 5,320 source rows and 532 means |
 | P2-REPORT-FE / 333–334 | Canonical/auxiliary-iid/HC1/cluster comparison with correct intercepts/DF | Partial: three auxiliary named columns/canonical context in FE-AUX-COV; full mixed saved table still missing, no native FE snapshots |
 | P2-REPORT-GLS / 335–336 | Native/quasi iid/HC1/cluster comparison and scale-aware coefficients | Partial: three auxiliary named columns/native population context in GLS-AUX-COV; full mixed saved table still missing, no native RE snapshots or panel-likelihood substitution |
 | P2-REPORT-ML / 337–338 | Marginal-ML/quasi iid/source-labelled GLS-HC1/quasi cluster comparison | Partial: ML-AUX-COV compares IID/cluster, but full mixed table remains missing; preserve source anomaly and different likelihood/covariance meanings |

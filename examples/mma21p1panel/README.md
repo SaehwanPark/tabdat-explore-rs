@@ -433,9 +433,9 @@ The synthetic CLI case checks unequal row counts, a singleton, an entirely
 excluded person, missing outcome/predictor pairs, exact mean membership,
 equal-person weighting, inference DF, identical text/JSON exports and overwrite
 refusal. Bad keys, no usable pairs and rank-deficient designs fail before export.
-No data/program/log is redistributed. This validates the classical Between
-coefficient/inference portion and an HC1 extension, not bootstrap, Figure21.2,
-all Stata panel fit statistics, general `xtreg ..., be`, or whole-table coverage.
+No original data, program or log is redistributed. The separate
+[native `xtreg ..., be` comparison](native_between.md) retains the panel sample
+and validates the manual program's stored classical and HC1 comparison.
 
 ## RE-GLS: balanced Swamy–Arora workflow
 
