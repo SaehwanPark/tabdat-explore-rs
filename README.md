@@ -22,6 +22,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [Compare eleven hours and wages estimates](examples/mma21p1panel/comparisons.md)
   across levels, person means and annual differences with
   [six paired bootstrap matrices](examples/mma21p1panel/bootstrap_matrices.md).
+  The [manual panel comparison](examples/mma21p1panel/manual_comparisons.md)
+  includes both RE transformations and person-clustered wage tests.
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
   classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.
