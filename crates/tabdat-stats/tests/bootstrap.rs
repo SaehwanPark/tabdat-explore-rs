@@ -20,6 +20,30 @@ fn seeded_bootstrap_matches_independent_draw_stream_r_lm_cov_and_type7_percentil
     .unwrap()
     .with_intercept(case != "noconstant");
     let fit = bootstrap_ols(&p, 40, seed).unwrap();
+    let (reported, draws) = tabdat_stats::bootstrap_ols_with_draws(&p, 40, seed).unwrap();
+    assert_eq!(reported, fit);
+    assert_eq!(draws.columns.len(), p.parameter_count());
+    let expected: Vec<_> = include_str!("fixtures/bootstrap/coefficients.csv")
+      .lines()
+      .skip(1)
+      .map(|line| line.split(',').collect::<Vec<_>>())
+      .filter(|r| r[0] == case)
+      .collect();
+    assert_eq!(expected.len(), 40);
+    for (i, row) in expected.iter().enumerate() {
+      assert_eq!(row[1].parse::<usize>().unwrap(), i + 1);
+      assert_eq!(
+        draws.observation_counts[i],
+        row[2].parse::<usize>().unwrap()
+      );
+      for (column, reference) in draws.columns.iter().zip(&row[6 - p.parameter_count()..]) {
+        assert_eq!(column.len(), 40);
+        assert!(
+          (column[i] - reference.parse::<f64>().unwrap()).abs() < 1e-10,
+          "{case} {i}"
+        );
+      }
+    }
     assert_eq!(fit, bootstrap_ols(&p, 40, seed).unwrap());
     assert_ne!(fit, bootstrap_ols(&p, 40, seed.wrapping_add(1)).unwrap());
     let value = serde_json::to_value(fit).unwrap();

@@ -160,3 +160,45 @@ fn qregplot_parses_selected_slope_and_pointwise_band_workflow() {
     assert!(parse_command(text).is_err(), "{text}");
   }
 }
+
+#[test]
+fn coefdraws_is_an_explicit_ols_table_write_with_one_valid_name() {
+  use tabdat_domain::CommandEffect::{Read, Write};
+  for extra in ["", "cluster(id)", "cluster(id) noconstant"] {
+    let base = format!("bootstrap y x, seed(33) reps(20) {extra}");
+    let plain = parse_command(&base).unwrap();
+    assert_eq!(plain.effects(), &[Read]);
+    let parsed = parse_command(&format!("{base} coefdraws(fits_2)")).unwrap();
+    assert_eq!(parsed.name(), "bootstrap");
+    assert_eq!(parsed.effects(), &[Read, Write]);
+    let json = serde_json::to_string(&parsed).unwrap();
+    assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), parsed);
+    let Command::BootstrapDraws {
+      command,
+      table_name,
+    } = parsed
+    else {
+      panic!()
+    };
+    assert_eq!(table_name, "fits_2");
+    assert_eq!(plain, Command::Bootstrap { command });
+  }
+  for invalid in [
+    "coefdraws",
+    "coefdraws()",
+    "coefdraws(active)",
+    "coefdraws(__tabdat_x)",
+    "coefdraws(2)",
+    "coefdraws(a b)",
+    "coefdraws(a) coefdraws(b)",
+    "coefdraws(a) quantiles(.5)",
+    "coefdraws(a) model(poisson) cluster(g)",
+    "coefdraws(a) model(psmatch) nearest",
+    "coefdraws(a) model(gaussian_ar1_gee) cluster(g) time(year)",
+  ] {
+    assert!(
+      parse_command(&format!("bootstrap y x, seed(1) {invalid}")).is_err(),
+      "{invalid}"
+    );
+  }
+}

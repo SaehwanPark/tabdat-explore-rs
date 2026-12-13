@@ -2,6 +2,7 @@
 options(digits=17)
 root <- 'crates/tabdat-stats/tests/fixtures/cluster-bootstrap/'
 d <- read.csv(paste0(root,'inputs.csv')); draws <- read.csv(paste0(root,'draws.csv'),colClasses='character')
+ordered <- list()
 rows <- list();emit <- function(case,path,value) rows[[length(rows)+1]] <<- data.frame(case,path,value=unname(value))
 for(case in c('balanced','unbalanced','noconstant','shifted')) {
  f <- d;if(case=='shifted') f$y <- f$y+100
@@ -16,6 +17,9 @@ for(case in c('balanced','unbalanced','noconstant','shifted')) {
   fit <- lm.fit(X[index,,drop=FALSE],f$y[index]);stopifnot(fit$rank==K)
   unname(fit$coefficients)
  },numeric(K)))
+ ordered[[case]] <- data.frame(case,replicate=seq_len(B),n=sizes,
+   intercept=if (case=="noconstant") NA_real_ else replicates[,1],
+   x=replicates[,K-1],z=replicates[,K])
  V <- cov(replicates);means <- colMeans(replicates)
  for(i in seq_len(K)) {
   ci <- quantile(replicates[,i],c(.025,.975),type=7,names=FALSE)
@@ -27,5 +31,6 @@ for(case in c('balanced','unbalanced','noconstant','shifted')) {
  for(r in seq_len(B)) emit(case,paste0('/replicate_observation_counts/',r-1),sizes[r])
  for(g in seq_along(groups)) emit(case,paste0('/cluster_sizes/',g-1),length(groups[[g]]))
 }
+write.csv(do.call(rbind,ordered),paste0(root,'coefficients.csv'),row.names=FALSE,quote=FALSE)
 write.csv(do.call(rbind,rows),paste0(root,'reference.csv'),row.names=FALSE,quote=FALSE)
 cat(R.version.string,';',length(rows),'cluster-bootstrap quantities\n')

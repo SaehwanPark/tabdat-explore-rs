@@ -1,6 +1,6 @@
 # bootstrap
 
-`bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]]`
+`bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [coefdraws(table) | quantiles(values) [contrast(variable)]]`
 
 By default, compute a read-only pairs-bootstrap OLS report on CURRENT complete-finite
 outcome/predictor rows, with an intercept unless noconstant is specified. At
@@ -61,6 +61,27 @@ automatic within/RE fit or re-estimation of variance components. For the bounded
 manual-program within workflow, joint-case person means are computed first and
 whole persons are resampled afterward. No retained model or analytic test
 covariance is installed.
+
+## Inspect individual OLS refits
+
+```text
+bootstrap y x, cluster(person) seed(10001) reps(500) coefdraws(refits)
+use refits
+sql SELECT term, stddev_samp(estimate) AS bootstrap_se FROM active GROUP BY term
+```
+
+For IID or whole-cluster OLS only, `coefdraws(table)` stores the actual
+replicate coefficients in a new session table. The original data remain
+active. Use a fresh identifier. An invalid name, existing table or failed
+replication leaves the data, fit and registry unchanged. No file is written.
+To save the draws, activate the table and use `export`.
+
+Rows are in `replicate` order (1 through B), then `coefficient_index`
+order (from 0 as in the covariance matrix). `term` is the parameter name,
+`estimate` is the refitted value and `observation_count` is that replicate's
+N including repeated clusters. The original point fit is separate. When
+combining coefficient draws, match on the replicate number and check the
+sampling unit, order and seed. This table omits individual sample indices.
 
 ## Reading OLS and Poisson bootstrap ratios
 

@@ -121,6 +121,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Tail { .. }
     | Command::Regress { .. }
     | Command::Bootstrap { .. }
+    | Command::BootstrapDraws { .. }
     | Command::PoissonBootstrap { .. }
     | Command::ConditionalPoissonBootstrap { .. }
     | Command::GammaPoissonBootstrap { .. }
@@ -192,6 +193,16 @@ pub fn supports_batch_command(command: &Command) -> bool {
 /// containers (whose leaves are checked individually) and result-free `exit`.
 pub fn supports_script_command(command: &Command) -> bool {
   supports_batch_command(command)
+}
+
+fn cluster_bootstrap_json(result: &tabdat_domain::ClusterBootstrapOlsResult) -> Value {
+  let mut data = bootstrap_json(&result.bootstrap);
+  data["estimator"] = json!("cluster_pairs_bootstrap_ols");
+  data["cluster_count"] = json!(result.cluster_count);
+  data["cluster_sizes"] = json!(result.cluster_sizes);
+  data["cluster_order"] = json!("first_seen_complete_case");
+  data["replicate_observation_counts"] = json!(result.replicate_observation_counts);
+  data
 }
 
 fn bootstrap_json(result: &tabdat_domain::BootstrapOlsResult) -> Value {
@@ -342,13 +353,20 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (data, "ClusterBootstrapPoissonResult")
     }
     ExecutionResult::ClusterBootstrap(result) => {
-      let mut data = bootstrap_json(&result.bootstrap);
-      data["estimator"] = json!("cluster_pairs_bootstrap_ols");
-      data["cluster_count"] = json!(result.cluster_count);
-      data["cluster_sizes"] = json!(result.cluster_sizes);
-      data["cluster_order"] = json!("first_seen_complete_case");
-      data["replicate_observation_counts"] = json!(result.replicate_observation_counts);
-      (data, "ClusterBootstrapOlsResult")
+      (cluster_bootstrap_json(result), "ClusterBootstrapOlsResult")
+    }
+    ExecutionResult::BootstrapDraws(result) => {
+      let (mut data, kind) = match &result.report {
+        tabdat_domain::BootstrapDrawsReport::Ols(r) => (bootstrap_json(r), "BootstrapOlsResult"),
+        tabdat_domain::BootstrapDrawsReport::ClusterOls(r) => {
+          (cluster_bootstrap_json(r), "ClusterBootstrapOlsResult")
+        }
+      };
+      data["coefficient_draws"] = json!({
+        "table_name": result.table_name, "dataset": dataset_info_data(&result.dataset),
+        "replicate_base": 1, "coefficient_index_base": 0,
+      });
+      (data, kind)
     }
     ExecutionResult::Bootstrap(result) => {
       let data = bootstrap_json(result);

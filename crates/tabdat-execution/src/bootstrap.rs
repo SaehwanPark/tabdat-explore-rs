@@ -180,20 +180,72 @@ impl Session {
       .map_err(|e| error(e.to_string()))
   }
 
-  pub(crate) fn execute_bootstrap(
+  fn bootstrap_ols_problem(
     &self,
     command: &BootstrapCommand,
-  ) -> Result<ExecutionResult, RuntimeError> {
+  ) -> Result<tabdat_stats::EstimationProblem, RuntimeError> {
     let r = &command.regression;
     if r.estimator != RegressEstimator::Ols || r.weight_variable.is_some() || r.robust {
       return Err(RuntimeError::BootstrapFailed(
         "only unweighted pairs OLS is supported; no robust or weighted bootstrap".into(),
       ));
     }
-    let problem = self
+    self
       .prepare_regression_problem(r, None, r.cluster_variable.is_some())
+      .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))
+  }
+
+  pub(crate) fn execute_bootstrap_draws(
+    &mut self,
+    command: &BootstrapCommand,
+    table_name: &str,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    tabdat_language::validate_named_table_name(table_name)
       .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
-    if r.cluster_variable.is_some() {
+    if self.named_tables.contains_key(table_name) {
+      return Err(RuntimeError::BootstrapFailed(format!(
+        "table already exists: {table_name}"
+      )));
+    }
+    let problem = self.bootstrap_ols_problem(command)?;
+    let reps = command.replications;
+    let seed = command.seed;
+    let (report, draws) = if command.regression.cluster_variable.is_some() {
+      tabdat_stats::bootstrap_ols_clustered_with_draws(&problem, reps, seed)
+        .map(|(r, d)| (BootstrapDrawsReport::ClusterOls(r), d))
+    } else {
+      tabdat_stats::bootstrap_ols_with_draws(&problem, reps, seed)
+        .map(|(r, d)| (BootstrapDrawsReport::Ols(r), d))
+    }
+    .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    let names = match &report {
+      BootstrapDrawsReport::Ols(r) => &r.covariance_parameter_names,
+      BootstrapDrawsReport::ClusterOls(r) => &r.bootstrap.covariance_parameter_names,
+    };
+    let dataset = self
+      .backend
+      .as_mut()
+      .ok_or(RuntimeError::BackendInitialization)?
+      .create_bootstrap_draws(table_name, names, &draws)
+      .map_err(|_| RuntimeError::BootstrapFailed("could not publish coefficient draws".into()))?;
+    self
+      .named_tables
+      .insert(table_name.to_owned(), dataset.clone());
+    Ok(ExecutionResult::BootstrapDraws(Box::new(
+      BootstrapDrawsResult {
+        table_name: table_name.to_owned(),
+        dataset,
+        report,
+      },
+    )))
+  }
+
+  pub(crate) fn execute_bootstrap(
+    &self,
+    command: &BootstrapCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let problem = self.bootstrap_ols_problem(command)?;
+    if command.regression.cluster_variable.is_some() {
       return tabdat_stats::bootstrap_ols_clustered(&problem, command.replications, command.seed)
         .map(|r| ExecutionResult::ClusterBootstrap(Box::new(r)))
         .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()));

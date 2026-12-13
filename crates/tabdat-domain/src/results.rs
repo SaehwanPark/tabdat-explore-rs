@@ -15,6 +15,21 @@ pub use tabdat_stats::{KernelDensityResult, UnitEffectsFTest};
 use crate::{ExecutionMode, LabelValue, LazyEngine};
 use std::path::PathBuf;
 
+/// A published coefficient table accompanies the ordinary statistical report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BootstrapDrawsResult {
+  pub table_name: String,
+  pub dataset: DatasetInfo,
+  pub report: BootstrapDrawsReport,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "model", content = "report", rename_all = "snake_case")]
+pub enum BootstrapDrawsReport {
+  Ols(BootstrapOlsResult),
+  ClusterOls(ClusterBootstrapOlsResult),
+}
+
 /// A column in the loaded dataset schema.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColumnInfo {
@@ -1268,6 +1283,7 @@ pub enum ExecutionResult {
   JointPanelHausman(tabdat_stats::JointPanelHausmanResult),
   Quantile(Box<tabdat_stats::QuantileResult>),
   Bootstrap(Box<tabdat_stats::BootstrapOlsResult>),
+  BootstrapDraws(Box<BootstrapDrawsResult>),
   QuantileBootstrap(Box<tabdat_stats::QuantileBootstrapResult>),
   ClusterBootstrap(Box<tabdat_stats::ClusterBootstrapOlsResult>),
   ClusterPoissonBootstrap(Box<tabdat_stats::ClusterBootstrapPoissonResult>),

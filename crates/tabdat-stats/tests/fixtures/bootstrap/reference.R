@@ -3,6 +3,7 @@
 options(digits=17)
 root <- 'crates/tabdat-stats/tests/fixtures/bootstrap/'
 d <- read.csv(paste0(root,'inputs.csv')); draws <- read.csv(paste0(root,'draws.csv'),colClasses='character')
+ordered <- list()
 rows <- list(); emit <- function(case,path,value) rows[[length(rows)+1]] <<- data.frame(case,path,value=unname(value))
 for(case in c('multiple','noconstant','shifted')) {
   frame <- d; if(case=='shifted') frame$y <- frame$y+100
@@ -14,6 +15,9 @@ for(case in c('multiple','noconstant','shifted')) {
     r <- lm.fit(X[index,,drop=FALSE],frame$y[index]); stopifnot(r$rank==K)
     unname(r$coefficients)
   },numeric(K)))
+  ordered[[case]] <- data.frame(case,replicate=seq_len(B),n=nrow(frame),
+    intercept=if (case=="noconstant") NA_real_ else replicates[,1],
+    x=replicates[,K-1],z=replicates[,K])
   means <- colMeans(replicates); V <- cov(replicates)
   for(i in 1:K) {
     ci <- quantile(replicates[,i],c(.025,.975),type=7,names=FALSE)
@@ -23,5 +27,6 @@ for(case in c('multiple','noconstant','shifted')) {
   }
   emit(case,'/observation_count',nrow(frame)); emit(case,'/replications',B)
 }
+write.csv(do.call(rbind,ordered),paste0(root,'coefficients.csv'),row.names=FALSE,quote=FALSE)
 write.csv(do.call(rbind,rows),paste0(root,'reference.csv'),row.names=FALSE,quote=FALSE)
 cat(R.version.string,';',length(rows),'independent bootstrap quantities\n')

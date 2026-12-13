@@ -9,6 +9,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use tabdat_domain::*;
 use tabdat_io::LocalInputFormat;
+mod bootstrap_draws;
 mod owned_rows;
 mod stata_loading;
 pub use owned_rows::{CellReadError, DataError, DataRow};

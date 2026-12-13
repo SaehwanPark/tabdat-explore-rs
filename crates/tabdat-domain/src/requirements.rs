@@ -63,6 +63,7 @@ impl Command {
       }
       Self::Qreg { .. }
       | Self::Bootstrap { .. }
+      | Self::BootstrapDraws { .. }
       | Self::QuantileBootstrap { .. }
       | Self::Regress { .. }
       | Self::RegressQuery { .. }
