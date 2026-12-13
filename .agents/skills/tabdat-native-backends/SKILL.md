@@ -27,4 +27,4 @@ not installed product backends.
    integration or portable packaging.
 
 Do not build extra native crates for future-only roadmap features. See
-[architecture](../../../ARCHITECTURE.md) and [AGENTS.md](../../../AGENTS.md).
+[architecture](../../../ARCHITECTURE.md).

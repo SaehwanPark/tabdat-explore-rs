@@ -34,9 +34,12 @@ Inspect both the committed branch and working changes, including untracked files
 For shared interfaces, trace callers and affected fixtures as well as Cargo edges.
 
 ```sh
-git diff origin/main...HEAD
-git diff HEAD
-git status --short
+git status --short --untracked-files=all
+git diff --stat origin/main...HEAD
+git diff --stat HEAD
+# Inspect the relevant patches and read untracked files separately.
+git diff origin/main...HEAD -- crates/tabdat-stats
+git diff HEAD -- crates/tabdat-stats
 cargo tree --locked --workspace --invert tabdat-stats
 ```
 
@@ -75,7 +78,8 @@ cross-cutting changes. A test build covers compilation of its selected targets.
 ```sh
 cargo fmt -p tabdat-language -- --check
 cargo clippy --locked -p tabdat-language --all-targets -- -D warnings
-git diff --check
+git diff --check origin/main...HEAD
+git diff --check HEAD
 ```
 
 | Change | Additional evidence |
@@ -91,6 +95,19 @@ For a dependency or native safety inventory, see the [cargo-geiger policy](docs/
 Use the [fuzz workspace](fuzz/README.md) and [syntax budgets](docs/adr/0023-syntax-resource-budgets-and-fuzz-tooling.md)
 for parser robustness work. For Python compatibility decisions see the
 [migration guide](docs/migration/README.md).
+
+### Agent tools
+
+Both helpers use Python 3 standard libraries outside the product. From the
+repository root, run `python3 -m unittest discover -s tools -p test_slice_tools.py`
+after changing them. The tests mock provider calls.
+
+- `python3 tools/doc_section.py docs/reference/command-results.md 'Multinomial logit'`
+  selects a literal, case-insensitive ATX heading (lines starting with `#`).
+  Use `rg -n` for tables, cross-cutting references or headings outside this format.
+- [Quota lookup](.agents/skills/slice-workflow/SKILL.md#구독-사용량) prints a
+  decision on the last line. Exit status alone does not indicate permission to
+  proceed. The helper never sleeps or controls other processes.
 
 ### Runner troubleshooting
 

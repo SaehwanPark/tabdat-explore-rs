@@ -17,7 +17,10 @@ real limit, leave the remaining step on the draft PR.
 Start with affected source and tests. Read only matching sections and rows.
 Use [SPEC](SPEC.md) for executable scope, the [roadmap](docs/TABDAT_RUST_PORT_ROADMAP.md)
 for priorities and [architecture](ARCHITECTURE.md) for crate boundaries.
-Consult historical material only for a specific question.
+For long references, use `rg -n` for rows or
+`python3 tools/doc_section.py docs/reference/microeconometrics-coverage.md 'Figure 4.1'`
+for a heading and its children. Exact titles win, ambiguous fragments list
+candidates. Consult history only for a specific question.
 
 - Textbook work — select an illustration, sample/design, independent reference
   and failure case from the [MMA ledger](docs/reference/microeconometrics-coverage.md).

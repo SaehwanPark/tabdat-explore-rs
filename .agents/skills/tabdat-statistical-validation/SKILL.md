@@ -5,8 +5,7 @@ description: Validate statistical meaning and trusted numerical outputs for esti
 
 # Statistical implementation and validation
 
-Apply when statistical results or model state change. The required rigor here is
-**not optional** merely because other migration gates have been simplified.
+Apply to statistical results or model state changes, including migrations.
 
 1. Specify supported estimator behavior: sample construction, exclusions,
    weights, design matrix, intercept/factors, and parameter naming/order.
@@ -27,5 +26,4 @@ Apply when statistical results or model state change. The required rigor here is
 
 Use independent review for novel estimators or delicate inferential changes when
 available. Do not claim validated behavior from parser coverage, Cargo success,
-or Python/Rust agreement alone. See [current scope](../../../SPEC.md) and
-[AGENTS.md](../../../AGENTS.md).
+or Python/Rust agreement alone.
