@@ -67,8 +67,11 @@ def check_rows(source, output, ref, models):
   return expected
 
 
-def check_fit(name, fit, stored, ref):
-  predictors = TERMS[name]
+def check_fit(name, fit, stored, ref, *, size=N, predictors=None, snapshot=None):
+  if predictors is None:
+    predictors = TERMS[name]
+  if snapshot is None:
+    snapshot = "dw"+name[1:]
   terms = ["intercept", *predictors]
   assert fit["outcome"] == "treat" and fit["predictors"] == predictors
   assert fit["converged"] and fit["include_intercept"] and fit["estimator"] == "logit"
@@ -76,14 +79,14 @@ def check_fit(name, fit, stored, ref):
   assert fit["reference_distribution"] == "asymptotic_standard_normal"
   assert fit["confidence_level"] == 95 and fit["likelihood_ratio_reference_distribution"] == "asymptotic_chi_square"
   assert fit["sample"] == dict(cluster_groups=None, dropped_observations=0,
-    retained_indices=list(range(N)), total_observations=N, weights=None)
+    retained_indices=list(range(size)), total_observations=size, weights=None)
   scalars, = read_csv(ref/f"{name}_fit.csv")
   for key, expected in scalars.items():
     if key in ("observation_count","event_count","likelihood_ratio_df"):
       assert fit[key] == int(expected)
     else:
       near(fit[key],expected,key,atol=0 if key.endswith("p_value") else 1e-10)
-  assert stored["name"] == "dw"+name[1:] and stored["log_likelihood_convention"] == "bernoulli"
+  assert stored["name"] == snapshot and stored["log_likelihood_convention"] == "bernoulli"
   assert stored["covariance_parameter_names"] == terms and stored["inference_degrees_of_freedom"] is None
   for key in ("observation_count","event_count","estimator","covariance","covariance_matrix",
       "outcome","predictors","sample","log_likelihood","mcfadden_r_squared","reference_distribution","include_intercept"):

@@ -9,15 +9,19 @@ from audit import LOG, N, TERMS, check_fit, check_rows, near, read_csv, read_pin
 PCT = [1,5,10,25,50,75,90,95,99]
 
 
-def check_balance(b, rows, ref, name, common):
+def check_balance(b, rows, ref, name, common, *, size=N, predictors=None, initial=None):
+  if predictors is None:
+    predictors = TERMS[name]
+  if initial is None:
+    initial = 5 if name=="p02" else 200
   prefix = name + ("_support_" if common else "_full_")
-  assert b["score"] == name and b["treatment"] == "treat" and b["covariates"] == TERMS[name]
+  assert b["score"] == name and b["treatment"] == "treat" and b["covariates"] == predictors
   assert b["common_support"] is common and b["detail"] is False and b["alpha"] == 0.005
-  assert b["initial_blocks"] == (5 if name == "p02" else 200)
-  assert b["candidate_rows"] == N and b["complete_indices"] == list(range(N))
+  assert b["initial_blocks"] == initial
+  assert b["candidate_rows"] == size and b["complete_indices"] == list(range(size))
   assignments = [int(x) if (x:=r[prefix+"block"]) else None for r in rows]
   assert b["block_by_observation"] == assignments
-  assert b["treated"] == 185 and b["controls"] == N-185-assignments.count(None)
+  assert b["treated"] == 185 and b["controls"] == size-185-assignments.count(None)
   s = b["summary"]
   assert s["percentiles"] == PCT
   summary = {k:b[k] for k in ("treated_minimum","treated_maximum","final_intervals")}
@@ -54,11 +58,13 @@ def check_balance(b, rows, ref, name, common):
   print(f"{prefix} {len(b['blocks'])} occupied, {tested} tests, {len(actual)-tested} unavailable")
 
 
-def compare_logged_fit(fit, lines):
+def compare_logged_fit(fit, lines, *, overrides=None):
   # Undo the optimizer's unit changes before matching the historical display.
   units = {"age_s":("age",10),"age_s2":("agesq",100),"educ_s":("educ",10),
     "educ_s2":("educsq",100),"re74_s":("re74",1e4),"re75_s":("re75",1e4),
     "re74_s2":("re74sq",1e8),"re75_s2":("re75sq",1e8),"intercept":("_cons",1)}
+  if overrides:
+    units.update(overrides)
   fields = ["value","standard_error","statistic","p_value","confidence_lower","confidence_upper"]
   checks = []
   for row in fit["coefficients"]:
@@ -85,7 +91,7 @@ def compare_logged_fit(fit, lines):
   return mismatches
 
 
-def check_log(b, lines):
+def check_log(b, lines, *, strict=True):
   # Use only precision actually visible in the pinned log.
   s = b["summary"]
   checks = []
@@ -116,9 +122,11 @@ def check_log(b, lines):
     checks.append((block["lower"],bound))
     assert (int(n0),int(n1),int(n)) == (block["controls"],block["treated"],block["controls"]+block["treated"])
   assert cells[-1] == ["Total",str(b["controls"]),str(b["treated"]),str(b["controls"]+b["treated"])]
-  for value,display in checks:
-    assert rounds(value,display), (b["score"],value,display)
-  print(f"Author log matched {len(checks)-len(b['blocks'])} score values, {len(cells)-1} block rows, totals and flags")
+  gaps = [(i,value,display) for i,(value,display) in enumerate(checks) if not rounds(value,display)]
+  if strict:
+    assert not gaps, (b["score"],gaps)
+    print(f"Author log matched {len(checks)-len(b['blocks'])} score values, {len(cells)-1} block rows, totals and flags")
+  return gaps
 
 
 def main(source,log,result,output,ref):

@@ -104,3 +104,147 @@ fn trial_rejects_reversed_arms_bad_indicators_and_missing_income_before_fitting(
     assert!(!d.path().join("trial_predictions.csv").exists());
   }
 }
+
+fn comparison(dir: &TestDir, data: &str, script: &str) -> Output {
+  fs::write(dir.path().join("propensity_cps.csv"), data).unwrap();
+  fs::write(
+    dir.path().join("cps_design.td"),
+    include_str!("../examples/mma25p3extra/cps_design.td").replace(".dta", ".csv"),
+  )
+  .unwrap();
+  fs::write(dir.path().join("cps.td"), script).unwrap();
+  tabdat_bin()
+    .current_dir(dir.path())
+    .args(["--json", "-f", "cps.td"])
+    .output()
+    .unwrap()
+}
+
+const CPS: &str = include_str!("../examples/mma25p3extra/cps.td");
+
+fn synthetic_cps() -> String {
+  use std::fmt::Write;
+  let mut s = "treat,age,edu,black,hisp,married,nodegree,re74,re75,re78,u74,u75\n".to_string();
+  let mut state = 17_u64;
+  let mut next = |n: u64| {
+    state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+    (state >> 32) % n
+  };
+  let mut profiles = Vec::new();
+  for i in 0..16177 {
+    let t = usize::from(i < 185);
+    // Repeat each treated profile once among the controls to make the strict
+    // radius and nearest matches known. Other controls have higher earnings.
+    let (age, edu, black, hisp, married, a, b) = if (185..370).contains(&i) {
+      profiles[i - 185]
+    } else {
+      let high = i >= 370;
+      let age = 17 + next(if high { 39 } else { 27 });
+      let edu = 5 + next(14);
+      let a = if next(if high { 12 } else { 3 }) == 0 {
+        0
+      } else {
+        1 + next(18000)
+      };
+      let b = if next(if high { 10 } else { 3 }) == 0 {
+        0
+      } else {
+        1 + next(12000)
+      };
+      (age, edu, next(2), next(2), next(2), a, b)
+    };
+    if t == 1 {
+      profiles.push((age, edu, black, hisp, married, a, b));
+    }
+    writeln!(
+      s,
+      "{t},{age},{edu},{black},{hisp},{married},{},{a},{b},{},{},{}",
+      u8::from(edu < 12),
+      t * 10,
+      u8::from(a > 0),
+      u8::from(b > 0)
+    )
+    .unwrap();
+  }
+  s
+}
+
+#[test]
+fn cps_runs_all_designs_with_known_treatment_contrasts() {
+  let dir = TestDir::new();
+  let out = comparison(&dir, &synthetic_cps(), CPS);
+  let stdout = String::from_utf8(out.stdout).unwrap();
+  assert!(
+    out.status.success(),
+    "{:?} {}",
+    String::from_utf8_lossy(&out.stderr),
+    stdout
+      .lines()
+      .last()
+      .unwrap_or("")
+      .chars()
+      .take(300)
+      .collect::<String>()
+  );
+  let (mut balance, mut outcomes) = (0, 0);
+  for line in stdout.lines() {
+    let row: Value = serde_json::from_str(line).unwrap();
+    let data = &row["data"];
+    match row["result_type"].as_str().unwrap() {
+      "PsBalanceResult" => {
+        assert_eq!(data["initial_blocks"], 5);
+        assert_eq!(data["candidate_rows"], 16177);
+        assert_eq!(data["common_support"], balance % 2 == 0);
+        balance += 1;
+      }
+      "PsMatchResult" => {
+        assert_eq!(data["matched_treated"], 185);
+        assert_eq!(data["score"], ["pdw02", "pdw99", "pbi02"][outcomes / 4]);
+        assert_eq!(
+          data["method"]["kind"],
+          ["nearest", "radius", "kernel", "strata"][outcomes % 4]
+        );
+        assert_eq!(data["equal_treated"]["difference"], 10.);
+        if outcomes % 4 == 1 {
+          assert_eq!(data["pair_frequency"]["difference"], 10.);
+        }
+        outcomes += 1;
+      }
+      _ => {}
+    }
+  }
+  assert_eq!((balance, outcomes), (6, 12));
+  let csv = fs::read_to_string(dir.path().join("cps_scores.csv")).unwrap();
+  assert_eq!(csv.lines().count(), 16178);
+  let header: Vec<_> = csv.lines().next().unwrap().split(',').collect();
+  let index = |name: &str| header.iter().position(|col| *col == name).unwrap();
+  let (dw02, dw99) = (index("pdw02"), index("pdw99"));
+  for (i, line) in csv.lines().skip(1).enumerate() {
+    let v: Vec<f64> = line.split(',').map(|x| x.parse().unwrap()).collect();
+    assert_eq!(v[0], (i + 1) as f64);
+    assert_eq!(v[1], f64::from(i < 185));
+    assert_eq!(v[11] + v[13], 1.);
+    assert_eq!(v[12] + v[14], 1.);
+    assert!((v[dw02] - v[dw99]).abs() < 1e-11);
+  }
+}
+
+#[test]
+fn cps_rejects_out_of_order_rows_and_missing_earnings_before_logit() {
+  let good = synthetic_cps();
+  let first = good.lines().nth(1).unwrap();
+  let mut missing: Vec<_> = first.split(',').collect();
+  missing[9] = "";
+  for broken in [
+    good.replacen("\n1,", "\n0,", 1),
+    good.replacen(first, &missing.join(","), 1),
+  ] {
+    let d = TestDir::new();
+    let out = comparison(&d, &broken, CPS);
+    assert!(!out.status.success());
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("sql failed"));
+    assert!(!stdout.contains("BinaryLogitResult"));
+    assert!(!d.path().join("cps_scores.csv").exists());
+  }
+}
