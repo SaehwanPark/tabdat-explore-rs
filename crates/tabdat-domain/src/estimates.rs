@@ -67,12 +67,15 @@ impl EstimatesCommand {
 }
 
 /// Panel keys describe the fitted design, not current-data identity or calendar time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PanelEstimateProvenance {
   pub entity_variable: String,
   pub time_variable: Option<String>,
   pub group_count: usize,
   pub intercept_convention: String,
+  /// Distinguishes score rows from full-panel moments after the fit changes.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub pooled_pivot: Option<tabdat_stats::PooledPivotDiagnostics>,
 }
 
 /// Fit-scale quantities kept outside the coefficient and covariance axes.

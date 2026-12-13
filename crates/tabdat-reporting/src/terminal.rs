@@ -3264,6 +3264,11 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ),
     ExecutionResult::GaussianGeeUnstructured(_) | ExecutionResult::GaussianGeeAr1(_) => {
       let (r, label, scale, correlation) = match result {
+        ExecutionResult::GaussianGeeUnstructured(r) if r.pooled_pivot.is_some() => {
+          let d = r.pooled_pivot.as_ref().unwrap();
+          (r.as_ref(), "unstructured pooled-pivot", "N",
+           format!("Pooled residual moments use all rows. Positive pivots give {} score rows at {:?}.\nZero score weight at {:?}. This sensitivity fit conditions on the selected periods.", d.score_observation_count, d.score_time_values, d.zero_weight_time_values))
+        }
         ExecutionResult::GaussianGeeUnstructured(r) => (
           r.as_ref(), "unstructured", "(N-K)",
           "Period-standardized residual-moment R; positive definiteness required, no projection; differs from Stata's pooled-denominator formula.".to_owned(),

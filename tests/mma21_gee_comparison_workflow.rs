@@ -115,3 +115,77 @@ fn incomplete_panel_fails_before_any_model_or_export() {
   assert!(!stdout.contains("EstimateStoreResult"));
   assert!(!dir.path().join(PREDICTIONS).exists());
 }
+
+#[test]
+fn pooled_pivot_example_exposes_different_score_periods_without_losing_predictions() {
+  let mut exports = Vec::new();
+  for mode in ["--text", "--json"] {
+    let d = TestDir::new();
+    fs::write(d.path().join("MOM.csv"), INPUT).unwrap();
+    let program =
+      Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/mma21p1panel/pooled_pivot.td");
+    let output = tabdat_bin()
+      .current_dir(d.path())
+      .args([mode, "-f"])
+      .arg(program)
+      .output()
+      .unwrap();
+    assert!(
+      output.status.success(),
+      "{}",
+      String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    if mode == "--json" {
+      let events: Vec<Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+      let find = |name: &str| {
+        events
+          .iter()
+          .rev()
+          .find(|e| e["result_type"] == name)
+          .unwrap()["data"]
+          .clone()
+      };
+      let period = find("UnstructuredGaussianGeeResult");
+      assert!(period.get("pooled_pivot").is_none());
+      let pivot = find("PooledPivotGaussianGeeResult");
+      assert_eq!(pivot["observation_count"], 320);
+      assert_eq!(pivot["scale"], "pearson_rss_over_n");
+      let d = &pivot["pooled_pivot"];
+      assert_eq!(d["candidate_matrix"].as_array().unwrap().len(), 10);
+      assert_eq!(d["score_observation_count"], 192);
+      assert_eq!(
+        d["zero_weight_time_values"],
+        serde_json::json!([1982.0, 1983.0, 1985.0, 1986.0])
+      );
+      assert_eq!(pivot["correlation_matrix"].as_array().unwrap().len(), 6);
+      let table = find("EstimateTableResult");
+      for i in 0..4 {
+        let panel = &table["models"][i]["panel"];
+        if i < 2 {
+          assert!(panel.get("pooled_pivot").is_none())
+        } else {
+          assert_eq!(&panel["pooled_pivot"], d)
+        }
+      }
+    } else {
+      assert!(text.contains("Positive pivots give 192 score rows"));
+      assert!(text.contains("Zero score weight at [1982.0, 1983.0, 1985.0, 1986.0]"));
+      assert!(text.contains("GEE score rows\tNA\tNA\t192\t192"));
+    }
+    let csv = fs::read_to_string(d.path().join("panel_pooled_pivot_predictions.csv")).unwrap();
+    assert_eq!(csv.lines().count(), 321);
+    for (original, line) in INPUT.lines().skip(1).zip(csv.lines().skip(1)) {
+      let fields: Vec<_> = line.split(',').collect();
+      assert_eq!(fields[0], original.split(',').next().unwrap());
+      let n = fields.len();
+      let a = |j: usize| fields[j].parse::<f64>().unwrap();
+      assert!((a(n - 1) + a(n - 2) - a(1)).abs() < 1e-12);
+    }
+    exports.push(csv);
+  }
+  assert_eq!(exports[0], exports[1]);
+}

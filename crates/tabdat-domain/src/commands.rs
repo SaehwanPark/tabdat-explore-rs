@@ -732,6 +732,9 @@ pub struct XtGeeCommand {
   /// Distinguishes AR(1) from the legacy time-keyed unstructured form.
   #[serde(default, skip_serializing_if = "is_false")]
   pub ar1: bool,
+  /// Explicit pooled-denominator sensitivity fit on positive pivots only.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub pooled_pivot: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub time_variable: Option<String>,
 }

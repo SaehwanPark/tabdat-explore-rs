@@ -3786,7 +3786,7 @@ fn parse_category_code(value: &UseOptionValue, context: &str) -> Result<i64, Par
 }
 
 fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
+  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
   let Some(i) = first_unquoted_comma(body) else {
     return Err(ParseError::new(syntax));
   };
@@ -3803,7 +3803,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
   for option in &options {
     if !matches!(
       option.name.as_str(),
-      "family" | "link" | "corr" | "id" | "time"
+      "family" | "link" | "corr" | "id" | "time" | "moments"
     ) {
       return Err(ParseError::new(format!(
         "xtgee unsupported option: {}",
@@ -3845,6 +3845,21 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
     (false, None) => None,
     _ => return Err(ParseError::new(syntax)),
   };
+  let pooled_pivot = match parse_identifier_option("xtgee", &options, "moments")? {
+    None => false,
+    Some(method)
+      if values[2] == "unstructured"
+        && method.len() == 1
+        && method[0].eq_ignore_ascii_case("pooledpivot") =>
+    {
+      true
+    }
+    _ => {
+      return Err(ParseError::new(
+        "xtgee only supports moments(pooledpivot) with corr(unstructured)",
+      ));
+    }
+  };
   let command = XtGeeCommand {
     outcome: parts.arguments[0].text.clone(),
     predictors: parts.arguments[1..]
@@ -3854,6 +3869,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
     entity_variable: keys[0].clone(),
     independent,
     ar1: values[2] == "ar1",
+    pooled_pivot,
     time_variable,
   };
   Ok(if poisson {

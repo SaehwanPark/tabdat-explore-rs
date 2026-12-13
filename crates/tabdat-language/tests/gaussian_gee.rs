@@ -176,3 +176,32 @@ fn gaussian_log_gee_has_a_distinct_untimed_independent_wire() {
     assert!(parse_command(&format!("{text} {bad}")).is_err());
   }
 }
+
+#[test]
+fn pooled_pivot_requires_explicit_unstructured_gaussian_time_design() {
+  let base = "xtgee y x, id(i) family(gaussian) link(identity)";
+  let fit = format!("{base} corr(unstructured) time(t)");
+  for (suffix, pooled) in [("", false), (" moments(PooledPivot)", true)] {
+    let Command::XtGee { command } = parse_command(&format!("{fit}{suffix}")).unwrap() else {
+      panic!()
+    };
+    assert_eq!(command.pooled_pivot, pooled);
+    assert!(!command.ar1 && !command.independent);
+    assert_eq!(command.time_variable.as_deref(), Some("t"));
+  }
+  for request in [
+    format!("{fit} moments"),
+    format!("{fit} moments()"),
+    format!("{fit} moments(pooledpivot extra)"),
+    format!("{fit} moments(pooled)"),
+    format!("{fit} moments(pooledpivot) moments(pooledpivot)"),
+    format!("{base} corr(ar1) time(t) moments(pooledpivot)"),
+    format!("{base} corr(independent) moments(pooledpivot)"),
+    format!("{base} corr(exchangeable) moments(pooledpivot)"),
+    format!("{base} corr(unstructured) moments(pooledpivot)"),
+    "xtgee y x, id(i) family(poisson) link(log) corr(exchangeable) moments(pooledpivot)".into(),
+    "xtgee y x, id(i) family(gaussian) link(log) corr(independent) moments(pooledpivot)".into(),
+  ] {
+    assert!(parse_command(&request).is_err(), "{request}");
+  }
+}

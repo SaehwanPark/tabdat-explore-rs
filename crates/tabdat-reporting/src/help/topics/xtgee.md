@@ -102,7 +102,7 @@ Use `help bootstrap` for a whole-entity pairs bootstrap that refits rho.
 
 `xtgee y xvars, family(gaussian) link(identity) corr(unstructured) id(group) time(timevar)`
 
-This separately retains a bounded unstructured fit. It requires complete finite
+By default this retains a period-standardized unstructured fit. It requires complete finite
 outcome, predictor, entity and numeric time rows; unique entity/time pairs; and
 the same balanced grid of 2..10 ascending time values for every entity. It
 allows up to40,000 rows,32 numeric slopes and10,000 entities under the same
@@ -130,7 +130,29 @@ Its table number conflicts between the source header (21.6) and executable
 output (21.7); the source's unstructured bootstrap is commented out and its
 final listing fails, so no bootstrap result is provided.
 
-Immutable reports require an explicit covariance choice:
+### Pooled sensitivity fit
+
+`xtgee y xvars, family(gaussian) link(identity) corr(unstructured) id(group) time(timevar) moments(pooledpivot)`
+
+Use this option to examine a common denominator across periods. The
+off-diagonal moments are period-pair residual products averaged over groups
+and divided by RSS/N. The diagonal is one. If this candidate matrix is
+indefinite, the fit can give some periods zero weight in the estimating
+equation. Check the printed times and score row count before interpreting
+the result. Every period still contributes to the moments, scale and
+predictions. This option is never selected automatically.
+
+At each update, choose the largest positive remaining diagonal pivot,
+breaking exact ties by earliest time, and stop at 1e-12. At least two
+periods, a full-rank weighted design and a stable final selection are
+required. Working and raw unit-sandwich inference condition on the chosen
+block and omit uncertainty from period selection. Neither gives a nominal
+coverage guarantee at a change in the selected periods. The historical
+implementation is unverified.
+
+## Named comparisons
+
+Immutable reports require an explicit covariance choice.
 `estimates store pa, covariance(working)` or
 `estimates store pa_robust, covariance(sandwich)`. Plain store is rejected because
 both inference variants are retained, not implicitly selected. Table comparison
