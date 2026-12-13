@@ -1,5 +1,8 @@
 # Chapter 24 individual pooled Poisson comparison
 
+For the other named comparison in this program, see the
+[shared-gamma RE and conditional FE table](../mma23p1pannonlin/mixed_poisson.md).
+
 This bounded workflow covers Cameron–Trivedi (2005) §24.7/Table 24.6 pooled
 Poisson columns 1–4, from
 [`mma24p2poiscluster.do`](https://cameron.econ.ucdavis.edu/mmabook/mma24p2poiscluster.do)

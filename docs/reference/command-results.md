@@ -73,8 +73,9 @@ does not invent covariance, operation or materialization tracking. See `help sta
 
 `estimates store NAME` snapshots a successful current supported fit into a
 session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2,
-ordinary or Gaussian explicit-formula NLS, model-based FE/RE, or an explicitly selected Gaussian GEE
-inference. `estimates table NAME [NAME ...]`
+ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, conditional Poisson FE,
+shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
+or Poisson GEE inference. `estimates table NAME [NAME ...]`
 returns the explicitly requested columns in that order; `estimates drop NAME
 [NAME ...]` removes reports only. Names are case-sensitive ASCII identifiers of
 1–32 bytes. At most 32 stored reports, 64 coefficients per report, 1–8 unique
@@ -112,6 +113,26 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   alpha/SE/interval, McFadden pseudo-R² and the retained boundary-LR object.
   Its `covariance_parameter_names` and full covariance end with `lnalpha`, which
   is also a coefficient row with joint SE but no invented normal-Wald z/p.
+
+- [Panel Poisson comparisons](../../examples/mma23p1pannonlin/mixed_poisson.md)
+  use the optional `panel_poisson` object with a `method` discriminator.
+  `panel` records the group key, fitted group count, null time key and
+  intercept convention. The retained positions and group labels are aligned
+  in `sample`, including for model-based covariance. Count sum and zero
+  count are for the estimation sample. All references are normal z, with
+  null degrees of freedom, R² and residual scale.
+  - `conditional_fe` has no common intercept. Its likelihood conditions on
+    group totals. Details include joint-finite and candidate-group counts,
+    excluded zero-total groups and observations, and null conditional
+    likelihood.
+  - `shared_gamma_re` and `normal_intercept_re` retain zero groups, the
+    integrated likelihood, scale estimates and SEs. Mean coefficients are
+    followed by `lnalpha` or `lnsigma2` in the joint covariance and table.
+    Their z tests are against log variance zero (variance one).
+  - `exchangeable_gee` stores one of `covariance(working)` and
+    `covariance(sandwich)` per name. It retains the correlation and fixed
+    scale, with no likelihood. Only the sandwich sets cluster metadata and
+    the G/(G−1) correction. The parser keeps its original selector wire tag.
 
 Coefficients and covariance are copied from the selected fit, never refitted or
 reinferred. Binary reference is `asymptotic_standard_normal` with null inference

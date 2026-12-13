@@ -118,8 +118,9 @@ Current predictors, not current IDs, drive owned marginal n/xb. Residuals also
 need current y. Missing/nonfinite predictors produce NULL output; an
 unrepresentable positive mean/residual fails before adding any destination
 column. No posterior firm effects, count PMF/CDF, intervals/std/saved draws,
-named estimate snapshots/covariance selectors, generic post-estimation or native
-automatic GEE bootstrap. The existing SQL bootstrap remains separate.
+generic post-estimation or native automatic GEE bootstrap.
+[Named snapshots](mixed_poisson.md) require an explicit working or sandwich
+covariance. The existing SQL bootstrap remains separate.
 
 A failed **new Poisson GEE fit clears stale estimation** before validation but
 preserves data/labels/stored reports. Parser/prediction/store errors preserve the

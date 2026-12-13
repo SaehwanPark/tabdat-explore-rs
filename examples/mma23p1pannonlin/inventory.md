@@ -136,7 +136,7 @@ are not automatically named immutable model comparisons.
 | P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Partial: linked workflows independently report corresponding native-stream SEs, but no unified audited source-order matrix display/historical uncertainty. Source lists pooled/FE/RE/PA, **not** nlsbootse; do not invent a fifth executed list. |
 | P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Validated [named comparison](linear_panel.md#named-comparison) on 346 firms. OLS cluster, FE normalized and RE quasi-GLS reports and supplementary overall/within decompositions match 34 populated author-log cells and eight blank positions. Independent R and explicit firm dummies verify unrounded diagnostics. |
 | P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
-| P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Open exact source report: individual analytical pieces above do not validate a unified table. Different FE/full cohorts and conditional/integrated/no likelihood, nuisance parameters and missing source normal-RE SEs require typed provenance. The author summary's0.000 does not turn missing primary SEs into zero uncertainty. |
+| P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Validated [five named columns](mixed_poisson.md) with 80 independent R checks and 6,920 predicted rows. All 31 comparable populated and 89 blank positions agree. The ten historical normal-RE discrepancies, including three placeholder SEs, are retained separately. |
 | P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Open exact source report: linked GEE/NLS outputs are independently audited, but no unified named working/sandwich/auxiliary-NLS report. Normal references, fixed Poisson scale1 versus Gaussian RSS/N, unavailable likelihood/R² and native nl's different default inference must not be conflated. |
 
 ## Source conflicts, historical evidence and remaining work
@@ -175,7 +175,7 @@ are not automatically named immutable model comparisons.
   FE/gamma RE, GEE working, group sandwich and bootstrap remain different.
 - Historical gamma lnalpha precision, GEE slope/stopping, repeated-ID/bootstrap
   SE/interval/RNG behavior, normal-RE missing inference/unverified convergence,
-  Figure23.1 tied-curve/style and mixed/GEE report
+  Figure 23.1 tied-curve/style and GEE/NLS report
   reconciliation remain required. Normal-RE bootstrap is not executed in this
   program; its existing roadmap requirement is not erased by this inventory.
 
@@ -200,7 +200,7 @@ and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
 validates all21 overall/between/within rows and source-log display values.
 P-READ/P-SAVE remain partial for historical wide describe/DTA output. Reassess missing graduate methods
 and source priorities before another slice; no inventory ordering is a mandatory
-phase gate. The named pooled comparison is complete. Mixed and GEE reports remain required. Unavailable
+phase gate. Named pooled and mixed comparisons are available. The GEE/NLS report remains required. Unavailable
 historical core/RNG evidence is a blocker to literal parity, not a reason to widen
 tolerances or declare those requirements complete. This37-block companion
 inventory closes neither every Chapter23 nor every book illustration.

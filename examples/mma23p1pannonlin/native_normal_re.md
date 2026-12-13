@@ -66,10 +66,11 @@ need finite current y. They are population predictions, not posterior effects;
 population residuals need not sum to zero. Missing inputs give NULL. Overflow
 or unsupported prediction/store options fail without changing model/data.
 A failed **new fit** clears stale estimation, preserving data, labels and stored
-reports. Normal named snapshots, posterior predictions, general test/lincom,
+reports. [Named snapshots](mixed_poisson.md) retain the joint covariance.
+Posterior predictions, general test/lincom,
 robust covariance and automatic bootstrap inside this fit command are not
 supported. The separate read-only [normal bootstrap](native_normal_re_bootstrap.md)
-now provides bounded pairs uncertainty; remaining named comparisons are required.
+provides bounded pairs uncertainty.
 
 ## Supported limits and failure recovery
 
