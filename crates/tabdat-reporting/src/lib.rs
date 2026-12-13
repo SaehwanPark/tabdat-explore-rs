@@ -6,6 +6,7 @@ mod estimate_table;
 pub mod help;
 pub mod histogram_svg;
 pub mod json_results;
+mod poisson_bootstrap;
 pub mod quantile_slope_svg;
 pub mod scatter_svg;
 pub mod terminal;
