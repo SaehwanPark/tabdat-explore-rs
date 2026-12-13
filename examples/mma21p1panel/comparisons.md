@@ -88,4 +88,5 @@ empty data cells. The ML log likelihood is −266.91149706 on decimal input.
 Reading the same tokens through binary32 gives −266.91154741, which rounds
 to the printed −266.912. This precision check establishes a possible
 explanation only. It leaves the more detailed historical SE differences in
-[the ML evidence](README.md) open.
+[the ML evidence](README.md) open. For paired resampling, see the
+[six bootstrap matrices](bootstrap_matrices.md).

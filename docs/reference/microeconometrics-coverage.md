@@ -1100,6 +1100,12 @@ identify Table21.2. This is chapter21, not chapter24's clustered-sample examples
   108/109 printed numbers match. The ML log likelihood rounds to −266.911
   on decimal data and to the printed −266.912 after binary32 input rounding.
   Historical software internals and detailed ML SE parity remain open.
+- **C21-P1-REPORT, lines 333–339.** [Six bootstrap matrices](../../examples/mma21p1panel/bootstrap_matrices.md)
+  share 266,000 ordered person draws with distinct copies, 500 refits
+  per design and a B−1 denominator. Independent R checks all 3,000 pairs
+  and 12 SEs. All 12 historical SE windows overlap the detailed output.
+  Merging repeated IDs moves all six Between/RE errors closer to the log
+  in a sensitivity check. Exact historical replay remains unestablished.
 - **Data/design:** externally downloaded, checksum-pinned `MOM.dat`, not the
   higher-precision chapter22 file: 5,320 rows, 532 men, all years1979–1988, numeric
   IDs1–532. Strict token-preserving AWK ingestion adds original source-row IDs;

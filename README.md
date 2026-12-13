@@ -16,7 +16,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and prediction, including [two-way factor interactions](examples/factor-interactions/README.md)
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
   [Compare eleven hours and wages estimates](examples/mma21p1panel/comparisons.md)
-  across levels, person means and annual differences.
+  across levels, person means and annual differences with
+  [six paired bootstrap matrices](examples/mma21p1panel/bootstrap_matrices.md).
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
   classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.
