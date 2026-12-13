@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/pooled_reports.rs"]
+mod pooled_reports;
 use common::{TestDir, tabdat_bin};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::PathBuf, process::Command};
@@ -93,6 +95,7 @@ fn synthetic_glm_score_delta_prediction_and_text_match_r() {
     assert_eq!(fit["reference_distribution"], "asymptotic_standard_normal");
     assert_eq!(fit["converged"], true);
   }
+  pooled_reports::verify(&events, &fits, "poisclust");
   assert_eq!(fits[2]["cluster"]["group_count"], 21);
   let reference = rows(REFERENCE);
   assert_eq!(reference.len(), 778);
@@ -144,6 +147,7 @@ fn synthetic_glm_score_delta_prediction_and_text_match_r() {
   assert!(a.iter().any(|r| r["pharvis"] == "0"));
   fs::remove_file(dir.path().join(OUTPUT)).unwrap();
   let text = run(&dir, "--text");
+  pooled_reports::verify_text(&text.stdout, "poisclust");
   assert!(
     text.status.success(),
     "{}",

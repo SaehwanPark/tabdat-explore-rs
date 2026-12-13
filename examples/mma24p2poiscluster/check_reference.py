@@ -45,9 +45,8 @@ def main():
   events=[json.loads(line) for line in (native/'result.jsonl').read_text().splitlines()]
   assert all(e['schema_version']==1 and 'error' not in e for e in events)
   assert [e['result_type'] for e in events]==['LoadResult','IsidResult','TableResult','SqlCreateResult',
-    'SummarizeResult','PoissonResult','PoissonMarginalEffectsResult','PoissonResult',
-    'PoissonMarginalEffectsResult','PoissonResult','PoissonMarginalEffectsResult',
-    'PredictionResult','PredictionResult','SummarizeResult','TableResult','ExportResult']
+    'SummarizeResult',*(['PoissonResult','EstimateStoreResult','PoissonMarginalEffectsResult']*3),
+    'EstimateTableResult','PredictionResult','PredictionResult','SummarizeResult','TableResult','ExportResult']
   select=lambda name:[e['data'] for e in events if e['result_type']==name]
   assert select('TableResult')[0]['rows']==[[27766,1,194]]
   modes=['classical','robust','cluster']

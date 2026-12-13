@@ -5,11 +5,15 @@ sql """SELECT CASE WHEN COUNT(*) = 0 OR COUNT(*) FILTER (WHERE id IS NULL OR yea
 sql """SELECT CASE WHEN COUNT(*) = 0 OR MIN(n) != 5 OR MAX(n) != 5 THEN error('each firm requires all five years 1975–79') ELSE COUNT(*) END AS firms FROM (SELECT id, COUNT(*) AS n FROM active GROUP BY id)"""
 summarize pat logr
 poisson pat logr
+estimates store poisiid
 estat margins
 poisson pat logr, robust
+estimates store poishet
 estat margins
 poisson pat logr, cluster(id)
+estimates store poispan
 estat margins
+estimates table poisiid poishet poispan
 predict poisson_mu, n
 predict poisson_xb, xb
 summarize poisson_mu poisson_xb

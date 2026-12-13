@@ -5,11 +5,15 @@ sql """SELECT CASE WHEN COUNT(*)=0 OR COUNT(*) FILTER (WHERE typeof(source_row)!
 sql """SELECT * FROM active WHERE pharvis IS NOT NULL ORDER BY source_row""" into individual_cohort
 summarize pharvis lnhhexp age
 poisson pharvis lnhhexp insurance sex age married illdays actdays injury illness educ
+estimates store poisiid
 estat margins
 poisson pharvis lnhhexp insurance sex age married illdays actdays injury illness educ, robust
+estimates store poishet
 estat margins
 poisson pharvis lnhhexp insurance sex age married illdays actdays injury illness educ, cluster(commune)
+estimates store poisclust
 estat margins
+estimates table poisiid poishet poisclust
 predict pooled_mu, n
 predict pooled_xb, xb
 summarize pooled_mu pooled_xb
