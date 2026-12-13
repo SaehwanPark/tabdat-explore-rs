@@ -8,6 +8,105 @@ fn failure(message: impl Into<String>) -> RuntimeError {
   }
 }
 
+fn close(x: f64, y: f64) -> bool {
+  x.is_finite() && y.is_finite() && (x - y).abs() <= 1e-10 * x.abs().max(y.abs())
+}
+
+fn validate_group_inference(
+  coefficients: &[&tabdat_stats::LogitEstimate],
+  matrix: &[Vec<f64>],
+  invalid: fn() -> RuntimeError,
+) -> Result<(), RuntimeError> {
+  let k = coefficients.len();
+  if matrix.len() != k || matrix.iter().any(|row| row.len() != k) {
+    return Err(invalid());
+  }
+  for (i, c) in coefficients.iter().enumerate() {
+    if c.standard_error <= 0.0
+      || !close(c.standard_error, matrix[i][i].sqrt())
+      || !close(c.statistic, c.value / c.standard_error)
+      || !(0.0..=1.0).contains(&c.p_value)
+    {
+      return Err(invalid());
+    }
+    for j in 0..i {
+      let x = matrix[i][j];
+      let y = matrix[j][i];
+      let scale = c.standard_error * coefficients[j].standard_error;
+      if !x.is_finite()
+        || !y.is_finite()
+        || (x - y).abs() > 1e-10 * scale
+        || x.abs() > (1.0 + 1e-10) * scale
+      {
+        return Err(invalid());
+      }
+    }
+  }
+  Ok(())
+}
+
+fn validate_gaussian_log_gee(
+  result: &tabdat_stats::GaussianLogGeeResult,
+) -> Result<(), RuntimeError> {
+  fn invalid() -> RuntimeError {
+    failure("Gaussian log-link GEE provenance or inference is inconsistent; refit before storing")
+  }
+  let r = &result.fit;
+  let k = r.predictor_names.len() + 1;
+  let g = r.group_count;
+  let mut counts = std::collections::BTreeMap::new();
+  for key in r.sample.cluster_groups.as_ref().ok_or_else(invalid)? {
+    *counts.entry(key).or_insert(0usize) += 1;
+  }
+  if !(2..=32).contains(&k)
+    || g <= k
+    || g != counts.len()
+    || r.sample.total_observations > 10000
+    || r.sample.retained_indices.windows(2).any(|p| p[0] >= p[1])
+    || r.predictor_names.iter().collect::<BTreeSet<_>>().len() != k - 1
+    || r
+      .predictor_names
+      .iter()
+      .any(|s| s.is_empty() || s == "_cons" || s == "intercept")
+    || r.outcome.is_empty()
+    || r.minimum_group_size != *counts.values().min().ok_or_else(invalid)?
+    || r.maximum_group_size != *counts.values().max().ok_or_else(invalid)?
+    || r.singleton_group_count != counts.values().filter(|&&v| v == 1).count()
+    || r.correlation != tabdat_stats::GaussianGeeCorrelation::Independent
+    || r.rho != 0.0
+    || r.ordered_pair_count != 0
+    || !r.phi.is_finite()
+    || r.phi <= 0.0
+    || result.sandwich_correction != g as f64 / (g - 1) as f64
+    || r.fitted_means.len() != r.observation_count
+    || r.fitted_means.iter().any(|v| !v.is_finite() || *v <= 0.0)
+    || !(0.0..=1e-13).contains(&r.max_abs_scaled_score)
+    || !(0.0..=1e-13).contains(&result.relative_full_gauss_newton_step)
+  {
+    return Err(invalid());
+  }
+  for block in [&r.working, &r.sandwich] {
+    let terms = block.coefficients.iter().collect::<Vec<_>>();
+    if terms.len() != k
+      || terms
+        .iter()
+        .map(|c| c.name.as_str())
+        .ne(std::iter::once("_cons").chain(r.predictor_names.iter().map(String::as_str)))
+      || terms.iter().zip(&r.working.coefficients).any(|(c, b)| {
+        c.value != b.value
+          || !close(
+            c.p_value,
+            2.0 * tabdat_stats::normal_cdf(-c.statistic.abs()),
+          )
+      })
+    {
+      return Err(invalid());
+    }
+    validate_group_inference(&terms, &block.covariance, invalid)?;
+  }
+  Ok(())
+}
+
 fn validate_gaussian_nls(
   result: &tabdat_stats::NlsResult,
   joint: &tabdat_stats::GaussianNlsInference,
@@ -280,6 +379,7 @@ fn linear_snapshot(
   Ok(EstimateSnapshot {
     linear_specification,
     panel_poisson: None,
+    gaussian_log_gee: None,
     panel: None,
     name: name.into(),
     estimator: estimator.into(),
@@ -338,6 +438,7 @@ fn snapshot(
     && !matches!(
       state,
       EstimationState::GaussianGee(_)
+        | EstimationState::GaussianLogGee(_)
         | EstimationState::GaussianGeeUnstructured(_)
         | EstimationState::GaussianGeeAr1(_)
         | EstimationState::PoissonGee(_)
@@ -371,6 +472,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: None,
         name: name.into(),
         estimator: estimator.into(),
@@ -469,6 +571,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: None,
         name: name.into(),
         estimator: "poisson".into(),
@@ -624,6 +727,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: None,
         name: name.into(),
         estimator: "nb2".into(),
@@ -738,6 +842,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -816,6 +921,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
@@ -872,10 +978,20 @@ fn snapshot(
         df_residual: Some(fit.degrees_of_freedom()),
       }
     }
-    EstimationState::GaussianGee(result) => {
+    EstimationState::GaussianGee(_) | EstimationState::GaussianLogGee(_) => {
+      let (result, log) = match state {
+        EstimationState::GaussianGee(fit) => (fit.as_ref(), None),
+        EstimationState::GaussianLogGee(fit) => {
+          validate_gaussian_log_gee(fit)?;
+          (&fit.fit, Some(fit))
+        }
+        _ => unreachable!(),
+      };
       let selected = selection.ok_or_else(|| failure("Gaussian GEE has two covariance inferences; use estimates store NAME, covariance(working) or covariance(sandwich)"))?;
       let independent = result.correlation == tabdat_stats::GaussianGeeCorrelation::Independent;
-      let estimator = if independent {
+      let estimator = if log.is_some() {
+        "gaussian_log_independent_gee"
+      } else if independent {
         "gaussian_independent_gee"
       } else {
         "gaussian_exchangeable_gee"
@@ -883,13 +999,18 @@ fn snapshot(
       let (inference, covariance, clustered) = match selected {
         GaussianGeeReportCovariance::Working => (
           &result.working,
-          if independent {
+          if log.is_some() {
+            "rss_over_n_times_inverse_j_prime_j"
+          } else if independent {
             "working_gaussian_independent"
           } else {
             "working_gaussian_exchangeable"
           },
           false,
         ),
+        GaussianGeeReportCovariance::Sandwich if log.is_some() => {
+          (&result.sandwich, "group_scores_G_over_G_minus_1", true)
+        }
         GaussianGeeReportCovariance::Sandwich => {
           (&result.sandwich, "unit_sandwich_uncorrected", true)
         }
@@ -918,11 +1039,24 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: log.map(|fit| GaussianLogGeeDetails {
+          working_scale: result.phi,
+          covariance_correction: if clustered {
+            fit.sandwich_correction
+          } else {
+            1.0
+          },
+        }),
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: None,
           group_count: result.group_count,
-          intercept_convention: "population_mean_intercept".into(),
+          intercept_convention: if log.is_some() {
+            "population_log_mean"
+          } else {
+            "population_mean_intercept"
+          }
+          .into(),
         }),
         name: name.into(),
         estimator: estimator.into(),
@@ -1006,6 +1140,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(result.time_variable.clone()),
@@ -1059,6 +1194,7 @@ fn snapshot(
       EstimateSnapshot {
         linear_specification: None,
         panel_poisson: None,
+        gaussian_log_gee: None,
         panel: None,
         name: name.into(),
         estimator: if gaussian.is_some() {
@@ -1356,6 +1492,49 @@ mod tests {
       assert_eq!(session.state(), before);
       assert!(session.backend.is_none());
     }
+  }
+
+  #[test]
+  fn gaussian_log_gee_reports_reject_inconsistent_owned_results() {
+    let p = problem().with_intercept_name("_cons");
+    let result = tabdat_stats::fit_gaussian_log_gee(&p, "commune").unwrap();
+    let mut s = Session::new();
+    let command = Command::Estimates {
+      command: EstimatesCommand::StoreGaussianGee {
+        name: "selected".into(),
+        covariance: GaussianGeeReportCovariance::Sandwich,
+      },
+    };
+    for kind in 0..15 {
+      let mut bad = result.clone();
+      let r = &mut bad.fit;
+      match kind {
+        0 => r.working.coefficients[0].value += 1.0,
+        1 => {
+          r.sandwich.coefficients.pop().unwrap();
+        }
+        2 => r.sandwich.coefficients[0].statistic += 1.0,
+        3 => r.working.covariance[0][0] += 0.1,
+        4 => r.sandwich.covariance[1][0] += 0.1,
+        5 => r.sandwich.coefficients[0].p_value += 0.1,
+        6 => r.sample.retained_indices.swap(0, 1),
+        7 => r.sample.cluster_groups.as_mut().unwrap()[0] = "extra".into(),
+        8 => r.phi = 0.0,
+        9 => r.rho = 0.01,
+        10 => r.fitted_means[0] = -1.0,
+        11 => r.maximum_group_size += 1,
+        12 => r.predictor_names.swap(0, 1),
+        13 => bad.sandwich_correction = 1.0,
+        _ => r.max_abs_scaled_score = 0.01,
+      }
+      s.estimation = Some(EstimationState::GaussianLogGee(Box::new(bad)));
+      let before = s.state();
+      assert!(s.execute(command.clone()).is_err(), "case {kind}");
+      assert_eq!(s.state(), before);
+    }
+    s.estimation = Some(EstimationState::GaussianLogGee(Box::new(result)));
+    s.execute(command).unwrap();
+    assert!(s.backend.is_none());
   }
 
   fn states() -> Vec<EstimationState> {

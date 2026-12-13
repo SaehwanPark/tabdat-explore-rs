@@ -1182,6 +1182,8 @@ pub enum ExecutionResult {
   NormalPoisson(Box<tabdat_stats::NormalPoissonResult>),
   /// Gaussian exchangeable GEE with both working and unit-sandwich inference.
   GaussianGee(Box<tabdat_stats::GaussianGeeResult>),
+  /// Owned independent Gaussian log-link GEE with both covariance choices.
+  GaussianLogGee(Box<tabdat_stats::GaussianLogGeeResult>),
   /// Balanced Gaussian unstructured GEE with working and unit-sandwich inference.
   GaussianGeeUnstructured(Box<tabdat_stats::UnstructuredGaussianGeeResult>),
   GaussianGeeAr1(Box<tabdat_stats::Ar1GaussianGeeResult>),

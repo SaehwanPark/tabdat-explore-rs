@@ -23,42 +23,6 @@ fn invalid() -> RuntimeError {
   failure("panel Poisson sample, design or inference is inconsistent; refit before storing")
 }
 
-fn close(x: f64, y: f64) -> bool {
-  x.is_finite() && y.is_finite() && (x - y).abs() <= 1e-10 * x.abs().max(y.abs())
-}
-
-fn validate_inference(
-  coefficients: &[&LogitEstimate],
-  matrix: &[Vec<f64>],
-) -> Result<(), RuntimeError> {
-  let k = coefficients.len();
-  if matrix.len() != k || matrix.iter().any(|row| row.len() != k) {
-    return Err(invalid());
-  }
-  for (i, c) in coefficients.iter().enumerate() {
-    if c.standard_error <= 0.0
-      || !close(c.standard_error, matrix[i][i].sqrt())
-      || !close(c.statistic, c.value / c.standard_error)
-      || !(0.0..=1.0).contains(&c.p_value)
-    {
-      return Err(invalid());
-    }
-    for j in 0..i {
-      let x = matrix[i][j];
-      let y = matrix[j][i];
-      let scale = c.standard_error * coefficients[j].standard_error;
-      if !x.is_finite()
-        || !y.is_finite()
-        || (x - y).abs() > 1e-10 * scale
-        || x.abs() > (1.0 + 1e-10) * scale
-      {
-        return Err(invalid());
-      }
-    }
-  }
-  Ok(())
-}
-
 fn selected<'a>(
   state: &'a EstimationState,
   selection: Option<GaussianGeeReportCovariance>,
@@ -294,7 +258,7 @@ pub(super) fn snapshot(
   {
     return Err(invalid());
   }
-  validate_inference(&terms, fit.matrix)?;
+  validate_group_inference(&terms, fit.matrix, invalid)?;
   let coefficients: Vec<_> = terms
     .iter()
     .enumerate()
@@ -321,6 +285,7 @@ pub(super) fn snapshot(
       intercept_convention: intercept.into(),
     }),
     panel_poisson: Some(fit.details),
+    gaussian_log_gee: None,
     linear_specification: None,
     linear_design_terms: Vec::new(),
     nls_model: None,

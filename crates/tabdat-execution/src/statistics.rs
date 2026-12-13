@@ -1779,6 +1779,9 @@ impl Session {
     ) {
       return self.execute_truncreg_prediction(command);
     }
+    if matches!(self.estimation, Some(EstimationState::GaussianLogGee(_))) {
+      return self.execute_gaussian_gee_prediction(command);
+    }
     if command.kind == PredictKind::TobitMean
       && !matches!(self.estimation, Some(EstimationState::TobitFit(_)))
     {

@@ -123,7 +123,9 @@ impl Command {
       Command::Nlogit { .. } | Command::NlogitNormalizedCommon(..) => "nlogit",
       Command::Poisson { .. } => "poisson",
       Command::XtPoisson { .. } => "xtpoisson",
-      Command::XtGee { .. } | Command::XtGeePoisson { .. } => "xtgee",
+      Command::XtGee { .. } | Command::XtGeeGaussianLog { .. } | Command::XtGeePoisson { .. } => {
+        "xtgee"
+      }
       Command::Nbreg { .. } => "nbreg",
       Command::Zip { .. } => "zip",
       Command::Zinb { .. } => "zinb",
@@ -252,6 +254,7 @@ impl Command {
       Command::Poisson { .. }
       | Command::XtPoisson { .. }
       | Command::XtGee { .. }
+      | Command::XtGeeGaussianLog { .. }
       | Command::XtGeePoisson { .. } => &[CommandEffect::Read],
       Command::Nbreg { .. } => &[CommandEffect::Read],
       Command::Zip { .. } => &[CommandEffect::Read],

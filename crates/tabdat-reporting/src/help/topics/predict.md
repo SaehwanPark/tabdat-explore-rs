@@ -17,7 +17,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   unit intercept + current X beta), u (normalized unit deviation), or residuals
   (current outcome minus xbu). **Use xbu for conditional fitted levels.**
 - Gaussian GEE (`xtgee`): default/xb is the population marginal mean under the
-  identity link; residuals additionally require current y. Prediction uses
+  identity link. With the log link default/xb gives the log mean and
+  `predict mu, mean` gives exp(Xb). Residuals subtract the response
+  mean from current y. Prediction uses
   current numeric predictors without requiring group or time keys.
   Missing/nonfinite required inputs give NULL;
   unrepresentable finite-input results fail atomically. See help xtgee.

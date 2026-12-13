@@ -97,6 +97,7 @@ impl Command {
       | Self::Poisson { .. }
       | Self::XtPoisson { .. }
       | Self::XtGee { .. }
+      | Self::XtGeeGaussianLog { .. }
       | Self::XtGeePoisson { .. }
       | Self::Nbreg { .. }
       | Self::Zip { .. }

@@ -408,6 +408,8 @@ pub enum EstimationState {
   NormalPoisson(Box<tabdat_stats::NormalPoissonResult>),
   /// Owned population-averaged mean and working/sandwich inference.
   GaussianGee(Box<tabdat_stats::GaussianGeeResult>),
+  /// Owned independent Gaussian log-link GEE with both covariance choices.
+  GaussianLogGee(Box<tabdat_stats::GaussianLogGeeResult>),
   /// Owned balanced unstructured Gaussian population-averaged fit.
   GaussianGeeUnstructured(Box<tabdat_stats::UnstructuredGaussianGeeResult>),
   GaussianGeeAr1(Box<tabdat_stats::Ar1GaussianGeeResult>),
@@ -483,7 +485,7 @@ impl EstimationState {
       Self::ConditionalPoisson(..) => EstimationFamily::ConditionalPoisson,
       Self::GammaPoisson(..) => EstimationFamily::GammaPoisson,
       Self::NormalPoisson(..) => EstimationFamily::NormalPoisson,
-      Self::GaussianGee(..) => EstimationFamily::GaussianGee,
+      Self::GaussianGee(..) | Self::GaussianLogGee(..) => EstimationFamily::GaussianGee,
       Self::GaussianGeeUnstructured(..) | Self::GaussianGeeAr1(..) => EstimationFamily::GaussianGee,
       Self::PoissonGee(..) => EstimationFamily::PoissonGee,
       Self::NonNormalizedNestedLogit(..) => EstimationFamily::NonNormalizedNestedLogit,
