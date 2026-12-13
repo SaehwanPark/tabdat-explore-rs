@@ -148,6 +148,7 @@ impl Command {
       | Self::Append { .. }
       | Self::Reshape { .. }
       | Self::XtData { .. }
+      | Self::PsBalance { .. }
       | Self::XtSum { .. }
       | Self::XtDes { .. }
       | Self::Collapse { .. }

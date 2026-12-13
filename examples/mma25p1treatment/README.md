@@ -1,5 +1,8 @@
 # NSW/PSID treatment comparison
 
+For the program's treated-range restriction and adaptive block tests, see
+[Table 25.5 score balance](../mma25p2matching/README.md).
+
 This bounded workflow reproduces the first two rows of Cameron and Trivedi
 (2005), Table 25.4, using the authors' [program](https://cameron.econ.ucdavis.edu/mmabook/mma25p1treatment.do),
 [output](https://cameron.econ.ucdavis.edu/mmabook/mma25p1treatment.txt) and

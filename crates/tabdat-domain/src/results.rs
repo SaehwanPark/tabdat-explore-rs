@@ -171,6 +171,19 @@ pub struct SummarizeResult {
   pub rows: Vec<SummaryRow>,
 }
 
+/// Adaptive block diagnostics. Complete indices are zero-based active row positions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PsBalanceResult {
+  pub treatment: String,
+  pub score: String,
+  pub covariates: Vec<String>,
+  pub detail: bool,
+  pub candidate_rows: usize,
+  pub complete_indices: Vec<usize>,
+  #[serde(flatten)]
+  pub balance: tabdat_stats::propensity::Balance,
+}
+
 /// Overall, between-panel and within-panel statistics for one variable.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct XtSumRow {
@@ -1044,6 +1057,7 @@ pub enum ExecutionResult {
   /// Descriptive statistics for selected numeric columns.
   Summarize(SummarizeResult),
   SummarizeDetail(SummarizeDetailResult),
+  PsBalance(Box<PsBalanceResult>),
   /// Overall, between-panel, and within-panel descriptive statistics.
   XtSum(XtSumResult),
   /// Explicit-key panel structure and participation pattern counts.

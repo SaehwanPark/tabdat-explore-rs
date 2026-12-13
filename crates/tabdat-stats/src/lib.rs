@@ -135,6 +135,7 @@ pub use poisson_vuong::{
 };
 pub mod post_estimation;
 pub mod problem;
+pub mod propensity;
 mod quantile;
 mod quantile_bootstrap;
 mod quantile_slope_plot;

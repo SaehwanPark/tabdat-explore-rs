@@ -176,6 +176,7 @@ pub enum RuntimeError {
   SummaryUnsupportedPredicate,
   /// DuckDB could not produce or own one summary row.
   SummaryFailed { variable: String },
+  PsBalanceFailed { message: String },
   /// The panel summary names an identifier absent from the active schema.
   XtSumUnknownPanelVariable { variable: String },
   /// The panel identifier is not numeric or string data.
@@ -797,6 +798,7 @@ impl fmt::Display for RuntimeError {
       Self::SummaryFailed { variable } => {
         write!(formatter, "summarize failed for variable: {variable}")
       }
+      Self::PsBalanceFailed { message } => write!(formatter, "psbalance {message}"),
       Self::XtSumUnknownPanelVariable { variable } => {
         write!(formatter, "xtsum unknown panel variable: {variable}")
       }

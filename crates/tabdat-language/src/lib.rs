@@ -418,6 +418,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "reshape" => parse_reshape_command(body),
     "panel" => parse_panel_command(body),
     "xtdata" => parse_xtdata_command(body),
+    "psbalance" => parse_psbalance_command(body),
     "xtsum" => parse_xtsum_command(body),
     "xtdes" => parse_xtdes_command(body, "xtdes"),
     "xtdescribe" => parse_xtdes_command(body, "xtdescribe"),
@@ -2513,6 +2514,86 @@ fn parse_xtdata_command(body: &str) -> Result<Command, ParseError> {
       transform,
     },
   })
+}
+
+// Numeric option values must be a single unquoted literal. The general
+// option parser also accepts assignments and concatenates separated tokens.
+fn parse_score_options(text: &str) -> Result<Vec<UseOption>, ParseError> {
+  let tokens = tokenize_use_options(text)?;
+  if tokens.iter().any(|t| {
+    matches!(
+      t.kind,
+      UseTokenKind::String | UseTokenKind::Identifier { quoted: true }
+    ) || t.text == "="
+  }) {
+    return Err(ParseError::new(
+      "expected unquoted score options with parentheses for values",
+    ));
+  }
+  let mut in_value = false;
+  for pair in tokens.windows(2) {
+    match pair[0].text.as_str() {
+      "(" => in_value = true,
+      ")" => in_value = false,
+      _ if in_value && pair[1].text != ")" && pair[0].end != pair[1].start => {
+        return Err(ParseError::new("expected a single numeric literal"));
+      }
+      _ => {}
+    }
+  }
+  parse_use_option_tokens(tokens)
+}
+
+fn parse_psbalance_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "psbalance expects syntax: psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]";
+  let (variables, options) = match first_unquoted_comma(body) {
+    Some(i) => (&body[..i], parse_score_options(&body[i + 1..])?),
+    None => (body, Vec::new()),
+  };
+  let parts = parse_simple_body(variables, false)?;
+  if parts.has_condition
+    || parts.has_assignment
+    || parts.has_options
+    || parts.missing_condition_expression
+    || !(3..=34).contains(&parts.arguments.len())
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let mut names = parts.arguments.into_iter().map(|a| a.text);
+  let mut command = PsBalanceCommand {
+    treatment: names.next().expect("checked treatment"),
+    score: names.next().expect("checked score"),
+    covariates: names.collect(),
+    blocks: 5,
+    alpha: "0.005".into(),
+    common_support: false,
+    detail: false,
+  };
+  let mut seen = std::collections::HashSet::new();
+  for option in options {
+    if !seen.insert(option.name.clone()) {
+      return Err(ParseError::new(format!(
+        "psbalance repeated option: {}",
+        option.name
+      )));
+    }
+    match (option.name.as_str(), option.value) {
+      ("comsup", UseOptionValue::Flag) => command.common_support = true,
+      ("detail", UseOptionValue::Flag) => command.detail = true,
+      ("blocks", UseOptionValue::Number(n)) => {
+        command.blocks = n
+          .parse()
+          .ok()
+          .filter(|n| (1..=256).contains(n))
+          .ok_or_else(|| ParseError::new("psbalance blocks() expects an integer from 1 to 256"))?;
+      }
+      ("alpha", UseOptionValue::Number(p)) if p.parse::<f64>().is_ok_and(|x| 0. < x && x < 1.) => {
+        command.alpha = p;
+      }
+      _ => return Err(ParseError::new(syntax)),
+    }
+  }
+  Ok(Command::PsBalance { command })
 }
 
 fn parse_xtsum_command(body: &str) -> Result<Command, ParseError> {
@@ -10762,6 +10843,7 @@ fn parse_use_parenthesized_value(
   if matches!(
     name,
     "alpha"
+      | "blocks"
       | "baseoutcome"
       | "outcome"
       | "pmf"

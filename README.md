@@ -15,6 +15,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - Linear, IV, panel, binary and count regression with model-specific inference
   and prediction, including [two-way factor interactions](examples/factor-interactions/README.md)
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
+- [Propensity score diagnostics](examples/mma25p2matching/README.md) with
+  treatment-group counts, adaptive blocks, testable covariate differences
+  and explicit overlap gaps.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
