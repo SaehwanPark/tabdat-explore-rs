@@ -134,18 +134,14 @@ impl Session {
             is_numeric_data_type(&column.data_type)
               || matches!(column.data_type.as_str(), "VARCHAR" | "BOOLEAN")
           }
-          crate::regress_design::RegressTerm::Continuous { .. }
-          | crate::regress_design::RegressTerm::ContinuousInteraction { .. } => {
-            is_numeric_data_type(&column.data_type)
-          }
+          _ => is_numeric_data_type(&column.data_type),
         };
         if !supported {
           return Err(error(match term {
             crate::regress_design::RegressTerm::Factor { .. } => {
               format!("factor variable must be text, boolean or numeric codes: {name}")
             }
-            crate::regress_design::RegressTerm::Continuous { .. }
-            | crate::regress_design::RegressTerm::ContinuousInteraction { .. } => {
+            _ => {
               format!("numeric variable required: {name}")
             }
           }));
@@ -214,6 +210,9 @@ impl Session {
           let mut input_index = 0usize;
           for term in &terms {
             match term {
+              crate::regress_design::RegressTerm::FactorInteraction { .. } => {
+                raw_terms.push(crate::regress_design::ObservedTermValue::Derived)
+              }
               crate::regress_design::RegressTerm::Continuous { .. } => {
                 let cell = row.cell(input_index + 1).map_err(|read_error| {
                   error(match read_error {
@@ -349,8 +348,7 @@ impl Session {
         crate::regress_design::RegressTerm::ContinuousInteraction { first, second } => {
           Some((first.clone(), second.clone()))
         }
-        crate::regress_design::RegressTerm::Continuous { .. }
-        | crate::regress_design::RegressTerm::Factor { .. } => None,
+        _ => None,
       })
       .enumerate()
       .map(|(interaction_index, (first, second))| {
@@ -470,10 +468,24 @@ impl Session {
     };
     let design = binary_factor_contrast_design(problem, design_terms, variable)
       .map_err(|message| RuntimeError::EstatMarginsFailed { message })?;
-    let contrasts = tabdat_stats::binary_average_factor_contrasts(problem, result, &design)
-      .map_err(|error| RuntimeError::EstatMarginsFailed {
-        message: error.to_string(),
-      })?;
+    let mut products = Vec::new();
+    let mut column = 0;
+    for term in design_terms {
+      if let LinearDesignTerm::FactorInteraction {
+        first_column,
+        second_column,
+      } = term
+      {
+        products.push((column, *first_column, *second_column));
+      }
+      column += term.width();
+    }
+    let contrasts = tabdat_stats::binary_average_factor_contrasts_with_products(
+      problem, result, &design, &products,
+    )
+    .map_err(|error| RuntimeError::EstatMarginsFailed {
+      message: error.to_string(),
+    })?;
     Ok(ExecutionResult::BinaryFactorContrasts(Box::new(contrasts)))
   }
 
@@ -639,18 +651,7 @@ impl Session {
     let expected_coefficients = usize::from(include_intercept)
       + design_terms
         .iter()
-        .map(|term| match term {
-          LinearDesignTerm::Continuous { .. } | LinearDesignTerm::ContinuousInteraction { .. } => 1,
-          LinearDesignTerm::Factor {
-            reference, levels, ..
-          } => {
-            if include_intercept && reference.is_some() {
-              levels.len().saturating_sub(1)
-            } else {
-              levels.len()
-            }
-          }
-        })
+        .map(LinearDesignTerm::width)
         .sum::<usize>();
     if result.coefficients.len() != expected_coefficients {
       return Err(RuntimeError::PredictFailed);
@@ -671,6 +672,7 @@ impl Session {
     }
     for term in &design_terms {
       let (names, factor) = match term {
+        LinearDesignTerm::FactorInteraction { .. } => continue,
         LinearDesignTerm::Continuous { name } => (vec![name.as_str()], false),
         LinearDesignTerm::ContinuousInteraction { first, second } => {
           (vec![first.as_str(), second.as_str()], false)
@@ -813,18 +815,7 @@ impl Session {
     let expected_coefficients = usize::from(include_intercept)
       + design_terms
         .iter()
-        .map(|term| match term {
-          LinearDesignTerm::Continuous { .. } | LinearDesignTerm::ContinuousInteraction { .. } => 1,
-          LinearDesignTerm::Factor {
-            reference, levels, ..
-          } => {
-            if include_intercept && reference.is_some() {
-              levels.len().saturating_sub(1)
-            } else {
-              levels.len()
-            }
-          }
-        })
+        .map(LinearDesignTerm::width)
         .sum::<usize>();
     if coefficients.len() != expected_coefficients {
       return Err(RuntimeError::PredictFailed);
@@ -846,6 +837,7 @@ impl Session {
     }
     for term in &design_terms {
       let (names, factor) = match term {
+        LinearDesignTerm::FactorInteraction { .. } => continue,
         LinearDesignTerm::Continuous { name } => (vec![name.as_str()], false),
         LinearDesignTerm::ContinuousInteraction { first, second } => {
           (vec![first.as_str(), second.as_str()], false)
@@ -956,7 +948,9 @@ fn binary_factor_contrast_design(
   let mut selected = None;
   for term in design_terms {
     match term {
-      LinearDesignTerm::Continuous { .. } => predictor_column += 1,
+      LinearDesignTerm::Continuous { .. } | LinearDesignTerm::FactorInteraction { .. } => {
+        predictor_column += 1
+      }
       LinearDesignTerm::ContinuousInteraction { first, second } => {
         let expected = crate::regress_design::interaction_parameter_name(first, second);
         if problem
@@ -1174,6 +1168,23 @@ fn binary_discrete_change_design(
           interaction_index += 1;
           predictor_column += 1;
         }
+        LinearDesignTerm::FactorInteraction {
+          first_column,
+          second_column,
+        } => {
+          if *first_column >= predictor_column
+            || *second_column >= predictor_column
+            || predictor_column >= predictor_count
+          {
+            return Err("invalid retained factor interaction columns".into());
+          }
+          let offset = usize::from(problem.include_intercept);
+          for row in from_design_rows.iter_mut().chain(&mut to_design_rows) {
+            row[predictor_column + offset] =
+              row[first_column + offset] * row[second_column + offset];
+          }
+          predictor_column += 1;
+        }
         LinearDesignTerm::Factor {
           variable,
           reference,
@@ -1260,7 +1271,8 @@ fn binary_continuous_predictor_columns(
         continuous_columns.push(predictor_column);
         predictor_column += 1;
       }
-      LinearDesignTerm::ContinuousInteraction { .. } => {
+      LinearDesignTerm::ContinuousInteraction { .. }
+      | LinearDesignTerm::FactorInteraction { .. } => {
         return Err(
           "continuous column derivatives require retained interaction-source metadata".into(),
         );
@@ -1314,10 +1326,12 @@ fn binary_continuous_marginal_effects(
   design_terms: &[LinearDesignTerm],
   interaction_source_values: &[tabdat_domain::BinaryInteractionSourceValues],
 ) -> Result<tabdat_stats::LogitMarginalEffects, String> {
-  if design_terms
-    .iter()
-    .any(|term| matches!(term, LinearDesignTerm::ContinuousInteraction { .. }))
-  {
+  if design_terms.iter().any(|term| {
+    matches!(
+      term,
+      LinearDesignTerm::ContinuousInteraction { .. } | LinearDesignTerm::FactorInteraction { .. }
+    )
+  }) {
     let derivative_design =
       binary_continuous_marginal_derivatives(problem, design_terms, interaction_source_values)?;
     tabdat_stats::binary_average_marginal_effects_for_derivatives(
@@ -1438,6 +1452,21 @@ fn binary_continuous_marginal_derivatives(
             source.first_values[observation];
         }
         interaction_index += 1;
+        predictor_column += 1;
+      }
+      LinearDesignTerm::FactorInteraction {
+        first_column,
+        second_column,
+      } => {
+        let (a, b) = (*first_column, *second_column);
+        if a >= predictor_column || b >= predictor_column || predictor_column >= predictor_count {
+          return Err("invalid retained factor interaction columns".into());
+        }
+        for (_, rows) in &mut derivatives {
+          for (derivative, values) in rows.iter_mut().zip(&problem.design_matrix) {
+            derivative[predictor_column] = derivative[a] * values[b] + values[a] * derivative[b];
+          }
+        }
         predictor_column += 1;
       }
       LinearDesignTerm::Factor {

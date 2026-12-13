@@ -10,6 +10,11 @@ pub(crate) enum RegressTerm {
     first: String,
     second: String,
   },
+  // References to preceding main terms, before treatment coding.
+  FactorInteraction {
+    first_term: usize,
+    second_term: usize,
+  },
   Factor {
     variable: String,
     base: Option<String>,
@@ -19,6 +24,7 @@ pub(crate) enum RegressTerm {
 impl RegressTerm {
   pub(crate) fn variables(&self) -> Vec<&str> {
     match self {
+      Self::FactorInteraction { .. } => Vec::new(),
       Self::Continuous { name } => vec![name],
       Self::Factor { variable, .. } => vec![variable],
       Self::ContinuousInteraction { first, second } => vec![first, second],
@@ -129,7 +135,9 @@ pub(crate) fn has_explicit_design_terms(design_terms: &[LinearDesignTerm]) -> bo
   design_terms.iter().any(|term| {
     matches!(
       term,
-      LinearDesignTerm::Factor { .. } | LinearDesignTerm::ContinuousInteraction { .. }
+      LinearDesignTerm::Factor { .. }
+        | LinearDesignTerm::ContinuousInteraction { .. }
+        | LinearDesignTerm::FactorInteraction { .. }
     )
   })
 }
@@ -139,6 +147,7 @@ pub(crate) fn design_input_variables(design_terms: &[LinearDesignTerm]) -> Vec<S
   design_terms
     .iter()
     .flat_map(|term| match term {
+      LinearDesignTerm::FactorInteraction { .. } => Vec::new(),
       LinearDesignTerm::Continuous { name } => vec![name.clone()],
       LinearDesignTerm::ContinuousInteraction { first, second } => {
         vec![first.clone(), second.clone()]
@@ -148,78 +157,87 @@ pub(crate) fn design_input_variables(design_terms: &[LinearDesignTerm]) -> Vec<S
     .collect()
 }
 
-/// Parse the bounded inline factor and continuous-product syntax.
+/// Expand two-way factorial shorthand in command order. Products involving
+/// factors reuse the exact main-effect coding, including any omitted level.
 pub(crate) fn parse_regress_terms(predictors: &[String]) -> Result<Vec<RegressTerm>, RuntimeError> {
-  let terms = predictors
-    .iter()
-    .map(|predictor| parse_regress_term(predictor))
-    .collect::<Result<Vec<_>, _>>()?;
+  let mut terms = Vec::new();
   let mut identities = std::collections::HashSet::new();
-  for term in &terms {
-    if !identities.insert(term_identity(term)) {
+  for predictor in predictors {
+    let term = if let Some((left, right)) = predictor.split_once('#') {
+      let factorial = right.starts_with('#');
+      let right = right.strip_prefix('#').unwrap_or(right);
+      let parse_side = |side: &str| {
+        if side.contains('#')
+          || !(side.starts_with("ib(")
+            || side.get(..2).is_some_and(|prefix| {
+              prefix.eq_ignore_ascii_case("c.") || prefix.eq_ignore_ascii_case("i.")
+            }))
+        {
+          return Err(RuntimeError::RegressFailed {
+            message: "expected two typed terms, e.g. i.group##c.x or c.x#c.z".into(),
+          });
+        }
+        parse_main_term(side)
+      };
+      let first = parse_side(left)?;
+      let second = parse_side(right)?;
+      if first.variables() == second.variables() {
+        return Err(RuntimeError::RegressFailed {
+          message: "interactions require two distinct variables".into(),
+        });
+      }
+      let mut main_index = |side: &RegressTerm| {
+        if let Some(index) = terms.iter().position(|term: &RegressTerm| {
+          term == side || matches!((term, side),
+            (RegressTerm::Factor { variable: a, .. }, RegressTerm::Factor { variable: b, base: None }) if a == b)
+        }) {
+          return Ok(index);
+        }
+        if !factorial
+          || terms
+            .iter()
+            .any(|term| term.variables() == side.variables())
+        {
+          return Err(RuntimeError::RegressFailed {
+            message: "factor interactions require matching preceding main effects or ## shorthand"
+              .into(),
+          });
+        }
+        identities.insert(term_identity(side));
+        terms.push(side.clone());
+        Ok(terms.len() - 1)
+      };
+      if let (RegressTerm::Continuous { name: a }, RegressTerm::Continuous { name: b }) =
+        (&first, &second)
+      {
+        if factorial {
+          main_index(&first)?;
+          main_index(&second)?;
+        }
+        RegressTerm::ContinuousInteraction {
+          first: a.clone(),
+          second: b.clone(),
+        }
+      } else {
+        RegressTerm::FactorInteraction {
+          first_term: main_index(&first)?,
+          second_term: main_index(&second)?,
+        }
+      }
+    } else {
+      parse_main_term(predictor)?
+    };
+    if !identities.insert(term_identity(&term)) {
       return Err(RuntimeError::RegressFailed {
         message: format!("duplicate design term: {term:?}"),
       });
     }
+    terms.push(term);
   }
   Ok(terms)
 }
 
-fn parse_regress_term(predictor: &str) -> Result<RegressTerm, RuntimeError> {
-  if predictor.contains('#') {
-    if predictor.contains("##") {
-      return Err(RuntimeError::RegressFailed {
-        message:
-          "full-factorial interactions are not supported; use c.x#c.z for one continuous product"
-            .into(),
-      });
-    }
-    let Some((first, second)) = predictor.split_once('#') else {
-      unreachable!("contains('#') was checked")
-    };
-    if second.contains('#') {
-      return Err(RuntimeError::RegressFailed {
-        message: "only two-variable continuous interactions are supported; expected c.x#c.z".into(),
-      });
-    }
-    let first = first
-      .strip_prefix("c.")
-      .or_else(|| {
-        first
-          .get(..2)
-          .filter(|prefix| prefix.eq_ignore_ascii_case("c."))
-          .map(|_| &first[2..])
-      })
-      .ok_or_else(|| RuntimeError::RegressFailed {
-        message:
-          "continuous interactions require c. qualifiers on both variables, for example c.x#c.z"
-            .into(),
-      })?;
-    let second = second
-      .strip_prefix("c.")
-      .or_else(|| {
-        second
-          .get(..2)
-          .filter(|prefix| prefix.eq_ignore_ascii_case("c."))
-          .map(|_| &second[2..])
-      })
-      .ok_or_else(|| RuntimeError::RegressFailed {
-        message:
-          "continuous interactions require c. qualifiers on both variables, for example c.x#c.z"
-            .into(),
-      })?;
-    validate_factor_variable(first)?;
-    validate_factor_variable(second)?;
-    if first == second {
-      return Err(RuntimeError::RegressFailed {
-        message: "continuous interactions require two distinct variables".into(),
-      });
-    }
-    return Ok(RegressTerm::ContinuousInteraction {
-      first: first.to_owned(),
-      second: second.to_owned(),
-    });
-  }
+fn parse_main_term(predictor: &str) -> Result<RegressTerm, RuntimeError> {
   if let Some(name) = predictor.strip_prefix("c.").or_else(|| {
     predictor
       .get(..2)
@@ -231,7 +249,10 @@ fn parse_regress_term(predictor: &str) -> Result<RegressTerm, RuntimeError> {
       name: name.to_owned(),
     });
   }
-  if let Some(variable) = predictor.strip_prefix("i.") {
+  if let Some(variable) = predictor
+    .strip_prefix("i.")
+    .or_else(|| predictor.strip_prefix("I."))
+  {
     validate_factor_variable(variable)?;
     return Ok(RegressTerm::Factor {
       variable: variable.to_owned(),
@@ -264,6 +285,10 @@ fn parse_regress_term(predictor: &str) -> Result<RegressTerm, RuntimeError> {
 
 fn term_identity(term: &RegressTerm) -> String {
   match term {
+    RegressTerm::FactorInteraction {
+      first_term: a,
+      second_term: b,
+    } => format!("factor-interaction:{}:{}", a.min(b), a.max(b)),
     RegressTerm::Continuous { name } => format!("continuous:{name}"),
     RegressTerm::Factor { variable, base } => format!("factor:{variable}:{base:?}"),
     RegressTerm::ContinuousInteraction { first, second } => {
@@ -439,14 +464,18 @@ pub(crate) fn expand_design(
     .iter()
     .filter_map(|term| match term {
       RegressTerm::Continuous { name } => Some(name.clone()),
-      RegressTerm::ContinuousInteraction { .. } | RegressTerm::Factor { .. } => None,
+      _ => None,
     })
     .collect();
   let mut parameter_names = Vec::new();
   let mut design_terms = Vec::new();
   let mut factor_plans: Vec<Option<FactorPlan>> = Vec::with_capacity(terms.len());
 
+  let mut starts = Vec::with_capacity(terms.len());
+  let mut term_starts = Vec::with_capacity(terms.len());
   for (term_index, term) in terms.iter().enumerate() {
+    starts.push(parameter_names.len());
+    term_starts.push(design_terms.len());
     match term {
       RegressTerm::Continuous { name } => {
         parameter_names.push(name.clone());
@@ -467,16 +496,55 @@ pub(crate) fn expand_design(
         });
         factor_plans.push(None);
       }
+      RegressTerm::FactorInteraction {
+        first_term,
+        second_term,
+      } => {
+        if !include_intercept {
+          return Err(RuntimeError::RegressFailed {
+            message: "factor interactions require an intercept and reference coding".into(),
+          });
+        }
+        let (a, b) = (*first_term, *second_term);
+        let first = starts[a]..starts[a + 1];
+        let second = starts[b]..starts[b + 1];
+        // A full-rank design needs at least one observation per parameter.
+        // Refuse an impossible Cartesian expansion before allocating columns.
+        if first.len().saturating_mul(second.len())
+          >= raw_terms.len().saturating_sub(parameter_names.len())
+        {
+          return Err(RuntimeError::RegressFailed {
+            message: "factor interaction design has more parameters than observations".into(),
+          });
+        }
+        for first_column in first {
+          for second_column in second.clone() {
+            let name = interaction_parameter_name(
+              &parameter_names[first_column],
+              &parameter_names[second_column],
+            );
+            if !used_names.insert(name.clone()) {
+              return Err(RuntimeError::RegressFailed {
+                message: format!("generated interaction parameter name collides with '{name}'"),
+              });
+            }
+            parameter_names.push(name);
+            design_terms.push(LinearDesignTerm::FactorInteraction {
+              first_column,
+              second_column,
+            });
+          }
+        }
+        factor_plans.push(None);
+      }
       RegressTerm::Factor { variable, base } => {
         let values = raw_terms
           .iter()
           .map(|row| match &row[term_index] {
             ObservedTermValue::Factor(value) => Ok(value.clone()),
-            ObservedTermValue::Continuous(_) | ObservedTermValue::Interaction(_) => {
-              Err(RuntimeError::RegressFailed {
-                message: "internal factor design mismatch".into(),
-              })
-            }
+            _ => Err(RuntimeError::RegressFailed {
+              message: "internal factor design mismatch".into(),
+            }),
           })
           .collect::<Result<Vec<_>, _>>()?;
         let levels = sorted_factor_levels(&values);
@@ -522,6 +590,7 @@ pub(crate) fn expand_design(
     }
   }
 
+  term_starts.push(design_terms.len());
   let mut design_matrix = Vec::with_capacity(raw_terms.len());
   for row in raw_terms {
     let mut design_row = Vec::with_capacity(parameter_names.len());
@@ -532,6 +601,11 @@ pub(crate) fn expand_design(
         }
         (RegressTerm::ContinuousInteraction { .. }, ObservedTermValue::Interaction(value)) => {
           design_row.push(*value)
+        }
+        (RegressTerm::FactorInteraction { .. }, ObservedTermValue::Derived) => {
+          for term in &design_terms[term_starts[index]..term_starts[index + 1]] {
+            append_factor_product(term, &mut design_row)?;
+          }
         }
         (RegressTerm::Factor { .. }, ObservedTermValue::Factor(value)) => {
           let plan = factor_plans[index]
@@ -563,9 +637,31 @@ pub(crate) fn expand_design(
 /// One retained raw term value before dummy expansion.
 #[derive(Debug, Clone)]
 pub(crate) enum ObservedTermValue {
+  Derived,
   Continuous(f64),
   Interaction(f64),
   Factor(ObservedFactor),
+}
+
+fn append_factor_product(
+  term: &LinearDesignTerm,
+  columns: &mut Vec<f64>,
+) -> Result<(), RuntimeError> {
+  let LinearDesignTerm::FactorInteraction {
+    first_column,
+    second_column,
+  } = term
+  else {
+    return Err(RuntimeError::PredictFailed);
+  };
+  let first = columns
+    .get(*first_column)
+    .ok_or(RuntimeError::PredictFailed)?;
+  let second = columns
+    .get(*second_column)
+    .ok_or(RuntimeError::PredictFailed)?;
+  columns.push(first * second);
+  Ok(())
 }
 
 /// Expand one current-data row into the retained design columns, in the same
@@ -581,6 +677,7 @@ pub(crate) fn expand_current_row(
     .map(|term| match term {
       LinearDesignTerm::Continuous { .. } | LinearDesignTerm::Factor { .. } => 1,
       LinearDesignTerm::ContinuousInteraction { .. } => 2,
+      LinearDesignTerm::FactorInteraction { .. } => 0,
     })
     .sum();
   if input_count != cells.len() {
@@ -590,6 +687,7 @@ pub(crate) fn expand_current_row(
   let mut cell_index = 0usize;
   for term in design_terms {
     match term {
+      LinearDesignTerm::FactorInteraction { .. } => append_factor_product(term, &mut columns)?,
       LinearDesignTerm::Continuous { .. } => {
         let cell = cells[cell_index];
         cell_index += 1;
@@ -849,12 +947,56 @@ mod tests {
   }
 
   #[test]
+  fn crossed_factors_use_left_major_order_with_independent_references() {
+    let terms = parse_regress_terms(&["ib(B).left##ib(C).right".into()]).unwrap();
+    let mut raw = Vec::new();
+    for a in ["A", "B", "C"] {
+      for b in ["A", "B", "C"] {
+        raw.push(vec![
+          ObservedTermValue::Factor(ObservedFactor::Text(a.into())),
+          ObservedTermValue::Factor(ObservedFactor::Text(b.into())),
+          ObservedTermValue::Derived,
+        ]);
+      }
+    }
+    let design = expand_design(&terms, &raw, true).unwrap();
+    assert_eq!(
+      design.parameter_names,
+      [
+        "left_A",
+        "left_C",
+        "right_A",
+        "right_B",
+        "left_A__interaction__right_A",
+        "left_A__interaction__right_B",
+        "left_C__interaction__right_A",
+        "left_C__interaction__right_B"
+      ]
+    );
+    assert_eq!(design.design_matrix[5], vec![0.0; 8]);
+    assert_eq!(
+      design.design_matrix[7],
+      vec![0., 1., 0., 1., 0., 0., 0., 1.]
+    );
+    assert_eq!(
+      expand_current_row(
+        &design.design_terms,
+        true,
+        &[&CellValue::Text("C".into()), &CellValue::Text("B".into())]
+      )
+      .unwrap()
+      .as_ref(),
+      Some(&design.design_matrix[7])
+    );
+  }
+
+  #[test]
   fn rejects_unsupported_or_duplicate_interactions() {
     for invalid in [
       "c.x#z",
       "x#c.z",
       "i.region#c.x",
-      "c.x##c.z",
+      "c.x###c.z",
       "c.x#c.z#c.w",
       "c.x#c.x",
     ] {

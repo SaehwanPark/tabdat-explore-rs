@@ -272,3 +272,56 @@ fn discrete_changes_run_for_a_mixed_factor_design_in_cli_json_and_text() {
   assert!(text.contains("Predictor treated set from 0 to 1"));
   assert!(text.contains("other predictors stay at their observed retained-row values"));
 }
+
+#[test]
+fn factor_interaction_script_preserves_order_and_exposes_expanded_column_links() {
+  for mode in ["--json", "--text"] {
+    let output = tabdat_bin()
+      .current_dir(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/factor-interactions"
+      ))
+      .args([mode, "-f", "analysis.td"])
+      .output()
+      .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    if mode == "--text" {
+      let text = String::from_utf8(output.stdout).unwrap();
+      assert!(text.contains("region_East__interaction__x"));
+      assert!(text.contains("region: North vs West"));
+      assert!(text.contains("period: 1 vs 0"));
+      continue;
+    }
+    let rows = envelopes(&output);
+    let table = rows
+      .iter()
+      .find(|r| r["result_type"] == "EstimateTableResult")
+      .unwrap();
+    let terms = table["data"]["models"][0]["linear_design_terms"]
+      .as_array()
+      .unwrap();
+    assert_eq!(terms[0]["reference"], "West");
+    assert_eq!(terms.len(), 10);
+    for (index, left, right) in [
+      (2, 0, 2),
+      (3, 1, 2),
+      (5, 0, 5),
+      (6, 1, 5),
+      (8, 0, 8),
+      (9, 1, 8),
+    ] {
+      assert_eq!(terms[index]["kind"], "factor_interaction");
+      assert_eq!(terms[index]["first_column"], left);
+      assert_eq!(terms[index]["second_column"], right);
+    }
+    let margins = rows
+      .iter()
+      .find(|r| r["result_type"] == "LogitMarginalEffectsResult")
+      .unwrap();
+    assert_eq!(
+      margins["data"]["effect"],
+      "average_original_continuous_variable_derivative"
+    );
+    assert_eq!(margins["data"]["effects"].as_array().unwrap().len(), 2);
+  }
+}

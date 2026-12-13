@@ -40,15 +40,20 @@ Factor terms:
 - `regress`, `logit` and `probit` accept additive factor terms. Other
   estimators and commands still reject `i.var`.
 
-Continuous interactions:
+Two-way interactions:
 - `c.x#c.z` contributes one product column, `x*z`, with parameter name
   `x__interaction__z`. It does not add either main effect; include `x z` too
   when those terms belong in the model.
 - Inputs and their product must be finite on a retained row. Current-data
   predictions rebuild the product from `x` and `z`; missing, nonfinite or
   overflowing products yield NULL.
-- Only two-variable continuous products are installed. Factor interactions,
-  `##` full-factorial expansion and other transformations remain unsupported.
+- `regress y ib(West).region##c.x` fits a separate line per region. The
+  slope of x for East is `lincom x + region_East__interaction__x`.
+- `##` adds missing main effects in order, then their products. For example,
+  `i.region##i.year` crosses the two sets of nonreference indicators.
+  `i.region year i.region#c.year` instead gives each region a time trend.
+  Factor products require an intercept and preceding main effects when
+  using a single `#`. Repeated products and singular designs fail.
 
 Prediction after a factor or interaction fit:
 - `predict newvar` reconstructs the retained contrast columns from the current

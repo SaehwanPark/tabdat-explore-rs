@@ -31,9 +31,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   intercept; n and residuals use the marginal population mean, not posterior
   group effects. No current ID is required. Point-only, with atomic failures
   for unrepresentable finite-input results; see help xtpoisson.
-- Logit: pr (probability) or xb (log odds). Additive `i.var` and
-  `ib(level).var` main effects use the retained typed levels when scoring
-  current rows; missing factor values or levels absent at fit time yield NULL.
+- Logit: pr (probability) or xb (log odds). Factor indicators and their
+  interaction products use the retained typed levels on current rows.
+  Missing factor values or levels absent at fit time yield NULL.
   `pr se` writes the pointwise delta-method SE for the current-row probability.
   `pr interval [level(95)]` appends the point estimate and
   `<newvar>_lower`/`<newvar>_upper` columns from a normal interval on the

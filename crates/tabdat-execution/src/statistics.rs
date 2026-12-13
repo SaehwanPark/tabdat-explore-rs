@@ -211,7 +211,7 @@ impl Session {
       RegressTerm::ContinuousInteraction { first, second } => {
         vec![first.clone(), second.clone()]
       }
-      RegressTerm::Factor { .. } => Vec::new(),
+      RegressTerm::Factor { .. } | RegressTerm::FactorInteraction { .. } => Vec::new(),
     }));
     if let Some(w) = &command.weight_variable {
       numeric_candidates.push(w.clone());
@@ -240,7 +240,7 @@ impl Session {
           (!is_numeric_data_type(data_type) && !matches!(data_type, "VARCHAR" | "BOOLEAN"))
             .then_some(variable.clone())
         }
-        RegressTerm::Continuous { .. } | RegressTerm::ContinuousInteraction { .. } => None,
+        _ => None,
       })
       .collect::<Vec<_>>();
     if !invalid_factors.is_empty() {
@@ -326,6 +326,7 @@ impl Session {
         let mut input_index = 0usize;
         for term in &terms {
           match term {
+            RegressTerm::FactorInteraction { .. } => term_values.push(ObservedTermValue::Derived),
             RegressTerm::Continuous { .. } => {
               let cell =
                 read_owned_cell(row, 1 + input_index, true, "could not read predictor cell")?;
@@ -1997,21 +1998,7 @@ impl Session {
     coefficients: Vec<f64>,
   ) -> Result<ExecutionResult, RuntimeError> {
     let required_columns = if include_intercept { 1 } else { 0 };
-    let design_columns: usize = design_terms
-      .iter()
-      .map(|term| match term {
-        LinearDesignTerm::Continuous { .. } | LinearDesignTerm::ContinuousInteraction { .. } => 1,
-        LinearDesignTerm::Factor {
-          reference, levels, ..
-        } => {
-          if include_intercept && reference.is_some() {
-            levels.len().saturating_sub(1)
-          } else {
-            levels.len()
-          }
-        }
-      })
-      .sum();
+    let design_columns: usize = design_terms.iter().map(LinearDesignTerm::width).sum();
     if coefficients.len() != required_columns + design_columns {
       return Err(RuntimeError::PredictFailed);
     }

@@ -288,3 +288,20 @@ fn selected_continuous_marginal_effects_reject_duplicate_or_unknown_columns() {
   assert!(binary_average_marginal_effects_for_columns(&problem, &fitted, &[0, 0]).is_err());
   assert!(binary_average_marginal_effects_for_columns(&problem, &fitted, &[3]).is_err());
 }
+
+#[test]
+fn factor_counterfactuals_reject_invalid_product_metadata() {
+  let (problem, design) = fixture("default", false);
+  let fitted = fit_binary_logit(&problem).unwrap();
+  for product in [(99, 0, 1), (1, 1, 2), (2, 0, 1), (2, 0, 0)] {
+    assert!(
+      tabdat_stats::binary_average_factor_contrasts_with_products(
+        &problem,
+        &fitted,
+        &design,
+        &[product]
+      )
+      .is_err()
+    );
+  }
+}
