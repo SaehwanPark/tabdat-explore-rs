@@ -41,6 +41,8 @@ The [source-pinned companion inventory](../mma24p1olscluster/inventory.md)
 maps both Chapter 24 programs. The [distribution report](individual_distributions.md)
 checks the nine LNHHEXP percentiles, shape and tails, plus the full PHARVIS
 frequency table. Of 27,765 people with observed visits, 20,668 report zero.
+The [histogram and density overlay](individual_histogram.md) show all 31
+integer levels, including nine gaps.
 The separate [individual variable-wise source
 summaries](individual_descriptives.md) now validate60 R fields/all27766 source
 and prepared records and333180 variable/key pairs on both modes, plus60 printed

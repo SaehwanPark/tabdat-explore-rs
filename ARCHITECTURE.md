@@ -73,7 +73,10 @@ For SVG artifacts, execution additionally calls reporting's pure,
 backend-independent SVG builders, then publishes the completed string through
 I/O. The `qregplot` path passes the owned pointwise quantile-slope band result;
 its joint IID pairs bootstrap and same-sample OLS reference are calculated by
-`tabdat-stats`. This narrow execution → reporting edge does not call
+`tabdat-stats`. For histogram kernel overlays, execution groups identical finite
+values in DuckDB. The statistics crate uses these frequencies to compute a
+bandwidth and density coordinates independently of the displayed bars.
+This narrow execution → reporting edge does not call
 terminal/JSON rendering, introduce backend dependencies into reporting, or
 mutate data/model state. The shared execution path owns publication, so batch,
 scripts and typed callers do not acquire competing artifact semantics. There is

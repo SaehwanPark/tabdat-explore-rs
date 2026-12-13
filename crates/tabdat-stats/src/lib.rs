@@ -24,6 +24,8 @@ mod count_residuals;
 mod cox;
 pub mod diagnostics;
 mod distributions;
+mod kernel_density;
+pub use kernel_density::{KernelDensityPoint, KernelDensityResult, epanechnikov_density};
 pub mod error;
 pub mod estimates;
 mod exponential_bootstrap;

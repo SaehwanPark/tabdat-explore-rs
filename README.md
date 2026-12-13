@@ -20,7 +20,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
-  scatter plots with line overlays, and count or density histograms in SVG.
+  scatter plots with line overlays, and [discrete or continuous histograms with
+  optional kernel densities](examples/mma24p2poiscluster/individual_histogram.md) in SVG.
 - Versioned JSON results for the supported command subset.
 
 **Work in progress:** command discovery and parsing include forms that do not

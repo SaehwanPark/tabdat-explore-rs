@@ -2146,7 +2146,7 @@ test becomes available in a two-step fit with positive degrees of freedom.
 
 ## SVG histogram artifacts
 
-`histogram x, saving("figure.svg") noopen [bins=n density]` returns a
+`histogram x, saving("figure.svg") noopen [bins=n | discrete] [density] [kdensity]` returns a
 `HistogramArtifactResult` after complete SVG publication. The payload
 contains `path`, `format`, `width`, `height`, `variable`, `candidate_rows`,
 `finite_rows`, `omitted_rows`, `density` and `bins`. Each bin has
@@ -2160,6 +2160,27 @@ The lower edge is inclusive and the upper edge is exclusive, except
 that the final bin also includes its upper edge. Constant samples use
 a symmetric half-width of max(0.5, 0.05 times the absolute value).
 The area of the density bars sums to one. Counts are unweighted.
+
+With `discrete`, the payload adds `discrete: true`. Bins are centred on
+each integer from minimum to maximum, including gaps and singletons.
+Edges are half-integers. Values must be integral before float64 conversion,
+have magnitude below 2^52 and span at most 512 levels. Omit `bins=n`.
+Transparent SVG hit areas expose counts and percentages even at zero height.
+
+With `kdensity`, the payload sets `density: true` and adds `kernel_density`
+with `kernel` set to `epanechnikov`, numeric `bandwidth` and ordered `points`
+each containing `x` and `density`. The [visit example](../../examples/mma24p2poiscluster/individual_histogram.md)
+documents the unit-variance kernel, bandwidth, ties and interpretation.
+The calculation uses 2–100,000 distinct finite float64 values and their
+exact frequencies. Bar and curve heights share one axis. There is no
+reflection, tail correction or renormalization to the displayed range.
+
+The grid includes both exterior bin edges. Set R to the kernel radius
+and S to the display span. Start with max(512, ceil(6 S/R)) intervals,
+reject values above 16,384, then round up to an even number of intervals
+per discrete bin or an even total for continuous data. This includes all
+discrete centres. Nonfinite or indistinguishable grids fail before output.
+Both new result fields are absent for ordinary histograms.
 
 The command preserves the active data, its order, labels and retained fit.
 Provide a new SVG path on a local hard-link-capable filesystem and include

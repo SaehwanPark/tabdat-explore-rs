@@ -1130,8 +1130,10 @@ fn get_command_schema(
         OptionDescriptor { name: "noopen".to_string(), required: true },
         OptionDescriptor { name: "bins".to_string(), required: false },
         OptionDescriptor { name: "density".to_string(), required: false },
+        OptionDescriptor { name: "discrete".to_string(), required: false },
+        OptionDescriptor { name: "kdensity".to_string(), required: false },
       ],
-      syntax: "histogram varname, saving(\"file.svg\") noopen [bins=n density]".to_string(),
+      syntax: "histogram varname, saving(\"file.svg\") noopen [bins=n | discrete] [density] [kdensity]".to_string(),
     }),
     "isid" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

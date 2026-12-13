@@ -3014,6 +3014,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: None,
         open_artifact: true,
         density: false,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3026,6 +3028,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: None,
         open_artifact: true,
         density: true,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3038,6 +3042,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: None,
         open_artifact: true,
         density: false,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3050,6 +3056,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: Some("plot.png".into()),
         open_artifact: true,
         density: false,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3062,6 +3070,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: None,
         open_artifact: false,
         density: false,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3074,6 +3084,8 @@ fn histogram_parses_supported_options_and_targets() {
         saving: Some("out.png".into()),
         open_artifact: false,
         density: false,
+        discrete: false,
+        kdensity: false,
       },
     }
   );
@@ -3089,11 +3101,42 @@ fn histogram_parses_supported_options_and_targets() {
             saving: None,
             open_artifact: true,
             density: false,
+            discrete: false,
+            kdensity: false,
           },
         }),
       },
     }
   );
+}
+
+#[test]
+fn histogram_discrete_and_kernel_flags_preserve_public_diagnostics() {
+  let Command::Histogram { command } =
+    parse_command("histogram visits, kdensity discrete saving(visits.svg) noopen").unwrap()
+  else {
+    panic!("expected histogram")
+  };
+  assert!(command.discrete && command.kdensity);
+  assert_eq!(command.bins, None);
+  assert!(!command.open_artifact);
+  assert_eq!(command.saving.as_deref(), Some("visits.svg"));
+  for (options, message) in [
+    ("bins=4 discrete", "discrete cannot be combined with bins"),
+    (
+      "discrete discrete",
+      "option discrete may only be supplied once",
+    ),
+    (
+      "kdensity kdensity",
+      "option kdensity may only be supplied once",
+    ),
+    ("discrete(true)", "option discrete does not accept a value"),
+    ("kdensity=1", "option kdensity does not accept a value"),
+  ] {
+    let error = parse_command(&format!("histogram x, {options}")).unwrap_err();
+    assert!(error.to_string().contains(message), "{error}");
+  }
 }
 
 #[test]
