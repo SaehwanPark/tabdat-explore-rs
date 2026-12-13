@@ -1,17 +1,9 @@
 #!/usr/bin/env Rscript
 # Base R reference from source data. Construct dense treated-control weight
 # matrices independently of the native row traversal and accumulation.
-file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
-source(file.path(dirname(normalizePath(file)),"score_reference.R"))
-args <- commandArgs(TRUE)
-if (length(args)!=2) stop("usage: Rscript matching_reference.R nswpsid.da1 new-reference-directory")
-d <- score_design(args[1])
-out <- args[2]
-stopifnot(!file.exists(out),dir.create(out))
-save_table <- function(x,file) write.csv(x,file.path(out,paste0(file,".csv")),row.names=FALSE,na="")
 binary32 <- function(x) readBin(writeBin(x,raw(),size=4),"numeric",length(x),size=4)
 
-check_method <- function(d,p,model,method,radius=NA_real_) {
+check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5) {
   y <- d$re78
   t <- d$treat
   tr <- which(t==1)
@@ -21,7 +13,6 @@ check_method <- function(d,p,model,method,radius=NA_real_) {
   distance <- apply(delta,1,min)
   raw <- method=="radius"
   stratified <- method=="strata"
-  grid <- if (model=="p02") 5 else 200
   prefix <- paste(model,if(raw) paste0("r",round(-log10(radius))) else method,sep="_")
   ids <- rep(NA_integer_,nrow(d))
   if (stratified) {
@@ -106,18 +97,28 @@ check_method <- function(d,p,model,method,radius=NA_real_) {
   result
 }
 
-terms_by_model$p02extra <- c(terms_by_model$p02,"re75_s2")
-results <- list()
-for (model in c("p02","p02extra","p99")) {
-  fit <- fit_assignment(d,terms_by_model[[model]])
-  for (part in c("fit","coefficients","covariance")) {
-    save_table(fit[[part]],paste(model,part,sep="_"))
+if (sys.nframe()==0) {
+  file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
+  source(file.path(dirname(normalizePath(file)),"score_reference.R"))
+  args <- commandArgs(TRUE)
+  if (length(args)!=2) stop("usage: Rscript matching_reference.R nswpsid.da1 new-reference-directory")
+  d <- score_design(args[1])
+  out <- args[2]
+  stopifnot(!file.exists(out),dir.create(out))
+  save_table <- function(x,file) write.csv(x,file.path(out,paste0(file,".csv")),row.names=FALSE,na="")
+  terms_by_model$p02extra <- c(terms_by_model$p02,"re75_s2")
+  results <- list()
+  for (model in c("p02","p02extra","p99")) {
+    fit <- fit_assignment(d,terms_by_model[[model]])
+    for (part in c("fit","coefficients","covariance")) {
+      save_table(fit[[part]],paste(model,part,sep="_"))
+    }
+    p <- d[[model]] <- fit$p
+    results[[length(results)+1]] <- check_method(d,p,model,"nearest",save_table)
+    for (r in c(0.001,0.0001,0.00001)) results[[length(results)+1]] <- check_method(d,p,model,"radius",save_table,r)
+    if (model!="p02extra") results[[length(results)+1]] <- check_method(d,p,model,"strata",save_table,grid=if(model=="p02") 5 else 200)
+    results[[length(results)+1]] <- check_method(d,p,model,"kernel",save_table)
   }
-  p <- d[[model]] <- fit$p
-  results[[length(results)+1]] <- check_method(d,p,model,"nearest")
-  for (r in c(0.001,0.0001,0.00001)) results[[length(results)+1]] <- check_method(d,p,model,"radius",r)
-  if (model!="p02extra") results[[length(results)+1]] <- check_method(d,p,model,"strata")
-  results[[length(results)+1]] <- check_method(d,p,model,"kernel")
+  save_table(d,"rows")
+  save_table(do.call(rbind,results),"contrasts")
 }
-save_table(d,"rows")
-save_table(do.call(rbind,results),"contrasts")

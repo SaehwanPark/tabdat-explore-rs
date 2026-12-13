@@ -28,10 +28,10 @@ def number(value, expected, key):
     near(value,expected,key,atol=1e-9,rtol=1e-10)
 
 
-def check_units(b, ref, prefix):
+def check_units(b, ref, prefix, *, size=N):
   expected = read_csv(ref/(prefix+"_units.csv"))
-  assert b["candidate_rows"] == N and b["complete_indices"] == list(range(N))
-  assert len(expected) == N
+  assert b["candidate_rows"] == size and b["complete_indices"] == list(range(size))
+  assert len(expected) == size
   links = b["method"]["kind"] in {"nearest","radius"}
   sides = [0,0]
   weights = [0.,0.]
@@ -56,7 +56,7 @@ def check_units(b, ref, prefix):
     near(frequencies[s],int(b["method"]["kind"]=="radius"),"frequency mass",atol=1e-12,rtol=0)
 
 
-def check_method(b, e, ref, prefix):
+def check_method(b, e, ref, prefix, *, initial=None, final=None):
   model,method = e["model"], e["method"]
   assert b["outcome"] == "re78" and b["score"] == model and b["treatment"] == "treat"
   assert b["common_support"] is True and b["detail"] is False
@@ -66,7 +66,9 @@ def check_method(b, e, ref, prefix):
   if method == "kernel":
     expected["bandwidth"] = 0.06
   if method == "strata":
-    expected.update(initial_blocks=5 if model=="p02" else 200, alpha=0.005)
+    if initial is None:
+      initial = 5 if model=="p02" else 200
+    expected.update(initial_blocks=initial, alpha=0.005)
   assert b["method"] == expected
   for k in ("selected_controls","selected_treated","matched_treated","matched_controls","pairs"):
     assert b[k] == int(e[k]), (prefix,k)
@@ -76,7 +78,9 @@ def check_method(b, e, ref, prefix):
   if method != "strata":
     assert table is None
     return
-  assert table["final_intervals"] == (7 if model=="p02" else 200)
+  if final is None:
+    final = 7 if model=="p02" else 200
+  assert table["final_intervals"] == final
   for cut,r in zip(table["splits"],read_csv(ref/(prefix+"_splits.csv")),strict=True):
     for k in ("lower","upper","midpoint","p_value"):
       number(cut[k],r[k],k)
@@ -85,6 +89,17 @@ def check_method(b, e, ref, prefix):
       assert cell[k] == int(r[k]), (prefix,k)
     for k in ("lower","upper","treated_mean","control_mean","difference","fixed_weight_se"):
       number(cell[k],r[k],k)
+
+
+def check_contrasts(b,rows):
+  radius = b["method"]["kind"]=="radius"
+  assert (b["pair_frequency"] is not None) == radius
+  assert [r["law"] for r in rows] == (["equal_treated","pair_frequency"] if radius else ["equal_treated"])
+  for row in rows:
+    c = b[row["law"]]
+    for k in ("treated_mean","control_mean","difference","effective_controls",
+        "largest_control_share","fixed_weight_se","difference_over_se"):
+      number(c[k],row[k],k)
 
 
 def check_log(lines, b, prefix, reference, gaps):
@@ -131,14 +146,7 @@ def main(source,log,result,output,ref):
     seen.add(prefix)
     check_method(b,rows[0],ref,prefix)
     check_units(b,ref,prefix)
-    radius = b["method"]["kind"]=="radius"
-    assert (b["pair_frequency"] is not None) == radius
-    assert [r["law"] for r in rows] == (["equal_treated","pair_frequency"] if radius else ["equal_treated"])
-    for row in rows:
-      c = b[row["law"]]
-      for k in ("treated_mean","control_mean","difference","effective_controls",
-          "largest_control_share","fixed_weight_se","difference_over_se"):
-        number(c[k],row[k],k)
+    check_contrasts(b,rows)
     check_log(lines,b,prefix,rows[-1],gaps)
   assert seen == set(LOG_ROWS)
   assert gaps == {("p02_r4","fixed_weight_se"),("p02_r5","fixed_weight_se"),

@@ -16,7 +16,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and prediction, including [two-way factor interactions](examples/factor-interactions/README.md)
   and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
-  classical and HC1 uncertainty and original file positions.
+  classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
+  provide a separate observational comparison.
 - [Propensity score diagnostics](examples/mma25p2matching/README.md) with
   treatment-group counts, adaptive blocks, testable covariate differences
   and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)

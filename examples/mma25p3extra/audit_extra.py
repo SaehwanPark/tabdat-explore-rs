@@ -7,6 +7,8 @@ from audit import near, read_csv, read_pinned, rounds
 
 LOG = "2711e0d58518e32897c337976a8a776f3999bf24e37cf608d55a5d84636b6cc1"
 FILES = {
+  "propensity_cps.dta":"4c209209bd3f840fbf9f83c88e248274593a597da5cf6a6160641b979330e32c",
+  "propensity_cps.asc":"0e1b3bdd12903991386426b757456a762d646565ee3ae6c4b58d76ae47fd2b98",
   "nswre74_control.dta":"a9f2a6e9747485f426debbe530f7a756f4106c87dc43fe0d60c52453201f0518",
   "nswre74_treated.dta":"d8b05ca03c93805265e814cdce22e1212e6bafa49e3f37eea12d663e373c99b5",
   "nswre74_all.asc":"b6289cfe047a407bfd1ac64974634533404ac7e245b1daf0e06684cae3ca23ed",
