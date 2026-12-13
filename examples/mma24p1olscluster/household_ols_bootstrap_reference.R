@@ -1,8 +1,10 @@
 # Independent R QR refits with a separately implemented Python xoshiro draw oracle.
 options(digits=17)
 a <- commandArgs(trailingOnly=TRUE)
+precise <- identical(tail(a,1),'--precise')
+if(precise) a <- head(a,-1)
 if(length(a)<2 || length(a)>3 || (length(a)==3 && !a[3]%in%c('--csv','--dta')))
-  stop('usage: household_ols_bootstrap_reference.R source output-directory [--csv | --dta]')
+  stop('usage: household_ols_bootstrap_reference.R source output-directory [--csv | --dta] [--precise]')
 if(file.exists(a[2])) stop('reference directory already exists')
 mode <- if(length(a)==3) a[3] else 'ascii'
 if(mode=='--csv') {
@@ -71,6 +73,18 @@ emit('/observation_count',N);emit('/replications',B);emit('/cluster_count',G)
 d$pooled_fitted <- drop(X%*%beta);d$pooled_residual <- y-d$pooled_fitted
 stopifnot(length(refs)==94,!anyDuplicated(vapply(refs,function(x)x$path,'')))
 if(!dir.create(a[2],recursive=TRUE)) stop('cannot create reference directory')
+# Preserve the legacy CSVs by default. Match dta_reference.R --precise when
+# requested, including original input fields copied into the prediction file.
+if(precise) {
+  exact <- function(frame) {
+    numeric_columns <- vapply(frame,is.numeric,logical(1))
+    frame[numeric_columns] <- lapply(frame[numeric_columns],function(x)
+      ifelse(is.na(x),NA_character_,sprintf('%.17g',x)))
+    frame
+  }
+  source <- exact(source)
+  d <- exact(d)
+}
 write.csv(source,file.path(a[2],'input.csv'),row.names=FALSE,na='')
 write.csv(d,file.path(a[2],'predictions.csv'),row.names=FALSE,na='')
 write.csv(do.call(rbind,refs),file.path(a[2],'reference.csv'),row.names=FALSE)

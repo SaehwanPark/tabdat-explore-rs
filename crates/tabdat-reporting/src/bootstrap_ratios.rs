@@ -15,8 +15,8 @@ pub(crate) fn ratios(
   coefficients: &[BootstrapCoefficient],
   slopes: usize,
 ) -> impl Iterator<Item = (usize, &str, Option<f64>)> {
-  // FE has slopes only. All other supported Poisson pairs fits have a
-  // leading intercept. Joint RE fits append one log variance coordinate.
+  // No-constant OLS and conditional Poisson FE have slopes only. The
+  // other fits start with an intercept and joint RE adds a log variance.
   let k = coefficients.len();
   let intercept = usize::from(k > slopes);
   let end = (slopes + intercept).min(k);

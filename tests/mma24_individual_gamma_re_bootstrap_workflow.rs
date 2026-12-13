@@ -1,6 +1,6 @@
+#[path = "common/bootstrap_ratios.rs"]
+mod bootstrap_ratios;
 mod common;
-#[path = "common/poisson_ratios.rs"]
-mod poisson_ratios;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -235,7 +235,7 @@ fn actual_script_audits_all_distinct_copy_refits_and_predictions() {
     String::from_utf8_lossy(&out.stderr)
   );
   let display = String::from_utf8(out.stdout).unwrap();
-  poisson_ratios::verify(r, &display, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11]);
+  bootstrap_ratios::verify(r, &display, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11]);
   assert!(display.contains("Whole-group pairs-bootstrap shared-gamma Poisson RE"));
   for c in r["coefficients"].as_array().unwrap() {
     let n = |k: &str| c[k].as_f64().unwrap();

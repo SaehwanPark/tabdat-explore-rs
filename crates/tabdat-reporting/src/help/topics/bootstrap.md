@@ -62,10 +62,10 @@ manual-program within workflow, joint-case person means are computed first and
 whole persons are resampled afterward. No retained model or analytic test
 covariance is installed.
 
-## Reading Poisson bootstrap ratios
+## Reading OLS and Poisson bootstrap ratios
 
-The four whole-group Poisson reports also list original estimates divided
-by bootstrap standard errors. Read slopes first, then the intercept when
+IID and cluster OLS and the four whole-group Poisson reports also list
+original estimates divided by bootstrap standard errors. Read slopes first, then the intercept when
 fitted and finally any log variance. These ratios are descriptive only.
 The terminal shows NA for zero SE or an unrepresentable quotient. JSON
 keeps the existing coefficient and covariance order and adds
