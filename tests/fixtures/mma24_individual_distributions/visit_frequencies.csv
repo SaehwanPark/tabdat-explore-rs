@@ -1,0 +1,6 @@
+pharvis,frequency,percent,cumulative,cumulative_percent,n
+0,1,20,1,20,5
+1,1,20,2,40,5
+2,1,20,3,60,5
+3,1,20,4,80,5
+5,1,20,5,100,5
