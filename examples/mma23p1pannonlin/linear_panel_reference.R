@@ -75,3 +75,26 @@ for(model in c('pooled','fe')){
 }
 dir.create(args[2]);write.csv(do.call(rbind,rows),file.path(args[2],'reference.csv'),row.names=FALSE,quote=FALSE);write.csv(d,file.path(args[2],'predictions.csv'),row.names=FALSE,quote=FALSE,na='')
 cat(R.version.string,'; plm',as.character(packageVersion('plm')),';',g,'firms;',length(rows),'reference quantities;',n,'source/prediction rows\n')
+
+# The named table's companion uses overall OLS and within-FE decompositions.
+# The FE Gaussian criterion comes from an explicit dummy-variable model.
+# Quasi-GLS has a different response scale and no common decomposition.
+total <- sum((d$lpat - mean(d$lpat))^2)
+within_y <- d$lpat - ave(d$lpat, d$id)
+within_fitted <- fitted(dummy) - ave(fitted(dummy), d$id)
+comparison <- data.frame(
+  estimate = c("linolspan", "linfe", "linre"),
+  n = c(nobs(pooled), nobs(dummy), nobs(re)),
+  basis = c("overall", "within", "quasi-GLS"),
+  gaussian_profile_ll = c(as.numeric(logLik(pooled)), as.numeric(logLik(dummy)), NA),
+  r_squared = c(summary(pooled)$r.squared, summary(within)$r.squared["rsq"], NA),
+  total_ss = c(total, total, NA),
+  basis_ss = c(total, sum(within_y^2), NA),
+  rss = c(deviance(pooled), deviance(dummy), NA),
+  model_ss = c(sum((fitted(pooled) - mean(d$lpat))^2), sum(within_fitted^2), NA),
+  rmse = c(sigma(pooled), sigma(dummy), NA),
+  rmse_df = c(df.residual(pooled), df.residual(dummy), NA),
+  inference_df = c(g - 1, df.residual(dummy), NA)
+)
+write.csv(comparison, file.path(args[2], "comparison.csv"),
+          row.names = FALSE, quote = FALSE, na = "")
