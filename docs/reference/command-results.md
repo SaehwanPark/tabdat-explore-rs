@@ -736,7 +736,17 @@ Only successful finite, numerically identified fits produce results. `converged`
 "unit_column_norm"`, `convergence_absolute_tolerance: 1e-10` and final
 `max_abs_scaled_score`/`max_abs_scaled_newton_step` expose the stopping contract.
 Both the score and **full undamped** normalized Newton step must meet the absolute
-bound. Scaled QR/backtracking is limited to 100 evaluations. A flat likelihood or
+bound. Both binary families sum the score with compensation so that repeated
+small residuals are retained when contributions of opposite signs cancel.
+The default limit is 100 information evaluations. After 50 unsuccessful
+line-search candidates, logit alone can try one smaller fraction
+`log1p(D)/D`, where `D` is the maximum absolute proposed change of the
+linear index. Along a step of length `t`, logit information weights increase
+by a factor of at most `exp(tD)` since the log-weight derivative with respect
+to the index is between −1 and 1. Integrating that curvature bound gives the
+fallback fraction. The candidate must still pass the same finite likelihood
+improvement check. Its size never substitutes for the full step in the
+convergence test. A flat likelihood or
 small score alone cannot certify a finite MLE under separation. This is not an
 analytic separation classifier: numerical singularity, insufficient resolution,
 backtracking failure and iteration exhaustion are explicit errors. Extreme finite

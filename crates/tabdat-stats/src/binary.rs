@@ -1169,6 +1169,23 @@ fn omnibus_wald_does_not_invert_a_rank_deficient_slope_covariance() {
   );
 }
 
+// For a logit Newton direction d, D = max |x_i d| bounds the derivative
+// of each log information weight along d. Curvature at distance t is at
+// most exp(t D) times initial curvature. Integrating this bound gives the
+// conservative improving fraction log(1+D)/D. Only try it after the usual
+// line search fails, and require the same finite Armijo check.
+fn logit_damped_fraction(x: &[Vec<f64>], step: &[f64]) -> Option<f64> {
+  let mut largest = 0_f64;
+  for row in x {
+    let delta = row.iter().zip(step).map(|(v, d)| v * d).sum::<f64>().abs();
+    if !delta.is_finite() {
+      return None;
+    }
+    largest = largest.max(delta);
+  }
+  (largest > 0.).then(|| largest.ln_1p() / largest)
+}
+
 /// Scaled Newton/QR with deterministic backtracking for both binary families.
 /// A small likelihood change or score alone does not establish convergence
 /// under separation: the *full* Newton step must also be small. Singular
@@ -1299,10 +1316,13 @@ fn fit_binary_mle(
     })?;
     let score: Vec<f64> = (0..k)
       .map(|j| {
-        x.iter()
-          .zip(&current.residuals)
-          .map(|(row, residual)| row[j] * residual)
-          .sum()
+        // Sparse cells can amplify summation error through the inverse
+        // information, obscuring a genuinely small full Newton step.
+        let (mut score, mut correction) = (0., 0.);
+        for (row, residual) in x.iter().zip(&current.residuals) {
+          add_compensated(&mut score, &mut correction, row[j] * residual);
+        }
+        score
       })
       .collect();
     // R'R step = score, without forming the normal matrix or dividing a
@@ -1453,9 +1473,7 @@ fn fit_binary_mle(
       });
     }
     let directional: f64 = step.iter().zip(&score).map(|(a, b)| a * b).sum();
-    let mut fraction = 1.0;
-    let mut accepted = None;
-    for _ in 0..50 {
+    let trial = |fraction: f64| {
       let candidate: Vec<f64> = beta
         .iter()
         .zip(&step)
@@ -1467,11 +1485,24 @@ fn fit_binary_mle(
         if evaluation.log_likelihood
           >= current.log_likelihood + 1e-4 * fraction * directional - slack
         {
-          accepted = Some(candidate);
-          break;
+          return Some(candidate);
         }
       }
+      None
+    };
+    let mut fraction = 1.0;
+    let mut accepted = None;
+    for _ in 0..50 {
+      accepted = trial(fraction);
+      if accepted.is_some() {
+        break;
+      }
       fraction *= 0.5;
+    }
+    if accepted.is_none() && model == BinaryModel::Logit {
+      accepted = logit_damped_fraction(&x, &step)
+        .filter(|&h| h < 2.0 * fraction)
+        .and_then(trial);
     }
     beta = accepted
       .ok_or_else(|| failed(model, "backtracking could not find a finite improving step"))?;
