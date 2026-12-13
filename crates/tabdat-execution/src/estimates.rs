@@ -1560,6 +1560,7 @@ mod tests {
         time_variable: "source_row".into(),
         entity_data_type: "BIGINT".into(),
         result: tabdat_stats::fit_random_effects_equal_group_between(&p, "commune").unwrap(),
+        unit_predictions: Vec::new(),
         hausman_problem: None,
       })),
       // Match the installed GEE frontend's explicit intercept label.
@@ -1653,6 +1654,7 @@ mod tests {
       time_variable: "source_row".into(),
       entity_data_type: "BIGINT".into(),
       result: tabdat_stats::fit_random_effects_ml(&problem(), "commune").unwrap(),
+      unit_predictions: Vec::new(),
       hausman_problem: None,
     }));
     let store = |name: &str| Command::Estimates {

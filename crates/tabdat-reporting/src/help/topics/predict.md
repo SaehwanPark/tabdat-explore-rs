@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | residuals | pearson | deviance | pr | pr se | pr interval | mean | mills | ycond | yexpected | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | mills | ycond | yexpected | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
 - Explicit-formula NLS: default/xb/mean is the nonlinear formula mean on current
@@ -17,8 +17,14 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   y minus xb for residuals. Missing required values give NULL. Fit-time
   mean predictions remain in the JSON regression report.
 - Within FE: xb (normalized common intercept + current X beta), xbu (retained
-  unit intercept + current X beta), u (normalized unit deviation), or residuals
+  unit intercept + current X beta), u (normalized unit deviation), or e / residuals
   (current outcome minus xbu). **Use xbu for conditional fitted levels.**
+- Linear RE (`xtreg ..., re` or `mle`) uses xb (default) for the population
+  prediction. `residuals` gives current y minus xb, including the unit effect.
+  Use `predict unit, u` for the retained random intercept, `predict fitted, xbu`
+  for xb plus u, or `predict idio, e` for current y minus xbu.
+  `predict weight, theta` returns the fitted quasi-demeaning coefficient.
+  Use it with the original sample means to reproduce the transformation.
 - Gaussian GEE (`xtgee`): default/xb is the population marginal mean under the
   identity link. With the log link default/xb gives the log mean and
   `predict mu, mean` gives exp(Xb). Residuals subtract the response
@@ -156,12 +162,13 @@ Data and model notes:
 - A clustered Poisson/NB2 prediction still needs mean predictors only, not the
   outcome or current cluster ID. Original groups/covariance remain retained for
   `estat margins`; clustered fitting does not add prediction intervals.
-- Within-FE xbu/u/residuals require the original ID name and exact logical type,
+- Within-FE xbu/u/residuals/e and linear RE xbu/u/e/theta require the
+  original ID name and exact logical type,
   but no current time column. Missing/nonfinite/unestimated IDs yield NULL, not
-  zero effects; u needs no current predictors/outcome. xb needs no ID. Effects
+  zero effects. Both u and theta need only the ID. xb needs no ID. Effects
   and centers come from the joint estimation sample and never change with current
   rows. Unsupported options, missing columns or ID type mismatch fail atomically.
-  FE missing/nonfinite required values and overflowing calculations yield NULL.
+  Missing/nonfinite required panel values and overflowing calculations yield NULL.
 - OLS/2SLS/quantile fits retain native SQL NULL/NaN/infinity arithmetic. Binary/count
   nonfinite or unrepresentable indices yield NULL. Stable binary links avoid
   exponential overflow. Poisson/NB2 overflowing means yield NULL; finite negative

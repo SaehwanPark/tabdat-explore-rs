@@ -4637,6 +4637,7 @@ mod tests {
       time_variable: "time".into(),
       entity_data_type: "BIGINT".into(),
       result,
+      unit_predictions: Vec::new(),
       hausman_problem: None,
     });
     assert!(output.contains("Unbalanced one-way random-effects GLS"));

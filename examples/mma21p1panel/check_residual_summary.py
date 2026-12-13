@@ -59,6 +59,7 @@ def audit(native,reference,raw,author_log=None,synthetic=False):
   events=[json.loads(l) for l in (native/'residual_summary.jsonl').read_text().splitlines()]
   assert all(e['schema_version']==1 and 'error' not in e for e in events)
   select=lambda kind:[e['data'] for e in events if e['result_type']==kind]
+  assert len(select('PredictionResult')) == 13
   pool,=select('RegressionResult');fe,=select('FixedEffectsResult');re_model,=select('RandomEffectsResult')
   assert pool['outcome']=='lnhr' and pool['predictors']==['lnwg'] and pool['covariance']=='nonrobust' and pool['include_intercept']
   assert fe['outcome']=='lnhr' and fe['predictors']==['lnwg'] and fe['estimator']=='within_fixed_effects'

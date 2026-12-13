@@ -267,6 +267,9 @@ pub struct RandomEffectsState {
   pub time_variable: String,
   pub entity_data_type: String,
   pub result: tabdat_stats::RandomEffectsResult,
+  /// Fit-time unit predictions in first retained order. Absent in earlier states.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub unit_predictions: Vec<tabdat_stats::RandomEffectsUnitPrediction>,
   /// Original joint-finite design for the bounded classical comparison.
   /// Older snapshots and unsupported fit variants do not retain this design.
   #[serde(default, skip_serializing_if = "Option::is_none")]

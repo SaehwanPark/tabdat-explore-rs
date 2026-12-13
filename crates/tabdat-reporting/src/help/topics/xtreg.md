@@ -96,7 +96,7 @@ Current-data prediction (retained slopes and unit centers, never refitted):
   needed. This is not the conditional fitted level or an unseen-unit forecast.
 - `xbu`: retained total unit intercept + current X beta.
 - `u`: retained normalized unit deviation; no current y/X/time required.
-- `residuals`: current y minus xbu.
+- `e` and `residuals` both give current y minus xbu after FE.
 - Conditional modes require the fitted ID name and exact logical type. Missing,
   nonfinite or unestimated IDs yield NULL, **not zero effects**. Missing/nonfinite
   required model cells or unrepresentable calculations also yield NULL. A unit
@@ -169,9 +169,21 @@ Random-effects GLS (balanced and unbalanced):
   population xb, including the unit component; it is not a conditional residual.
   Missing/nonfinite required cells or arithmetic yield NULL. Existing targets,
   missing/non-numeric required columns or unsupported modes fail atomically.
+- For RE-GLS and marginal ML, `predict unit, u` gives the retained random
+  intercept. `predict fitted, xbu` adds it to population xb. Use `predict idio, e`
+  for current y minus xbu. `predict weight, theta` gives the quasi-demeaning
+  coefficient. These four modes require the original ID name and exact type.
+  Missing or unestimated units give NULL. No current time column is needed.
+  Only the ID is needed for u and theta.
+- For unit i let T be its joint finite count and V = sigma_e² + T sigma_u².
+  Theta = 1 - sqrt(sigma_e² / V). The random intercept uses the original
+  mean population residual times T sigma_u² / V. A zero unit variance gives
+  zero u and theta for observed units. Edits never change the retained values.
+  Clustering changes uncertainty and leaves these working-model predictions
+  alone. No intervals for individual effects are supplied.
 - Failed explicit-key RE fit attempts clear the old fit while preserving data;
   parser errors and legacy bare RE unsupported errors preserve the old fit.
-  Unit effects/conditional predictions remain uninstalled. Model-based native
+  Model-based native
   RE-GLS/ML supports immutable `estimates store/table/drop` reports with selected
   normal inference and component-method labels; clustered RE reports remain
   unsupported. No GLS likelihood/common R² or fit restoration is invented.
@@ -199,7 +211,7 @@ RE unit-cluster inference:
 
 Gaussian marginal ML:
 - `xtreg y xvars, mle id(unit) time(year)` uses the same raw-key audit,
-  joint-finite sample and population `xb`/`residuals` prediction rules. Requires
+  joint-finite sample and the population and conditional RE prediction rules above. Requires
   G>p+1, positive within residual DF, full within rank, at least one slope and
   no weights. Unequal retained counts and singletons are allowed. Time-invariant predictors, general restrictions
   and clustered RE report snapshots are unsupported. Model-based ML snapshots

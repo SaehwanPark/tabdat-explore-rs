@@ -133,13 +133,14 @@ fn conditional_predictions_use_current_values_and_retained_effects_without_row_p
     ("conditional", "xbu"),
     ("unit", "u"),
     ("error", "residuals"),
+    ("idio", "e"),
   ] {
     run(&mut s, &format!("predict {target}, {kind}"));
   }
   assert_eq!(s.state().estimation, cached);
   let data = rows(
     &mut s,
-    "SELECT CAST(id AS VARCHAR), year, x, y, common, conditional, unit, error, original_effect FROM active",
+    "SELECT CAST(id AS VARCHAR), year, x, y, common, conditional, unit, error, original_effect, idio FROM active",
   );
   assert_eq!(data.len(), 11);
   for row in data {
@@ -152,6 +153,7 @@ fn conditional_predictions_use_current_values_and_retained_effects_without_row_p
       .iter()
       .find(|effect| effect.key == *key);
     assert_eq!(number(&row[6]), number(&row[8]));
+    assert_eq!(row[7], row[9]);
     let x = number(&row[2]);
     let y = number(&row[3]);
     if let Some(x) = x {

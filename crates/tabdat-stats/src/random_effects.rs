@@ -46,6 +46,16 @@ pub struct RandomEffectsResult {
   pub ml: Option<crate::RandomEffectsMlInference>,
 }
 
+/// Predictions of the random intercept and quasi-demeaning coefficient.
+/// The key and count refer to joint finite rows in the original fit.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RandomEffectsUnitPrediction {
+  pub key: String,
+  pub observation_count: usize,
+  pub theta: f64,
+  pub effect: f64,
+}
+
 /// Conventional scalar FE–RE covariance-difference comparison.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClassicalPanelHausmanResult {
@@ -261,6 +271,68 @@ pub fn joint_equal_group_panel_hausman(
 }
 
 impl RandomEffectsResult {
+  /// Compute one BLUP per unit while the original untransformed fit data
+  /// are available. Reusing the quasi-demeaned regression residuals here
+  /// would shrink the random intercept a second time.
+  pub fn unit_predictions(
+    &self,
+    problem: &EstimationProblem,
+  ) -> Result<Vec<RandomEffectsUnitPrediction>, StatsError> {
+    problem.validate()?;
+    let mismatch = || {
+      StatsError::InvalidEstimation(
+        "RE predictions need the original panel design and sample".into(),
+      )
+    };
+    let keys = problem
+      .sample
+      .as_ref()
+      .and_then(|s| s.cluster_groups.as_deref())
+      .ok_or_else(mismatch)?;
+    let coefficients = &self.gls.coefficients;
+    if !problem.include_intercept
+      || problem.weights.is_some()
+      || problem.outcome != self.outcome
+      || problem.predictor_names != self.predictor_names
+      || problem.sample != self.gls.sample
+      || keys.len() != problem.response.len()
+      || coefficients.len() != problem.predictor_names.len() + 1
+      || self.sigma_e_squared <= 0.0
+      || self.sigma_u_squared < 0.0
+    {
+      return Err(mismatch());
+    }
+    let groups = crate::panel_means::PanelGroups::new(keys);
+    if groups.members.len() != self.group_count {
+      return Err(mismatch());
+    }
+    groups
+      .means(problem)?
+      .into_iter()
+      .map(|unit| {
+        let component = unit.observation_count as f64 * self.sigma_u_squared;
+        let variance = self.sigma_e_squared + component;
+        let theta = 1.0 - (self.sigma_e_squared / variance).sqrt();
+        let xb = coefficients[1..]
+          .iter()
+          .zip(unit.predictor_means)
+          .fold(coefficients[0].value, |sum, (b, x)| sum + b.value * x);
+        let effect = (component / variance) * (unit.response_mean - xb);
+        if !variance.is_finite() || !(0.0..1.0).contains(&theta) || !effect.is_finite() {
+          return Err(StatsError::InvalidEstimation(
+            "non-finite RE unit prediction or singular transformation".into(),
+          ));
+        }
+        Ok(RandomEffectsUnitPrediction {
+          key: unit.key,
+          observation_count: unit.observation_count,
+          theta,
+          effect,
+        })
+      })
+      .collect()
+  }
+
   /// Retained-model counts, independent of any subsequent active-data changes.
   pub fn group_size_range(&self) -> Option<(usize, usize)> {
     if self.group_size > 0 {

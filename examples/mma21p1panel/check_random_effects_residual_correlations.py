@@ -60,6 +60,7 @@ def audit(native,reference,raw,author_log=None,synthetic=False):
   events = [json.loads(l) for l in (native/'random_effects_residual_correlations.jsonl').read_text().splitlines()]
   assert all(e['schema_version'] == 1 and 'error' not in e for e in events)
   select = lambda kind: [e['data'] for e in events if e['result_type'] == kind]
+  assert len(select('PredictionResult')) == 7
   fit, = select('RandomEffectsResult')
   assert fit['outcome'] == 'lnhr' and fit['predictors'] == ['lnwg'] and fit['estimator'] == 'balanced_swamy_arora_random_effects_gls'
   assert fit['entity_variable'] == 'id' and fit['time_variable'] == 'year'

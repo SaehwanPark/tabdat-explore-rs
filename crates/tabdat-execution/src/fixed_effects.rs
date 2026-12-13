@@ -269,9 +269,10 @@ impl Session {
       PredictKind::Xb
         | PredictKind::FixedEffectsResponse
         | PredictKind::FixedEffect
+        | PredictKind::IdiosyncraticResidual
         | PredictKind::Residuals
     ) {
-      return Err(prediction_error("use xb, xbu, u or residuals"));
+      return Err(prediction_error("use xb, xbu, u, e or residuals"));
     }
     let Some(EstimationState::FixedEffects(model)) = &self.estimation else {
       return Err(RuntimeError::PredictRequiresPriorRegression);
@@ -292,7 +293,10 @@ impl Session {
     }
     let conditional = command.kind != PredictKind::Xb;
     let uses_predictors = command.kind != PredictKind::FixedEffect;
-    let residual = command.kind == PredictKind::Residuals;
+    let residual = matches!(
+      command.kind,
+      PredictKind::Residuals | PredictKind::IdiosyncraticResidual
+    );
     let mut required = Vec::new();
     let entity_index = conditional.then(|| {
       required.push(model.result.entity_variable.clone());

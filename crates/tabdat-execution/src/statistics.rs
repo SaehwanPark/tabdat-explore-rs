@@ -1735,6 +1735,17 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(
+      command.kind,
+      PredictKind::RandomEffectsTheta | PredictKind::IdiosyncraticResidual
+    ) && !matches!(
+      self.estimation,
+      Some(EstimationState::RandomEffects(_) | EstimationState::FixedEffects(_))
+    ) {
+      return Err(RuntimeError::RandomEffectsPredictionFailed {
+        message: "theta requires xtreg re or mle, e requires xtreg fe, re or mle".into(),
+      });
+    }
     if command.kind == PredictKind::KpSurvival
       && !matches!(self.estimation, Some(EstimationState::CoxFit(_)))
     {
@@ -1815,7 +1826,7 @@ impl Session {
           | EstimationState::BetweenEffects(_)
       )
     ) {
-      return self.execute_population_panel_prediction(command);
+      return self.execute_linear_panel_prediction(command);
     }
     if matches!(self.estimation, Some(EstimationState::FixedEffects(_))) {
       return self.execute_fixed_effects_prediction(command);
@@ -2690,6 +2701,7 @@ mod tests {
       time_variable: "source_row".into(),
       entity_data_type: "BIGINT".into(),
       result,
+      unit_predictions: Vec::new(),
       hausman_problem: Some(problem),
     }
   }

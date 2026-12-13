@@ -52,6 +52,7 @@ fn check(input: &str, reference: &str, predictions: &str, summary: &str, boundar
       .map(|e| &e["data"])
       .collect::<Vec<_>>()
   };
+  assert_eq!(select("PredictionResult").len(), 13);
   let pooled = select("RegressionResult");
   let fe = select("FixedEffectsResult");
   let re = select("RandomEffectsResult");
