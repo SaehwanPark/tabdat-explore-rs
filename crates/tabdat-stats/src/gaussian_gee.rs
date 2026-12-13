@@ -1,4 +1,4 @@
-//! Gaussian identity-link exchangeable GEE with pair-weighted Pearson moments.
+//! Gaussian GEE, including identity-link exchangeable and independent log-link means.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,7 +54,7 @@ pub struct GaussianGeeInference {
   pub wald_p_value: f64,
 }
 
-/// Owned marginal mean model and both uncorrected working/sandwich inferences.
+/// Owned marginal mean model with separate working and group-score inference.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GaussianGeeResult {
   #[serde(
@@ -80,6 +80,41 @@ pub struct GaussianGeeResult {
   pub max_abs_scaled_score: f64,
   pub fitted_means: Vec<f64>,
   pub sample: EstimationSample,
+}
+
+/// Independent Gaussian log-link GEE. The mean and correction differ from
+/// identity-link GEE even when both use independent working correlation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GaussianLogGeeResult {
+  pub fit: GaussianGeeResult,
+  pub start_values: Vec<f64>,
+  pub relative_full_gauss_newton_step: f64,
+  pub evaluation_work: usize,
+  pub sandwich_correction: f64,
+}
+
+pub fn fit_gaussian_log_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+) -> Result<GaussianLogGeeResult, StatsError> {
+  let design = gaussian_gee_design(problem, entity_variable, 1)?;
+  if design.sample.total_observations > crate::nls::MAX_NLS_OBSERVATIONS
+    || problem.predictor_names.len() + 1 > crate::nls::MAX_NLS_PARAMETERS
+    || design
+      .sample
+      .retained_indices
+      .windows(2)
+      .any(|w| w[0] >= w[1])
+    || problem
+      .predictor_names
+      .iter()
+      .any(|name| name == "intercept")
+  {
+    return Err(invalid(
+      "log link requires ordered samples, at most 10000 rows, 1..31 slopes and no reserved intercept name",
+    ));
+  }
+  crate::nls::log_gee_solution(problem, entity_variable, &design.groups, design.sample)
 }
 
 fn invalid(message: &str) -> StatsError {
