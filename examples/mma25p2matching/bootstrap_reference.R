@@ -1,17 +1,5 @@
 #!/usr/bin/env Rscript
 # Independent base-R reference for a supplied matrix of ordered IID row draws.
-args <- commandArgs(TRUE)
-if (length(args)!=3) stop("usage: Rscript bootstrap_reference.R nswpsid.da1 draws.txt reference")
-file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
-source(file.path(dirname(normalizePath(file)),"score_reference.R"))
-d <- score_design(args[1])
-draws <- scan(args[2],quiet=TRUE,what=integer())
-stopifnot(length(draws)==200*nrow(d),min(draws)>=1,max(draws)<=nrow(d))
-draws <- cbind(seq_len(nrow(d)),matrix(draws,nrow=nrow(d)))
-out <- args[3]
-stopifnot(!file.exists(out),dir.create(out))
-terms_by_model$p02extra <- c(terms_by_model$p02,"re75_s2")
-
 # Fisher steps with an explicit likelihood line search and final score check.
 checked_logit <- function(X,y) {
   unit <- sqrt(colSums(X^2))
@@ -41,7 +29,7 @@ checked_logit <- function(X,y) {
 
 # Dense matrix operations for every treated-control candidate. Each position in
 # a draw is a new person even when the underlying source person repeats.
-compare_draw <- function(t,y,p,original,blocks) {
+compare_draw <- function(t,y,p,original,blocks,radii) {
   tr <- which(t==1)
   eligible <- function(score) {
     which(t==0 & score>=min(score[tr]) & score<=max(score[tr]))
@@ -60,7 +48,7 @@ compare_draw <- function(t,y,p,original,blocks) {
       pair_frequency=if (raw) mt-weighted.mean(y[controls],colSums(links)) else NA_real_)
   }
   methods <- list(nearest=summarize(distance==apply(distance,1,min),co))
-  for (j in 3:5) {
+  for (j in radii) {
     methods[[paste0("r",j)]] <- summarize(distance < 10^(-j),co,TRUE)
   }
   methods$kernel <- summarize(dnorm(distance,sd=0.06),co)
@@ -74,11 +62,10 @@ compare_draw <- function(t,y,p,original,blocks) {
   do.call(rbind,methods)
 }
 
-for (model in c("p02","p02extra","p99")) {
-  vars <- terms_by_model[[model]]
+reference_draws <- function(model,d,vars,draws,out,initial,radii) {
   X <- cbind(intercept=1,as.matrix(d[vars]))
   baseline <- fit_assignment(d,vars)
-  blocks <- if (model!="p02extra") stratify(baseline$p,d$treat,if(model=="p02") 5 else 200,FALSE)$id else NULL
+  blocks <- if (!is.null(initial)) stratify(baseline$p,d$treat,initial,FALSE)$id else NULL
   write.csv(data.frame(source_row=seq_len(nrow(d)),probability=baseline$p,
     block=if(is.null(blocks)) NA_integer_ else blocks),
     file.path(out,paste0(model,"_original.csv")),row.names=FALSE,na="")
@@ -88,7 +75,7 @@ for (model in c("p02","p02extra","p99")) {
     i <- draws[,j]
     t <- d$treat[i]
     fit <- checked_logit(X[i,,drop=FALSE],t)
-    measurements <- compare_draw(t,d$re78[i],fit$p,baseline$p[i],blocks[i])
+    measurements <- compare_draw(t,d$re78[i],fit$p,baseline$p[i],blocks[i],radii)
     estimates[[j]] <- c(replicate=j-1,log_likelihood=fit$ll,fit$coefficients)
     comparisons[[j]] <- data.frame(replicate=j-1,method=rownames(measurements),measurements,row.names=NULL)
   }
@@ -97,4 +84,27 @@ for (model in c("p02","p02extra","p99")) {
   write.csv(summary,file.path(out,paste0(model,"_matches.csv")),row.names=FALSE,na="")
   print(model)
   print(aggregate(equal_treated~method,summary[summary$replicate>0,],sd))
+}
+
+ordered_draws <- function(d,path,out) {
+  draws <- scan(path,quiet=TRUE,what=integer())
+  stopifnot(length(draws)==200*nrow(d),min(draws)>=1,max(draws)<=nrow(d))
+  draws <- cbind(seq_len(nrow(d)),matrix(draws,nrow=nrow(d)))
+  stopifnot(!file.exists(out),dir.create(out))
+  draws
+}
+
+if (sys.nframe()==0) {
+  args <- commandArgs(TRUE)
+  if (length(args)!=3) stop("usage: Rscript bootstrap_reference.R nswpsid.da1 draws.txt reference")
+  file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
+  source(file.path(dirname(normalizePath(file)),"score_reference.R"))
+  d <- score_design(args[1])
+  out <- args[3]
+  draws <- ordered_draws(d,args[2],out)
+  terms_by_model$p02extra <- c(terms_by_model$p02,"re75_s2")
+  for (name in c("p02","p02extra","p99")) {
+    initial <- switch(name,p02=5,p99=200,NULL)
+    reference_draws(name,d,terms_by_model[[name]],draws,out,initial,3:5)
+  }
 }
