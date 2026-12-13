@@ -13,7 +13,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - Local eager CSV, Parquet and fixed-width Stata loading into DuckDB, inspection, summaries,
   frequency tables and bounded data transformations.
 - Linear, IV, panel, binary and count regression with model-specific inference
-  and prediction, including [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
+  and prediction, including [two-way factor interactions](examples/factor-interactions/README.md)
+  and [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md).
 - SVG scatter plots with optional line overlays and count or density histograms.
 - Versioned JSON results for the supported command subset.
 

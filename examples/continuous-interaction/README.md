@@ -5,8 +5,7 @@
 `regress`, `logit` and `probit` accept one explicit two-variable continuous
 product such as `c.x#c.z`. It contributes one column `x*z` named
 `x__interaction__z`; it does not add either main effect. Include `x` and `z`
-separately when the model needs them. Factor interactions, `##` expansion and
-other transformations are outside this bounded syntax.
+separately when the model needs them. See [factor interactions and `##` expansion](../factor-interactions/README.md) for the two-way shorthand.
 
 Rows with a missing/nonfinite input or a nonfinite product are excluded jointly
 from estimation. Current-row prediction rebuilds each product and returns NULL
