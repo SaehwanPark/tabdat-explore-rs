@@ -107,7 +107,9 @@ visible. No row is a claim of chapter or book completion.
 
 ## Priority 4: textbook empirical coverage
 
-The coverage ledger's inventory is incomplete. For every selected illustration,
+The [companion-program index](reference/mma-program-inventory.md) covers the
+59 public analysis programs. The coverage ledger's inventory of individual
+illustrations remains incomplete. For every selected illustration,
 record the edition and locator, source and provenance, preparation, estimation
 sample, design and estimand, inference/reference, post-estimation outputs,
 failure case, executable entry point and independent evidence. Mark it planned,

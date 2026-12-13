@@ -46,7 +46,12 @@ estimator checklist. Reproducible random draws from Appendix B are an enabling
 requirement for simulation methods. Existing linear reference tests establish
 bounded numerical behavior, **not a validated textbook replication**.
 
-## Seed empirical illustrations — inventory incomplete
+## Empirical illustrations and open gaps
+
+The [companion-program index](mma-program-inventory.md) maps all 59 unique
+analysis programs in the authors' public list to the corresponding section,
+inputs and nearest evidence. A single script can contain many unverified
+outputs. The inventory of individual textbook illustrations remains incomplete.
 
 The [Chapter21 first-program block inventory](../../examples/mma21p1panel/inventory.md)
 splits MMA-PANEL into 20 source-pinned requirements with data/preparation,
