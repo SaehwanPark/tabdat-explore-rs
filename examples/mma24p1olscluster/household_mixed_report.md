@@ -1,8 +1,8 @@
 # Household mixed-fit named comparison
 
-**Implemented and independently validated bounded native workflow.** This covers
-H-REPORT-MIXED's unified native reporting path, not literal historical Table24.4
-parity. The printed ML SE discrepancies remain required and unresolved.
+The [seven-column comparison](household_comparisons.md) includes this
+H-REPORT-MIXED workflow and checks the compact author tables. The detailed
+ML SE discrepancies remain unresolved.
 
 ## Illustration, data and sample
 
@@ -52,7 +52,9 @@ ambiguous terms. Normalized FE and population-mean intercepts have different
 conventions. Optional snapshot `panel` provenance records entity, optional key,
 group count and intercept convention; it is not a dataset fingerprint.
 
-The OLS-labelled common R² row is **NA for all four models**. No within/conditional/
+Named FE also retains within R², within TSS and RSS and root MSE.
+Named marginal ML retains the unit and residual standard deviations with
+delta SEs and descriptive ratios. The OLS-labelled common R² row is **NA for all four models**. No within/conditional/
 quasi-GLS R² is substituted; GEE/FE/GLS do not acquire a fake likelihood. There is
 no cross-family LR test, arbitrary model-selection test, survey or causal claim.
 The script's earlier native fit outputs retain their own available diagnostics.

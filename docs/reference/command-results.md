@@ -114,6 +114,20 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   Its `covariance_parameter_names` and full covariance end with `lnalpha`, which
   is also a coefficient row with joint SE but no invented normal-Wald z/p.
 
+- [Linear panel comparisons](../../examples/mma24p1olscluster/household_comparisons.md)
+  may have a `linear_panel_statistics` object. Older reports and other
+  estimators omit it. These values stay separate from the common OLS
+  `r_squared`, `root_mse` and coefficient/covariance axes.
+  - `method: "within"` records `total_sum_of_squares`, `residual_sum_of_squares`,
+    nullable `r_squared` relative to within variation, and `root_mse` using
+    N−G−p. Zero within total variation leaves R² undefined.
+  - `method: "gaussian_marginal_ml"` records `sigma_u` (unit) and `sigma_e`
+    (residual), each with an SD `estimate`, nullable `standard_error` and
+    nullable `estimate_se_ratio`. The delta SE uses the retained joint
+    observed-information covariance. Unit SD at the zero boundary has
+    null SE and ratio. These descriptive ratios have no Wald p-values.
+    The fitted model retains its separate unit-variance test.
+
 - [Panel Poisson comparisons](../../examples/mma23p1pannonlin/mixed_poisson.md)
   use the optional `panel_poisson` object with a `method` discriminator.
   `panel` records the group key, fitted group count, null time key and
