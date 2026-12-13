@@ -82,10 +82,14 @@ fn parser_prediction_and_unsupported_store_errors_preserve_owned_state() {
     "predict wrong, n interval",
     "predict y, n",
     "estimates store unsupported",
-    "estimates store unsupported, covariance(working)",
+    "estimates store invalid, covariance(cluster)",
   ] {
     rejected(&mut s, command);
   }
+  run(&mut s, "estimates store work, covariance(working)");
+  run(&mut s, "estimates store robust, covariance(sandwich)");
+  rejected(&mut s, "estimates store work, covariance(sandwich)");
+  assert_eq!(s.state().estimation, before.estimation);
   run(&mut s, "predict mu, n");
   rejected(&mut s, "predict mu, n");
 }

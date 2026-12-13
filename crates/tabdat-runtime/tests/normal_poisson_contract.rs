@@ -89,13 +89,24 @@ fn owned_fit_population_prediction_and_current_data_without_keys_or_outcome() {
 #[test]
 fn unsupported_prediction_report_collision_and_overflow_preserve_state_and_data() {
   let mut s = fixture();
-  fit(&mut s);
+  let result = fit(&mut s);
+  run(&mut s, "estimates store normal");
+  let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table normal") else {
+    panic!()
+  };
+  assert_eq!(table.parameter_names, ["intercept", "x", "z", "lnsigma2"]);
+  assert_eq!(table.models[0].covariance_matrix, result.covariance);
+  assert_eq!(
+    table.models[0].coefficients[3].value,
+    result.ln_variance.value
+  );
+  rejected(&mut s, "estimates store normal");
   for text in [
     "predict wrong, pr",
     "predict wrong, n std",
     "predict wrong, n interval",
     "predict y, n",
-    "estimates store unsupported",
+    "estimates store unsupported, covariance(sandwich)",
     "estimates store unsupported, covariance(working)",
   ] {
     rejected(&mut s, text);
