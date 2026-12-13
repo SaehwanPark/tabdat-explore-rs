@@ -1,6 +1,5 @@
 use crate::state::LinearDesignTerm;
 use serde::{Deserialize, Serialize};
-pub use tabdat_stats::UnitEffectsFTest;
 pub use tabdat_stats::{
   BinaryCluster, BinaryOmnibusWald, CountProbabilityLaw, CovarianceType, LogitEstimate,
   MAX_COUNT_POINT_CUTOFF, MultinomialEstimate, Nb2Cluster, Nb2Dispersion, Nb2Estimate,
@@ -11,6 +10,7 @@ pub use tabdat_stats::{
 pub use tabdat_stats::{
   BootstrapOlsResult, ClusterBootstrapOlsResult, QuantileBootstrapResult, QuantileResult,
 };
+pub use tabdat_stats::{KernelDensityResult, UnitEffectsFTest};
 
 use crate::{ExecutionMode, LabelValue, LazyEngine};
 use std::path::PathBuf;
@@ -611,6 +611,10 @@ pub struct HistogramArtifactResult {
   /// When true the SVG uses probability density as the vertical scale.
   pub density: bool,
   pub bins: Vec<HistogramBinResult>,
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub discrete: bool,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub kernel_density: Option<KernelDensityResult>,
 }
 
 /// Joint quantile slope analysis and its atomically published SVG.

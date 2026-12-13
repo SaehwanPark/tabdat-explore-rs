@@ -1554,6 +1554,12 @@ pub struct HistogramCommand {
   /// Whether to scale the histogram as a density instead of a count.
   #[serde(default, skip_serializing_if = "is_false")]
   pub density: bool,
+  /// Use a unit-width bin for each integer in the observed range.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub discrete: bool,
+  /// Overlay an Epanechnikov density and use the density scale.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub kdensity: bool,
 }
 
 /// A bounded line graph. The command always uses explicit, non-opening publication.

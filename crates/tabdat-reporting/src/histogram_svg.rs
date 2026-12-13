@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use tabdat_domain::HistogramBinResult;
+use tabdat_domain::{HistogramBinResult, KernelDensityResult};
 
 pub const HISTOGRAM_WIDTH: u32 = 900;
 pub const HISTOGRAM_HEIGHT: u32 = 560;
@@ -64,6 +64,19 @@ fn bar_x(edge: f64, minimum: f64, span: f64) -> f64 {
 /// densities. Rectangles deliberately have no stroke or inter-bar gap so a
 /// continuous histogram interval is not visually broken at bin boundaries.
 pub fn render_histogram_svg(label: &str, bins: &[HistogramBinResult], density: bool) -> String {
+  render_histogram_with_overlay(label, bins, density, false, None)
+}
+
+/// Render an optional continuous density on the same vertical scale as the
+/// bars. Discrete ticks mark observed integer positions, including gaps.
+pub fn render_histogram_with_overlay(
+  label: &str,
+  bins: &[HistogramBinResult],
+  density: bool,
+  discrete: bool,
+  kernel: Option<&KernelDensityResult>,
+) -> String {
+  let density = density || kernel.is_some();
   let title_label = xml_escape(label);
   let title = format!("Histogram of {title_label}");
   let y_label = if density { "Density" } else { "Count" };
@@ -89,6 +102,11 @@ pub fn render_histogram_svg(label: &str, bins: &[HistogramBinResult], density: b
         bin.count as f64
       }
     })
+    .chain(
+      kernel
+        .into_iter()
+        .flat_map(|curve| curve.points.iter().map(|p| p.density)),
+    )
     .filter(|value| value.is_finite() && *value >= 0.0)
     .fold(0.0, f64::max);
   let y_maximum = if maximum_value > 0.0 {
@@ -111,12 +129,41 @@ pub fn render_histogram_svg(label: &str, bins: &[HistogramBinResult], density: b
   )
   .unwrap();
 
+  if let Some(curve) = kernel {
+    writeln!(
+      svg,
+      r##"<rect x="282" y="43" width="16" height="10" fill="#0072B2"/><text x="305" y="53">Histogram</text><path d="M396 48h22" stroke="#C24B00" stroke-width="2.2"/><text x="425" y="53">Epanechnikov density (h = {:.5})</text>"##,
+      curve.bandwidth
+    ).unwrap();
+  }
+
   for index in 0..=5 {
     let fraction = f64::from(index) / 5.0;
     let x = LEFT + PLOT_WIDTH * fraction;
     let y_position = baseline - PLOT_HEIGHT * fraction;
     let x_value = minimum + span * fraction;
     let y_value = y_maximum * fraction;
+    if discrete && !bins.is_empty() {
+      writeln!(
+        svg,
+        r##"<path d="M{LEFT} {y_position}h{PLOT_WIDTH}" stroke="#ddd"/><text x="{}" y="{}" text-anchor="end">{}</text>"##,
+        LEFT - 8.0,
+        y_position + 4.0,
+        tick(y_value)
+      ).unwrap();
+      let last = bins.len() - 1;
+      if index as usize <= last {
+        let bin = (index as usize * last).div_ceil(last.clamp(1, 5));
+        let centre = bins[bin].lower + 0.5;
+        let x = bar_x(centre, minimum, span);
+        writeln!(
+          svg,
+          r##"<path d="M{x} {baseline}v5" stroke="#444"/><text x="{x}" y="{}" text-anchor="middle">{centre:.0}</text>"##,
+          baseline + 20.0
+        ).unwrap();
+      }
+      continue;
+    }
     writeln!(
       svg,
       "<path d=\"M{LEFT} {y_position}h{PLOT_WIDTH}M{x} {TOP}v{PLOT_HEIGHT}\" fill=\"none\" stroke=\"#ddd\"/><text x=\"{}\" y=\"{}\" text-anchor=\"end\">{}</text><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{}</text>",
@@ -157,6 +204,18 @@ pub fn render_histogram_svg(label: &str, bins: &[HistogramBinResult], density: b
       baseline - top
     )
     .unwrap();
+  }
+  if let Some(curve) = kernel {
+    write!(
+      svg,
+      r##"<polyline class="histogram-kdensity" data-kernel="epanechnikov" data-bandwidth="{:e}" fill="none" stroke="#C24B00" stroke-width="2.2" stroke-linejoin="round" points=""##,
+      curve.bandwidth
+    ).unwrap();
+    for point in &curve.points {
+      let x = bar_x(point.x, minimum, span);
+      write!(svg, "{x},{} ", y(point.density)).unwrap();
+    }
+    svg.push_str("\"/>");
   }
   svg.push_str("</g></svg>");
   svg

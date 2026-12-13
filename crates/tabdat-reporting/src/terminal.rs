@@ -1413,6 +1413,18 @@ fn histogram_artifact(result: &tabdat_domain::HistogramArtifactResult) -> String
     result.omitted_rows,
     if result.density { "density" } else { "count" },
   );
+  if result.discrete {
+    output.push_str("Discrete unit bins centred on integers.\n");
+  }
+  if let Some(curve) = &result.kernel_density {
+    writeln!(
+      output,
+      "Epanechnikov density with bandwidth {} on {} points. No boundary correction.",
+      curve.bandwidth,
+      curve.points.len()
+    )
+    .unwrap();
+  }
   output.push_str("Lower edge\tUpper edge\tCount\tDensity\n");
   for bin in &result.bins {
     writeln!(

@@ -8675,7 +8675,7 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "bins" | "saving" | "noopen" | "density"
+        "bins" | "saving" | "noopen" | "density" | "discrete" | "kdensity"
       )
     })
     .map(|option| option.name.as_str())
@@ -8689,19 +8689,19 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
-  if options
-    .iter()
-    .filter(|option| option.name == "density")
-    .count()
-    > 1
-  {
-    return Err(ParseError::new(
-      "histogram option density may only be supplied once",
-    ));
+  for flag in ["density", "discrete", "kdensity"] {
+    if options.iter().filter(|option| option.name == flag).count() > 1 {
+      return Err(ParseError::new(format!(
+        "histogram option {flag} may only be supplied once"
+      )));
+    }
   }
 
   for option in &options {
-    if matches!(option.name.as_str(), "noopen" | "density") && option.value != UseOptionValue::Flag
+    if matches!(
+      option.name.as_str(),
+      "noopen" | "density" | "discrete" | "kdensity"
+    ) && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
         "histogram option {} does not accept a value",
@@ -8791,6 +8791,13 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
   let saving = parse_saving_option()?;
   let open_artifact = !options.iter().any(|option| option.name == "noopen");
   let density = options.iter().any(|option| option.name == "density");
+  let discrete = options.iter().any(|option| option.name == "discrete");
+  let kdensity = options.iter().any(|option| option.name == "kdensity");
+  if discrete && bins.is_some() {
+    return Err(ParseError::new(
+      "histogram discrete cannot be combined with bins",
+    ));
+  }
 
   let variable = parts.arguments.into_iter().next().unwrap().text;
 
@@ -8801,6 +8808,8 @@ fn parse_histogram_command(body: &str) -> Result<Command, ParseError> {
       saving,
       open_artifact,
       density,
+      discrete,
+      kdensity,
     },
   })
 }
@@ -19413,6 +19422,8 @@ mod tests {
           saving: None,
           open_artifact: true,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19425,6 +19436,8 @@ mod tests {
           saving: None,
           open_artifact: true,
           density: true,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19437,6 +19450,8 @@ mod tests {
           saving: None,
           open_artifact: true,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19449,6 +19464,8 @@ mod tests {
           saving: None,
           open_artifact: true,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19461,6 +19478,8 @@ mod tests {
           saving: Some("plot.png".into()),
           open_artifact: true,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19473,6 +19492,8 @@ mod tests {
           saving: Some("my plot.png".into()),
           open_artifact: true,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19485,6 +19506,8 @@ mod tests {
           saving: None,
           open_artifact: false,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19497,6 +19520,8 @@ mod tests {
           saving: Some("out.png".into()),
           open_artifact: false,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19509,6 +19534,8 @@ mod tests {
           saving: Some("path/to/plot.png".into()),
           open_artifact: false,
           density: false,
+          discrete: false,
+          kdensity: false,
         },
       }
     );
@@ -19524,6 +19551,8 @@ mod tests {
               saving: None,
               open_artifact: true,
               density: false,
+              discrete: false,
+              kdensity: false,
             },
           }),
         },
