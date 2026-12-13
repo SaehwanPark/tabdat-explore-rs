@@ -1,9 +1,11 @@
 //! Unweighted explicit-formula NLS: guarded QR Gauss–Newton and conditional-mean
-//! Gauss–Newton covariance. No likelihood, pseudoinverse or global-optimum claim.
+//! inference, with optional profiled Gaussian likelihood and observed information.
 #![allow(clippy::needless_range_loop)]
 
 mod expression;
+mod gaussian;
 pub use expression::{NlsExpression, NlsModel, NlsRowEvaluation};
+pub use gaussian::GaussianNlsInference;
 
 use crate::matrix::{
   add_compensated, choice_information_inverse, qr_decompose_with_response, solve_upper_triangular,
@@ -42,7 +44,11 @@ pub struct NlsResult {
   pub observation_count: usize,
   pub residual_degrees_of_freedom: usize,
   pub coefficients: Vec<NlsEstimate>,
-  /// In model.parameter_names order. Bread is J'J, NOT the observed loss Hessian.
+  /// Gaussian inference retains the additional scale and full joint covariance.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub gaussian: Option<GaussianNlsInference>,
+  /// Mean parameters in model.parameter_names order. Gaussian inference uses
+  /// observed curvature, while ordinary NLS uses Gauss–Newton bread.
   pub covariance_matrix: Vec<Vec<f64>>,
   pub covariance_correction: f64,
   pub residual_sum_of_squares: f64,
@@ -57,6 +63,17 @@ pub struct NlsResult {
   pub fitted_values: Vec<f64>,
   pub residuals: Vec<f64>,
   pub sample: EstimationSample,
+}
+
+impl NlsResult {
+  pub fn covariance_name(&self) -> &'static str {
+    match (self.gaussian.is_some(), self.robust) {
+      (true, true) => "gaussian_joint_score_sandwich_n_over_n_minus_1",
+      (true, false) => "gaussian_joint_observed_information",
+      (false, true) => "hc1_gauss_newton",
+      (false, false) => "working_homoskedastic_gauss_newton",
+    }
+  }
 }
 
 fn invalid(message: &str) -> StatsError {
@@ -205,7 +222,10 @@ fn loss(
   }
 }
 
-fn check_curvature(evaluation: &Evaluation, response_scale: f64) -> Result<(), StatsError> {
+fn observed_curvature(
+  evaluation: &Evaluation,
+  response_scale: f64,
+) -> Result<Vec<Vec<f64>>, StatsError> {
   let p = evaluation.column_scale.len();
   let n = evaluation.jets.len() as f64;
   let mut hessian = vec![vec![0.0; p]; p];
@@ -247,7 +267,7 @@ fn check_curvature(evaluation: &Evaluation, response_scale: f64) -> Result<(), S
   // half-loss Hessian must independently pass the existing scaled SPD guard.
   choice_information_inverse(&hessian)
     .map_err(|_| failed("stationary point is not a numerically regular local minimum"))?;
-  Ok(())
+  Ok(hessian)
 }
 
 fn inference(
@@ -281,10 +301,15 @@ fn inference(
   })
 }
 
+enum Information {
+  GaussNewtonInverse(Vec<Vec<f64>>),
+  GaussianObserved(Vec<Vec<f64>>),
+}
+
 struct Solution {
   theta: Vec<f64>,
   evaluation: Evaluation,
-  inverse_z: Vec<Vec<f64>>,
+  information: Information,
   iterations: usize,
   score: f64,
   step: f64,
@@ -312,40 +337,60 @@ fn finish(
   if !rss.is_finite() || !variance.is_finite() || variance <= 0.0 {
     return Err(failed("zero or nonrepresentable raw residual variance"));
   }
-  let correction = if robust { n as f64 / df as f64 } else { 1.0 };
-  let mut covariance_matrix = vec![vec![0.0; p]; p];
-  if robust {
-    let mut influences = Vec::with_capacity(n);
-    for (z, r) in evaluation.z.iter().zip(&evaluation.residuals) {
-      let mut influence = vec![0.0; p];
-      for i in 0..p {
-        let terms = (0..p)
-          .map(|j| finite_product(finite_product(solution.inverse_z[i][j], z[j])?, *r))
-          .collect::<Result<Vec<_>, _>>()?;
-        influence[i] = finite_ratio(sum(terms.into_iter()), evaluation.column_scale[i])?;
+  let (covariance_matrix, correction, gaussian) = match solution.information {
+    Information::GaussNewtonInverse(inverse_z) => {
+      let correction = if robust { n as f64 / df as f64 } else { 1.0 };
+      let mut covariance_matrix = vec![vec![0.0; p]; p];
+      if robust {
+        let mut influences = Vec::with_capacity(n);
+        for (z, r) in evaluation.z.iter().zip(&evaluation.residuals) {
+          let mut influence = vec![0.0; p];
+          for i in 0..p {
+            let terms = (0..p)
+              .map(|j| finite_product(finite_product(inverse_z[i][j], z[j])?, *r))
+              .collect::<Result<Vec<_>, _>>()?;
+            influence[i] = finite_ratio(sum(terms.into_iter()), evaluation.column_scale[i])?;
+          }
+          influences.push(influence);
+        }
+        for i in 0..p {
+          for j in 0..p {
+            let terms = influences
+              .iter()
+              .map(|u| finite_product(u[i], u[j]))
+              .collect::<Result<Vec<_>, _>>()?;
+            covariance_matrix[i][j] = finite_product(correction, sum(terms.into_iter()))?;
+          }
+        }
+      } else {
+        for i in 0..p {
+          for j in 0..p {
+            let value = finite_product(evaluation.rss / df as f64, inverse_z[i][j])?;
+            covariance_matrix[i][j] = finite_ratio(
+              finite_ratio(value, evaluation.column_scale[i])?,
+              evaluation.column_scale[j],
+            )?;
+          }
+        }
       }
-      influences.push(influence);
+
+      (covariance_matrix, correction, None)
     }
-    for i in 0..p {
-      for j in 0..p {
-        let terms = influences
-          .iter()
-          .map(|u| finite_product(u[i], u[j]))
-          .collect::<Result<Vec<_>, _>>()?;
-        covariance_matrix[i][j] = finite_product(correction, sum(terms.into_iter()))?;
-      }
+    Information::GaussianObserved(observed) => {
+      let (fit, correction) = gaussian::infer(
+        &model.parameter_names,
+        &evaluation,
+        response_scale,
+        observed,
+        robust,
+      )?;
+      let mean = fit.joint_covariance_matrix[..p]
+        .iter()
+        .map(|row| row[..p].to_vec())
+        .collect::<Vec<_>>();
+      (mean, correction, Some(fit))
     }
-  } else {
-    for i in 0..p {
-      for j in 0..p {
-        let value = finite_product(evaluation.rss / df as f64, solution.inverse_z[i][j])?;
-        covariance_matrix[i][j] = finite_ratio(
-          finite_ratio(value, evaluation.column_scale[i])?,
-          evaluation.column_scale[j],
-        )?;
-      }
-    }
-  }
+  };
   if covariance_matrix.iter().flatten().any(|v| !v.is_finite()) {
     return Err(failed("nonrepresentable covariance"));
   }
@@ -353,7 +398,18 @@ fn finish(
     .parameter_names
     .iter()
     .enumerate()
-    .map(|(i, name)| inference(name.clone(), solution.theta[i], covariance_matrix[i][i], df))
+    .map(|(i, name)| {
+      if gaussian.is_some() {
+        gaussian::normal_estimate(
+          name.clone(),
+          solution.theta[i],
+          covariance_matrix[i][i],
+          false,
+        )
+      } else {
+        inference(name.clone(), solution.theta[i], covariance_matrix[i][i], df)
+      }
+    })
     .collect::<Result<Vec<_>, _>>()?;
   let mean_y = sum(response.iter().map(|y| y / response_scale)) / n as f64;
   let tss = sum(
@@ -382,6 +438,7 @@ fn finish(
     residual_degrees_of_freedom: df,
     coefficients,
     covariance_matrix,
+    gaussian,
     covariance_correction: correction,
     residual_sum_of_squares: rss,
     residual_variance: variance,
@@ -409,6 +466,57 @@ pub fn fit_nls(
   start: &[f64],
   sample: &EstimationSample,
   robust: bool,
+) -> Result<NlsResult, StatsError> {
+  solve_nls(
+    model,
+    response,
+    data,
+    start,
+    sample,
+    robust,
+    Method::LeastSquares,
+  )
+}
+
+/// Profile a positive common Gaussian standard deviation at the regular local
+/// mean solution. Robust inference uses independent joint row scores and N/(N-1).
+pub fn fit_gaussian_nls(
+  model: &NlsModel,
+  response: &[f64],
+  data: &[Vec<f64>],
+  start: &[f64],
+  sample: &EstimationSample,
+  robust: bool,
+) -> Result<NlsResult, StatsError> {
+  if model.parameter_names.iter().any(|s| s == "sigma") {
+    return Err(invalid(
+      "gaussian reserves sigma for the error standard deviation",
+    ));
+  }
+  solve_nls(
+    model,
+    response,
+    data,
+    start,
+    sample,
+    robust,
+    Method::Gaussian,
+  )
+}
+
+enum Method {
+  LeastSquares,
+  Gaussian,
+}
+
+fn solve_nls(
+  model: &NlsModel,
+  response: &[f64],
+  data: &[Vec<f64>],
+  start: &[f64],
+  sample: &EstimationSample,
+  robust: bool,
+  method: Method,
 ) -> Result<NlsResult, StatsError> {
   let nodes = model.validate()?;
   let n = response.len();
@@ -468,12 +576,15 @@ pub fn fit_nls(
       return Err(failed("nonrepresentable score or full GN step"));
     }
     if score <= CONVERGENCE && step_bound <= CONVERGENCE {
-      check_curvature(&evaluation, response_scale)?;
-      let inverse_z = xtx_inverse_from_r(&qr.r)?;
+      let curvature = observed_curvature(&evaluation, response_scale)?;
+      let information = match method {
+        Method::LeastSquares => Information::GaussNewtonInverse(xtx_inverse_from_r(&qr.r)?),
+        Method::Gaussian => Information::GaussianObserved(curvature),
+      };
       let solution = Solution {
         theta,
         evaluation,
-        inverse_z,
+        information,
         iterations,
         score,
         step: step_bound,

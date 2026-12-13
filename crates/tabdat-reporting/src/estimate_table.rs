@@ -340,7 +340,10 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     models,
     |m| number(m.mcfadden_r_squared),
   );
-  output.push_str("Statistics use each model's selected covariance/reference: binary/Poisson/NB2 normal z; OLS Student t (clustered: G-1); NLS approximate t. NA means unavailable/absent, not zero.\nSamples/outcomes can differ; equal N does not establish equal rows. JSON retains fit-time candidate positions, not current-data identities.\nGaussian working-model RSS/N, Bernoulli and Poisson/NB2 count likelihoods are descriptive, not a cross-family or robust LR test. Reports cannot restore fits.\n");
+  output.push_str("Statistics use each model's selected covariance/reference: binary/Poisson/NB2 normal z; OLS Student t (clustered: G-1); ordinary NLS approximate t. NA means unavailable/absent, not zero.\nSamples/outcomes can differ; equal N does not establish equal rows. JSON retains fit-time candidate positions, not current-data identities.\nGaussian working-model RSS/N, Bernoulli and Poisson/NB2 count likelihoods are descriptive, not a cross-family or robust LR test. Reports cannot restore fits.\n");
+  if models.iter().any(|m| m.estimator == "gaussian_nls") {
+    output.push_str("Gaussian NLS uses joint observed information, normal z for the mean and ML variance RSS/N. The robust option uses independent joint scores with N/(N-1). Sigma is the positive scale and has no zero-null test.\n");
+  }
   if models.iter().any(|m| m.nb2.is_some()) {
     output.push_str("NB2 covariance is the full joint beta/lnalpha matrix; the `lnalpha` coefficient is dispersion, not a mean predictor, and has no invented normal-Wald z/p. Alpha intervals exponentiate the log-alpha interval. The Poisson-boundary LR p-value uses a 50:50 chi-square(0)/chi-square(1) mixture and is unavailable for robust/clustered fits.\n");
   }

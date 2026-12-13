@@ -909,7 +909,10 @@ pub struct NlCommand {
   pub parameter_names: Vec<String>,
   /// Starting values for the parameters.
   pub start_values: Vec<String>,
-  /// Request HC1 Gauss–Newton covariance under a correctly specified mean.
+  /// Use the profiled Gaussian working likelihood and joint observed information.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub gaussian: bool,
+  /// Gaussian scores use N/(N-1). Ordinary NLS uses HC1 Gauss–Newton covariance.
   pub robust: bool,
   /// Legacy syntax flag only: neither default nor noconstant changes the formula.
   pub include_intercept: bool,

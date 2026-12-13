@@ -947,11 +947,56 @@ fn snapshot(
       }
     }
     EstimationState::NonlinearFit(result) => {
+      let gaussian = result.gaussian.as_ref();
+      if let Some(g) = gaussian {
+        let names = &result.model.parameter_names;
+        let p = names.len();
+        if names.contains(&"sigma".to_string())
+          || g.sigma.name != "sigma"
+          || !g.sigma.value.is_finite()
+          || g.sigma.value <= 0.0
+          || !g.sigma.standard_error.is_finite()
+          || g.sigma.standard_error < 0.0
+          || g.sigma.statistic.is_some()
+          || g.sigma.p_value.is_some()
+          || !g.log_likelihood.is_finite()
+          || !g
+            .joint_parameter_names
+            .iter()
+            .map(String::as_str)
+            .eq(names.iter().map(String::as_str).chain(["sigma"]))
+          || g.joint_covariance_matrix.len() != p + 1
+          || g
+            .joint_covariance_matrix
+            .iter()
+            .enumerate()
+            .any(|(i, row)| row.len() != p + 1 || row.iter().any(|v| !v.is_finite()) || row[i] < 0.)
+          || result.covariance_matrix.len() != p
+          || result
+            .covariance_matrix
+            .iter()
+            .enumerate()
+            .any(|(i, row)| row != &g.joint_covariance_matrix[i][..p])
+          || !result.coefficients.iter().map(|c| &c.name).eq(names)
+          || result.sample.weights.is_some()
+          || result.sample.cluster_groups.is_some()
+          || result.sample.retained_indices.len() != result.observation_count
+        {
+          return Err(failure(
+            "Gaussian nonlinear fit has inconsistent joint inference or sample provenance",
+          ));
+        }
+      }
       EstimateSnapshot {
         linear_specification: None,
         panel: None,
         name: name.into(),
-        estimator: "nls".into(),
+        estimator: if gaussian.is_some() {
+          "gaussian_nls"
+        } else {
+          "nls"
+        }
+        .into(),
         outcome: result.model.outcome.clone(),
         linear_design_terms: Vec::new(),
         nls_model: Some(result.model.clone()),
@@ -971,19 +1016,19 @@ fn snapshot(
         predictors: result.model.predictor_names.clone(),
         // NLS has no implicit intercept; the formula alone defines its parameters.
         include_intercept: false,
-        covariance: if result.robust {
-          "hc1_gauss_newton"
-        } else {
-          "working_homoskedastic_gauss_newton"
-        }
-        .into(),
+        covariance: result.covariance_name().into(),
         cluster_variable: None,
         cluster_count: None,
-        covariance_parameter_names: result.model.parameter_names.clone(),
-        covariance_matrix: result.covariance_matrix.clone(),
+        covariance_parameter_names: gaussian
+          .map_or(&result.model.parameter_names, |g| &g.joint_parameter_names)
+          .clone(),
+        covariance_matrix: gaussian
+          .map_or(&result.covariance_matrix, |g| &g.joint_covariance_matrix)
+          .clone(),
         coefficients: result
           .coefficients
           .iter()
+          .chain(gaussian.map(|g| &g.sigma))
           .map(|c| tabdat_stats::CoefficientEstimate {
             name: c.name.clone(),
             value: c.value,
@@ -995,10 +1040,18 @@ fn snapshot(
         observation_count: result.observation_count,
         event_count: None,
         sample: result.sample.clone(),
-        reference_distribution: "approximate_student_t".into(),
-        inference_degrees_of_freedom: Some(result.residual_degrees_of_freedom),
-        log_likelihood: None,
-        log_likelihood_convention: None,
+        reference_distribution: if gaussian.is_some() {
+          "asymptotic_standard_normal"
+        } else {
+          "approximate_student_t"
+        }
+        .into(),
+        inference_degrees_of_freedom: gaussian
+          .is_none()
+          .then_some(result.residual_degrees_of_freedom),
+        log_likelihood: gaussian.map(|g| g.log_likelihood),
+        log_likelihood_convention: gaussian
+          .map(|_| "gaussian_working_model_ml_variance_rss_over_n".into()),
         // The existing table labels this field as OLS R-squared.
         r_squared: None,
         mcfadden_r_squared: None,
