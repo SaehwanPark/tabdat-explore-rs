@@ -1,15 +1,47 @@
 use crate::*;
+use tabdat_stats::matching::MatchMethod;
 use tabdat_stats::propensity::{MAX_COVARIATES, MAX_ROWS, balance};
 
 fn failed(message: String) -> RuntimeError {
   RuntimeError::PsBalanceFailed { message }
 }
 
+enum Target<'a> {
+  Score(&'a str),
+  Outcome(&'a str),
+}
+
+fn match_method(
+  method: PsMatchMethod,
+  failed: fn(String) -> RuntimeError,
+) -> Result<MatchMethod, RuntimeError> {
+  let parse = |s: String| {
+    s.parse::<f64>()
+      .map_err(|_| failed("invalid numeric option".into()))
+  };
+  Ok(match method {
+    PsMatchMethod::Nearest => MatchMethod::Nearest,
+    PsMatchMethod::Radius { radius } => MatchMethod::Radius {
+      radius: parse(radius)?,
+    },
+    PsMatchMethod::Kernel { bandwidth } => MatchMethod::Kernel {
+      bandwidth: parse(bandwidth)?,
+    },
+    PsMatchMethod::Strata {
+      initial_blocks,
+      alpha,
+    } => MatchMethod::Strata {
+      initial_blocks,
+      alpha: parse(alpha)?,
+    },
+  })
+}
+
 struct ScoreSample {
   candidate_rows: usize,
   complete_indices: Vec<usize>,
   treated: Vec<bool>,
-  scores: Vec<f64>,
+  target: Vec<f64>,
   columns: Vec<Vec<f64>>,
 }
 
@@ -21,7 +53,7 @@ impl Session {
     let sample = self.score_sample(
       "psbalance",
       &command.treatment,
-      &command.score,
+      Target::Score(&command.score),
       &command.covariates,
       failed,
     )?;
@@ -31,7 +63,7 @@ impl Session {
       .map_err(|_| failed("invalid alpha".into()))?;
     let balance = balance(
       &sample.treated,
-      &sample.scores,
+      &sample.target,
       &sample.columns,
       command.blocks,
       alpha,
@@ -53,38 +85,19 @@ impl Session {
     &self,
     command: PsMatchCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    use tabdat_stats::matching::{MatchMethod, match_outcomes};
+    use tabdat_stats::matching::match_outcomes;
     let failed = |message| RuntimeError::PsMatchFailed { message };
     let sample = self.score_sample(
       "psmatch",
       &command.treatment,
-      &command.score,
+      Target::Score(&command.score),
       std::slice::from_ref(&command.outcome),
       failed,
     )?;
-    let parse = |s: String| {
-      s.parse::<f64>()
-        .map_err(|_| failed("invalid numeric option".into()))
-    };
-    let method = match command.method {
-      PsMatchMethod::Nearest => MatchMethod::Nearest,
-      PsMatchMethod::Radius { radius } => MatchMethod::Radius {
-        radius: parse(radius)?,
-      },
-      PsMatchMethod::Kernel { bandwidth } => MatchMethod::Kernel {
-        bandwidth: parse(bandwidth)?,
-      },
-      PsMatchMethod::Strata {
-        initial_blocks,
-        alpha,
-      } => MatchMethod::Strata {
-        initial_blocks,
-        alpha: parse(alpha)?,
-      },
-    };
+    let method = match_method(command.method, failed)?;
     let matching = match_outcomes(
       &sample.treated,
-      &sample.scores,
+      &sample.target,
       &sample.columns[0],
       method,
       command.common_support,
@@ -101,11 +114,49 @@ impl Session {
     })))
   }
 
+  pub(crate) fn execute_psmatch_bootstrap(
+    &self,
+    command: PsMatchBootstrapCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    use tabdat_stats::matching::bootstrap::{BootstrapPlan, bootstrap_matching};
+    let failed = RuntimeError::BootstrapFailed;
+    let sample = self.score_sample(
+      "bootstrap",
+      &command.treatment,
+      Target::Outcome(&command.outcome),
+      &command.predictors,
+      failed,
+    )?;
+    let methods = command
+      .methods
+      .into_iter()
+      .map(|m| match_method(m, failed))
+      .collect::<Result<_, _>>()?;
+    let plan = BootstrapPlan {
+      methods,
+      common_support: command.common_support,
+      replications: command.replications,
+      seed: command.seed,
+    };
+    let bootstrap = bootstrap_matching(&sample.treated, &sample.target, &sample.columns, &plan)
+      .map_err(|e| failed(format!("matching: {e}")))?;
+    Ok(ExecutionResult::PsMatchBootstrap(Box::new(
+      PsMatchBootstrapResult {
+        outcome: command.outcome,
+        treatment: command.treatment,
+        predictors: command.predictors,
+        candidate_rows: sample.candidate_rows,
+        complete_indices: sample.complete_indices,
+        bootstrap,
+      },
+    )))
+  }
+
   fn score_sample(
     &self,
     command: &'static str,
     treatment: &str,
-    score: &str,
+    target: Target<'_>,
     columns: &[String],
     error: fn(String) -> RuntimeError,
   ) -> Result<ScoreSample, RuntimeError> {
@@ -118,7 +169,11 @@ impl Session {
         "requires at most 100000 candidate rows and 1..32 additional variables".into(),
       ));
     }
-    let variables = [treatment, score]
+    let (name, is_score) = match target {
+      Target::Score(name) => (name, true),
+      Target::Outcome(name) => (name, false),
+    };
+    let variables = [treatment, name]
       .into_iter()
       .chain(columns.iter().map(String::as_str))
       .collect::<Vec<_>>();
@@ -148,7 +203,7 @@ impl Session {
       candidate_rows: 0,
       complete_indices: Vec::new(),
       treated: Vec::new(),
-      scores: Vec::new(),
+      target: Vec::new(),
       columns: vec![Vec::new(); columns.len()],
     };
     let mut values = Vec::with_capacity(variables.len());
@@ -186,7 +241,8 @@ impl Session {
             }
           };
           // Decimal values just above one can round to one in binary64.
-          if let CellValue::Decimal { value, scale, .. } = cell(1)?
+          if is_score
+            && let CellValue::Decimal { value, scale, .. } = cell(1)?
             && !10_i128
               .checked_pow(u32::from(*scale))
               .is_some_and(|one| (0..=one).contains(value))
@@ -195,7 +251,7 @@ impl Session {
           }
           sample.complete_indices.push(index);
           sample.treated.push(t);
-          sample.scores.push(values[1]);
+          sample.target.push(values[1]);
           for (column, &x) in sample.columns.iter_mut().zip(&values[2..]) {
             column.push(x);
           }

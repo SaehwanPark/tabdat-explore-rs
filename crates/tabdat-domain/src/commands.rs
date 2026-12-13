@@ -159,6 +159,8 @@ pub enum Command {
   IvRegress { command: IvRegressCommand },
   /// Read-only seeded IID or whole-cluster pairs-bootstrap OLS report on current complete cases.
   Bootstrap { command: BootstrapCommand },
+  /// Read-only IID comparisons with shared assignment-logit refits.
+  PsMatchBootstrap { command: PsMatchBootstrapCommand },
   /// Read-only whole-cluster pairs-bootstrap pooled Poisson report.
   PoissonBootstrap { command: PoissonBootstrapCommand },
   /// Read-only whole-group pairs-bootstrap conditional Poisson FE report.
@@ -617,6 +619,17 @@ pub struct PsBalanceCommand {
   pub alpha: String,
   pub common_support: bool,
   pub detail: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PsMatchBootstrapCommand {
+  pub outcome: String,
+  pub treatment: String,
+  pub predictors: Vec<String>,
+  pub methods: Vec<PsMatchMethod>,
+  pub common_support: bool,
+  pub replications: usize,
+  pub seed: u64,
 }
 
 /// A descriptive comparison on a supplied score.

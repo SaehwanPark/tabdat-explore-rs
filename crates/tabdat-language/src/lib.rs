@@ -2521,6 +2521,11 @@ fn parse_xtdata_command(body: &str) -> Result<Command, ParseError> {
 // option parser also accepts assignments and concatenates separated tokens.
 fn parse_score_options(text: &str) -> Result<Vec<UseOption>, ParseError> {
   let tokens = tokenize_use_options(text)?;
+  validate_score_options(&tokens)?;
+  parse_use_option_tokens(tokens)
+}
+
+fn validate_score_options(tokens: &[UseToken]) -> Result<(), ParseError> {
   if tokens.iter().any(|t| {
     matches!(
       t.kind,
@@ -2532,9 +2537,9 @@ fn parse_score_options(text: &str) -> Result<Vec<UseOption>, ParseError> {
     ));
   }
   let mut in_value = false;
-  for pair in tokens.windows(2) {
+  for (i, pair) in tokens.windows(2).enumerate() {
     match pair[0].text.as_str() {
-      "(" => in_value = true,
+      "(" => in_value = i == 0 || tokens[i - 1].text != "radii",
       ")" => in_value = false,
       _ if in_value && pair[1].text != ")" && pair[0].end != pair[1].start => {
         return Err(ParseError::new("expected a single numeric literal"));
@@ -2542,7 +2547,41 @@ fn parse_score_options(text: &str) -> Result<Vec<UseOption>, ParseError> {
       _ => {}
     }
   }
-  parse_use_option_tokens(tokens)
+  Ok(())
+}
+
+fn parse_match_method(
+  name: &str,
+  value: UseOptionValue,
+  syntax: &str,
+) -> Result<PsMatchMethod, ParseError> {
+  Ok(match (name, value) {
+    ("nearest", UseOptionValue::Flag) => PsMatchMethod::Nearest,
+    ("radius", UseOptionValue::Number(radius))
+      if radius.parse::<f64>().is_ok_and(|x| 0. < x && x <= 1.) =>
+    {
+      PsMatchMethod::Radius { radius }
+    }
+    ("kernel", UseOptionValue::Number(bandwidth))
+      if bandwidth
+        .parse::<f64>()
+        .is_ok_and(|x| x.is_finite() && x > 0.) =>
+    {
+      PsMatchMethod::Kernel { bandwidth }
+    }
+    ("strata", UseOptionValue::Number(count)) => {
+      let initial_blocks = count
+        .parse()
+        .ok()
+        .filter(|n| (1..=256).contains(n))
+        .ok_or_else(|| ParseError::new("psmatch strata() requires an integer from 1 to 256"))?;
+      PsMatchMethod::Strata {
+        initial_blocks,
+        alpha: "0.005".into(),
+      }
+    }
+    _ => return Err(ParseError::new(syntax)),
+  })
 }
 
 fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
@@ -2582,31 +2621,7 @@ fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
         alpha = Some(p);
         continue;
       }
-      ("nearest", UseOptionValue::Flag) => PsMatchMethod::Nearest,
-      ("radius", UseOptionValue::Number(radius))
-        if radius.parse::<f64>().is_ok_and(|x| 0. < x && x <= 1.) =>
-      {
-        PsMatchMethod::Radius { radius }
-      }
-      ("kernel", UseOptionValue::Number(bandwidth))
-        if bandwidth
-          .parse::<f64>()
-          .is_ok_and(|x| x.is_finite() && x > 0.) =>
-      {
-        PsMatchMethod::Kernel { bandwidth }
-      }
-      ("strata", UseOptionValue::Number(count)) => {
-        let initial_blocks = count
-          .parse()
-          .ok()
-          .filter(|n| (1..=256).contains(n))
-          .ok_or_else(|| ParseError::new("psmatch strata() requires an integer from 1 to 256"))?;
-        PsMatchMethod::Strata {
-          initial_blocks,
-          alpha: "0.005".into(),
-        }
-      }
-      _ => return Err(ParseError::new(syntax)),
+      (name, value) => parse_match_method(name, value, syntax)?,
     };
     if method.replace(selected).is_some() {
       return Err(ParseError::new("psmatch requires exactly one method"));
@@ -2843,6 +2858,79 @@ fn parse_identifier_option(
   }
 }
 
+fn parse_psmatch_bootstrap(
+  parts: SimpleBody,
+  options: Vec<UseOption>,
+  body: &str,
+  seed: u64,
+  reps: u64,
+) -> Result<Command, ParseError> {
+  let syntax = "bootstrap outcome treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]";
+  if !(3..=18).contains(&parts.arguments.len()) || reps > 500 {
+    return Err(ParseError::new(
+      "bootstrap model(psmatch) requires 1..16 predictors and 2..500 replications",
+    ));
+  }
+  validate_score_options(&tokenize_use_options(body)?)?;
+  let mut methods = Vec::new();
+  let mut common_support = false;
+  let mut alpha = None;
+  for opt in options {
+    match (opt.name.as_str(), opt.value) {
+      ("model" | "seed" | "reps", _) => {}
+      ("comsup", UseOptionValue::Flag) => common_support = true,
+      ("alpha", UseOptionValue::Number(a)) if a.parse::<f64>().is_ok_and(|v| 0. < v && v < 1.) => {
+        alpha = Some(a)
+      }
+      ("radii", UseOptionValue::Numbers(values)) => {
+        let mut distinct = Vec::new();
+        for radius in values {
+          let x = radius.parse::<f64>().map_err(|_| ParseError::new(syntax))?;
+          if !(x > 0. && x <= 1.) || distinct.len() == 5 || distinct.contains(&x) {
+            return Err(ParseError::new(
+              "radii() requires 1..5 distinct values in (0,1]",
+            ));
+          }
+          distinct.push(x);
+          methods.push(PsMatchMethod::Radius { radius });
+        }
+      }
+      (name @ ("nearest" | "kernel" | "strata"), value) => {
+        methods.push(parse_match_method(name, value, syntax)?)
+      }
+      _ => return Err(ParseError::new(syntax)),
+    }
+  }
+  if methods.is_empty() {
+    return Err(ParseError::new(
+      "bootstrap model(psmatch) requires at least one matching method",
+    ));
+  }
+  if let Some(value) = alpha {
+    let Some(PsMatchMethod::Strata { alpha, .. }) = methods
+      .iter_mut()
+      .find(|m| matches!(m, PsMatchMethod::Strata { .. }))
+    else {
+      return Err(ParseError::new(
+        "bootstrap model(psmatch) alpha() requires strata()",
+      ));
+    };
+    *alpha = value;
+  }
+  let mut names = parts.arguments.into_iter().map(|a| a.text);
+  Ok(Command::PsMatchBootstrap {
+    command: tabdat_domain::PsMatchBootstrapCommand {
+      outcome: names.next().expect("outcome"),
+      treatment: names.next().expect("treatment"),
+      predictors: names.collect(),
+      methods,
+      common_support,
+      seed,
+      replications: reps as usize,
+    },
+  })
+}
+
 fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   let (arguments, option_body) = match first_top_level_comma(body) {
     Some(i) => (&body[..i], Some(&body[i + 1..])),
@@ -2858,11 +2946,15 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     .map(parse_use_options)
     .transpose()?
     .unwrap_or_default();
+  let model = parse_identifier_option("bootstrap", &options, "model")?;
+  let matching = matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("psmatch"));
   for option in &options {
-    if !matches!(
-      option.name.as_str(),
-      "seed" | "reps" | "noconstant" | "cluster" | "quantiles" | "contrast" | "model" | "time"
-    ) {
+    if !matching
+      && !matches!(
+        option.name.as_str(),
+        "seed" | "reps" | "noconstant" | "cluster" | "quantiles" | "contrast" | "model" | "time"
+      )
+    {
       return Err(ParseError::new(format!(
         "bootstrap unsupported option: {}",
         option.name
@@ -2901,13 +2993,21 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   if !(2..=5000).contains(&reps) {
     return Err(ParseError::new("bootstrap reps must be from 2 to 5000"));
   }
+  if matching {
+    return parse_psmatch_bootstrap(
+      parts,
+      options,
+      option_body.expect("model option"),
+      seed,
+      reps,
+    );
+  }
   let cluster_values = parse_identifier_option("bootstrap", &options, "cluster")?;
   if cluster_values.as_ref().is_some_and(|v| v.len() != 1) {
     return Err(ParseError::new("bootstrap cluster expects one variable"));
   }
   let cluster_variable = cluster_values.and_then(|mut v| v.pop());
   let time = parse_identifier_option("bootstrap", &options, "time")?;
-  let model = parse_identifier_option("bootstrap", &options, "model")?;
   if matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_exchangeable_gee"))
   {
     if time.is_some() {
@@ -11031,7 +11131,7 @@ fn parse_use_parenthesized_value(
     return Ok(UseOptionValue::Numbers(values));
   }
 
-  if matches!(name, "null" | "quantiles") {
+  if matches!(name, "null" | "quantiles" | "radii") {
     // Preserve adjacent exponent/sign tokens without changing the shared lexer.
     // Whitespace separates null coefficients; quoted values are not numbers.
     let mut values = Vec::<String>::new();

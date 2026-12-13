@@ -116,6 +116,7 @@ impl Command {
       | Command::NormalPoissonBootstrap { .. }
       | Command::Ar1GeeBootstrap { .. }
       | Command::ExchangeableGeeBootstrap { .. }
+      | Command::PsMatchBootstrap { .. }
       | Command::QuantileBootstrap { .. } => "bootstrap",
       Command::Logit { .. } => "logit",
       Command::Probit { .. } => "probit",
@@ -248,6 +249,7 @@ impl Command {
       | Command::NormalPoissonBootstrap { .. }
       | Command::Ar1GeeBootstrap { .. }
       | Command::ExchangeableGeeBootstrap { .. }
+      | Command::PsMatchBootstrap { .. }
       | Command::QuantileBootstrap { .. } => &[CommandEffect::Read],
       Command::Logit { .. } => &[CommandEffect::Read],
       Command::Probit { .. } => &[CommandEffect::Read],

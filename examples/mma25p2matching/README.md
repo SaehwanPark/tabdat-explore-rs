@@ -9,6 +9,7 @@ also reports DW02 without restriction and two DW99 diagnostics.
 
 Continue to [Table 25.6 matched earnings comparisons](matching.md) to see
 how support, ties and control reuse affect the observed differences.
+[Resample those comparisons](bootstrap.md) to inspect their variability.
 
 ## Reproduce
 

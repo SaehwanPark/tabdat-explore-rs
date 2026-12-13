@@ -121,6 +121,6 @@ The displayed SEs assume independent outcomes and fixed matches, with
 the score, range and weights held fixed. They support descriptive checks
 of the historical arithmetic. They omit assignment-model and selection
 uncertainty. No causal identification, p-values or confidence intervals
-are claimed. The source's bootstrap output is a separate task.
+are claimed. See [the resampling audit](bootstrap.md) for the separate bootstrap tables.
 The usual bootstrap can fail for fixed-neighbor matching
 ([Abadie and Imbens](https://www.nber.org/papers/t0325)).

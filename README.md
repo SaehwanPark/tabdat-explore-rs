@@ -19,6 +19,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   treatment-group counts, adaptive blocks, testable covariate differences
   and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)
   using nearest neighbors, a radius, Gaussian weights or score strata.
+  [Resample complete rows](examples/mma25p2matching/bootstrap.md) to inspect
+  how the comparisons vary with new samples.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)

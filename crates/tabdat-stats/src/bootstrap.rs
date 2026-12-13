@@ -79,7 +79,7 @@ fn average(values: &[f64]) -> f64 {
   anchor + sum / values.len() as f64
 }
 
-fn percentile(sorted: &[f64], probability: f64) -> f64 {
+pub(crate) fn percentile(sorted: &[f64], probability: f64) -> f64 {
   let h = (sorted.len() - 1) as f64 * probability;
   let lo = h.floor() as usize;
   let hi = h.ceil() as usize;

@@ -127,6 +127,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::NormalPoissonBootstrap { .. }
     | Command::Ar1GeeBootstrap { .. }
     | Command::ExchangeableGeeBootstrap { .. }
+    | Command::PsMatchBootstrap { .. }
     | Command::QuantileBootstrap { .. }
     | Command::Logit { .. }
     | Command::Probit { .. }
@@ -696,6 +697,15 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::Codebook(result) => (codebook_result_data(result), "CodebookResult"),
     ExecutionResult::Summarize(summary) => (summarize_result_data(summary), "SummarizeResult"),
+    ExecutionResult::PsMatchBootstrap(result) => {
+      let mut data = json!(result);
+      data["seed"] = json!(result.bootstrap.seed.to_string());
+      data["estimator"] = json!("iid_pairs_matching_descriptive");
+      data["draw_index_base"] = json!(0);
+      data["quantile_method"] = json!("type_7");
+      data["sd_denominator"] = json!(result.bootstrap.replications - 1);
+      (data, "PsMatchBootstrapResult")
+    }
     ExecutionResult::PsMatch(result) => (json!(result), "PsMatchResult"),
     ExecutionResult::PsBalance(result) => (json!(result), "PsBalanceResult"),
     ExecutionResult::XtSum(result) => (
