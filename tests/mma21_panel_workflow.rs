@@ -995,3 +995,96 @@ fn singular_cluster_wald_is_explicitly_unavailable_in_json_and_text_without_losi
     }
   }
 }
+
+#[test]
+fn mom_comparisons_align_all_cohorts_and_leave_initial_differences_blank() {
+  let mut csv = String::from("source_row,id,year,lnhr,lnwg\n");
+  for t in (0..10).rev() {
+    for id in (1..=532).rev() {
+      let source = t * 532 + id;
+      let x = 1.0 + f64::from((17 * source + t * id) % 137) / 100.0;
+      let y =
+        6.0 + f64::from(id % 19) / 50.0 + 0.12 * x + f64::from((23 * source + t * t) % 67) / 100.0;
+      csv.push_str(&format!("{source},{id},{},{y},{x}\n", 1979 + t));
+    }
+  }
+  let dir = TestDir::new();
+  fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
+  let out = run(&dir, "comparisons.td", true);
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let events: Vec<Value> = String::from_utf8(out.stdout)
+    .unwrap()
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  let tables: Vec<_> = events
+    .iter()
+    .filter(|v| v["result_type"] == "EstimateTableResult")
+    .map(|v| v["data"]["models"].as_array().unwrap())
+    .collect();
+  assert_eq!(
+    tables.iter().map(|t| t.len()).collect::<Vec<_>>(),
+    [5, 5, 1]
+  );
+  let grouped = &tables[0][2];
+  assert_eq!(grouped["inference_degrees_of_freedom"], 531);
+  assert_eq!(grouped["df_residual"], 5318);
+  assert_eq!(tables[0][3]["observation_count"], 532);
+  assert_eq!(tables[0][4]["df_residual"], 4787);
+  let retained: Vec<_> = (0..5320).filter(|i| i % 10 != 0).collect();
+  for model in &tables[1][..3] {
+    assert_eq!(model["observation_count"], 4788);
+    assert_eq!(
+      model["sample"]["retained_indices"],
+      serde_json::json!(retained)
+    );
+    assert_eq!(model["sample"]["dropped_observations"], 532);
+  }
+  assert!(tables[1][3]["log_likelihood"].is_null());
+  assert!(tables[1][4]["log_likelihood"].is_number());
+  assert_eq!(tables[2][0]["covariance"], "working_gaussian_exchangeable");
+  let sums = &events[events.len() - 2]["data"]["rows"];
+  assert_eq!(sums[1][1], 5320);
+  assert_eq!(sums[1][2], 532);
+  assert_eq!(sums[2][5], sums[0][6]);
+  assert!(sums[2][5].as_f64().unwrap() > sums[2][6].as_f64().unwrap());
+  let export = fs::read_to_string(dir.path().join("panel_comparison_predictions.csv")).unwrap();
+  let rows = numeric_csv(&export);
+  assert_eq!(rows.len(), 5320);
+  for (i, row) in rows.iter().enumerate() {
+    assert_eq!(
+      row["source_row"],
+      Some(((i % 10) * 532 + i / 10 + 1) as f64)
+    );
+    for field in ["dlnhr", "dlnwg", "fd_xb", "fd_e"] {
+      assert_eq!(row[field].is_none(), i % 10 == 0);
+    }
+    if i % 10 > 0 {
+      let diff = row["lnhr"].unwrap() - rows[i - 1]["lnhr"].unwrap();
+      assert!((row["fd_xb"].unwrap() + row["fd_e"].unwrap() - diff).abs() < 1e-12);
+    }
+  }
+}
+
+#[test]
+fn mom_comparisons_require_complete_finite_year_pairs_before_any_estimation() {
+  let valid = balanced_panel_summary_fixture();
+  for input in [
+    valid.lines().take(5320).collect::<Vec<_>>().join("\n"),
+    valid.replacen(",1979\n", ",1980\n", 1),
+    valid.replacen(",1979\n", ",1978\n", 1),
+    valid.replacen("\n1,6.", "\n1,26.", 1),
+  ] {
+    let dir = TestDir::new();
+    fs::write(dir.path().join("MOM.csv"), input).unwrap();
+    let out = run(&dir, "comparisons.td", true);
+    assert!(!out.status.success());
+    let events = String::from_utf8(out.stdout).unwrap();
+    assert!(events.contains("\"error\"") && !events.contains("RegressionResult"));
+    assert!(!dir.path().join("panel_comparison_predictions.csv").exists());
+  }
+}
