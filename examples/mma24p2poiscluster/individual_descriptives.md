@@ -116,6 +116,6 @@ verification rather than repeating passing baselines; no workspace/doctest,
 release or platform claim follows.
 
 The author acknowledges a printed-book LNHHEXP difference and absent MEDEXP.
-Those reconciliations remain required, not counted complete. I-DETAIL/I-FREQ/
-I-HIST, named comparisons, historical ML SE differences and all other unresolved
-inventory entries remain required. This is not whole-table/chapter/book coverage.
+See the [distribution report](individual_distributions.md) for I-DETAIL and
+the companion I-FREQ output. Printed-book reconciliation, historical ML SEs
+and other open [inventory entries](../mma24p1olscluster/inventory.md) remain.
