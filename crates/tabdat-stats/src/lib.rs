@@ -199,8 +199,9 @@ pub use binary::{
   logit_average_marginal_effects,
 };
 pub use bootstrap::{
-  BOOTSTRAP_RNG, BootstrapCoefficient, BootstrapOlsResult, ClusterBootstrapOlsResult,
-  MAX_BOOTSTRAP_REPLICATIONS, MAX_BOOTSTRAP_WORK, bootstrap_ols, bootstrap_ols_clustered,
+  BOOTSTRAP_RNG, BootstrapCoefficient, BootstrapCoefficientDraws, BootstrapOlsResult,
+  ClusterBootstrapOlsResult, MAX_BOOTSTRAP_REPLICATIONS, MAX_BOOTSTRAP_WORK, bootstrap_ols,
+  bootstrap_ols_clustered, bootstrap_ols_clustered_with_draws, bootstrap_ols_with_draws,
 };
 pub use cluster_gmm::{ClusterGmmResult, fit_cluster_two_step_gmm};
 pub use conditional_logit::{

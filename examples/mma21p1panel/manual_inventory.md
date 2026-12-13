@@ -99,7 +99,7 @@ and the final tables identify Table21.2 p710. No publisher program/data is vendo
   validates all three auxiliary matrices/slope intervals, exact owned samples/
   cluster labels and named reports on original/interleaved controls. Centered
   intercept t/p are artifacts, not interpreted inference; canonical FE context
-  remains separate and complete mixed saved-table support remains open.
+  appears in the [combined comparison](manual_comparisons.md).
 - **GLS-AUX-BOOT:** [fixed-theta script](random_effects_gls_bootstrap.td)/[R](random_effects_gls_bootstrap_reference.R):
   theta, quasi/population scaling,500 bootstrap summaries and original predictions
   audited; this is not ML-theta or a complete analytic covariance-row comparison.
@@ -151,7 +151,7 @@ generic parser/OLS capability alone does not close that requirement.
 | P2-REPORT-FE / 333–334 | Canonical/auxiliary-iid/HC1/cluster comparison with correct intercepts/DF | [Four columns](manual_comparisons.md) validated with normalized and centered intercepts, overall and within TSS and three distinct DF conventions. |
 | P2-REPORT-GLS / 335–336 | Native/quasi iid/HC1/cluster comparison and scale-aware coefficients | [Four columns](manual_comparisons.md) validated with separate population and transformed intercepts and no native GLS likelihood. |
 | P2-REPORT-ML / 337–338 | Marginal-ML/quasi iid/source-labelled GLS-HC1/quasi cluster comparison | [Four columns](manual_comparisons.md) validated with the original GLS-HC1 anomaly. Marginal LL rounds to −266.911 in double precision and −266.912 on binary32 input. |
-| P2-REPORT-BOOT / 341–346 | Four coefficient-SE matrices, named ordering, separate fixed-transform targets | Partial: BE/FE/GLS/fixed-ML summaries exist separately; complete combined report remains missing |
+| P2-REPORT-BOOT / 341–346 | Four coefficient-SE matrices, named ordering, separate fixed-transform targets | [Combined matrices](manual_bootstrap_matrices.md) with 1,700 paired native-stream refits. The source draws remain unverified. |
 | P2-REPORT-DIAG / 349–354 | Both original theta values and robust/nonrobust auxiliary H scalars together | [Combined diagnostics](manual_comparisons.md#interpret-the-extra-within-wage-term) cross-check both weights, auxiliary F tests and partial regressions. The binary32 sensitivity matches all four printed values. |
 
 ## Delivery and verification limits
@@ -175,5 +175,6 @@ adds66 original likelihood/QR fields and all5,320x22 cells, including boundary
 and interior controls. The [fixed-ML auxiliary bootstrap](manual_ml_bootstrap.md)
 adds22 independent aggregate fields,500 QR refits and all5,320x22 cells; it does
 not re-estimate components. The [combined comparison](manual_comparisons.md)
-checks all four compact tables and the auxiliary contrast. The combined
-fixed-transform bootstrap report remains separate.
+checks all four compact tables and the auxiliary contrast. The [four fixed-transform matrices](manual_bootstrap_matrices.md)
+use ordered native draws. All 29 requirements now have bounded workflows.
+Source RNG equivalence and historical ML uncertainty remain open.

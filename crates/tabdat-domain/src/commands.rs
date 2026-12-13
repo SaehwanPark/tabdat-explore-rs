@@ -159,6 +159,11 @@ pub enum Command {
   IvRegress { command: IvRegressCommand },
   /// Read-only seeded IID or whole-cluster pairs-bootstrap OLS report on current complete cases.
   Bootstrap { command: BootstrapCommand },
+  /// Publish ordered pairs-bootstrap coefficient draws to a new named table.
+  BootstrapDraws {
+    command: BootstrapCommand,
+    table_name: String,
+  },
   /// Read-only IID comparisons with shared assignment-logit refits.
   PsMatchBootstrap { command: PsMatchBootstrapCommand },
   /// Read-only whole-cluster pairs-bootstrap pooled Poisson report.

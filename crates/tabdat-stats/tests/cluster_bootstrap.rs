@@ -36,6 +36,30 @@ fn whole_cluster_draws_match_r_and_preserve_variable_unbalanced_sizes() {
   ] {
     let p = problem(case);
     let fit = bootstrap_ols_clustered(&p, 40, seed).unwrap();
+    let (reported, draws) = tabdat_stats::bootstrap_ols_clustered_with_draws(&p, 40, seed).unwrap();
+    assert_eq!(reported, fit);
+    assert_eq!(draws.columns.len(), p.parameter_count());
+    let expected: Vec<_> = include_str!("fixtures/cluster-bootstrap/coefficients.csv")
+      .lines()
+      .skip(1)
+      .map(|line| line.split(',').collect::<Vec<_>>())
+      .filter(|r| r[0] == case)
+      .collect();
+    assert_eq!(expected.len(), 40);
+    for (i, row) in expected.iter().enumerate() {
+      assert_eq!(row[1].parse::<usize>().unwrap(), i + 1);
+      assert_eq!(
+        draws.observation_counts[i],
+        row[2].parse::<usize>().unwrap()
+      );
+      for (column, reference) in draws.columns.iter().zip(&row[6 - p.parameter_count()..]) {
+        assert_eq!(column.len(), 40);
+        assert!(
+          (column[i] - reference.parse::<f64>().unwrap()).abs() < 1e-10,
+          "{case} {i}"
+        );
+      }
+    }
     assert_eq!(fit, bootstrap_ols_clustered(&p, 40, seed).unwrap());
     assert_ne!(
       fit,

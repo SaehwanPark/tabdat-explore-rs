@@ -2948,11 +2948,36 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let model = parse_identifier_option("bootstrap", &options, "model")?;
   let matching = matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("psmatch"));
+  let draw_table = match parse_identifier_option("bootstrap", &options, "coefdraws")? {
+    None => None,
+    Some(names) if names.len() == 1 => {
+      if model.is_some() || options.iter().any(|o| o.name == "quantiles") {
+        return Err(ParseError::new(
+          "bootstrap coefdraws() requires IID or whole-cluster OLS",
+        ));
+      }
+      validate_named_table_name(&names[0])?;
+      Some(names[0].clone())
+    }
+    Some(_) => {
+      return Err(ParseError::new(
+        "bootstrap coefdraws expects one named table",
+      ));
+    }
+  };
   for option in &options {
     if !matching
       && !matches!(
         option.name.as_str(),
-        "seed" | "reps" | "noconstant" | "cluster" | "quantiles" | "contrast" | "model" | "time"
+        "seed"
+          | "reps"
+          | "noconstant"
+          | "cluster"
+          | "quantiles"
+          | "contrast"
+          | "model"
+          | "time"
+          | "coefdraws"
       )
     {
       return Err(ParseError::new(format!(
@@ -3193,6 +3218,12 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   }
   if contrast.is_some() {
     return Err(ParseError::new("contrast requires quantiles(values)"));
+  }
+  if let Some(table_name) = draw_table {
+    return Ok(Command::BootstrapDraws {
+      command,
+      table_name,
+    });
   }
   Ok(Command::Bootstrap { command })
 }

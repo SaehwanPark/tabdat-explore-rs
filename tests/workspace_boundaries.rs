@@ -137,7 +137,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     serde_json::to_value(tabdat_reporting::catalog::command_effect_catalog_result()).unwrap();
   let entries = actual["commands"].as_array_mut().unwrap();
   let expected_extensions = serde_json::json!([
-    {"name":"bootstrap","effects":["read"]},
+    {"name":"bootstrap","effects":["read","write"]},
     {"name":"clogit","effects":["read"]},
     {"name":"estimates","effects":["read","control"]},
     {"name":"line","effects":["read","plot"]},

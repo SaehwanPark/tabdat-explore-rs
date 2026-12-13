@@ -1879,6 +1879,16 @@ fn quantile_slope_plot(result: &tabdat_domain::QuantileSlopePlotResult) -> Strin
   output
 }
 
+fn cluster_bootstrap_report(result: &tabdat_domain::ClusterBootstrapOlsResult) -> String {
+  let text = bootstrap_report(&result.bootstrap, true);
+  format!(
+    "{text}Clusters = {}; first-seen sample order; replicate N range = {}..{}; few-cluster/nominal-coverage guarantees are unavailable.\n",
+    result.cluster_count,
+    result.replicate_observation_counts.iter().min().unwrap(),
+    result.replicate_observation_counts.iter().max().unwrap()
+  )
+}
+
 fn bootstrap_report(result: &tabdat_domain::BootstrapOlsResult, whole_cluster: bool) -> String {
   let kind = if whole_cluster {
     "Whole-cluster"
@@ -2294,14 +2304,19 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Resamples whole independent clusters with replacement; refits pooled Poisson each time. Not FE/RE, survey design, residual or wild bootstrap. Data and the retained fit are unchanged.\n");
       text
     }
-    ExecutionResult::ClusterBootstrap(result) => {
-      let text = bootstrap_report(&result.bootstrap, true);
-      format!(
-        "{text}Clusters = {}; first-seen sample order; replicate N range = {}..{}; few-cluster/nominal-coverage guarantees are unavailable.\n",
-        result.cluster_count,
-        result.replicate_observation_counts.iter().min().unwrap(),
-        result.replicate_observation_counts.iter().max().unwrap()
+    ExecutionResult::ClusterBootstrap(result) => cluster_bootstrap_report(result),
+    ExecutionResult::BootstrapDraws(result) => {
+      let mut text = match &result.report {
+        tabdat_domain::BootstrapDrawsReport::Ols(r) => bootstrap_report(r, false),
+        tabdat_domain::BootstrapDrawsReport::ClusterOls(r) => cluster_bootstrap_report(r),
+      };
+      writeln!(
+        text,
+        "Saved {} coefficient rows in {}. Run use {} to inspect the ordered draws.",
+        result.dataset.row_count, result.table_name, result.table_name
       )
+      .unwrap();
+      text
     }
     ExecutionResult::RobustEndogeneity(result) => format!(
       "Robust joint endogeneity test (augmented-regression Wald)\nTested endogenous regressors: {:?}\nH0: all declared endogenous regressors are exogenous, given valid instruments and the maintained model.\nN = {}; asymptotic chi-square({}) = {}; p-value = {}\nCovariance = {:?}; auxiliary K = {}; residual DF = {}; correction = {}; clusters = {:?}\nConventional strong-identification reference; independent rows or independent growing clusters required, no few-cluster guarantee.\nFailure to reject does not prove exogeneity or instrument validity; not weak-IV-robust coefficient inference.\n",

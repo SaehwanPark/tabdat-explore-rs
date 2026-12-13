@@ -1278,3 +1278,93 @@ fn manual_panel_rejects_incomplete_keys_and_preserves_existing_mom2() {
   assert_eq!(fs::read_to_string(&input).unwrap(), csv);
   assert_eq!(fs::read_to_string(&between).unwrap().lines().count(), 533);
 }
+
+#[test]
+fn manual_matrices_use_mean_rows_then_whole_people_with_fixed_weights() {
+  let dir = TestDir::new();
+  let csv = balanced_panel_summary_fixture();
+  fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
+  let output = run(&dir, "manual_bootstrap_matrices.td", true);
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let e: Vec<Value> = String::from_utf8(output.stdout)
+    .unwrap()
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  let reports: Vec<_> = e
+    .iter()
+    .filter(|v| v["data"].get("coefficient_draws").is_some())
+    .collect();
+  assert_eq!(reports.len(), 4);
+  let summary = &e[e.len() - 2]["data"]["rows"];
+  let draws = fs::read_to_string(dir.path().join("panel_manual_bootstrap_draws.csv")).unwrap();
+  let mut rows = draws.lines().skip(1);
+  let matrix = fs::read_to_string(dir.path().join("panel_manual_bootstrap_matrices.csv")).unwrap();
+  let mut entries = matrix.lines().skip(1);
+  for (i, (name, key, index)) in [
+    ("bebootse", "avelnwg", 0),
+    ("febootse", "mdlnwg", 1),
+    ("remlebootse", "remledlnwg", 3),
+    ("reglsbootse", "reglsdlnwg", 2),
+  ]
+  .into_iter()
+  .enumerate()
+  {
+    let r = &reports[index]["data"];
+    let reps = if i == 0 { 200 } else { 500 };
+    let n = if i == 0 { 532 } else { 5320 };
+    assert_eq!(r["coefficient_draws"]["dataset"]["row_count"], reps * 2);
+    assert_eq!(r["coefficients"][1]["name"], key);
+    assert_eq!(r["replications"], reps);
+    assert_eq!(r["observation_count"], n);
+    assert_eq!(r["seed"], "10001");
+    if i > 0 {
+      assert_eq!(r["cluster_count"], 532);
+      assert!(
+        r["cluster_sizes"]
+          .as_array()
+          .unwrap()
+          .iter()
+          .all(|n| n == 10)
+      );
+    }
+    let mut b = [Vec::new(), Vec::new()];
+    for j in 1..=reps {
+      let row = rows.next().unwrap().split(',').collect::<Vec<_>>();
+      assert_eq!(
+        &row[..5],
+        &[
+          (i + 1).to_string(),
+          name.into(),
+          j.to_string(),
+          n.to_string(),
+          key.into()
+        ]
+      );
+      b[0].push(row[5].parse::<f64>().unwrap());
+      b[1].push(row[6].parse::<f64>().unwrap());
+    }
+    let entry = entries.next().unwrap().split(',').collect::<Vec<_>>();
+    assert_eq!((entry[0], entry[3]), (name, key));
+    assert_eq!(summary[i][0], name);
+    assert_eq!(summary[i][3], key);
+    assert_eq!(summary[i][4], n);
+    assert_eq!(summary[i][5], reps);
+    for (j, values) in b.iter().enumerate() {
+      let mean = values.iter().sum::<f64>() / values.len() as f64;
+      let se =
+        (values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (values.len() - 1) as f64).sqrt();
+      let reference = &r["coefficients"][1 - j];
+      assert!((mean - reference["bootstrap_mean"].as_f64().unwrap()).abs() < 1e-10);
+      assert!((se - reference["standard_error"].as_f64().unwrap()).abs() < 1e-10);
+      assert!((se - summary[i][j + 1].as_f64().unwrap()).abs() < 1e-10);
+      assert!((se - entry[j + 1].parse::<f64>().unwrap()).abs() < 1e-10);
+    }
+  }
+  assert!(rows.next().is_none() && entries.next().is_none());
+  assert_eq!(fs::read_to_string(dir.path().join("MOM.csv")).unwrap(), csv);
+}

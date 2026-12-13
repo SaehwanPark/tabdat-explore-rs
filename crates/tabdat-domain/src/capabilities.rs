@@ -109,7 +109,8 @@ impl Command {
       Command::Tail { .. } => "tail",
       Command::Sql { .. } => "sql",
       Command::Regress { .. } | Command::RegressQuery { .. } => "regress",
-      Command::Bootstrap { .. }
+      Command::BootstrapDraws { .. }
+      | Command::Bootstrap { .. }
       | Command::PoissonBootstrap { .. }
       | Command::ConditionalPoissonBootstrap { .. }
       | Command::GammaPoissonBootstrap { .. }
@@ -242,6 +243,7 @@ impl Command {
       Command::Tail { .. } => &[CommandEffect::Read],
       Command::Sql { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Regress { .. } | Command::RegressQuery { .. } => &[CommandEffect::Read],
+      Command::BootstrapDraws { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Bootstrap { .. }
       | Command::PoissonBootstrap { .. }
       | Command::ConditionalPoissonBootstrap { .. }

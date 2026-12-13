@@ -121,4 +121,5 @@ variables through binary32. It accounts for all seven differences at the
 printed precision. This is sensitivity evidence. The estimator and CSV
 remain double precision. The [detailed Between check](native_between.md)
 and historical ML uncertainty differences are separate. See the
-[manual inventory](manual_inventory.md) for fixed-transform bootstrap targets.
+[four fixed-transform bootstrap matrices](manual_bootstrap_matrices.md) to
+inspect individual resamples and the end-of-program SE comparison.

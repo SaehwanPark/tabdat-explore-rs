@@ -78,7 +78,7 @@ fn bootstrap_cli_matches_r_reports_exact_u64_seed_and_preserves_prediction_expor
   assert_eq!(compared, 76);
 }
 #[test]
-fn discovery_exposes_the_new_read_only_seeded_report_without_rewriting_pinned_commands() {
+fn discovery_exposes_seeded_reports_and_explicit_coefficient_draw_tables() {
   let o = tabdat_bin()
     .args(["--json", "--describe-command", "bootstrap"])
     .output()
@@ -87,10 +87,17 @@ fn discovery_exposes_the_new_read_only_seeded_report_without_rewriting_pinned_co
   let v: Value = serde_json::from_slice(&o.stdout).unwrap();
   assert_eq!(
     v["data"]["syntax"],
-    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] | bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]"
+    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [coefdraws(table) | quantiles(values) [contrast(variable)]] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] | bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]"
   );
   for name in [
-    "time", "nearest", "radii", "kernel", "strata", "alpha", "comsup",
+    "coefdraws",
+    "time",
+    "nearest",
+    "radii",
+    "kernel",
+    "strata",
+    "alpha",
+    "comsup",
   ] {
     assert!(
       v["data"]["options"]
@@ -186,4 +193,78 @@ fn actual_between_bootstrap_script_resamples_people_and_preserves_existing_expor
   let text = run("--text");
   assert!(text.status.success());
   assert_eq!(fs::read(&target).unwrap(), bytes);
+}
+
+#[test]
+fn coefficient_draws_are_opt_in_and_export_in_paired_replication_order() {
+  for (cluster, kind) in [
+    ("", "BootstrapOlsResult"),
+    ("cluster(unbalanced)", "ClusterBootstrapOlsResult"),
+  ] {
+    let dir = TestDir::new();
+    fs::write(
+      dir.path().join("data.csv"),
+      include_str!("../crates/tabdat-stats/tests/fixtures/cluster-bootstrap/inputs.csv"),
+    )
+    .unwrap();
+    let command = format!("bootstrap y x z, seed(7) reps(40) {cluster}");
+    fs::write(dir.path().join("draws.td"),format!("use data.csv\nregress y x z\n{command}\n{command} coefdraws(pairs)\npredict fitted\nuse pairs\nexport pairs.csv\n")).unwrap();
+    let mut first = None;
+    for mode in ["--json", "--text"] {
+      let out = tabdat_bin()
+        .current_dir(dir.path())
+        .args([mode, "-f", "draws.td"])
+        .output()
+        .unwrap();
+      assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+      );
+      let text = String::from_utf8(out.stdout).unwrap();
+      if mode == "--json" {
+        let mut reports: Vec<_> = text
+          .lines()
+          .map(|l| serde_json::from_str::<Value>(l).unwrap())
+          .filter(|e| e["result_type"] == kind)
+          .collect();
+        assert_eq!(reports.len(), 2);
+        let table = reports[1]["data"]
+          .as_object_mut()
+          .unwrap()
+          .remove("coefficient_draws")
+          .unwrap();
+        assert_eq!(reports[0], reports[1]);
+        assert_eq!(table["table_name"], "pairs");
+        assert_eq!(table["replicate_base"], 1);
+        assert_eq!(table["coefficient_index_base"], 0);
+        assert_eq!(table["dataset"]["row_count"], 120);
+      } else {
+        assert_eq!(
+          text
+            .matches("Saved 120 coefficient rows in pairs. Run use pairs")
+            .count(),
+          1
+        );
+      }
+      let path = dir.path().join("pairs.csv");
+      let csv = fs::read_to_string(&path).unwrap();
+      assert_eq!(
+        csv.lines().next().unwrap(),
+        "replicate,observation_count,coefficient_index,term,estimate"
+      );
+      assert_eq!(csv.lines().count(), 121);
+      for (i, line) in csv.lines().skip(1).enumerate() {
+        let parts = line.split(',').collect::<Vec<_>>();
+        assert_eq!(parts[0], (i / 3 + 1).to_string());
+        assert_eq!(parts[2], (i % 3).to_string());
+        assert_eq!(parts[3], ["intercept", "x", "z"][i % 3]);
+        assert!(parts[4].parse::<f64>().unwrap().is_finite());
+      }
+      if let Some(other) = first.replace(csv.clone()) {
+        assert_eq!(csv, other);
+      }
+      fs::remove_file(path).unwrap();
+    }
+  }
 }

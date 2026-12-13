@@ -182,6 +182,10 @@ impl Session {
         self.execute_random_effects(&command)
       }
       Command::Bootstrap { command } => self.execute_bootstrap(&command),
+      Command::BootstrapDraws {
+        command,
+        table_name,
+      } => self.execute_bootstrap_draws(&command, &table_name),
       Command::GaussianImputation { command } => self.execute_gaussian_imputation(&command),
       Command::PoissonBootstrap { command } => self.execute_poisson_bootstrap(&command),
       Command::ConditionalPoissonBootstrap { command } => {

@@ -53,6 +53,14 @@ pub struct ClusterBootstrapOlsResult {
   pub replicate_observation_counts: Vec<usize>,
 }
 
+/// Original replication order before the per-parameter percentile sorts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BootstrapCoefficientDraws {
+  /// One column per parameter, ordered as in covariance_parameter_names.
+  pub columns: Vec<Vec<f64>>,
+  pub observation_counts: Vec<usize>,
+}
+
 fn invalid(message: impl Into<String>) -> StatsError {
   StatsError::InvalidEstimation(format!("pairs bootstrap: {}", message.into()))
 }
@@ -153,7 +161,16 @@ pub fn bootstrap_ols(
   replications: usize,
   seed: u64,
 ) -> Result<BootstrapOlsResult, StatsError> {
-  bootstrap_ols_impl(problem, replications, seed, None).map(|(report, _)| report)
+  bootstrap_ols_impl(problem, replications, seed, None, false).map(|(report, _)| report)
+}
+
+/// Same seeded IID fits as `bootstrap_ols`, retaining coefficient draws for reporting.
+pub fn bootstrap_ols_with_draws(
+  problem: &EstimationProblem,
+  replications: usize,
+  seed: u64,
+) -> Result<(BootstrapOlsResult, BootstrapCoefficientDraws), StatsError> {
+  bootstrap_ols_impl(problem, replications, seed, None, true)
 }
 
 /// Sample G clusters uniformly with replacement, retaining every member in its
@@ -164,6 +181,24 @@ pub fn bootstrap_ols_clustered(
   replications: usize,
   seed: u64,
 ) -> Result<ClusterBootstrapOlsResult, StatsError> {
+  clustered_ols_impl(problem, replications, seed, false).map(|(report, _)| report)
+}
+
+/// Same ordered block draws as `bootstrap_ols_clustered`, including each refit's N.
+pub fn bootstrap_ols_clustered_with_draws(
+  problem: &EstimationProblem,
+  replications: usize,
+  seed: u64,
+) -> Result<(ClusterBootstrapOlsResult, BootstrapCoefficientDraws), StatsError> {
+  clustered_ols_impl(problem, replications, seed, true)
+}
+
+fn clustered_ols_impl(
+  problem: &EstimationProblem,
+  replications: usize,
+  seed: u64,
+  retain_draws: bool,
+) -> Result<(ClusterBootstrapOlsResult, BootstrapCoefficientDraws), StatsError> {
   problem.validate()?;
   let groups = problem
     .sample
@@ -189,14 +224,22 @@ pub fn bootstrap_ols_clustered(
       "whole-cluster pairs require at least two retained clusters",
     ));
   }
-  let (bootstrap, replicate_observation_counts) =
-    bootstrap_ols_impl(problem, replications, seed, Some(&clusters))?;
-  Ok(ClusterBootstrapOlsResult {
-    bootstrap,
-    cluster_count: clusters.len(),
-    cluster_sizes: clusters.iter().map(Vec::len).collect(),
-    replicate_observation_counts,
-  })
+  let (bootstrap, mut draws) =
+    bootstrap_ols_impl(problem, replications, seed, Some(&clusters), retain_draws)?;
+  let replicate_observation_counts = if retain_draws {
+    draws.observation_counts.clone()
+  } else {
+    std::mem::take(&mut draws.observation_counts)
+  };
+  Ok((
+    ClusterBootstrapOlsResult {
+      bootstrap,
+      cluster_count: clusters.len(),
+      cluster_sizes: clusters.iter().map(Vec::len).collect(),
+      replicate_observation_counts,
+    },
+    draws,
+  ))
 }
 
 fn exceeds_bootstrap_work_limit(
@@ -217,7 +260,8 @@ fn bootstrap_ols_impl(
   replications: usize,
   seed: u64,
   clusters: Option<&[Vec<usize>]>,
-) -> Result<(BootstrapOlsResult, Vec<usize>), StatsError> {
+  retain_draws: bool,
+) -> Result<(BootstrapOlsResult, BootstrapCoefficientDraws), StatsError> {
   problem.validate()?;
   let n = problem.observation_count();
   let k = problem.parameter_count();
@@ -302,6 +346,16 @@ fn bootstrap_ols_impl(
       column.push(value);
     }
   }
+  // summarize_pairs sorts each column independently for percentile intervals.
+  // Preserve cross-parameter pairing only when the caller requests the draws.
+  let draws = BootstrapCoefficientDraws {
+    columns: if retain_draws {
+      estimates.clone()
+    } else {
+      Vec::new()
+    },
+    observation_counts: replicate_counts,
+  };
   let original_values: Vec<_> = original.coefficients.iter().map(|b| b.value).collect();
   let (coefficients, covariance) =
     summarize_pairs(&original.parameter_names, &original_values, estimates)?;
@@ -321,7 +375,7 @@ fn bootstrap_ols_impl(
       covariance_matrix: covariance,
       sample: problem.sample.clone(),
     },
-    replicate_counts,
+    draws,
   ))
 }
 

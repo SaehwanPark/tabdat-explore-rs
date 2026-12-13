@@ -65,6 +65,8 @@ filenames, and records the source/log GLS-HC1 row stored under an ML label.
 [Run all four manual comparisons](manual_comparisons.md) to export the
 prepared `MOM2.csv`, compare the two quasi-demeaning weights, and inspect
 the working and person-clustered extra-slope tests together.
+[Inspect four fixed-design bootstrap matrices](manual_bootstrap_matrices.md)
+and compare individual resamples with `coefdraws`.
 The [manual FE auxiliary covariance workflow](manual_fe_covariance.md) now validates
 its three IID/HC1/person-CR1 rows, full covariance/slope intervals, named reports
 and all5,320 predictions. Working5318/cluster531 DF and centered-intercept artifacts

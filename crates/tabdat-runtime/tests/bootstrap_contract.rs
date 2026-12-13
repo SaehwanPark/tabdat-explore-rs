@@ -399,3 +399,124 @@ fn clustered_quantile_bootstrap_rejects_fewer_than_three_groups_atomically() {
   assert_eq!(s.state(), before);
   run(&mut s, "predict preserved_after_cluster_failure");
 }
+
+#[test]
+fn coefficient_tables_preserve_the_source_fit_labels_and_complete_case_order() {
+  use tabdat_domain::BootstrapDrawsReport;
+  let raw = include_str!("../../tabdat-stats/tests/fixtures/cluster-bootstrap/inputs.csv");
+  let csv = format!("{}\n,1,2,A,A\n", raw.trim_end());
+  for (options, k) in [("cluster(unbalanced)", 3), ("noconstant", 2)] {
+    let f = Fixture::new(&csv);
+    let mut s = f.load();
+    run(&mut s, "sql SELECT * FROM active into source");
+    run(&mut s, "regress y x z");
+    run(&mut s, "estimates store original");
+    run(&mut s, "label variable x \"original x\"");
+    let plain = format!("bootstrap y x z, seed(7) reps(40) {options}");
+    let ordinary = run(&mut s, &plain);
+    let mut state = s.state();
+    let input = run(&mut s, "head 100");
+    let cmd = format!("{plain} coefdraws(refits)");
+    let ExecutionResult::BootstrapDraws(saved) = run(&mut s, &cmd) else {
+      panic!()
+    };
+    assert_eq!(saved.table_name, "refits");
+    assert_eq!(saved.dataset.row_count, 40 * k);
+    let (report, counts) = match (ordinary, saved.report) {
+      (ExecutionResult::Bootstrap(original), BootstrapDrawsReport::Ols(r)) => {
+        assert_eq!(*original, r);
+        (r, vec![20; 40])
+      }
+      (ExecutionResult::ClusterBootstrap(original), BootstrapDrawsReport::ClusterOls(r)) => {
+        assert_eq!(*original, r);
+        assert!(r.replicate_observation_counts.iter().any(|&n| n != 20));
+        (r.bootstrap, r.replicate_observation_counts)
+      }
+      _ => panic!(),
+    };
+    assert_eq!(report.observation_count, 20);
+    assert_eq!(report.sample.as_ref().unwrap().dropped_observations, 1);
+    state.named_tables.insert("refits".into(), saved.dataset);
+    assert_eq!(s.state(), state);
+    assert_eq!(run(&mut s, "head 100"), input);
+    for key in ["refits", "source"] {
+      let error = s
+        .execute(parse_command(&format!("{plain} coefdraws({key})")).unwrap())
+        .unwrap_err();
+      assert!(error.to_string().contains("already exists"));
+      assert_eq!(s.state(), state);
+    }
+    run(&mut s, "predict retained");
+    run(&mut s, "use refits");
+    let ExecutionResult::Table(table) = run(&mut s, "sql SELECT * FROM active") else {
+      panic!()
+    };
+    assert_eq!(
+      table.headers,
+      [
+        "replicate",
+        "observation_count",
+        "coefficient_index",
+        "term",
+        "estimate"
+      ]
+    );
+    assert_eq!(table.rows.len(), 40 * k as usize);
+    use tabdat_domain::CellValue::{Float, SignedInteger, Text};
+    let mut values = vec![Vec::new(); k as usize];
+    for (i, row) in table.rows.iter().enumerate() {
+      let r = i / k as usize;
+      let j = i % k as usize;
+      assert_eq!(row[0], SignedInteger((r + 1) as i128));
+      assert_eq!(row[1], SignedInteger(counts[r] as i128));
+      assert_eq!(row[2], SignedInteger(j as i128));
+      assert_eq!(row[3], Text(report.covariance_parameter_names[j].clone()));
+      let Float(value) = row[4] else { panic!() };
+      values[j].push(value);
+    }
+    for (i, x) in values.iter().enumerate() {
+      for (j, z) in values.iter().enumerate() {
+        let cov = x
+          .iter()
+          .zip(z)
+          .map(|(x, z)| {
+            (x - report.coefficients[i].bootstrap_mean)
+              * (z - report.coefficients[j].bootstrap_mean)
+          })
+          .sum::<f64>()
+          / 39.0;
+        assert!((cov - report.covariance_matrix[i][j]).abs() < 1e-12);
+      }
+    }
+  }
+}
+
+#[test]
+fn failed_draws_and_forged_names_never_create_an_output_table() {
+  let f = Fixture::new("y,x,g\n1,0,1\n4,0,1\n2,0,2\n8,1,2\n");
+  let mut s = f.load();
+  run(&mut s, "regress y x");
+  let state = s.state();
+  for option in ["", "cluster(g)"] {
+    let cmd = format!("bootstrap y x, seed(1) reps(100) {option} coefdraws(draws)");
+    assert!(
+      s.execute(parse_command(&cmd).unwrap())
+        .unwrap_err()
+        .to_string()
+        .contains("replicate")
+    );
+    assert_eq!(s.state(), state);
+  }
+  let Command::Bootstrap { command } = parse_command("bootstrap y x, seed(1)").unwrap() else {
+    panic!()
+  };
+  for name in ["active", "__tabdat_next", "bad name", ""] {
+    let typed = Command::BootstrapDraws {
+      command: command.clone(),
+      table_name: name.into(),
+    };
+    assert!(s.execute(typed).is_err());
+    assert_eq!(s.state(), state);
+  }
+  run(&mut s, "sql SELECT * FROM active into draws");
+}
