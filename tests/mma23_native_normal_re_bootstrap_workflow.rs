@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/poisson_ratios.rs"]
+mod poisson_ratios;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -200,10 +202,8 @@ fn check_control(dir: &TestDir, events: &[Value]) {
 fn all_joint_r_refits_and_reports_preserve_original_predictions_text_and_files() {
   let dir = TestDir::new();
   prepare(&dir, RAW);
-  check_control(
-    &dir,
-    &events(&run(&dir, "--json", "native_normal_re_bootstrap.td")),
-  );
+  let log = events(&run(&dir, "--json", "native_normal_re_bootstrap.td"));
+  check_control(&dir, &log);
   let exported = fs::read(dir.path().join(EXPORT)).unwrap();
   let original = TestDir::new();
   prepare(&original, RAW);
@@ -219,6 +219,11 @@ fn all_joint_r_refits_and_reports_preserve_original_predictions_text_and_files()
     out.status.success(),
     "{}",
     String::from_utf8_lossy(&out.stderr)
+  );
+  poisson_ratios::verify(
+    report(&log),
+    &String::from_utf8(out.stdout).unwrap(),
+    &[1, 0, 2],
   );
   assert_eq!(exported, fs::read(text.path().join(EXPORT)).unwrap());
   assert!(

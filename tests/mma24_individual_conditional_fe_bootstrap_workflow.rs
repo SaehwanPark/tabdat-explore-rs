@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/poisson_ratios.rs"]
+mod poisson_ratios;
 use common::{TestDir, tabdat_bin};
 use serde_json::Value;
 use std::{
@@ -230,6 +232,7 @@ fn actual_script_audits_all_distinct_copy_refits_and_predictions() {
     String::from_utf8_lossy(&out.stderr)
   );
   let display = String::from_utf8(out.stdout).unwrap();
+  poisson_ratios::verify(r, &display, &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert!(display.contains("Whole-group pairs-bootstrap conditional Poisson FE"));
   for c in r["coefficients"].as_array().unwrap() {
     let n = |k: &str| c[k].as_f64().unwrap();
