@@ -86,12 +86,11 @@ stratify <- function(p,t,initial,common,alpha=0.005) {
   list(id=id,groups=groups,edges=edges,splits=splits)
 }
 
-write_reference <- function(source,out) {
-  d <- score_design(source)
+write_balance <- function(d,out,specs,initial) {
   stopifnot(!file.exists(out),dir.create(out))
   save_table <- function(x,file) write.csv(x,file.path(out,paste0(file,".csv")),row.names=FALSE,na="")
-  for (name in names(terms_by_model)) {
-    vars <- terms_by_model[[name]]
+  for (name in names(specs)) {
+    vars <- specs[[name]]
     model <- fit_assignment(d,vars)
     p <- model$p
     t <- d$treat
@@ -101,7 +100,7 @@ write_reference <- function(source,out) {
     }
     for (common in c(TRUE,FALSE)) {
       prefix <- paste0(name,if(common) "_support_" else "_full_")
-      groups <- stratify(p,t,if(name=="p02") 5 else 200,common)
+      groups <- stratify(p,t,initial[[name]],common)
       d[[paste0(prefix,"block")]] <- groups$id
       q <- sort(p[!is.na(groups$id)])
       z <- (q-mean(q))/sqrt(mean((q-mean(q))^2))
@@ -125,6 +124,11 @@ write_reference <- function(source,out) {
     }
   }
   save_table(d,"rows")
+  invisible(d)
+}
+
+write_reference <- function(source,out) {
+  write_balance(score_design(source),out,terms_by_model,c(p02=5,p99=200))
 }
 
 if (sys.nframe()==0) {
