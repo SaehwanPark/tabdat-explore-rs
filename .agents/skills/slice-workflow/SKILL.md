@@ -18,14 +18,18 @@ description: 프로젝트의 구현·수정 슬라이스를 시작하고 마무�
 
 ### 구독 사용량
 
-월간 한도만 있는 `cursor`는 조회와 정지 규칙을 건너뛴다. 나머지는 저장소 루트에서 현재 공급자로 `python3 tools/slice_usage.py codex` 또는 `python3 tools/slice_usage.py antigravity`를 실행한다. 마지막 줄을 따른다.
+- Codex는 저장소 루트에서 `python3 tools/slice_usage.py codex`로 **주간(168시간) 잔여량만** 확인한다. 5시간 사용량은 자동·수동으로 조회하지 않는다. 세션 정보가 없거나 응답에 포함돼도 무시하며 세션 리셋을 기다리지 않는다.
+- Antigravity는 `python3 tools/slice_usage.py antigravity`로 주간 및 세션 잔여량을 확인한다.
+- 월간 한도만 있는 Cursor는 조회와 정지 규칙을 건너뛴다.
 
-- `stop` — 주간 잔여량 5% 미만이면 세션보다 우선해 종료한다.
-- `pause` — 세션 잔여량 10% 미만이면 진행 중에도 안전하게 일시 정지한다. 리셋 시각이 없으면 아래 수동 조회로 보완한다. 리셋 1분 후까지 기다리고 다시 조회해 기준 충족 후 재개한다.
-- `continue` — 두 수치 모두 기준을 충족한다.
-- `unknown` — 두 도구에서 확인하지 못한 항목과 이유를 알린다. 누락값을 추정하지 않는다.
+마지막 줄을 따른다.
 
-스크립트 실행 실패, JSON 미지원 또는 리셋 시각 누락 시에만 `codexbar --provider <공급자>`, 이어서 `uvx --from ../ai-usage-monitor usage <공급자>`로 수동 조회한다. 5시간과 168시간 **잔여량**에 같은 기준을 적용한다. 끝까지 확인할 수 없는 항목은 이유와 함께 알린다.
+- `stop` — 주간 잔여량 5% 미만이면 종료한다. 다른 판단보다 우선한다.
+- `continue` — 해당 공급자에 필요한 잔여량이 기준을 충족한다.
+- `unknown` — 확인하지 못한 항목과 이유를 알린다. 누락값을 추정하지 않는다.
+- `pause` (Antigravity 전용) — 세션 잔여량 10% 미만이면 진행 중에도 안전하게 일시 정지한다. 리셋 1분 후까지 목표와 모든 진행 프로세스(테스트 포함)를 멈추고 기다린다. 다시 조회해 기준 충족 후 재개한다.
+
+스크립트 실행 실패나 JSON 미지원 시 수동 확인도 해당 공급자의 대상 기간으로 한정한다. Codex는 주간 수치만 필터링할 수 없으면 `unknown`으로 처리한다. Antigravity의 세션 리셋 시각이 누락되면 `codexbar --provider antigravity`, 이어서 `uvx --from ../ai-usage-monitor usage antigravity`로 보완한다.
 
 ## 구현과 완료
 

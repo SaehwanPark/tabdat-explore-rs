@@ -10,28 +10,47 @@ from slice_usage import SESSION, WEEK, decision, read_usage, windows
 
 
 class UsageTests(unittest.TestCase):
-  def test_boundaries_and_precedence(self):
+  def test_codex_only_requires_weekly_usage(self):
+    self.assertEqual(decision({WEEK: (5, None)}), "continue")
+    self.assertEqual(decision({WEEK: (4.99, None)}), "stop")
+    self.assertEqual(decision({WEEK: (90, None), SESSION: (0, None)}), "continue")
+    self.assertEqual(decision({SESSION: (0, None)}), "unknown")
+
+  @patch("slice_usage.subprocess.run")
+  def test_codex_never_queries_fallback_for_a_session(self, run):
+    for extra in [{}, {"short": dict(windowMinutes=300, usedPercent=100)}]:
+      usage = dict(primary=dict(windowMinutes=10080, usedPercent=20), **extra)
+      run.return_value = subprocess.CompletedProcess([], 0, json.dumps([
+        dict(provider="codex", usage=usage)
+      ]))
+      with contextlib.redirect_stdout(io.StringIO()) as output:
+        self.assertEqual(read_usage("codex"), {WEEK: (80, None)})
+      self.assertEqual(output.getvalue(), "")
+      run.assert_called_once()
+      run.reset_mock()
+
+  def test_antigravity_boundaries_and_precedence(self):
     for week, session, expected in [
       (5, 10, "continue"), (4.99, 9, "stop"), (5, 9.99, "pause"),
     ]:
-      self.assertEqual(decision({WEEK: (week, None), SESSION: (session, None)}), expected)
-    self.assertEqual(decision({WEEK: (90, None)}), "unknown")
-    self.assertEqual(decision({SESSION: (0, None)}), "pause")
+      self.assertEqual(decision({WEEK: (week, None), SESSION: (session, None)}, "antigravity"), expected)
+    self.assertEqual(decision({WEEK: (90, None)}, "antigravity"), "unknown")
+    self.assertEqual(decision({SESSION: (0, None)}, "antigravity"), "pause")
 
   def test_duration_overrides_session_label(self):
     data = {"provider": "codex", "windows": [
       dict(id="session", window_seconds=WEEK, remaining_percent=90, usage_known=True),
-      dict(window_seconds=SESSION, remaining_percent=0, usage_known=False),
+      dict(window_seconds=SESSION, remaining_percent=0, usage_known=True),
     ]}
     self.assertEqual(windows(data, "codex", True), {WEEK: (90, None)})
 
   def test_ambiguous_and_invalid_windows(self):
-    row = dict(windowMinutes=300, usedPercent=99)
+    row = dict(windowMinutes=10080, usedPercent=99)
     usage = dict(primary=row, secondary=row, extra=dict(windowMinutes=10080, usedPercent=-1))
     self.assertEqual(windows([dict(provider="codex", usage=usage)], "codex", False), {})
 
   @patch("slice_usage.subprocess.run")
-  def test_fallback_only_fills_gaps(self, run):
+  def test_codex_fallback_only_reads_weekly_usage(self, run):
     first = [dict(provider="codex", usage=dict(primary=dict(windowMinutes=300, usedPercent=91)))]
     second = dict(provider="codex", windows=[
       dict(window_seconds=duration, remaining_percent=80, usage_known=True)
@@ -39,8 +58,10 @@ class UsageTests(unittest.TestCase):
     ])
     run.side_effect = [subprocess.CompletedProcess([], 0, json.dumps(data))
                        for data in (first, second)]
-    with contextlib.redirect_stdout(io.StringIO()):
-      self.assertEqual(read_usage("codex"), {SESSION: (9, None), WEEK: (80, None)})
+    with contextlib.redirect_stdout(io.StringIO()) as output:
+      self.assertEqual(read_usage("codex"), {WEEK: (80, None)})
+    self.assertEqual(run.call_count, 2)
+    self.assertNotIn("5h", output.getvalue())
 
   @patch("slice_usage.subprocess.run")
   def test_outage_without_raw_output(self, run):

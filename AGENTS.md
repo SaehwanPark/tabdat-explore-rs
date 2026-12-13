@@ -8,7 +8,10 @@ diagnostics, interpretation and reporting for the selected analysis.
 ## Default development workflow
 
 Follow [slice-workflow](.agents/skills/slice-workflow/SKILL.md) for changes
-through merge. Work in one context by default. Delegate a bounded independent
+through merge. For Codex, check only weekly usage. Never check five-hour usage
+or wait for a session reset.
+
+Work in one context by default. Delegate a bounded independent
 question when it saves time or brings relevant expertise. If interrupted by a
 real limit, leave the remaining step on the draft PR.
 

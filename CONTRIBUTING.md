@@ -106,8 +106,9 @@ after changing them. The tests mock provider calls.
   selects a literal, case-insensitive ATX heading (lines starting with `#`).
   Use `rg -n` for tables, cross-cutting references or headings outside this format.
 - [Quota lookup](.agents/skills/slice-workflow/SKILL.md#구독-사용량) prints a
-  decision on the last line. Exit status alone does not indicate permission to
-  proceed. The helper never sleeps or controls other processes.
+  decision on the last line. Codex uses the weekly window only. Missing session
+  data never triggers a fallback or pause for Codex. The helper never sleeps
+  or controls other processes.
 
 ### Runner troubleshooting
 
