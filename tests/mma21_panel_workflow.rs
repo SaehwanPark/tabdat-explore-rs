@@ -1153,3 +1153,128 @@ fn native_between_compares_both_covariances_with_explicit_means_and_closes_expor
     original
   );
 }
+
+#[test]
+fn manual_panel_comparisons_keep_fitted_weights_samples_and_source_design_labels() {
+  let csv = balanced_panel_summary_fixture();
+  let dir = TestDir::new();
+  fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
+  let output = run(&dir, "manual_comparisons.td", true);
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let events: Vec<Value> = String::from_utf8(output.stdout)
+    .unwrap()
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  let data = |kind: &str| {
+    events
+      .iter()
+      .filter(|e| e["result_type"] == kind)
+      .map(|e| &e["data"])
+      .collect::<Vec<_>>()
+  };
+  assert_eq!(
+    data("SummarizeResult")
+      .iter()
+      .map(|d| d["rows"].as_array().unwrap().len())
+      .collect::<Vec<_>>(),
+    [8, 21, 14]
+  );
+  let tables = data("EstimateTableResult");
+  assert_eq!(tables.len(), 5);
+  let names = [
+    ["fextreg", "febyols", "fehet", "fepanel"],
+    ["reglsxtreg", "reglsbyols", "reglshet", "reglspanel"],
+    ["remlextreg", "remlebyols", "remlehet", "remlepanel"],
+  ];
+  for (table, row) in tables[2..].iter().zip(names) {
+    let models = table["models"].as_array().unwrap();
+    assert_eq!(models.len(), 4);
+    for (m, name) in models.iter().zip(row) {
+      assert_eq!(m["name"], name);
+      assert_eq!(m["observation_count"], 5320);
+      assert_eq!(
+        m["sample"]["retained_indices"].as_array().unwrap().len(),
+        5320
+      );
+    }
+    assert_eq!(models[2]["covariance"], "robust");
+    assert_eq!(models[3]["covariance"], "cluster(id)");
+    assert_eq!(models[3]["df_residual"], 5318);
+    assert_eq!(models[3]["inference_degrees_of_freedom"], 531);
+  }
+  assert_eq!(tables[2]["models"][0]["df_residual"], 4787);
+  assert_eq!(tables[4]["models"][2]["outcome"], "reglsdlnhr");
+  assert_eq!(
+    tables[4]["models"][2]["covariance_matrix"],
+    tables[3]["models"][2]["covariance_matrix"]
+  );
+  assert_eq!(tables[4]["models"][3]["outcome"], "remledlnhr");
+  let tests = data("TestResult");
+  assert_eq!(tests.len(), 4);
+  let diag = &events.last().unwrap()["data"]["rows"][0];
+  assert_eq!(diag[0], 0.0);
+  assert!(diag[1].as_f64().unwrap() > 0.0);
+  for i in 2..4 {
+    assert_eq!(tests[i]["df_residual"], if i == 2 { 5317 } else { 531 });
+    let f = tests[i]["statistic"].as_f64().unwrap();
+    assert!((diag[i].as_f64().unwrap() - f).abs() <= 1e-9 * f.abs());
+  }
+  let prepared = fs::read_to_string(dir.path().join("MOM2.csv")).unwrap();
+  let rows = numeric_csv(&prepared);
+  assert_eq!(rows.len(), 5320);
+  for (i, r) in rows.iter().enumerate() {
+    let x = |name: &str| r[name].unwrap();
+    assert_eq!(r.len(), 17);
+    assert_eq!(x("id"), (i / 10 + 1) as f64);
+    assert_eq!(x("year"), (1979 + i % 10) as f64);
+    assert_eq!(x("source_row"), (i + 1) as f64);
+    assert_eq!((x("_est_behet"), x("_est_bebyols")), (1.0, 1.0));
+    assert_eq!(x("lamdaregls"), 0.0);
+    assert_eq!(x("lamdaremle"), diag[1].as_f64().unwrap());
+    for key in ["lnhr", "lnwg"] {
+      let mean = x(&format!("ave{key}"));
+      assert_eq!(x(&format!("md{key}")), x(key) - mean);
+      assert_eq!(x(&format!("reglsd{key}")), x(key));
+      assert!((x(&format!("remled{key}")) - (x(key) - mean * x("lamdaremle"))).abs() < 1e-12);
+    }
+  }
+  let other = TestDir::new();
+  fs::write(other.path().join("MOM.csv"), &csv).unwrap();
+  let text = run(&other, "manual_comparisons.td", false);
+  assert!(text.status.success());
+  let text = String::from_utf8(text.stdout).unwrap();
+  assert!(
+    text.contains("remlehet uses GLS theta") && text.contains("Centered auxiliary intercept")
+  );
+  for file in ["MOM.csv", "MOM2.csv", "panel_native_between.csv"] {
+    assert_eq!(
+      fs::read(dir.path().join(file)).unwrap(),
+      fs::read(other.path().join(file)).unwrap()
+    );
+  }
+}
+
+#[test]
+fn manual_panel_rejects_incomplete_keys_and_preserves_existing_mom2() {
+  let csv = balanced_panel_summary_fixture();
+  let dir = TestDir::new();
+  let input = dir.path().join("MOM.csv");
+  let prepared = dir.path().join("MOM2.csv");
+  let between = dir.path().join("panel_native_between.csv");
+  let short = csv.lines().take(5320).collect::<Vec<_>>().join("\n");
+  fs::write(&input, &short).unwrap();
+  assert!(!run(&dir, "manual_comparisons.td", true).status.success());
+  assert!(!prepared.exists() && !between.exists());
+  assert_eq!(fs::read_to_string(&input).unwrap(), short);
+  fs::write(&input, &csv).unwrap();
+  fs::write(&prepared, "owner").unwrap();
+  assert!(!run(&dir, "manual_comparisons.td", true).status.success());
+  assert_eq!(fs::read_to_string(&prepared).unwrap(), "owner");
+  assert_eq!(fs::read_to_string(&input).unwrap(), csv);
+  assert_eq!(fs::read_to_string(&between).unwrap().lines().count(), 533);
+}

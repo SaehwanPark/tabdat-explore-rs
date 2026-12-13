@@ -13,6 +13,8 @@ SELECT CASE WHEN count(*)!=5320 OR count(DISTINCT id)!=532 OR count(*) FILTER (W
   ELSE count(*) END AS person_years FROM active
 """
 sort id year
+# Keep the audited levels available for the full manual comparison.
+sql """SELECT * FROM active ORDER BY id,year""" into manual_levels
 xtreg lnhr lnwg, be id(id) time(year)
 estimates store bextreg
 lincom _cons + 2.5*lnwg
