@@ -1,5 +1,7 @@
 # Individual pooled Poisson whole-commune bootstrap
 
+See also the [three estimate / SE lists](individual_bootstrap_ratios.md) and their independent checks.
+
 The [actual workflow](individual_pooled_bootstrap.td) covers the first
 individual bootstrap block in `mma24p2poiscluster.do`, §24.7. The author says
 these results are not reported in Table24.6; the pinned program and log use

@@ -2906,6 +2906,24 @@ A failed replicate produces an indexed execution error, not partial uncertainty.
 The pinned Python command catalogs remain unchanged as historical fixtures;
 bootstrap is an explicit native read-only catalog/effects/help extension.
 
+## Poisson pairs bootstrap ratios
+
+`ClusterBootstrapPoissonResult`, `ConditionalPoissonBootstrapResult`,
+`GammaPoissonBootstrapResult` and `NormalPoissonBootstrapResult` include
+`data.estimate_se_ratios` in CLI v1. Each entry carries `coefficient_index`
+(zero-based within `data.coefficients`), the matching `name` and a nullable
+`ratio`. Divide the original `estimate` by its B−1 bootstrap `standard_error`.
+A zero SE, nonfinite input, overflow or nonzero estimate rounded to zero by
+division yields JSON `null` and terminal `NA`. An exact zero estimate with
+positive SE yields zero. These descriptive quotients have no associated
+test law, degrees of freedom or p-values.
+
+The list orders slopes as specified, then the intercept if present,
+then the joint RE log variance if present. Conditional FE has slopes
+only. The `coefficients`, `covariance_parameter_names`, covariance matrix
+and replicate arrays keep their original order. See the
+[three whole-commune lists](../../examples/mma24p2poiscluster/individual_bootstrap_ratios.md).
+
 ## ClusterBootstrapOlsResult
 
 `bootstrap y xvars, cluster(unit) seed(integer) [reps(200) noconstant]` returns

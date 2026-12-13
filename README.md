@@ -22,7 +22,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
   with the same predictors under Gaussian and Poisson working models.
   [Whole-firm bootstrap tables](examples/mma23p1pannonlin/bootstrap_matrices.md)
-  report uncertainty for four patent models.
+  report uncertainty for four patent models. [Whole-commune resampling](examples/mma24p2poiscluster/individual_bootstrap_ratios.md)
+  compares three Poisson models for pharmacy visits.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
