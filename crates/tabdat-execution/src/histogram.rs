@@ -101,7 +101,7 @@ impl Session {
     // Reject fractional DECIMALs before conversion could round them to integers.
     let expression = if command.discrete {
       format!(
-        "CASE WHEN {numeric} <> floor({numeric}) THEN error('discrete requires integer observations') ELSE CAST({numeric} AS DOUBLE) END"
+        "CASE WHEN {numeric} <> floor({numeric}) THEN error('discrete requires integer observations') ELSE CAST(floor({numeric}) AS DOUBLE) END"
       )
     } else {
       format!("CAST({numeric} AS DOUBLE)")

@@ -10,5 +10,5 @@ SELECT CASE WHEN count(*) BETWEEN 1 AND 40000 AND count(DISTINCT pharvis) >= 2
   count(pharvis) AS pharvis_n, count(DISTINCT pharvis) AS observed_levels
 FROM active
 """
-label variable pharvis "Pharmacy visits"
+label variable pharvis "pharmacy visits"
 histogram pharvis, discrete kdensity saving("pharmacy_visits.svg") noopen

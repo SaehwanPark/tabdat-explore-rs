@@ -1156,3 +1156,38 @@ fn line_help_and_machine_schema_explain_order_and_publication() {
   assert!(text.contains(schema["syntax"].as_str().unwrap()));
   assert!(text.contains("original row order") && text.contains("10,000"));
 }
+
+#[test]
+fn histogram_options_and_smoothing_are_discoverable() {
+  for flag in ["--describe-command", "--help-topic"] {
+    let output = tabdat_bin()
+      .args(["--json", flag, "histogram"])
+      .output()
+      .unwrap();
+    assert!(output.status.success());
+    let row: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let data = &row["data"];
+    if flag == "--describe-command" {
+      let options = data["options"].as_array().unwrap();
+      for name in ["discrete", "kdensity"] {
+        assert!(
+          options
+            .iter()
+            .any(|o| o["name"] == name && o["required"] == false)
+        );
+        assert!(data["syntax"].as_str().unwrap().contains(name));
+      }
+    } else {
+      let text = data["text"].as_str().unwrap();
+      for part in [
+        "discrete kdensity",
+        "Epanechnikov",
+        "1.349",
+        "512 levels",
+        "boundary correction",
+      ] {
+        assert!(text.contains(part), "missing {part}");
+      }
+    }
+  }
+}
