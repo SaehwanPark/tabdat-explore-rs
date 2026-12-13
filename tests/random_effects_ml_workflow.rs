@@ -27,7 +27,7 @@ fn ml_cli_reports_joint_information_likelihood_and_population_exports() {
       }
     }
     fs::write(dir.path().join("data.csv"), csv).unwrap();
-    fs::write(dir.path().join("fit.td"),"use data.csv\nxtreg y x z, mle id(id) time(time)\npredict xb\npredict residual, residuals\nexport predictions.csv, replace\n").unwrap();
+    fs::write(dir.path().join("fit.td"),"use data.csv\nxtreg y x z, mle id(id) time(time)\nestimates store joint\nestimates table joint\npredict xb\npredict residual, residuals\nexport predictions.csv, replace\n").unwrap();
     let run = |mode| {
       tabdat_bin()
         .current_dir(dir.path())
@@ -132,6 +132,18 @@ fn ml_cli_reports_joint_information_likelihood_and_population_exports() {
       count += 1;
     }
     assert!(count >= 47);
+    let stored = &events
+      .iter()
+      .find(|e| e["result_type"] == "EstimateTableResult")
+      .unwrap()["data"]["models"][0]["linear_panel_statistics"];
+    for component in ["sigma_e", "sigma_u"] {
+      let variance = &component_inference[format!("{component}_squared")];
+      let sd = variance["estimate"].as_f64().unwrap().sqrt();
+      let se = variance["standard_error"].as_f64().unwrap() / (2.0 * sd);
+      assert!((stored[component]["estimate"].as_f64().unwrap() - sd).abs() < 1e-12);
+      assert!((stored[component]["standard_error"].as_f64().unwrap() - se).abs() < 1e-12);
+      assert!((stored[component]["estimate_se_ratio"].as_f64().unwrap() - sd / se).abs() < 1e-9);
+    }
     let json_csv = fs::read(dir.path().join("predictions.csv")).unwrap();
     for line in String::from_utf8(json_csv.clone()).unwrap().lines().skip(1) {
       let r: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();

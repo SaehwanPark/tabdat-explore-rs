@@ -1613,6 +1613,60 @@ mod tests {
     }
   }
   #[test]
+  fn damaged_panel_statistics_leave_stored_reports_and_live_fit_untouched() {
+    let mut session = Session::new();
+    let within = states().remove(0);
+    let ml = EstimationState::RandomEffects(Box::new(RandomEffectsState {
+      time_variable: "source_row".into(),
+      entity_data_type: "BIGINT".into(),
+      result: tabdat_stats::fit_random_effects_ml(&problem(), "commune").unwrap(),
+      hausman_problem: None,
+    }));
+    let store = |name: &str| Command::Estimates {
+      command: EstimatesCommand::Store(name.into()),
+    };
+    session.estimation = Some(ml.clone());
+    session.execute(store("original")).unwrap();
+    for i in 0..14 {
+      let mut bad = if i < 5 { within.clone() } else { ml.clone() };
+      match &mut bad {
+        EstimationState::FixedEffects(s) => {
+          let stats = &mut s.result.within.fit_statistics;
+          match i {
+            0 => stats.total_sum_of_squares = None,
+            1 => stats.residual_sum_of_squares = Some(-1.0),
+            2 => stats.root_mse = Some(1e8),
+            3 => stats.observation_count += 1,
+            _ => stats.r_squared = Some(2.0),
+          }
+        }
+        EstimationState::RandomEffects(s) => {
+          let result = &mut s.result;
+          let ml = result.ml.as_mut().unwrap();
+          let last = ml.joint_covariance.len() - 1;
+          match i {
+            5 => ml.joint_parameter_names.swap(0, 1),
+            6 => ml.joint_covariance[last].clear(),
+            7 => ml.joint_covariance[last][0] += 1.0,
+            8 => ml.joint_covariance[last][last] = -1.0,
+            9 => ml.joint_covariance[0][0] *= 2.0,
+            10 => result.sigma_u_squared += 1.0,
+            11 => result.sigma_e_squared = -1.0,
+            12 => result.rho = -1.0,
+            _ => ml.eta += 1.0,
+          }
+        }
+        _ => unreachable!(),
+      }
+      session.estimation = Some(bad);
+      let before = session.state();
+      assert!(session.execute(store("invalid")).is_err(), "case {i}");
+      assert_eq!(session.state(), before);
+    }
+    assert!(session.backend.is_none());
+  }
+
+  #[test]
   fn missing_or_inconsistent_panel_provenance_fails_before_registry_effects() {
     for original in states() {
       for mode in 0..8 {
