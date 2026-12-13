@@ -1221,6 +1221,135 @@ fn render_summary_rows(rows: &[SummaryRow]) -> String {
   output
 }
 
+fn render_psbalance(result: &tabdat_domain::PsBalanceResult) -> String {
+  use tabdat_stats::propensity::TestStatus;
+  let b = &result.balance;
+  let complete = result.complete_indices.len();
+  let n = b.controls + b.treated;
+  let mut out = format!(
+    "Propensity score balance for {} by {}\nRows {}   incomplete {}   outside support {}   used {} ({} controls, {} treated)\nTreated range [{:.9}, {:.9}]   comsup {}   alpha {}\nIntervals {} -> {}   occupied {}   score mean {:.7}   SD {:.7}\n",
+    result.score.escape_debug(),
+    result.treatment.escape_debug(),
+    result.candidate_rows,
+    result.candidate_rows - complete,
+    complete - n,
+    n,
+    b.controls,
+    b.treated,
+    b.treated_minimum,
+    b.treated_maximum,
+    b.common_support,
+    b.alpha,
+    b.initial_blocks,
+    b.final_intervals,
+    b.blocks.len(),
+    b.summary.mean,
+    b.summary.standard_deviation
+  );
+  let _ = writeln!(
+    out,
+    "Highest occupied interval {}   unavailable tests (score {}, covariates {})",
+    b.blocks.last().map_or(0, |block| block.index),
+    b.blocks
+      .iter()
+      .filter(|block| block.score.p_value.is_none())
+      .count(),
+    b.blocks
+      .iter()
+      .flat_map(|block| &block.covariates)
+      .filter(|test| test.p_value.is_none())
+      .count()
+  );
+  let status = |s| match s {
+    TestStatus::Tested => "tested",
+    TestStatus::MissingArm => "missing arm",
+    TestStatus::Insufficient => "insufficient",
+    TestStatus::NoWithinVariation => "no within variation",
+  };
+  let number = |x: Option<f64>| x.map_or_else(|| "-".into(), |v| format!("{v:.6e}"));
+  if result.detail {
+    for (&pct, &value) in b.summary.percentiles.iter().zip(&b.summary.type_2) {
+      let _ = writeln!(out, "  p{pct:02} (type 2) {value:.8}");
+    }
+    let _ = writeln!(
+      out,
+      "  variance {:.8}   skewness {}   kurtosis {}",
+      b.summary.variance,
+      number(b.summary.skewness),
+      number(b.summary.kurtosis)
+    );
+    for split in &b.splits {
+      let _ = writeln!(
+        out,
+        "  split [{:.8}, {:.8}] at {:.8}   p={:.6e}",
+        split.lower, split.upper, split.midpoint, split.p_value
+      );
+    }
+  }
+  out.push_str("Block       Lower       Upper   Control   Treated       Score p   Untested   Rejected covariates\n");
+  for block in &b.blocks {
+    let untested = block
+      .covariates
+      .iter()
+      .filter(|c| c.rejected.is_none())
+      .count();
+    let rejected = block
+      .covariates
+      .iter()
+      .zip(&result.covariates)
+      .filter(|(c, _)| c.rejected == Some(true))
+      .map(|(_, name)| name.escape_debug().to_string())
+      .collect::<Vec<_>>()
+      .join(", ");
+    let score_p = block
+      .score
+      .p_value
+      .map_or_else(|| status(block.score.status).into(), |p| format!("{p:.6e}"));
+    let _ = writeln!(
+      out,
+      "{:>5} {:>11.7} {:>11.7} {:>9} {:>9} {:>13} {:>10}   {}",
+      block.index,
+      block.lower,
+      block.upper,
+      block.controls,
+      block.treated,
+      score_p,
+      untested,
+      if rejected.is_empty() { "-" } else { &rejected }
+    );
+    if result.detail {
+      out.push_str(
+        "  Variable   Control mean   Treated mean   Difference   Pooled SE   t   df   p   Status\n",
+      );
+      for (name, test) in std::iter::once((&result.score, &block.score))
+        .chain(result.covariates.iter().zip(&block.covariates))
+      {
+        let _ = writeln!(
+          out,
+          "  {}   {}   {}   {}   {}   {}   {}   {}   {}",
+          name.escape_debug(),
+          number(test.control_mean),
+          number(test.treated_mean),
+          number(test.difference),
+          number(test.standard_error),
+          number(test.statistic),
+          test.df.map_or_else(|| "-".into(), |v| v.to_string()),
+          number(test.p_value),
+          if test.rejected == Some(true) {
+            "rejected"
+          } else {
+            status(test.status)
+          }
+        );
+      }
+    }
+  }
+  out.push_str(
+    "Pooled two-sided tests, treated minus control. Non-rejection does not establish balance.\n",
+  );
+  out
+}
+
 fn render_xtsum_rows(result: &XtSumResult) -> String {
   let mut output = format!(
     "Panel identifier: {}\nVariable\tComponent\tN/n/T\tMean\tStd. dev.\tMin\tMax\n",
@@ -4519,119 +4648,4 @@ mod tests {
       "Variable\tN\tMean\tStd. dev.\tMin\tMax\nempty\t0\tNA\tNA\tNA\tNA\n"
     );
   }
-}
-
-fn render_psbalance(result: &tabdat_domain::PsBalanceResult) -> String {
-  use tabdat_stats::propensity::TestStatus;
-  let b = &result.balance;
-  let complete = result.complete_indices.len();
-  let n = b.controls + b.treated;
-  let mut out = format!(
-    "Propensity score balance for {} by {}\nRows {}   incomplete {}   outside support {}   used {} ({} controls, {} treated)\nTreated range [{:.9}, {:.9}]   comsup {}   alpha {}\nIntervals {} -> {}   occupied {}   score mean {:.7}   SD {:.7}\n",
-    result.score.escape_debug(),
-    result.treatment.escape_debug(),
-    result.candidate_rows,
-    result.candidate_rows - complete,
-    complete - n,
-    n,
-    b.controls,
-    b.treated,
-    b.treated_minimum,
-    b.treated_maximum,
-    b.common_support,
-    b.alpha,
-    b.initial_blocks,
-    b.final_intervals,
-    b.blocks.len(),
-    b.summary.mean,
-    b.summary.standard_deviation
-  );
-  let status = |s| match s {
-    TestStatus::Tested => "tested",
-    TestStatus::MissingArm => "missing arm",
-    TestStatus::Insufficient => "insufficient",
-    TestStatus::NoWithinVariation => "no within variation",
-  };
-  let number = |x: Option<f64>| x.map_or_else(|| "-".into(), |v| format!("{v:.6e}"));
-  if result.detail {
-    for (&pct, &value) in b.summary.percentiles.iter().zip(&b.summary.type_2) {
-      let _ = writeln!(out, "  p{pct:02} (type 2) {value:.8}");
-    }
-    let _ = writeln!(
-      out,
-      "  variance {:.8}   skewness {}   kurtosis {}",
-      b.summary.variance,
-      number(b.summary.skewness),
-      number(b.summary.kurtosis)
-    );
-    for split in &b.splits {
-      let _ = writeln!(
-        out,
-        "  split [{:.8}, {:.8}] at {:.8}   p={:.6e}",
-        split.lower, split.upper, split.midpoint, split.p_value
-      );
-    }
-  }
-  out.push_str("Block       Lower       Upper   Control   Treated       Score p   Untested   Rejected covariates\n");
-  for block in &b.blocks {
-    let untested = block
-      .covariates
-      .iter()
-      .filter(|c| c.rejected.is_none())
-      .count();
-    let rejected = block
-      .covariates
-      .iter()
-      .zip(&result.covariates)
-      .filter(|(c, _)| c.rejected == Some(true))
-      .map(|(_, name)| name.escape_debug().to_string())
-      .collect::<Vec<_>>()
-      .join(", ");
-    let score_p = block
-      .score
-      .p_value
-      .map_or_else(|| status(block.score.status).into(), |p| format!("{p:.6e}"));
-    let _ = writeln!(
-      out,
-      "{:>5} {:>11.7} {:>11.7} {:>9} {:>9} {:>13} {:>10}   {}",
-      block.index,
-      block.lower,
-      block.upper,
-      block.controls,
-      block.treated,
-      score_p,
-      untested,
-      if rejected.is_empty() { "-" } else { &rejected }
-    );
-    if result.detail {
-      out.push_str(
-        "  Variable   Control mean   Treated mean   Difference   Pooled SE   t   df   p   Status\n",
-      );
-      for (name, test) in std::iter::once((&result.score, &block.score))
-        .chain(result.covariates.iter().zip(&block.covariates))
-      {
-        let _ = writeln!(
-          out,
-          "  {}   {}   {}   {}   {}   {}   {}   {}   {}",
-          name.escape_debug(),
-          number(test.control_mean),
-          number(test.treated_mean),
-          number(test.difference),
-          number(test.standard_error),
-          number(test.statistic),
-          test.df.map_or_else(|| "-".into(), |v| v.to_string()),
-          number(test.p_value),
-          if test.rejected == Some(true) {
-            "rejected"
-          } else {
-            status(test.status)
-          }
-        );
-      }
-    }
-  }
-  out.push_str(
-    "Pooled two-sided tests, treated minus control. Non-rejection does not establish balance.",
-  );
-  out
 }

@@ -1,0 +1,267 @@
+mod common;
+use common::{TestDir, tabdat_bin};
+use serde_json::{Value, json};
+use std::{fs, path::PathBuf};
+use tabdat_domain::{Command, CommandEffect, ExecutionResult};
+use tabdat_execution::Session;
+use tabdat_language::parse_command;
+
+fn run(s: &mut Session, line: &str) -> ExecutionResult {
+  s.execute(parse_command(line).unwrap()).unwrap()
+}
+
+fn load(d: &TestDir, data: &str) -> Session {
+  let path = d.path().join("observations.csv");
+  fs::write(&path, data).unwrap();
+  let mut session = Session::new();
+  run(&mut session, &format!("use {}", path.display()));
+  session
+}
+
+#[test]
+fn score_parser_discovery_and_strict_option_boundaries() {
+  let parsed = parse_command("psbalance t p x z").unwrap();
+  let mut session = Session::new();
+  assert!(
+    session
+      .execute(parsed.clone())
+      .unwrap_err()
+      .to_string()
+      .contains("psbalance")
+  );
+  assert_eq!(parsed.effects(), &[CommandEffect::Read]);
+  let Command::PsBalance { command } = parsed else {
+    panic!()
+  };
+  assert_eq!(command.blocks, 5);
+  assert_eq!(command.alpha, "0.005");
+  assert_eq!(command.covariates, ["x", "z"]);
+  assert!(!command.detail && !command.common_support);
+  for bad in [
+    "t p",
+    "t p x if t == 1",
+    "t p x,",
+    "t p x, detail(1)",
+    "t p x, comsup comsup",
+    "t p x, blocks(0)",
+    "t p x, blocks(257)",
+    "t p x, blocks(1 2)",
+    "t p x, blocks(2.5)",
+    "t p x, alpha(0)",
+    "t p x, alpha(1)",
+    "t p x, alpha(0.05) alpha(0.05)",
+    "t p x, alpha(0.0 5)",
+    "t p x, alpha(\"0.02\")",
+    "t p x, blocks(1)=2",
+    "t p x, unknown",
+  ] {
+    assert!(parse_command(&format!("psbalance {bad}")).is_err(), "{bad}");
+  }
+  for flag in ["--describe-command", "--help-topic"] {
+    let out = tabdat_bin()
+      .args(["--json", flag, "psbalance"])
+      .output()
+      .unwrap();
+    assert!(out.status.success());
+    let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+      row["data"]
+        .to_string()
+        .contains("psbalance treatment score covariates")
+    );
+    if flag == "--describe-command" {
+      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 4);
+    }
+  }
+}
+
+#[test]
+fn complete_sample_is_row_aligned_and_diagnostics_preserve_models_even_on_error() {
+  let d = TestDir::new();
+  let mut s = load(
+    &d,
+    "t,p,x,y,g\n1,0.5,8,6,a\n0,0.4,1,1,a\n2,5,,5,x\n0,0.5,4,3,a\n1,0.7,9,6,b\n0,0.6,7,5,b\n1,0.6,13,8,b\n0,0.6,5,1,b\n1,,0,3,c\n",
+  );
+  run(&mut s, "regress y x");
+  run(&mut s, "estimates store baseline");
+  let initial = s.state();
+  let result = run(&mut s, "psbalance t p x, blocks(1) alpha(0.05) detail");
+  let row: Value = serde_json::from_str(
+    &tabdat_reporting::json_results::serialize_execution_result(&result).unwrap(),
+  )
+  .unwrap();
+  assert_eq!(row["result_type"], "PsBalanceResult");
+  let b = &row["data"];
+  assert_eq!(b["candidate_rows"], 9);
+  assert_eq!(b["complete_indices"], json!([0, 1, 3, 4, 5, 6, 7]));
+  assert_eq!(b["block_by_observation"], json!([1, 1, 1, 1, 1, 1, 1]));
+  assert_eq!(b["blocks"][0]["covariates"][0]["rejected"], true);
+  let ExecutionResult::PsBalance(restricted) = run(&mut s, "psbalance t p x, blocks(1) comsup")
+  else {
+    panic!()
+  };
+  assert_eq!(
+    restricted.balance.block_by_observation,
+    [Some(1), None, Some(1), Some(1), Some(1), Some(1), Some(1)]
+  );
+  assert_eq!(s.state(), initial);
+  for (line, reason) in [
+    ("t p y", "treatment"),
+    ("t p g", "numeric"),
+    ("t p nope", "unknown"),
+    ("t p t", "repeated"),
+    ("t p x x", "repeated"),
+    ("t x y p", "[0,1]"),
+  ] {
+    let e = s
+      .execute(parse_command(&format!("psbalance {line}")).unwrap())
+      .unwrap_err();
+    assert!(e.to_string().contains(reason), "{line} {e}");
+    assert_eq!(s.state(), initial);
+  }
+  run(&mut s, "predict fitted");
+  run(&mut s, "estimates table baseline");
+}
+
+#[test]
+fn exact_decimal_and_nonfinite_values_are_checked_on_complete_rows() {
+  let d = TestDir::new();
+  let mut s = load(&d, "t,p,x\n1,0.2,4\n1,0.2,5\n0,0.2,6\n0,0.2,7\n0,0.4,8\n");
+  run(
+    &mut s,
+    "sql SELECT *, '1.00000000000000000001'::DECIMAL(23,20) AS invalid, CASE WHEN x=8 THEN 'Infinity'::DOUBLE ELSE x END AS z FROM active into expanded",
+  );
+  for (line, reason) in [("invalid p x", "treatment"), ("t invalid x", "[0,1]")] {
+    let e = s
+      .execute(parse_command(&format!("psbalance {line}")).unwrap())
+      .unwrap_err();
+    assert!(e.to_string().contains(reason), "{line} {e}");
+  }
+  let ExecutionResult::PsBalance(b) = run(&mut s, "psbalance t p z") else {
+    panic!()
+  };
+  assert_eq!(b.complete_indices, [0, 1, 2, 3]);
+  assert_eq!(b.balance.blocks[0].index, 2);
+  assert_eq!(b.balance.blocks[0].score.p_value, None);
+}
+
+fn synthetic() -> String {
+  let mut state = 3701_u32;
+  let mut draw = |limit: u32| {
+    state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+    (state >> 8) % limit
+  };
+  let mut csv =
+    "source_row,treat,age,educ,black,hisp,marr,re74,re75,re78,u74_source,u75_source\n".to_owned();
+  for i in 1..=340 {
+    let t = draw(2);
+    let age = 18 + draw(42);
+    let educ = 6 + draw(12);
+    let black = draw(2);
+    let hisp = draw(2);
+    let marr = draw(2);
+    let a = draw(3).min(1) * draw(30000);
+    let b = draw(3).min(1) * draw(20000);
+    let y = draw(50000);
+    csv.push_str(&format!(
+      "{i},{t},{age},{educ},{black},{hisp},{marr},{a},{b},{y},0,0\n"
+    ));
+  }
+  csv
+}
+
+fn example(d: &TestDir, mode: &str) -> std::process::Output {
+  tabdat_bin()
+    .current_dir(d.path())
+    .args([mode, "-f"])
+    .arg(
+      PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma25p2matching/score_balance.td"),
+    )
+    .output()
+    .unwrap()
+}
+
+#[test]
+fn score_example_exports_sorted_rows_and_reports_both_designs() {
+  for mode in ["--text", "--json"] {
+    let d = TestDir::new();
+    fs::write(d.path().join("nswpsid.csv"), synthetic()).unwrap();
+    let out = example(&d, mode);
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+      out.status.success(),
+      "{}\n{}",
+      String::from_utf8_lossy(&out.stderr),
+      stdout
+    );
+    let scores = fs::read_to_string(d.path().join("nsw_scores.csv")).unwrap();
+    assert_eq!(scores.lines().count(), 341);
+    assert!(scores.lines().next().unwrap().ends_with(",p02,p99"));
+    for (i, line) in scores.lines().skip(1).enumerate() {
+      assert_eq!(line.split(',').next().unwrap(), (i + 1).to_string());
+    }
+    if mode == "--text" {
+      assert_eq!(stdout.matches("Propensity score balance").count(), 4);
+      assert!(stdout.contains("missing arm"));
+      assert_eq!(
+        stdout
+          .matches("Non-rejection does not establish balance.\n")
+          .count(),
+        4
+      );
+      assert_eq!(stdout.matches("unavailable tests").count(), 4);
+      continue;
+    }
+    let rows: Vec<Value> = stdout
+      .lines()
+      .map(|s| serde_json::from_str(s).unwrap())
+      .collect();
+    let results: Vec<_> = rows
+      .iter()
+      .filter(|row| row["result_type"] == "PsBalanceResult")
+      .map(|r| &r["data"])
+      .collect();
+    assert_eq!(results.len(), 4);
+    for (i, b) in results.iter().enumerate() {
+      assert_eq!(b["initial_blocks"], if i < 2 { 5 } else { 200 });
+      assert_eq!(b["common_support"], i % 2 == 0);
+      assert_eq!(
+        b["covariates"].as_array().unwrap().len(),
+        if i < 2 { 14 } else { 13 }
+      );
+      assert_eq!(b["complete_indices"], json!((0..340).collect::<Vec<_>>()));
+    }
+    let table = rows
+      .iter()
+      .find(|row| row["result_type"] == "EstimateTableResult")
+      .unwrap();
+    assert_eq!(table["data"]["models"][0]["name"], "dw02");
+    assert_eq!(table["data"]["models"][1]["name"], "dw99");
+  }
+}
+
+#[test]
+fn score_example_rejects_reordered_or_incomplete_sources_and_existing_export() {
+  for bad in ["order", "missing", "output"] {
+    let d = TestDir::new();
+    let mut csv = synthetic();
+    let path = d.path().join("nsw_scores.csv");
+    match bad {
+      "order" => csv = csv.replacen("\n1,", "\n400,", 1),
+      "missing" => {
+        let mut row = csv.lines().nth(1).unwrap().split(',').collect::<Vec<_>>();
+        row[2] = "";
+        csv = csv.replacen(csv.lines().nth(1).unwrap(), &row.join(","), 1);
+      }
+      _ => fs::write(&path, "existing").unwrap(),
+    }
+    fs::write(d.path().join("nswpsid.csv"), csv).unwrap();
+    let out = example(&d, "--json");
+    assert!(!out.status.success());
+    if bad == "output" {
+      assert_eq!(fs::read_to_string(path).unwrap(), "existing");
+    } else {
+      assert!(!path.exists());
+    }
+  }
+}
