@@ -265,3 +265,206 @@ fn score_example_rejects_reordered_or_incomplete_sources_and_existing_export() {
     }
   }
 }
+
+#[test]
+fn matching_requires_one_method_and_exposes_supported_options() {
+  let parsed = parse_command("psmatch y t p, alpha(0.01) strata(200) detail comsup").unwrap();
+  assert_eq!(parsed.effects(), &[CommandEffect::Read]);
+  let Command::PsMatch { command } = parsed else {
+    panic!()
+  };
+  assert!(command.detail && command.common_support);
+  assert_eq!(
+    command.method,
+    tabdat_domain::PsMatchMethod::Strata {
+      initial_blocks: 200,
+      alpha: "0.01".into()
+    }
+  );
+  for bad in [
+    "y t p",
+    "y t p, detail",
+    "y t, nearest",
+    "y t p z, nearest",
+    "y t p if t == 0, nearest",
+    "y t p, nearest nearest",
+    "y t p, nearest comsup comsup",
+    "y t p, nearest radius(0.1)",
+    "y t p, nearest alpha(0.05)",
+    "y t p, kernel(0)",
+    "y t p, kernel(0. 1)",
+    "y t p, radius(1.1)",
+    "y t p, strata(257)",
+    "y t p, strata(2.5)",
+    "y t p, strata(3) alpha(1)",
+    "y t p, kernel(\"1\")",
+    "y t p, radius(1)=0.5",
+    "y t p, method(nearest)",
+    "y t p, nearest boot",
+  ] {
+    assert!(parse_command(&format!("psmatch {bad}")).is_err(), "{bad}");
+  }
+  for flag in ["--describe-command", "--help-topic"] {
+    let out = tabdat_bin()
+      .args(["--json", flag, "psmatch"])
+      .output()
+      .unwrap();
+    assert!(out.status.success());
+    let row: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(
+      row["data"]
+        .to_string()
+        .contains("psmatch outcome treatment score")
+    );
+    if flag == "--describe-command" {
+      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 7);
+    }
+  }
+}
+
+#[test]
+fn matching_keeps_complete_positions_and_fits_across_success_and_errors() {
+  let d = TestDir::new();
+  let mut s = load(
+    &d,
+    "t,p,y,x,tag\n1,0.125,10,1,a\n2,1.1,,0,b\n1,0.75,30,7,c\n0,0,2,3,d\n0,0.625,20,3,e\n0,0.875,40,5,f\n",
+  );
+  run(&mut s, "regress y x");
+  run(&mut s, "estimates store saved");
+  let before = s.state();
+  let result = run(&mut s, "psmatch y t p, radius(0.25) detail");
+  let row: Value = serde_json::from_str(
+    &tabdat_reporting::json_results::serialize_execution_result(&result).unwrap(),
+  )
+  .unwrap();
+  assert_eq!(row["result_type"], "PsMatchResult");
+  let data = &row["data"];
+  assert_eq!(data["candidate_rows"], 6);
+  assert_eq!(data["complete_indices"], json!([0, 2, 3, 4, 5]));
+  assert_eq!(data["observations"][1]["control_indices"], json!([3, 4]));
+  assert_eq!(data["observations"][1]["control_mean"], 30.);
+  assert_eq!(data["observations"][2]["weight"], 0.5);
+  assert_eq!(data["equal_treated"]["difference"], 4.);
+  assert!(data["pair_frequency"]["difference"].as_f64().unwrap() < 0.);
+  assert_eq!(s.state(), before);
+  for line in [
+    "x t p, nearest",
+    "tag t p, nearest",
+    "y t x, nearest",
+    "y t nope, nearest",
+    "y t y, nearest",
+    "y t p, radius(0.125)",
+    "y t p, kernel(0.00001)",
+  ] {
+    assert!(
+      s.execute(parse_command(&format!("psmatch {line}")).unwrap())
+        .is_err(),
+      "{line}"
+    );
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "predict fitted");
+  run(&mut s, "estimates table saved");
+}
+
+#[test]
+fn matching_detail_labels_unmatched_people_and_zero_uncertainty_omissions() {
+  let d = TestDir::new();
+  fs::write(
+    d.path().join("x.csv"),
+    "t,p,y\n1,0.125,10\n1,0.75,30\n0,0,2\n0,0.625,20\n0,0.875,40\n",
+  )
+  .unwrap();
+  fs::write(d.path().join("run.td"),
+    "use x.csv\npsmatch y t p, radius(0.25) comsup detail\npsmatch y t p, kernel(0.2)\npsmatch y t p, strata(2) detail\n").unwrap();
+  let out = tabdat_bin()
+    .current_dir(d.path())
+    .args(["--text", "-f", "run.td"])
+    .output()
+    .unwrap();
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let text = String::from_utf8(out.stdout).unwrap();
+  for part in [
+    "Matched treated 1 of 2   distinct matched controls 1 of 1",
+    "Equal weight per matched treated unit",
+    "Control weights by raw pair frequency",
+    "1   treated   unmatched",
+    "3   control   outside",
+    "Fixed-weight SE -",
+    "Kernel uncertainty is unavailable",
+    "Full-sample grid 2 intervals",
+  ] {
+    assert!(text.contains(part), "{part}\n{text}");
+  }
+  assert_eq!(text.matches("further assumptions.\n").count(), 3);
+}
+
+#[test]
+fn matching_script_runs_all_source_variants_on_paired_synthetic_rows() {
+  let d = TestDir::new();
+  let source = synthetic();
+  let mut data = format!("{}\n", source.lines().next().unwrap());
+  // Identical baseline predictors in each pair force exact ties, including
+  // for the narrowest radius. Outcomes differ by ten in each pair.
+  for (i, line) in source.lines().skip(1).take(80).enumerate() {
+    for t in 0..2 {
+      let mut fields: Vec<_> = line.split(',').map(str::to_string).collect();
+      fields[0] = (2 * i + t + 1).to_string();
+      fields[1] = t.to_string();
+      fields[9] = (fields[9].parse::<usize>().unwrap() + 10 * t).to_string();
+      data.push_str(&(fields.join(",") + "\n"));
+    }
+  }
+  fs::write(d.path().join("nswpsid.csv"), data).unwrap();
+  let script =
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma25p2matching/matching.td");
+  let out = tabdat_bin()
+    .current_dir(d.path())
+    .args(["--json", "-f"])
+    .arg(script)
+    .output()
+    .unwrap();
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let rows: Vec<Value> = String::from_utf8(out.stdout)
+    .unwrap()
+    .lines()
+    .map(|l| serde_json::from_str(l).unwrap())
+    .collect();
+  let results: Vec<_> = rows
+    .iter()
+    .filter(|r| r["result_type"] == "PsMatchResult")
+    .map(|r| &r["data"])
+    .collect();
+  assert_eq!(results.len(), 17);
+  for (i, r) in results.iter().enumerate() {
+    assert_eq!(
+      r["score"],
+      if i < 6 {
+        "p02"
+      } else if i < 11 {
+        "p02extra"
+      } else {
+        "p99"
+      }
+    );
+    assert_eq!(r["matched_treated"], 80);
+    assert_eq!(r["matched_controls"], 80);
+    assert_eq!(r["pairs"], 6400);
+    assert!((r["equal_treated"]["difference"].as_f64().unwrap() - 10.).abs() < 1e-9);
+    assert_eq!(
+      r["pair_frequency"].is_object(),
+      r["method"]["kind"] == "radius"
+    );
+  }
+  let csv = fs::read_to_string(d.path().join("matching_scores.csv")).unwrap();
+  assert_eq!(csv.lines().count(), 161);
+  assert!(csv.lines().next().unwrap().ends_with(",p02,p02extra,p99"));
+}
