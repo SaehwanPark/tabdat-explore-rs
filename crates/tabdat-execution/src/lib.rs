@@ -165,6 +165,9 @@ impl Session {
       }
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::XtAbond { command } => self.execute_difference_gmm(&command),
+      Command::XtReg { command } if command.estimator == XtRegEstimator::BetweenEffects => {
+        self.execute_between_effects(&command)
+      }
       Command::XtReg { command } if command.estimator == XtRegEstimator::FixedEffects => {
         self.execute_fixed_effects(&command)
       }
@@ -237,6 +240,8 @@ impl Session {
   fn linear_inference_result(&self) -> Option<&tabdat_stats::LeastSquaresResult> {
     if let Some(EstimationState::FixedEffects(state)) = &self.estimation {
       Some(&state.result.within)
+    } else if let Some(EstimationState::BetweenEffects(state)) = &self.estimation {
+      Some(&state.result.regression)
     } else {
       self.linear_state().map(|state| &state.result)
     }

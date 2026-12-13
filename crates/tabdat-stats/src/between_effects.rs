@@ -140,6 +140,19 @@ pub fn fit_between_effects(
   };
   let mut fit = fit_least_squares_with_options(&means, &LeastSquaresOptions { covariance_type })?;
   let stats = &fit.fit_statistics;
+  // With an exact fit a few round-off bits can masquerade as a residual
+  // variance and yield spurious finite t statistics. Require a resolvable
+  // residual norm relative to the response norm at this design width.
+  let scale = means.response.iter().fold(0.0_f64, |s, v| s.hypot(*v));
+  let resolution = 64.0 * f64::EPSILON * means.parameter_count() as f64 * scale;
+  if !stats
+    .residual_sum_of_squares
+    .is_some_and(|v| v.sqrt() > resolution)
+  {
+    return Err(StatsError::InvalidEstimation(
+      "between regression needs positive residual variation at the scale of the unit means".into(),
+    ));
+  }
   let critical = student_t_quantile(0.975, fit.degrees_of_freedom() as f64);
   let mut intervals = Vec::with_capacity(fit.coefficients.len());
   let overflow =

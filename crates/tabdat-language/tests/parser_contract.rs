@@ -741,19 +741,19 @@ fn xtreg_preserves_bounded_parser_diagnostics() {
   let cases = [
     (
       "xtreg",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht|be",
     ),
     (
       "xtreg wage",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht|be",
     ),
     (
       "xtreg wage exper",
-      "xtreg requires exactly one of fe, re, mle or ht",
+      "xtreg requires exactly one of fe, re, mle, ht or be",
     ),
     (
       "xtreg wage exper, fe re",
-      "xtreg requires exactly one of fe, re, mle or ht",
+      "xtreg requires exactly one of fe, re, mle, ht or be",
     ),
     (
       "xtreg wage exper, fe=true",
@@ -773,7 +773,7 @@ fn xtreg_preserves_bounded_parser_diagnostics() {
     ),
     (
       "xtreg wage if year > 2020, fe",
-      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht",
+      "xtreg expects syntax: xtreg <y> <xvars>, fe|re|mle|ht|be",
     ),
     ("xtreg wage exper, FE", "xtreg unsupported option: FE"),
   ];
@@ -6418,6 +6418,39 @@ fn rejects_malformed_regress_factor_terms() {
       parse_command(input).unwrap_err().to_string(),
       expected,
       "{input:?}"
+    );
+  }
+}
+
+#[test]
+fn xtreg_between_requires_keys_and_restricts_inference_to_mean_rows() {
+  for suffix in ["", " robust"] {
+    let Command::XtReg { command } =
+      parse_command(&format!("xtreg y x z, be id(person) time(year){suffix}")).unwrap()
+    else {
+      panic!()
+    };
+    assert_eq!(command.estimator, XtRegEstimator::BetweenEffects);
+    assert_eq!(command.id_variable.as_deref(), Some("person"));
+    assert_eq!(command.time_variable.as_deref(), Some("year"));
+    assert_eq!(command.predictors, ["x", "z"]);
+    assert_eq!(command.robust, !suffix.is_empty());
+  }
+  for flags in [
+    "be",
+    "be id(i)",
+    "be id(i) time(i)",
+    "be be id(i) time(t)",
+    "be(1) id(i) time(t)",
+    "be fe id(i) time(t)",
+    "be re id(i) time(t)",
+    "be id(i) time(t) cluster(i)",
+    "be id(i) time(t) correlated(x)",
+    "be id(i) time(t) vcmethod(swamy_arora)",
+  ] {
+    assert!(
+      parse_command(&format!("xtreg y x, {flags}")).is_err(),
+      "{flags}"
     );
   }
 }

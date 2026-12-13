@@ -5,11 +5,6 @@ fn fit_error(message: impl Into<String>) -> RuntimeError {
     message: message.into(),
   }
 }
-fn prediction_error(message: impl Into<String>) -> RuntimeError {
-  RuntimeError::RandomEffectsPredictionFailed {
-    message: message.into(),
-  }
-}
 
 impl Session {
   pub(crate) fn execute_random_effects(
@@ -104,6 +99,12 @@ impl Session {
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     let (name, outcome, mut required, coefficients) = match &self.estimation {
+      Some(EstimationState::BetweenEffects(model)) => (
+        "Between",
+        &model.result.outcome,
+        model.result.predictor_names.clone(),
+        &model.result.regression.coefficients,
+      ),
       Some(EstimationState::RandomEffects(model)) => (
         "RE",
         &model.result.outcome,
@@ -122,6 +123,12 @@ impl Session {
         &model.fit.coefficients,
       ),
       _ => return Err(RuntimeError::PredictRequiresPriorRegression),
+    };
+    let prediction_error = |message: String| match self.estimation {
+      Some(EstimationState::BetweenEffects(_)) => {
+        RuntimeError::BetweenEffectsPredictionFailed { message }
+      }
+      _ => RuntimeError::RandomEffectsPredictionFailed { message },
     };
     if command.interval
       || command.std
@@ -168,7 +175,7 @@ impl Session {
       .any(|n| !is_numeric_data_type(types[n.as_str()]))
     {
       return Err(prediction_error(
-        "current outcome/predictors must be numeric",
+        "current outcome/predictors must be numeric".into(),
       ));
     }
     let beta: Vec<_> = coefficients.iter().map(|c| c.value).collect();
@@ -193,7 +200,7 @@ impl Session {
             let Some(x) = cell_to_f64(
               row
                 .cell(j)
-                .map_err(|_| prediction_error("could not read predictor"))?,
+                .map_err(|_| prediction_error("could not read predictor".into()))?,
             )
             .filter(|v| v.is_finite()) else {
               values.push(None);
@@ -205,7 +212,7 @@ impl Session {
             cell_to_f64(
               row
                 .cell(beta.len() - 1)
-                .map_err(|_| prediction_error("could not read outcome"))?,
+                .map_err(|_| prediction_error("could not read outcome".into()))?,
             )
             .map(|y| y - xb)
           } else {

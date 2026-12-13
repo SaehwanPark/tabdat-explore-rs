@@ -859,6 +859,20 @@ impl Session {
     })))
   }
 
+  fn inference_parameter_indices(&self, names: &[String]) -> HashMap<String, usize> {
+    let mut indices = names
+      .iter()
+      .enumerate()
+      .map(|(i, name)| (name.clone(), i))
+      .collect::<HashMap<_, _>>();
+    if matches!(self.estimation, Some(EstimationState::BetweenEffects(_)))
+      && names.first().is_some_and(|s| s == "intercept")
+    {
+      indices.insert("_cons".into(), 0);
+    }
+    indices
+  }
+
   pub(crate) fn execute_lincom(
     &self,
     command: &LincomCommand,
@@ -894,11 +908,7 @@ impl Session {
           .parameter_names
           .clone()
       });
-    let parameter_indices = parameter_names
-      .iter()
-      .enumerate()
-      .map(|(index, name)| (name.clone(), index))
-      .collect::<HashMap<_, _>>();
+    let parameter_indices = self.inference_parameter_indices(&parameter_names);
     let combination = affine_lincom_expression(
       &command.expression,
       &parameter_indices,
@@ -982,11 +992,7 @@ impl Session {
           .parameter_names
           .clone()
       });
-    let parameter_indices = parameter_names
-      .iter()
-      .enumerate()
-      .map(|(index, name)| (name.clone(), index))
-      .collect::<HashMap<_, _>>();
+    let parameter_indices = self.inference_parameter_indices(&parameter_names);
     let mut r_matrix = Vec::with_capacity(command.constraints.len());
     let mut r_vector = Vec::with_capacity(command.constraints.len());
     let mut constraints = Vec::with_capacity(command.constraints.len());
@@ -1803,7 +1809,11 @@ impl Session {
     }
     if matches!(
       self.estimation,
-      Some(EstimationState::RandomEffects(_) | EstimationState::HausmanTaylor(_))
+      Some(
+        EstimationState::RandomEffects(_)
+          | EstimationState::HausmanTaylor(_)
+          | EstimationState::BetweenEffects(_)
+      )
     ) {
       return self.execute_population_panel_prediction(command);
     }

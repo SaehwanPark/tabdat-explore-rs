@@ -1,10 +1,25 @@
 # xtreg
 
 Installed bounded syntax:
-`xtreg y xvars, fe|re|mle|ht id(unit) time(year)`
+`xtreg y xvars, fe|re|mle|ht|be id(unit) time(year)`
 FE and default RE accept `robust` or `cluster(unit)`; robust clusters on the declared unit.
 RE also accepts `vcmethod(swamy_arora|equal_group_between)`; the default is
 `swamy_arora`. The opt-in equal-group method supports model-based covariance only.
+
+`be` regresses unit means on an intercept and unit means of the predictors.
+For example, `xtreg hours wage, be id(person) time(year) robust` gives each
+person equal weight. Keys follow the FE checks below. Means use jointly
+finite rows. Singletons count and empty units drop. G retained units must
+exceed p slopes plus one. Default inference is classical. Here `robust`
+requests HC1 on means with G/(G-p-1). Both use Student t(G-p-1) and
+the selected covariance for the joint slope F. Omit `cluster()`.
+
+`lincom`, `test` and `estimates store` use the retained fit. Refer to
+the intercept as `intercept` or `_cons`. `predict ..., xb` and
+`predict ..., residuals` evaluate current rows. JSON retains each fitted
+unit mean and residual. Between R-squared uses the mean regression.
+Overall and within squared correlations use the same slopes on source
+levels and unit deviations respectively. Constant series give NA.
 
 `ht` fits a balanced Hausman–Taylor error-components model. Declare numeric
 predictors that may correlate with the unit effect in `correlated(varlist)`.

@@ -80,6 +80,14 @@ pub struct PanelEstimateProvenance {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case")]
 pub enum LinearPanelStatistics {
+  /// Each distinct retained unit contributes exactly one mean row.
+  Between {
+    fit_count: usize,
+    r_squared: Option<f64>,
+    total_sum_of_squares: f64,
+    residual_sum_of_squares: f64,
+    root_mse: f64,
+  },
   Within {
     r_squared: Option<f64>,
     total_sum_of_squares: f64,

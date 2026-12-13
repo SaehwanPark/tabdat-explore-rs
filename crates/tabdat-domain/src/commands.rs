@@ -1396,6 +1396,8 @@ pub struct IvRegressCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum XtRegEstimator {
+  /// Equally weighted regression on jointly retained unit means.
+  BetweenEffects,
   /// Fixed-effects panel estimator.
   FixedEffects,
   /// Random-effects panel estimator.

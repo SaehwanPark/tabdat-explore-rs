@@ -105,7 +105,7 @@ fn between_permits_time_invariant_predictors_and_skips_constant_within_correlati
 
 #[test]
 fn between_rejects_invalid_sample_maps_weights_aliases_and_zero_mean_degrees_of_freedom() {
-  for mode in 0..10 {
+  for mode in 0..12 {
     let mut p = example();
     let sample = p.sample.as_mut().unwrap();
     match mode {
@@ -118,6 +118,14 @@ fn between_rejects_invalid_sample_maps_weights_aliases_and_zero_mean_degrees_of_
       6 => p.predictor_names[0] = "_cons".into(),
       7 => p.include_intercept = false,
       8 => sample.cluster_groups = Some((0..9).map(|i| (i % 2).to_string()).collect()),
+      9 => p.response.fill(5.0),
+      10 => {
+        p.response = p
+          .design_matrix
+          .iter()
+          .map(|row| 1.0 + 2.0 * row[0])
+          .collect()
+      }
       _ => p.response[0] = f64::INFINITY,
     }
     assert!(fit_between_effects(&p, "id", true).is_err(), "mode {mode}");

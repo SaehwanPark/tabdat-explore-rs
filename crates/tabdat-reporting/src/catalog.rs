@@ -2354,6 +2354,7 @@ fn get_command_schema(
         },
         OptionDescriptor { name: "mle".to_string(), required: false },
         OptionDescriptor { name: "ht".to_string(), required: false },
+        OptionDescriptor { name: "be".to_string(), required: false },
         OptionDescriptor { name: "correlated".to_string(), required: false },
         OptionDescriptor {
           name: "robust".to_string(),
@@ -2364,7 +2365,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "xtreg y xvars, fe|re|mle|ht id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]".to_string(),
+      syntax: "xtreg y xvars, fe|re|mle|ht|be id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]".to_string(),
     }),
     "zinb" => Ok(CommandSchemaResult {
       arguments: vec![

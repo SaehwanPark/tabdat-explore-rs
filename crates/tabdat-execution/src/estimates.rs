@@ -452,6 +452,7 @@ fn snapshot(
   }
   let mut report = match state {
     EstimationState::Linear(state) => linear_snapshot(name, state, None)?,
+    EstimationState::BetweenEffects(state) => linear_panel::between(name, state)?,
     EstimationState::InstrumentalVariables(state) => {
       linear_snapshot(name, &state.linear, Some(&state.problem))?
     }
@@ -1277,7 +1278,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };
@@ -1612,6 +1613,38 @@ mod tests {
       assert!(s.backend.is_none());
     }
   }
+  #[test]
+  fn between_snapshot_checks_source_membership_and_fit_dimensions_before_publication() {
+    let result = tabdat_stats::fit_between_effects(&problem(), "commune", true).unwrap();
+    let state = BetweenEffectsState {
+      result,
+      time_variable: "source_row".into(),
+      entity_data_type: "BIGINT".into(),
+    };
+    let store = |s| snapshot("be", &EstimationState::BetweenEffects(Box::new(s)), None);
+    assert!(store(state.clone()).is_ok());
+    for i in 0..10 {
+      let mut bad = state.clone();
+      let r = &mut bad.result;
+      match i {
+        0 => r.units.swap(0, 1),
+        1 => r.units[0].observation_count += 1,
+        2 => r.source_sample.retained_indices.swap(0, 1),
+        3 => r.source_sample.cluster_groups = None,
+        4 => r.regression.sample.as_mut().unwrap().retained_indices[0] = 1,
+        5 => r.regression.fit_statistics.root_mse = Some(999.0),
+        6 => {
+          r.regression.covariance.covariance_type =
+            tabdat_stats::CovarianceType::Cluster("commune".into())
+        }
+        7 => r.entity_variable = bad.time_variable.clone(),
+        8 => r.regression.fit_statistics.degrees_of_freedom += 1,
+        _ => r.regression.parameter_names.clear(),
+      }
+      assert!(store(bad).is_err(), "alteration {i}");
+    }
+  }
+
   #[test]
   fn damaged_panel_statistics_leave_stored_reports_and_live_fit_untouched() {
     let mut session = Session::new();
