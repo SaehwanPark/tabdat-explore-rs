@@ -408,3 +408,73 @@ fn mismatched_or_corrupt_owned_fit_is_not_used_for_marginal_effects() {
   corrupt.fitted_weights[0] = f64::NAN;
   assert!(logit_average_marginal_effects(&p, &corrupt).is_err());
 }
+
+fn sparse_group_problem(separated: bool) -> EstimationProblem {
+  let mut design = Vec::new();
+  let mut response = Vec::new();
+  for (group, (size, events)) in [(5999, 6), (5999, 119), (2, if separated { 2 } else { 1 })]
+    .into_iter()
+    .enumerate()
+  {
+    for i in 0..size {
+      design.push(vec![f64::from(group == 1), f64::from(group == 2)]);
+      response.push(f64::from(i < events));
+    }
+  }
+  EstimationProblem::new(
+    "event",
+    vec!["group_1".into(), "group_2".into()],
+    response,
+    design,
+  )
+  .unwrap()
+}
+
+#[test]
+fn identified_sparse_group_can_need_more_than_fifty_logit_step_candidates() {
+  use tabdat_stats::{BinaryModel, fit_binary_robust};
+  // The rare third cell has both outcomes. The first overall improvement
+  // nearly saturates that cell and makes the next Newton direction enormous.
+  // Independent closed form: three binomial logits transformed to contrasts.
+  let problem = sparse_group_problem(false);
+  let p = [6. / 5999., 119. / 5999., 0.5_f64];
+  let odds = p.map(|x| (x / (1. - x)).ln());
+  let [a, b, c] = [1_f64 / 6. + 1. / 5993., 1. / 119. + 1. / 5880., 2.];
+  let covariance = [[a, -a, -a], [-a, a + b, a], [-a, a, a + c]];
+  let expected = [odds[0], odds[1] - odds[0], odds[2] - odds[0]];
+  let ll = [(5999., 6.), (5999., 119.), (2., 1.)]
+    .iter()
+    .zip(p)
+    .map(|(&(n, k), q)| k * q.ln() + (n - k) * (-q).ln_1p())
+    .sum::<f64>();
+  for (fit, scale) in [
+    (fit_binary_logit(&problem).unwrap(), 1.),
+    (
+      fit_binary_robust(&problem, BinaryModel::Logit).unwrap(),
+      12000. / 11999.,
+    ),
+  ] {
+    assert!(fit.max_abs_scaled_score <= 1e-10 && fit.max_abs_scaled_newton_step <= 1e-10);
+    assert!((fit.log_likelihood - ll).abs() < 2e-9);
+    for (j, &value) in expected.iter().enumerate() {
+      close(fit.coefficients[j].value, value);
+      close(
+        fit.coefficients[j].standard_error,
+        (scale * covariance[j][j]).sqrt(),
+      );
+      for (k, &entry) in covariance[j].iter().enumerate() {
+        close(fit.covariance[j][k], scale * entry);
+      }
+    }
+    for (i, &prediction) in fit.fitted_probabilities.iter().enumerate() {
+      close(prediction, p[i / 5999]);
+    }
+  }
+  assert!(fit_binary_logit_with_options(&problem, &LogitOptions { max_iterations: 2 }).is_err());
+}
+
+#[test]
+fn damping_does_not_turn_a_separated_sparse_group_into_a_fit() {
+  let error = fit_binary_logit(&sparse_group_problem(true)).unwrap_err();
+  assert!(matches!(error, StatsError::EstimationFailed(_)), "{error}");
+}
