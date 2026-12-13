@@ -62,6 +62,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "postlasso",
   "predict",
   "probit",
+  "psbalance",
   "qreg",
   "qregplot",
   "quit",
@@ -368,6 +369,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "probit".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "psbalance".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2233,6 +2238,17 @@ fn get_command_schema(
         },
       ],
       syntax: "xtdata varlist [, within between]".to_string(),
+    }),
+    "psbalance" => Ok(CommandSchemaResult {
+      name: name.to_owned(),
+      help_topic,
+      arguments: ["treatment", "score", "covariates"].into_iter().map(|name| ArgumentDescriptor {
+        name: name.into(), required: true,
+      }).collect(),
+      options: ["blocks(#)", "alpha(#)", "comsup", "detail"].into_iter().map(|name| OptionDescriptor {
+        name: name.into(), required: false,
+      }).collect(),
+      syntax: "psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]".into(),
     }),
     "xtsum" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

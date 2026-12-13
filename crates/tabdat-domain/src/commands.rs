@@ -147,6 +147,8 @@ pub enum Command {
   Panel { command: PanelCommand },
   /// Apply a panel within/between transform (execution is deferred).
   XtData { command: XtDataCommand },
+  /// Check treatment balance on a supplied score.
+  PsBalance { command: PsBalanceCommand },
   /// Report overall, between-panel, and within-panel descriptive statistics.
   XtSum { command: XtSumCommand },
   /// Describe explicit-key panel structure and participation patterns.
@@ -601,6 +603,18 @@ pub struct XtDataCommand {
   pub variables: Vec<String>,
   /// The requested within- or between-entity transform.
   pub transform: XtDataTransform,
+}
+
+/// Propensity-score stratification with joint complete cases.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PsBalanceCommand {
+  pub treatment: String,
+  pub score: String,
+  pub covariates: Vec<String>,
+  pub blocks: usize,
+  pub alpha: String,
+  pub common_support: bool,
+  pub detail: bool,
 }
 
 /// A bounded explicit-ID panel-summary request.

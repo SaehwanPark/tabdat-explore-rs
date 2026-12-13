@@ -46,7 +46,7 @@ fn add_count_cluster_metadata(
 /// SummarizeResult. Conditional/option-bearing grouped summaries stay unsupported.
 pub fn supports_batch_command(command: &Command) -> bool {
   match command {
-    Command::XtSum { .. } | Command::XtDes { .. } => true,
+    Command::PsBalance { .. } | Command::XtSum { .. } | Command::XtDes { .. } => true,
     Command::Heckman { .. } => true,
     Command::TabulateQuery {
       command,
@@ -693,6 +693,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::Codebook(result) => (codebook_result_data(result), "CodebookResult"),
     ExecutionResult::Summarize(summary) => (summarize_result_data(summary), "SummarizeResult"),
+    ExecutionResult::PsBalance(result) => (json!(result), "PsBalanceResult"),
     ExecutionResult::XtSum(result) => (
       json!({
         "id_variable": result.id_variable,
