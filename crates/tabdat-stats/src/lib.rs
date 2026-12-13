@@ -88,6 +88,7 @@ mod iv_overid;
 mod iv_overid_score;
 pub mod least_squares;
 mod lowess;
+pub mod matching;
 pub mod matrix;
 mod maximum_score;
 mod multinomial;

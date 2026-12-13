@@ -419,6 +419,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "panel" => parse_panel_command(body),
     "xtdata" => parse_xtdata_command(body),
     "psbalance" => parse_psbalance_command(body),
+    "psmatch" => parse_psmatch_command(body),
     "xtsum" => parse_xtsum_command(body),
     "xtdes" => parse_xtdes_command(body, "xtdes"),
     "xtdescribe" => parse_xtdes_command(body, "xtdescribe"),
@@ -2542,6 +2543,93 @@ fn parse_score_options(text: &str) -> Result<Vec<UseOption>, ParseError> {
     }
   }
   parse_use_option_tokens(tokens)
+}
+
+fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "psmatch expects syntax: psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]";
+  let i = first_unquoted_comma(body).ok_or_else(|| ParseError::new(syntax))?;
+  let parts = parse_simple_body(&body[..i], false)?;
+  if parts.has_condition
+    || parts.has_assignment
+    || parts.has_options
+    || parts.missing_condition_expression
+    || parts.arguments.len() != 3
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let mut seen = std::collections::HashSet::new();
+  let mut method = None;
+  let mut alpha = None;
+  let mut common_support = false;
+  let mut detail = false;
+  for option in parse_score_options(&body[i + 1..])? {
+    if !seen.insert(option.name.clone()) {
+      return Err(ParseError::new(format!(
+        "psmatch repeated option: {}",
+        option.name
+      )));
+    }
+    let selected = match (option.name.as_str(), option.value) {
+      ("comsup", UseOptionValue::Flag) => {
+        common_support = true;
+        continue;
+      }
+      ("detail", UseOptionValue::Flag) => {
+        detail = true;
+        continue;
+      }
+      ("alpha", UseOptionValue::Number(p)) if p.parse::<f64>().is_ok_and(|x| 0. < x && x < 1.) => {
+        alpha = Some(p);
+        continue;
+      }
+      ("nearest", UseOptionValue::Flag) => PsMatchMethod::Nearest,
+      ("radius", UseOptionValue::Number(radius))
+        if radius.parse::<f64>().is_ok_and(|x| 0. < x && x <= 1.) =>
+      {
+        PsMatchMethod::Radius { radius }
+      }
+      ("kernel", UseOptionValue::Number(bandwidth))
+        if bandwidth
+          .parse::<f64>()
+          .is_ok_and(|x| x.is_finite() && x > 0.) =>
+      {
+        PsMatchMethod::Kernel { bandwidth }
+      }
+      ("strata", UseOptionValue::Number(count)) => {
+        let initial_blocks = count
+          .parse()
+          .ok()
+          .filter(|n| (1..=256).contains(n))
+          .ok_or_else(|| ParseError::new("psmatch strata() requires an integer from 1 to 256"))?;
+        PsMatchMethod::Strata {
+          initial_blocks,
+          alpha: "0.005".into(),
+        }
+      }
+      _ => return Err(ParseError::new(syntax)),
+    };
+    if method.replace(selected).is_some() {
+      return Err(ParseError::new("psmatch requires exactly one method"));
+    }
+  }
+  let mut method = method.ok_or_else(|| ParseError::new(syntax))?;
+  if let Some(p) = alpha {
+    let PsMatchMethod::Strata { alpha, .. } = &mut method else {
+      return Err(ParseError::new("psmatch alpha() requires strata()"));
+    };
+    *alpha = p;
+  }
+  let mut names = parts.arguments.into_iter().map(|a| a.text);
+  Ok(Command::PsMatch {
+    command: PsMatchCommand {
+      outcome: names.next().expect("checked outcome"),
+      treatment: names.next().expect("checked treatment"),
+      score: names.next().expect("checked score"),
+      method,
+      common_support,
+      detail,
+    },
+  })
 }
 
 fn parse_psbalance_command(body: &str) -> Result<Command, ParseError> {
@@ -10844,6 +10932,9 @@ fn parse_use_parenthesized_value(
     name,
     "alpha"
       | "blocks"
+      | "radius"
+      | "kernel"
+      | "strata"
       | "baseoutcome"
       | "outcome"
       | "pmf"

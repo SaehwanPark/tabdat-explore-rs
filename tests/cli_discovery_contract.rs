@@ -60,9 +60,11 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 100);
+  assert_eq!(commands.len(), 101);
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["help_topic"], "psbalance");
+  let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();
+  assert_eq!(matching["help_topic"], "psmatch");
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["help_topic"], "maxscore");
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();
@@ -151,9 +153,11 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 100);
+  assert_eq!(commands.len(), 101);
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["effects"], serde_json::json!(["read"]));
+  let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();
+  assert_eq!(matching["effects"], serde_json::json!(["read"]));
   let maxscore = commands.iter().find(|c| c["name"] == "maxscore").unwrap();
   assert_eq!(maxscore["effects"], serde_json::json!(["read"]));
   let mi = commands.iter().find(|c| c["name"] == "mi").unwrap();

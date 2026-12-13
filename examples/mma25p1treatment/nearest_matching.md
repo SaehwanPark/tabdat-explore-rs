@@ -1,5 +1,8 @@
 # Descriptive nearest-score comparison
 
+For the treated-range replication with the two DW02 designs, DW99 and
+fixed-weight diagnostics, see [Table 25.6](../mma25p2matching/matching.md).
+
 [`nearest_matching.td`](nearest_matching.td) fits the DW99 assignment logit
 used in the [NSW/PSID treatment examples](README.md), selects the inclusive
 empirical intersection of the treated and control score ranges, and matches

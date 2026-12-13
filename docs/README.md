@@ -7,6 +7,7 @@
 - [CLI, scripts and interactive editing](guides/cli-and-editor.md)
 - [Command semantics and CLI-v1 result contracts](reference/command-results.md)
 - [Propensity score balance and support](commands/psbalance.md)
+- [Matched outcomes, reuse and weighting](commands/psmatch.md)
 - [Reusable panel `xtsum` command contract](commands/xtsum.md)
 - [Explicit-key panel `xtdes` command contract](commands/xtdes.md)
 - [Current outcome roadmap](TABDAT_RUST_PORT_ROADMAP.md)

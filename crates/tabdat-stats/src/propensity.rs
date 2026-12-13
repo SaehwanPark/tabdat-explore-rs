@@ -85,7 +85,7 @@ fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(message.into())
 }
 
-fn sum(values: impl Iterator<Item = f64>) -> f64 {
+pub(super) fn sum(values: impl Iterator<Item = f64>) -> f64 {
   let (mut total, mut correction) = (0., 0.);
   for x in values {
     add_compensated(&mut total, &mut correction, x);
@@ -247,11 +247,33 @@ pub fn balance(
   alpha: f64,
   common_support: bool,
 ) -> Result<Balance, StatsError> {
+  if covariates.is_empty() {
+    return Err(invalid("requires 1..32 aligned finite covariates"));
+  }
+  partition(
+    treated,
+    scores,
+    covariates,
+    initial_blocks,
+    alpha,
+    common_support,
+  )
+}
+
+// Matching needs just the score partition on the pre-restriction sample.
+pub(super) fn partition(
+  treated: &[bool],
+  scores: &[f64],
+  covariates: &[Vec<f64>],
+  initial_blocks: usize,
+  alpha: f64,
+  common_support: bool,
+) -> Result<Balance, StatsError> {
   let (treated_minimum, treated_maximum) = validate_scores(treated, scores)?;
   if !(1..=MAX_INITIAL_BLOCKS).contains(&initial_blocks) || !(0. < alpha && alpha < 1.) {
     return Err(invalid("requires 1..256 blocks and 0 < alpha < 1"));
   }
-  if !(1..=MAX_COVARIATES).contains(&covariates.len())
+  if covariates.len() > MAX_COVARIATES
     || covariates
       .iter()
       .any(|x| x.len() != scores.len() || x.iter().any(|v| !v.is_finite()))

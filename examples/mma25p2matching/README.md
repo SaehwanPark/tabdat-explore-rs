@@ -7,6 +7,9 @@ assignment logit restricted to the treated score range. Its
 also reports DW02 without restriction and two DW99 diagnostics.
 [Run all four](score_balance.td) with the [`psbalance` command](../../docs/commands/psbalance.md).
 
+Continue to [Table 25.6 matched earnings comparisons](matching.md) to see
+how support, ties and control reuse affect the observed differences.
+
 ## Reproduce
 
 Build with `cargo build --locked`. From a fresh directory containing the

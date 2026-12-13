@@ -171,6 +171,7 @@ impl Session {
       Command::XtReg { command } if command.estimator == XtRegEstimator::HausmanTaylor => {
         self.execute_hausman_taylor(&command)
       }
+      Command::PsMatch { command } => self.execute_psmatch(command),
       Command::PsBalance { command } => self.execute_psbalance(command),
       Command::XtSum { command } => self.execute_xtsum(command),
       Command::XtDes { command } => self.execute_xtdes(command),

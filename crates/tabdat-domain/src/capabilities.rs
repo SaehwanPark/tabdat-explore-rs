@@ -74,6 +74,7 @@ impl Command {
       Command::Panel { .. } => "panel",
       Command::XtData { .. } => "xtdata",
       Command::PsBalance { .. } => "psbalance",
+      Command::PsMatch { .. } => "psmatch",
       Command::XtSum { .. } => "xtsum",
       Command::XtDes { .. } => "xtdes",
       Command::IvRegress { .. } => "ivregress",
@@ -167,9 +168,10 @@ impl Command {
       Command::Describe => &[CommandEffect::Read],
       Command::Doctor => &[CommandEffect::Read],
       Command::Summarize { .. } | Command::SummarizeQuery { .. } => &[CommandEffect::Read],
-      Command::PsBalance { .. } | Command::XtSum { .. } | Command::XtDes { .. } => {
-        &[CommandEffect::Read]
-      }
+      Command::PsMatch { .. }
+      | Command::PsBalance { .. }
+      | Command::XtSum { .. }
+      | Command::XtDes { .. } => &[CommandEffect::Read],
       Command::RowFilter { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Codebook { .. } => &[CommandEffect::Read],
       Command::Datasignature => &[CommandEffect::Read],
