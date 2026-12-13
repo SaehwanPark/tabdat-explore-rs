@@ -3104,7 +3104,7 @@ names and the full B-1 covariance matrix use the same order. Interval method is
 `percentile_r_type7`; no analytic t/normal p-values or installed-fit replacement.
 A failed replicate produces an indexed execution error, not partial uncertainty.
 The pinned Python command catalogs remain unchanged as historical fixtures;
-bootstrap is an explicit native read-only catalog/effects/help extension.
+the native catalog permits table creation for the explicit `coefdraws` option.
 
 ## Poisson pairs bootstrap ratios
 
@@ -3135,12 +3135,38 @@ order. Each draw selects G whole groups with replacement; unbalanced groups
 produce variable replicate N. Keys support numeric/text/boolean values, exact
 integer/decimal identity, merged floating signed zeros and excluded floating
 NaN/infinity; other types fail. Complete-finite y/X and nonmissing keys jointly
-define the sample. The cap is G*largest_cluster_size*B*K²<=100,000,000.
+define the sample. The cap is `G × largest_cluster_size × B × K² ≤ 200,000,000`.
 
 This is current-column OLS with fixed supplied transforms, not automatic FE/RE,
 wild/residual or survey resampling. B-1 covariance/SE and fixed type7 percentile95
 intervals do not provide a few-cluster or nominal-coverage guarantee. Any failed
 replication aborts without discard/redraw or retained-model/data mutation.
+
+## Ordered OLS coefficient draws
+
+Append `coefdraws(new_table)` to the IID or `cluster(unit)` OLS pairs
+bootstrap to write a new session table. The default remains read-only.
+The optional write is incompatible with `quantiles`, `contrast` and explicit
+`model` options. The active table, its metadata, the latest fitted model
+and saved estimates stay in place. A name collision, failed refit or write
+error leaves no partial table.
+
+The CLI result keeps its usual type and fields. Only a successful request
+adds `data.coefficient_draws` with `table_name`, `dataset`, `replicate_base`
+(1) and `coefficient_index_base` (0). The new table has B × K rows, ordered
+by replicate and then coefficient index. Use `use new_table` to activate it.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `replicate` | BIGINT | One-based random draw sequence before percentile sorting |
+| `observation_count` | BIGINT | Rows fitted including repeated observations or groups |
+| `coefficient_index` | BIGINT | Zero-based position in `coefficients`, intercept first when included |
+| `term` | VARCHAR | Corresponding coefficient name |
+| `estimate` | DOUBLE | Refit coefficient for this draw |
+
+These are paired coefficient vectors. Joining runs by replicate is meaningful
+only when the resampling units, ordered samples, generator and seed agree.
+See the [four manual matrices](../../examples/mma21p1panel/manual_bootstrap_matrices.md).
 
 ## Conditional quantile regression
 

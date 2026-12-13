@@ -71,6 +71,7 @@ full <- prepare("float64")
 single <- prepare("float32")
 z <- full$z
 write.csv(z,file.path(out,"rows.csv"),row.names=FALSE)
+write.csv(single$z,file.path(out,"rows_float32.csv"),row.names=FALSE)
 write.csv(rbind(full$diagnostic,single$diagnostic),file.path(out,"diagnostics.csv"),row.names=FALSE)
 
 rows <- list()
