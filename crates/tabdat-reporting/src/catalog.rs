@@ -550,7 +550,11 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
       name: "streg".to_string(),
     },
     CommandEffectEntry {
-      effects: vec![CommandEffect::Read, CommandEffect::Write],
+      effects: vec![
+        CommandEffect::Read,
+        CommandEffect::Write,
+        CommandEffect::Plot,
+      ],
       name: "sts".into(),
     },
     CommandEffectEntry {
@@ -2313,8 +2317,8 @@ fn get_command_schema(
     "sts"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false}],
       name:"sts".into(),help_topic,
-      options:["survival","failure","cumhaz","na","by","level"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
-      syntax:"sts list [, survival | failure | na] [by(group) level(95)] | sts generate target = statistic [, by(group) level(95)]".into(),
+      options:["survival","failure","cumhaz","na","by","level","ci","gwood","cna","saving","noopen","title","xtitle","ytitle"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"sts list [, survival | failure | na] [by(group) level(95)] | sts generate target = statistic [, by(group) level(95)] | sts graph [, failure | na] [ci by(group) level(95) saving(\"file.svg\") noopen]".into(),
     }),
     "stset"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"time_variable".into(),required:false}],

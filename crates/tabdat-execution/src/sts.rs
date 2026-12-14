@@ -20,6 +20,46 @@ pub(super) struct Cohort {
   pub groups: Vec<Stratum>,
 }
 
+impl Cohort {
+  pub(super) fn table(
+    &self,
+    curve: StsCurve,
+    level: f64,
+    by: Option<String>,
+  ) -> Result<StsListResult, RuntimeError> {
+    let mut tables = Vec::with_capacity(self.groups.len());
+    for group in &self.groups {
+      let rows = survival_table(&group.intervals, level)
+        .map_err(failed)?
+        .into_iter()
+        .map(|p| StsRow {
+          time: p.time,
+          at_risk: p.at_risk,
+          failures: p.failures,
+          censored: p.censored,
+          continued: p.continued,
+          hazard_increment: p.hazard_increment,
+          estimate: curve.estimate(&p),
+        })
+        .collect();
+      tables.push(StsTable {
+        group: group.label.clone(),
+        intervals: group.rows.len(),
+        rows,
+      });
+    }
+
+    Ok(StsListResult {
+      declaration: self.declaration.clone(),
+      summary: self.summary.clone(),
+      curve,
+      level,
+      by,
+      tables,
+    })
+  }
+}
+
 impl Session {
   fn group_labels(&self, by: &str, indices: &[usize]) -> Result<Vec<Option<String>>, RuntimeError> {
     let data = self
@@ -124,45 +164,19 @@ impl Session {
     {
       return Err(failed(format!("target already exists {target:?}")));
     }
-    let Cohort {
-      declaration,
-      summary,
-      groups,
-    } = self.survival_cohort(c.by.as_deref())?;
+    let cohort = self.survival_cohort(c.by.as_deref())?;
     let by = c.by;
     match c.action {
-      StsAction::List { curve } => {
-        let mut tables = Vec::with_capacity(groups.len());
-        for group in groups {
-          let rows = survival_table(&group.intervals, level)
-            .map_err(failed)?
-            .into_iter()
-            .map(|p| StsRow {
-              time: p.time,
-              at_risk: p.at_risk,
-              failures: p.failures,
-              censored: p.censored,
-              continued: p.continued,
-              hazard_increment: p.hazard_increment,
-              estimate: curve.estimate(&p),
-            })
-            .collect();
-          tables.push(StsTable {
-            group: group.label,
-            intervals: group.rows.len(),
-            rows,
-          });
-        }
-        Ok(ExecutionResult::StsList(Box::new(StsListResult {
+      StsAction::List { curve } => Ok(ExecutionResult::StsList(Box::new(
+        cohort.table(curve, level, by)?,
+      ))),
+      StsAction::Graph { options } => self.survival_graph(cohort, options, by, level),
+      StsAction::Generate { target, measure } => {
+        let Cohort {
           declaration,
           summary,
-          curve,
-          level,
-          by,
-          tables,
-        })))
-      }
-      StsAction::Generate { target, measure } => {
+          groups,
+        } = cohort;
         let mut output = vec![None; summary.sample.total_observations];
         for group in &groups {
           let points = survival_table(&group.intervals, level).map_err(failed)?;

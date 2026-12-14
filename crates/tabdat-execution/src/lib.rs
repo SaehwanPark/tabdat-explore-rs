@@ -71,6 +71,7 @@ mod sts;
 mod stset;
 mod sureg;
 mod survey;
+mod survival_graph;
 mod survival_summary;
 mod tobit;
 mod transforms;
