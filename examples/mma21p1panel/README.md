@@ -7,6 +7,8 @@ portions of the March2005 author
 and [output](https://cameron.econ.ucdavis.edu/mmabook/mma21p1panfeandre.txt).
 The header's “Table21.1” is inconsistent with the explicit Table21.2 labels in
 the POLS/FD sections and final table block; the latter identifies this slice.
+[Compare unit-clustered FE and RE](clustered_reports.md) with classical
+FE, preserving the fitted sample, covariance and three prediction targets.
 The [three comparison tables](comparisons.md) retain eleven named estimates
 across levels, person means and annual differences, with a common keyed export.
 The [six bootstrap matrices](bootstrap_matrices.md) compare uncertainty on

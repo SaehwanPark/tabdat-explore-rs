@@ -108,8 +108,9 @@ Current-data prediction (retained slopes and unit centers, never refitted):
   stale estimation without modifying data; syntax errors preserve the old fit.
 
 Not installed: general between/two-way effects, weights, factors/interactions,
-if filters, arbitrary cluster variables, clustered FE named report snapshots,
-bootstrap, panel-specific diagnostics or prediction intervals.
+if filters, arbitrary cluster variables or general panel prediction intervals.
+With unit clustering, `estimates store NAME` retains slope inference with
+Student t(G-1) and a separate normalized common intercept with no cluster SE.
 Model-based FE supports `estimates store NAME` when classical normalized
 common-intercept inference is available; comparison preserves Student t(N-G-p),
 full covariance and optional panel provenance. See `help estimates`.
@@ -184,10 +185,10 @@ Random-effects GLS (balanced and unbalanced):
   alone. No intervals for individual effects are supplied.
 - Failed explicit-key RE fit attempts clear the old fit while preserving data;
   parser errors and legacy bare RE unsupported errors preserve the old fit.
-  Model-based native
-  RE-GLS/ML supports immutable `estimates store/table/drop` reports with selected
-  normal inference and component-method labels; clustered RE reports remain
-  unsupported. No GLS likelihood/common R² or fit restoration is invented.
+  Model-based and unit-cluster RE reports retain the original coefficient
+  covariance with normal inference and component-method labels. Use
+  `estimates store NAME` and compare named fits with `estimates table`.
+  GLS has no marginal likelihood. See `help estimates`.
   `estat hausman` preserves the balanced nonclustered one-slope Swamy–Arora
   scalar path and adds a separately labelled joint equal-group-between path
   for1..16 slopes/N<=40000 on balanced or unbalanced groups. It refits on the
@@ -233,10 +234,11 @@ Gaussian marginal ML:
 - `xtreg y xvars, mle id(unit) time(year)` uses the same raw-key audit,
   joint-finite sample and the population and conditional RE prediction rules above. Requires
   G>p+1, positive within residual DF, full within rank, at least one slope and
-  no weights. Unequal retained counts and singletons are allowed. Time-invariant predictors, restrictions on variance
-  components and clustered RE report snapshots are unsupported. Model-based ML snapshots
-  retain actual marginal likelihood and normal beta covariance, not quasi-OLS
-  t/likelihood. `mle` is exclusive of `fe`/`re`.
+  no weights. Unequal retained counts and singletons are allowed. Time-invariant
+  predictors and variance component restrictions are unsupported. ML snapshots
+  retain the marginal likelihood and normal beta covariance. Clustered ML uses
+  the joint unit-score covariance for component uncertainty. `mle` is exclusive
+  of `fe`/`re`.
 - Gaussian marginal likelihood integrates the random intercept; this is ML,
   not REML. Unit effects must be exogenous to X and units independent, with the
   specified Gaussian error-components covariance. Model-based interior inference uses the beta block

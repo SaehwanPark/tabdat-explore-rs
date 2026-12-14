@@ -193,10 +193,12 @@ fn validate_panel_report(report: &EstimateSnapshot) -> Result<(), RuntimeError> 
     .as_ref()
     .ok_or_else(|| failure("panel group provenance is unavailable; refit before storing"))?;
   let k = report.coefficients.len();
-  let intercept = !matches!(
-    report.panel_poisson,
-    Some(PanelPoissonDetails::ConditionalFe { .. })
-  );
+  let slope_only_fe = report.estimator == "within_fixed_effects" && panel.linear_cluster.is_some();
+  let intercept = !slope_only_fe
+    && !matches!(
+      report.panel_poisson,
+      Some(PanelPoissonDetails::ConditionalFe { .. })
+    );
   let ancillary = match report.panel_poisson {
     Some(PanelPoissonDetails::SharedGammaRe { .. }) => Some("lnalpha"),
     Some(PanelPoissonDetails::NormalInterceptRe { .. }) => Some("lnsigma2"),
@@ -842,45 +844,9 @@ fn snapshot(
     EstimationState::FixedEffects(state) => {
       let result = &state.result;
       let fit = &result.within;
-      if fit.covariance.covariance_type != tabdat_stats::CovarianceType::NonRobust {
-        return Err(failure(
-          "panel FE reports currently require model-based covariance and normalized common-intercept inference",
-        ));
-      }
-      let model = result.normalized_level.as_ref().ok_or_else(|| failure("FE normalized common-intercept inference is unavailable; refit a supported model before storing"))?;
-      if model.parameters.len() != fit.coefficients.len() + 1
-        || model.parameter_names.first().map(String::as_str) != Some("_cons")
-        || model.parameter_names[1..] != fit.parameter_names
-        || model.parameters[0] != result.common_intercept
-        || model.parameters[1..] != fit.coefficients.iter().map(|c| c.value).collect::<Vec<_>>()
-        || model.degrees_of_freedom != fit.degrees_of_freedom()
-        || model.covariance.covariance_type != tabdat_stats::CovarianceType::NonRobust
-        || model.covariance.parameter_names != model.parameter_names
-        || model.parameters.iter().any(|v| !v.is_finite())
-        || model.covariance.matrix.len() != model.parameters.len()
-        || model.covariance.matrix.iter().enumerate().any(|(i, row)| {
-          row.len() != model.parameters.len() || row.iter().any(|v| !v.is_finite()) || row[i] < 0.0
-        })
-      {
-        return Err(failure(
-          "FE normalized coefficient provenance is inconsistent; refit before storing",
-        ));
-      }
-      // This is the same retained normalization used by native FE reporting,
-      // not a pooled refit or a replacement inference for the within slopes.
-      let mut weights = vec![0.0; model.parameters.len()];
-      weights[0] = 1.0;
-      let common = model
-        .linear_combination_with_inference(&weights, 0.0, 95.0)
-        .map_err(|e| failure(format!("FE common-intercept inference unavailable: {e}")))?;
-      let mut coefficients = vec![tabdat_stats::CoefficientEstimate {
-        name: "intercept".into(),
-        value: common.estimate,
-        standard_error: Some(common.standard_error),
-        statistic: common.statistic,
-        p_value: Some(common.p_value),
-      }];
-      coefficients.extend(fit.coefficients.clone());
+      let inference = linear_panel::within_inference(result)?;
+      let clustered = inference.cluster.is_some();
+      let coefficients = inference.coefficients;
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
@@ -889,6 +855,7 @@ fn snapshot(
         linear_panel_statistics: Some(linear_panel::within(result)?),
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          linear_cluster: inference.cluster,
           pooled_pivot: None,
           sandwich_adjustment: None,
           entity_variable: result.entity_variable.clone(),
@@ -915,12 +882,17 @@ fn snapshot(
         poisson_count_sum: None,
         nb2: None,
         predictors: fit.parameter_names.clone(),
-        include_intercept: true,
-        covariance: "model_based_within_fe_normalized_levels".into(),
-        cluster_variable: None,
-        cluster_count: None,
+        include_intercept: !clustered,
+        covariance: if clustered {
+          "unit_cluster_within_slopes_cr1"
+        } else {
+          "model_based_within_fe_normalized_levels"
+        }
+        .into(),
+        cluster_variable: clustered.then(|| result.entity_variable.clone()),
+        cluster_count: clustered.then_some(result.effects.len()),
         covariance_parameter_names: coefficients.iter().map(|c| c.name.clone()).collect(),
-        covariance_matrix: model.covariance.matrix.clone(),
+        covariance_matrix: inference.matrix,
         coefficients,
         observation_count: fit.observation_count(),
         event_count: None,
@@ -929,7 +901,7 @@ fn snapshot(
           .clone()
           .ok_or_else(|| failure("FE fit sample is unavailable; refit before storing"))?,
         reference_distribution: "student_t".into(),
-        inference_degrees_of_freedom: Some(fit.degrees_of_freedom()),
+        inference_degrees_of_freedom: Some(inference.df),
         log_likelihood: None,
         log_likelihood_convention: None,
         r_squared: None,
@@ -942,13 +914,7 @@ fn snapshot(
       use tabdat_stats::RandomEffectsComponentMethod as Method;
       let result = &state.result;
       let fit = &result.gls;
-      if fit.covariance.covariance_type != tabdat_stats::CovarianceType::NonRobust
-        || result.ml.as_ref().is_some_and(|ml| ml.cluster.is_some())
-      {
-        return Err(failure(
-          "panel RE reports currently require model-based covariance",
-        ));
-      }
+      let cluster = linear_panel::re_cluster(result)?;
       if fit.parameter_names.first().map(String::as_str) != Some("intercept")
         || (result.ml.is_some() != (result.component_method == Method::GaussianMarginalMl))
         || result
@@ -973,6 +939,7 @@ fn snapshot(
         linear_panel_statistics: linear_panel::random_effects(result)?,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          linear_cluster: cluster,
           pooled_pivot: None,
           sandwich_adjustment: None,
           entity_variable: result.entity_variable.clone(),
@@ -1000,14 +967,15 @@ fn snapshot(
         linear_design_terms: Vec::new(),
         predictors: result.predictor_names.clone(),
         include_intercept: true,
-        covariance: if result.ml.is_some() {
-          "model_based_observed_marginal_information"
-        } else {
-          "model_based_quasi_gls_rss_over_n_minus_k"
+        covariance: match (result.ml.is_some(), cluster.is_some()) {
+          (true, true) => "unit_cluster_joint_ml_scores_observed_bread",
+          (false, true) => "unit_cluster_quasi_gls_cr1",
+          (true, false) => "model_based_observed_marginal_information",
+          (false, false) => "model_based_quasi_gls_rss_over_n_minus_k",
         }
         .into(),
-        cluster_variable: None,
-        cluster_count: None,
+        cluster_variable: cluster.map(|_| result.entity_variable.clone()),
+        cluster_count: cluster.map(|_| result.group_count),
         covariance_parameter_names: fit.covariance.parameter_names.clone(),
         covariance_matrix: fit.covariance.matrix.clone(),
         coefficients: fit.coefficients.clone(),
@@ -1109,6 +1077,7 @@ fn snapshot(
           },
         }),
         panel: Some(PanelEstimateProvenance {
+          linear_cluster: None,
           pooled_pivot: None,
           sandwich_adjustment: inference.group_adjustment,
           entity_variable: result.entity_variable.clone(),
@@ -1219,6 +1188,7 @@ fn snapshot(
         linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          linear_cluster: None,
           pooled_pivot: result.pooled_pivot.clone(),
           sandwich_adjustment: inference.group_adjustment,
           entity_variable: result.entity_variable.clone(),
@@ -1349,7 +1319,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, linear IV GMM, logit, probit, Tobit, Heckman ML or two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, linear IV GMM, logit, probit, Tobit, Heckman ML or two-step, Poisson, NB2, NLS, FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };
@@ -1836,6 +1806,71 @@ mod tests {
       assert_eq!(session.state(), before);
     }
     assert!(session.backend.is_none());
+  }
+
+  #[test]
+  fn rejects_inconsistent_clustered_linear_panel_reports_before_storage() {
+    let mut session = Session::new();
+    let mut fe = states().remove(0);
+    // The balanced fixture has zero estimated unit variance. Add
+    // unit-specific shifts for the interior ML sandwich case.
+    let mut interior = problem();
+    assert!(tabdat_stats::fit_random_effects_ml_clustered(&interior, "commune").is_err());
+    let groups = interior
+      .sample
+      .as_ref()
+      .unwrap()
+      .cluster_groups
+      .as_ref()
+      .unwrap();
+    for (y, key) in interior.response.iter_mut().zip(groups) {
+      *y += (key.parse::<usize>().unwrap() % 4) as f64;
+    }
+    let EstimationState::FixedEffects(state) = &mut fe else {
+      unreachable!()
+    };
+    state.result = tabdat_stats::fit_fixed_effects(&problem(), "commune", true).unwrap();
+    let ml = EstimationState::RandomEffects(Box::new(RandomEffectsState {
+      time_variable: "source_row".into(),
+      entity_data_type: "BIGINT".into(),
+      result: tabdat_stats::fit_random_effects_ml_clustered(&interior, "commune").unwrap(),
+      unit_predictions: Vec::new(),
+      hausman_problem: None,
+    }));
+    let store = |name: &str| Command::Estimates {
+      command: EstimatesCommand::Store(name.into()),
+    };
+    session.estimation = Some(fe.clone());
+    session.execute(store("original")).unwrap();
+    session.estimation = Some(ml.clone());
+    session.execute(store("clustered")).unwrap();
+    for i in 0..10 {
+      let mut bad = if i < 6 { fe.clone() } else { ml.clone() };
+      match &mut bad {
+        EstimationState::FixedEffects(s) => match i {
+          0 => s.result.entity_variable = "another".into(),
+          1 => s.result.within.coefficients[0].standard_error = Some(0.),
+          2 => s.result.within.covariance.matrix[0][1] += 1.,
+          3 => s.result.within.coefficients[0].p_value = Some(-1.),
+          4 => s.result.within.covariance.parameter_names.swap(0, 1),
+          _ => s.result.normalized_level_unavailable_reason = None,
+        },
+        EstimationState::RandomEffects(s) => {
+          let metadata = &mut s.result.ml.as_mut().unwrap().cluster;
+          match i {
+            6 => *metadata = None,
+            7 => metadata.as_mut().unwrap().finite_sample_multiplier += 1.,
+            8 => metadata.as_mut().unwrap().group_count += 1,
+            _ => s.result.gls.covariance.covariance_type = tabdat_stats::CovarianceType::NonRobust,
+          }
+        }
+        _ => unreachable!(),
+      }
+      session.estimation = Some(bad);
+      let before = session.state();
+      assert!(session.execute(store("invalid")).is_err(), "case {i}");
+      assert_eq!(session.state(), before);
+    }
   }
 
   #[test]

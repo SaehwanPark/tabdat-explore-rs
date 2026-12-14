@@ -65,6 +65,16 @@ impl EstimatesCommand {
   }
 }
 
+/// Unit-level sandwich provenance for linear within and random-effects reports.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LinearPanelCluster {
+  pub finite_sample_multiplier: f64,
+  /// A normalized FE point estimate with no retained cluster variance.
+  /// It stays outside the slope and covariance axes.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub normalized_fe_intercept: Option<f64>,
+}
+
 /// Panel keys describe the fitted design, not current-data identity or calendar time.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PanelEstimateProvenance {
@@ -78,6 +88,8 @@ pub struct PanelEstimateProvenance {
   /// Multiplier on a selected, explicitly adjusted Gaussian identity sandwich.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub sandwich_adjustment: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub linear_cluster: Option<LinearPanelCluster>,
 }
 
 /// Fit-scale quantities kept outside the coefficient and covariance axes.

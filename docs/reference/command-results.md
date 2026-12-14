@@ -387,7 +387,7 @@ See the [calendar examples](../../examples/mma21p1panel/calendar.md).
 
 `estimates store NAME` snapshots a successful current supported fit into a
 session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, two-step IV GMM, logit, probit, lower Gaussian Tobit, joint ML and corrected two-step Heckman, Poisson, NB2,
-ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, classical or HC1 Between, conditional Poisson FE,
+ordinary or Gaussian explicit-formula NLS, model-based or unit-clustered linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
 or Poisson GEE inference. `estimates table NAME [NAME ...] [, criteria]`
 returns the explicitly requested columns in that order; `estimates drop NAME
@@ -512,9 +512,22 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   - `method: "gaussian_marginal_ml"` records `sigma_u` (unit) and `sigma_e`
     (residual), each with an SD `estimate`, nullable `standard_error` and
     nullable `estimate_se_ratio`. The delta SE uses the retained joint
-    observed-information covariance. Unit SD at the zero boundary has
-    null SE and ratio. These descriptive ratios have no Wald p-values.
-    The fitted model retains its separate unit-variance test.
+    observed-information covariance or joint unit sandwich. Unit SD at
+    the model-based zero boundary has null SE and ratio. These descriptive
+    ratios have no Wald p-values. Clustered ML requires positive fitted
+    unit variance and withholds the variance-component LR test.
+  - [Unit-clustered linear panels](../../examples/mma21p1panel/clustered_reports.md)
+    add `panel.linear_cluster.finite_sample_multiplier`. The fitted entity
+    supplies `cluster_variable`, `cluster_count` G and the row-aligned
+    `sample.cluster_groups`. Existing model-based reports omit `linear_cluster`.
+    `unit_cluster_within_slopes_cr1` stores k slopes, `include_intercept: false`
+    and a k by k covariance. `panel.linear_cluster.normalized_fe_intercept`
+    holds the separate point without a cluster SE. Inference uses
+    `student_t` with G−1 df. The residual df remain N−G−k. For
+    `unit_cluster_quasi_gls_cr1`, k includes the intercept. Both multiply
+    by G/(G−1) times (N−1)/(N−k). `unit_cluster_joint_ml_scores_observed_bread`
+    uses G/(G−1). Both RE estimators report `asymptotic_standard_normal`
+    with null inference df and omit the separate FE point.
 
 - [Panel Poisson comparisons](../../examples/mma23p1pannonlin/mixed_poisson.md)
   use the optional `panel_poisson` object with a `method` discriminator.

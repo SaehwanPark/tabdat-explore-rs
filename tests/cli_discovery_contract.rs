@@ -621,7 +621,8 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
       "xtreg",
       vec![
         "Model-based FE supports",
-        "clustered RE reports remain",
+        "unit-cluster RE reports retain",
+        "separate normalized common intercept with no cluster SE",
         "HC1 on means with G/(G-p-1)",
       ],
     ),
