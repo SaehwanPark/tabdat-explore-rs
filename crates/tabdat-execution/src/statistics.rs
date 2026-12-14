@@ -1302,6 +1302,9 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::Condition {
+      return self.execute_retained_condition();
+    }
     if command.subcommand == EstatSubcommand::ProportionalOdds {
       return self.execute_proportional_odds_test();
     }

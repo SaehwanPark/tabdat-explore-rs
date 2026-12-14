@@ -14,6 +14,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "clogit",
   "codebook",
   "collapse",
+  "condition",
   "corr",
   "correlate",
   "count",
@@ -125,6 +126,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "cfregress" => Some(include_str!("help/topics/cfregress.md")),
     "codebook" => Some(include_str!("help/topics/codebook.md")),
     "collapse" => Some(include_str!("help/topics/collapse.md")),
+    "condition" => Some(include_str!("help/topics/condition.md")),
     "corr" | "correlate" => Some(include_str!("help/topics/correlate.md")),
     "count" => Some(include_str!("help/topics/count.md")),
     "cvelasticnet" => Some(include_str!("help/topics/cvelasticnet.md")),
@@ -227,7 +229,7 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 105);
+    assert_eq!(available_help_topics().len(), 106);
     assert_eq!(
       load_help_topic_text("corr"),
       load_help_topic_text("correlate")

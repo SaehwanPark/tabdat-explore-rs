@@ -38,6 +38,56 @@ fn offset(cell: &CellValue, first: &CellValue) -> Result<f64, RuntimeError> {
   }
 }
 
+/// Validate a numeric list and optional boolean predicate before building
+/// a read-only projection. Callers choose whether to retain candidate positions.
+pub(super) fn numeric_projection(
+  dataset: &DatasetInfo,
+  variables: &[String],
+  condition: Option<GenerateExpression>,
+  error: fn(String) -> RuntimeError,
+) -> Result<(String, Option<String>), RuntimeError> {
+  let mut seen = BTreeSet::new();
+  for name in variables {
+    if !seen.insert(name) {
+      return Err(error(format!("repeated variable {name}")));
+    }
+    let column = dataset
+      .columns
+      .iter()
+      .find(|c| &c.name == name)
+      .ok_or_else(|| error(format!("unknown variable {name}")))?;
+    if !is_numeric_data_type(&column.data_type) {
+      return Err(error(format!("requires a numeric variable: {name}")));
+    }
+  }
+  let select = variables
+    .iter()
+    .map(|name| quote_identifier(name))
+    .collect::<Vec<_>>()
+    .join(", ");
+  let predicate = if let Some(condition) = condition {
+    let predicate = bounded_expression_to_assert(&condition)
+      .ok_or_else(|| error("unsupported if expression".into()))?;
+    for name in expression_identifiers(&predicate) {
+      if !dataset.columns.iter().any(|c| c.name == name) {
+        return Err(error(format!("unknown variable {name}")));
+      }
+    }
+    if !matches!(
+      expression_domain(&predicate, dataset).map_err(|e| error(e.to_string()))?,
+      ExpressionDomain::Boolean | ExpressionDomain::Null
+    ) {
+      return Err(error("if requires a boolean expression".into()));
+    }
+    let sql = compile_assert_expression(&predicate, dataset)
+      .map_err(|_| error("could not compile if expression".into()))?;
+    Some(sql)
+  } else {
+    None
+  };
+  Ok((select, predicate))
+}
+
 impl Session {
   pub(crate) fn execute_correlate(
     &self,
@@ -52,45 +102,11 @@ impl Session {
         command: "correlate",
       })?;
     let mut scatter = Scatter::new(variables.len()).map_err(error)?;
-    let mut seen = BTreeSet::new();
-    for name in &variables {
-      if !seen.insert(name) {
-        return Err(error(format!("repeated variable {name}")));
-      }
-      let column = dataset
-        .columns
-        .iter()
-        .find(|c| &c.name == name)
-        .ok_or_else(|| error(format!("unknown variable {name}")))?;
-      if !is_numeric_data_type(&column.data_type) {
-        return Err(error(format!("requires a numeric variable: {name}")));
-      }
-    }
-    let select = variables
-      .iter()
-      .map(|name| quote_identifier(name))
-      .collect::<Vec<_>>()
-      .join(", ");
+    let (select, predicate) = numeric_projection(dataset, &variables, condition, error)?;
     let mut query = format!("SELECT {select} FROM {ACTIVE_TABLE}");
-    if let Some(condition) = condition {
-      let predicate = bounded_expression_to_assert(&condition)
-        .ok_or_else(|| error("unsupported if expression"))?;
-      for name in expression_identifiers(&predicate) {
-        if !dataset.columns.iter().any(|c| c.name == name) {
-          return Err(error(format!("unknown variable {name}")));
-        }
-      }
-      if !matches!(
-        expression_domain(&predicate, dataset).map_err(error)?,
-        ExpressionDomain::Boolean | ExpressionDomain::Null
-      ) {
-        return Err(error("if requires a boolean expression"));
-      }
-      let sql = compile_assert_expression(&predicate, dataset)
-        .map_err(|_| error("could not compile if expression"))?;
+    if let Some(sql) = predicate {
       query.push_str(&format!(" WHERE ({sql})"));
     }
-
     let mut eligible = 0u64;
     let k = variables.len();
     let mut origin = Vec::with_capacity(k);

@@ -46,7 +46,8 @@ fn add_count_cluster_metadata(
 /// SummarizeResult. Conditional/option-bearing grouped summaries stay unsupported.
 pub fn supports_batch_command(command: &Command) -> bool {
   match command {
-    Command::Correlate { .. }
+    Command::Condition { .. }
+    | Command::Correlate { .. }
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::XtSum { .. }
@@ -161,7 +162,8 @@ pub fn supports_batch_command(command: &Command) -> bool {
       command:
         EstatCommand {
           subcommand:
-            EstatSubcommand::Vif
+            EstatSubcommand::Condition
+            | EstatSubcommand::Vif
             | EstatSubcommand::AndersonRubin { .. }
             | EstatSubcommand::AndersonRubinConfidenceSet { .. }
             | EstatSubcommand::AndersonRubinProjectedConfidenceSet { .. }
@@ -741,6 +743,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       "CollapseResult",
     ),
     ExecutionResult::Codebook(result) => (codebook_result_data(result), "CodebookResult"),
+    ExecutionResult::Condition(result) => (json!(result), "ConditionResult"),
     ExecutionResult::Correlate(result) => (json!(result), "CorrelateResult"),
     ExecutionResult::Summarize(summary) => (summarize_result_data(summary), "SummarizeResult"),
     ExecutionResult::PsMatchBootstrap(result) => {

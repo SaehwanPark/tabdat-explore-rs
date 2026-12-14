@@ -453,6 +453,70 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   output
 }
 
+fn render_condition(result: &tabdat_domain::ConditionResult) -> String {
+  use tabdat_domain::ConditionSource;
+  let d = &result.diagnostics;
+  let source = match result.source {
+    ConditionSource::Current => "current",
+    ConditionSource::Retained => "retained",
+  };
+  let mut out = format!("Condition indices  {source} design");
+  if let Some(estimator) = &result.estimator {
+    write!(out, "  {}", estimator.escape_debug()).unwrap();
+    if estimator == "2sls" {
+      out.push_str(" structural X");
+    }
+  }
+  if let Some(name) = &result.weight_variable {
+    write!(out, "  weight source = {}", name.escape_debug()).unwrap();
+  }
+  writeln!(
+    out,
+    "\nN = {} of {}  rank = {} of {}  intercept = {}",
+    d.observation_count,
+    result.total_observations,
+    d.rank,
+    result.parameter_names.len(),
+    if result.include_intercept {
+      "yes"
+    } else {
+      "no"
+    }
+  )
+  .unwrap();
+  let names = result
+    .parameter_names
+    .iter()
+    .map(|name| name.escape_debug().to_string())
+    .collect::<Vec<_>>();
+  writeln!(out, "Uncentered unit-length columns  {}", names.join(", ")).unwrap();
+  out.push_str("  #     Eigenvalue      Index     Variance proportions >= 0.5\n");
+  for (i, (&lambda, index)) in d.eigenvalues.iter().zip(&d.condition_indices).enumerate() {
+    let index = match index {
+      Some(x) if *x >= 100000.0 => format!("{x:.5e}"),
+      Some(x) => format!("{x:.5}"),
+      None => ".".into(),
+    };
+    write!(out, "{:3}  {lambda:13.6e}  {index:>11}", i + 1).unwrap();
+    if let Some(proportions) = &d.variance_proportions {
+      for (name, row) in names.iter().zip(proportions) {
+        if row[i] >= 0.5 {
+          write!(out, "   {name} {:.3}", row[i]).unwrap();
+        }
+      }
+    }
+    out.push('\n');
+  }
+  match d.condition_number {
+    Some(x) => writeln!(out, "Condition number = {x:.6}").unwrap(),
+    None => out.push_str("Condition number undefined at numerical rank deficiency.\n"),
+  }
+  if d.variance_proportions.is_none() {
+    out.push_str("Variance proportions unavailable for deficient or tied components.\n");
+  }
+  out
+}
+
 fn render_correlate(result: &tabdat_domain::CorrelateResult) -> String {
   let name = if result.covariance {
     "Sample covariance"
@@ -2893,6 +2957,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::Count(count) => format!("{} rows\n", count.row_count),
+    ExecutionResult::Condition(result) => render_condition(result),
     ExecutionResult::Correlate(result) => render_correlate(result),
     ExecutionResult::Summarize(summary) => render_summary_rows(&summary.rows),
     ExecutionResult::PsMatchBootstrap(result) => render_psmatch_bootstrap(result),

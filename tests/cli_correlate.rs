@@ -111,3 +111,67 @@ fn lower_triangle_pages_include_every_row_and_readable_failure() {
   assert_eq!(text.lines().count(), 2);
   assert!(text.contains("at least two complete rows"));
 }
+
+#[test]
+fn condition_discovery_design_provenance_and_deficiency_are_visible() {
+  let schema: Value =
+    serde_json::from_str(&cli(&["--json", "--describe-command", "condition"])).unwrap();
+  assert_eq!(
+    schema["data"]["syntax"],
+    "condition varlist [if expr] [, noconstant]"
+  );
+  assert_eq!(
+    schema["data"]["options"],
+    serde_json::json!([{"name":"noconstant","required":false}])
+  );
+  assert!(cli(&["--json", "--describe-command", "estat"]).contains("estat condition"));
+  assert!(cli(&["--json", "--help-topic", "condition"]).contains("variance shares"));
+  let args = [
+    "-c",
+    DATA,
+    "-c",
+    "condition lnwage dy if dy == 1",
+    "-c",
+    "regress ytrunc lnwage",
+    "-c",
+    "estat condition",
+  ];
+  let events = cli(&[&["--json"][..], &args].concat());
+  let results = events
+    .lines()
+    .map(|s| serde_json::from_str::<Value>(s).unwrap())
+    .collect::<Vec<_>>();
+  assert_eq!(results.len(), 4);
+  for i in [1, 3] {
+    assert_eq!(results[i]["schema_version"], 1);
+    assert_eq!(results[i]["result_type"], "ConditionResult");
+    let d = &results[i]["data"];
+    assert_eq!(d["observation_count"], 12);
+    assert_eq!(d["rank"], 2);
+    assert_eq!(d["retained_indices"].as_array().unwrap().len(), 12);
+  }
+  let d = &results[1]["data"];
+  assert_eq!(d["source"], "current");
+  assert_eq!(d["condition_number"], Value::Null);
+  assert_eq!(d["condition_indices"][2], Value::Null);
+  assert_eq!(d["variance_proportions"], Value::Null);
+  let r = &results[3]["data"];
+  assert_eq!(r["source"], "retained");
+  assert_eq!(r["estimator"], "ols");
+  assert_eq!(
+    r["parameter_names"],
+    serde_json::json!(["intercept", "lnwage"])
+  );
+  assert!(r["condition_number"].as_f64().unwrap() >= 1.);
+  assert_eq!(r["retained_indices"], d["retained_indices"]);
+  let text = cli(&[&["--text"][..], &args].concat());
+  for part in [
+    "Condition indices  current design",
+    "rank = 2 of 3",
+    "Condition number undefined",
+    "Condition indices  retained design  ols",
+    "Condition number =",
+  ] {
+    assert!(text.contains(part), "{part} in {text}");
+  }
+}

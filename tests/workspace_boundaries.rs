@@ -140,6 +140,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"bootstrap","effects":["read","write"]},
     {"name":"clad","effects":["read"]},
     {"name":"clogit","effects":["read"]},
+    {"name":"condition","effects":["read"]},
     {"name":"corr","effects":["read"]},
     {"name":"correlate","effects":["read"]},
     {"name":"estimates","effects":["read","control"]},

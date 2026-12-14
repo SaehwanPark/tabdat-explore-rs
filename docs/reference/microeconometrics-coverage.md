@@ -155,6 +155,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-CLAD | §16.9.3 p. 565, author `mma16p1tobit.do` §3 | Validated [local one-predictor fits](../../examples/mma16p1tobit/clad.md) under two boundary rules, original simulation, 100 paired resamples each and a lower-loss witness. Only the strict sensitivity reproduces the historical final N, pseudo R² and stored points. All 16 historical resampling fields differ |
 | MMA-TRUNC | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A commented intended truncated MLE | Validated native extension — lower-truncated Gaussian likelihood on original130 positive observations | Author did NOT execute a correct truncated MLE and explicitly warned that censoring Tobit on ytrunc gives truncated OLS. No historical coefficient/table parity claim. Independent truncreg/base-R reference, native inference/effects/current prediction, state/failure controls, source reviews and local workspace gates pass; fixed lower IID scope only |
 | MMA-SELECT | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A Heckman comparison | Validated bounded corrected two-step native workflow/source audit on original200/130 selection/outcome rows |58 original R gates/1000 native predictions plus98 synthetic quantities/3600 predictions and49 closed-form actual-script gates/120 predictions; separate covariance blocks/no exclusion restriction; owned state/atomic five-mode prediction, failure controls, reverse checks and independent source reviews; distinct from RAND below |
+| MMA-RAND-DESIGN | §16.6, `mma16p3selection.do` §§2C and 2D | [Condition indices, auxiliary regressions and manual second stages](../../examples/mma16p3selection/diagnostics.md) on the full and positive-spender designs. All four printed indices and 398 other direct fields agree. Nine R interval endpoints differ |
 | MMA-RAND-LEVELS | §16.6, `mma16p3selection.do` §§2A, 2B and 4 | Validated [joint ML and two-step lognormal moments](../../examples/mma16p3selection/levels.md) on 5,574 year-2 records. Independent R integration checks 22,296 predictions. Historical approximation agrees on 269 of 276 printed values. Seven differences involve four ML extrema |
 | MMA-RAND-TWO-PART | §16.6 pp. 553–556, `mma16p3selection.do` §1 | Validated [two-part dollar comparisons](../../examples/mma16p3selection/twopart.md) on the original `randdata.dta`. Independent R extraction, 5,574 ordered records, both fits, 4,281 positive outcomes, 48 matrix cells, 60 printed fields. Separate ASCII replay identifies five input precision differences. No household adjustment |
 | MMA-RAND-REPORTS | §16.6 Table 16.1 p. 554, `mma16p3selection.do` §3 | Validated [four named analyses and two report panels](../../examples/mma16p3selection/reports.md) with separate 5,574 and 4,281 row samples, 111 coefficient rows, 239 printed fields, nine unavailable cells, joint ML covariance, independence LR and coefficient-count AIC and BIC. No cluster correction |
@@ -1124,6 +1125,22 @@ extrema account for seven last-place differences, recorded separately
 from the independent checks. The source does not provide full precision
 historical ML parameters. Original-scale prediction intervals, clustered
 inference and causal identification are outside this result.
+
+### MMA-RAND-DESIGN
+
+The [diagnostics](../../examples/mma16p3selection/diagnostics.md) use
+the DTA sample and binary32 generation steps. Three auxiliary OLS
+fits use all 5,574 rows. The largest normalized design index rises from
+36.660119 to 82.333696 after adding the inverse Mills ratio. Both manual
+log-spending equations use the 4,281 positive rows, giving residual
+df of 4,262 and 4,261. Independent base R SVD, cross-product eigenvectors
+and QR regression check the spectra, variance shares, model covariance
+and generated values. The manual OLS standard errors condition on the
+generated ratio. They do not include the first-stage correction.
+Zero columns fail without state changes and exact dependence yields
+null indices at numerical rank loss. All 402 directly compared fields
+agree. Of the 124 R interval endpoints, nine differ in the last displayed
+unit. The historical critical values remain unresolved.
 
 ### MMA-RAND-TWO-PART
 

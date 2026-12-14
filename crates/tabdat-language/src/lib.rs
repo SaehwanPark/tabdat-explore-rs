@@ -396,7 +396,8 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
         ))
       }
     }
-    "corr" | "correlate" => parse_correlate_command(body),
+    "condition" => parse_matrix_command(body, MatrixCommand::Condition),
+    "corr" | "correlate" => parse_matrix_command(body, MatrixCommand::Correlate),
     "summarize" => parse_summarize_command(body),
     "datasignature" => parse_datasignature_command(body),
     "assert" => parse_assert_command(body),
@@ -1386,16 +1387,33 @@ fn assert_comparison_operator(token: &UseToken) -> Option<AssertBinaryOperator> 
   }
 }
 
-fn parse_correlate_command(body: &str) -> Result<Command, ParseError> {
+enum MatrixCommand {
+  Correlate,
+  Condition,
+}
+
+fn parse_matrix_command(body: &str, kind: MatrixCommand) -> Result<Command, ParseError> {
   let parts = parse_simple_body(body, false)?;
+  let (command, flag, minimum, syntax) = match kind {
+    MatrixCommand::Correlate => (
+      "correlate",
+      "covariance",
+      2,
+      "correlate expects 2 to 64 variables [if expr] [, covariance]",
+    ),
+    MatrixCommand::Condition => (
+      "condition",
+      "noconstant",
+      1,
+      "condition expects varlist [if expr] [, noconstant]",
+    ),
+  };
   if parts.has_assignment
     || parts.assignment_target_missing
     || parts.missing_condition_expression
-    || !(2..=64).contains(&parts.arguments.len())
+    || !(minimum..=64).contains(&parts.arguments.len())
   {
-    return Err(ParseError::new(
-      "correlate expects 2 to 64 variables [if expr] [, covariance]",
-    ));
+    return Err(ParseError::new(syntax));
   }
   let variables = parts
     .arguments
@@ -1408,17 +1426,16 @@ fn parse_correlate_command(body: &str) -> Result<Command, ParseError> {
     .len()
     != variables.len()
   {
-    return Err(ParseError::new("correlate requires distinct variables"));
+    return Err(ParseError::new(format!(
+      "{command} requires distinct variables"
+    )));
   }
-  let covariance = if let Some(index) = first_top_level_comma(body) {
+  let selected = if let Some(index) = first_top_level_comma(body) {
     let options = parse_use_options(&body[index + 1..])?;
-    if options.len() != 1
-      || options[0].name != "covariance"
-      || options[0].value != UseOptionValue::Flag
-    {
-      return Err(ParseError::new(
-        "correlate accepts only one bare covariance option",
-      ));
+    if options.len() != 1 || options[0].name != flag || options[0].value != UseOptionValue::Flag {
+      return Err(ParseError::new(format!(
+        "{command} accepts only one bare {flag} option"
+      )));
     }
     true
   } else {
@@ -1428,11 +1445,26 @@ fn parse_correlate_command(body: &str) -> Result<Command, ParseError> {
     .has_condition
     .then(|| parse_row_condition(body))
     .transpose()?;
-  Ok(Command::Correlate {
-    variables,
-    condition,
-    covariance,
-  })
+  match kind {
+    MatrixCommand::Correlate => Ok(Command::Correlate {
+      variables,
+      condition,
+      covariance: selected,
+    }),
+    MatrixCommand::Condition => {
+      let include_intercept = !selected;
+      if !(2..=64).contains(&(variables.len() + usize::from(include_intercept))) {
+        return Err(ParseError::new(
+          "condition expects 2 to 64 columns including any intercept",
+        ));
+      }
+      Ok(Command::Condition {
+        variables,
+        condition,
+        include_intercept,
+      })
+    }
+  }
 }
 
 fn parse_summarize_command(body: &str) -> Result<Command, ParseError> {
@@ -8417,7 +8449,7 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
 }
 
 fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "estat expects syntax: estat <residuals|ovtest|vif|ar|firststage|overid|hausman|endogenous|margins|overdispersion|classification|countprob|countgof|gof|did|drdid|dml|bayes|spatial|report>";
+  let syntax = "estat expects syntax: estat <residuals|ovtest|vif|condition|ar|firststage|overid|hausman|endogenous|margins|overdispersion|classification|countprob|countgof|gof|did|drdid|dml|bayes|spatial|report>";
   let parts = parse_simple_body(body, false)?;
   if parts.missing_condition_expression {
     return Err(ParseError::new("missing expression after if"));
@@ -8819,6 +8851,7 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     ("drdid", false) => EstatSubcommand::Drdid,
     ("dml", false) => EstatSubcommand::Dml,
     ("bayes", false) => EstatSubcommand::Bayes,
+    ("condition", false) => EstatSubcommand::Condition,
     ("vif", false) => EstatSubcommand::Vif,
     ("firststage", false) => EstatSubcommand::FirstStage,
     ("overid", false) => EstatSubcommand::Overid,
@@ -8827,7 +8860,7 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     ("hausman", false) => EstatSubcommand::Hausman,
     _ => {
       return Err(ParseError::new(
-        "estat subcommand must be residuals, ovtest, vif, ar, firststage, overid, hausman, endogenous, margins, overdispersion, classification, countprob, countgof, gof, did, drdid, dml, bayes, spatial, or report",
+        "estat subcommand must be residuals, ovtest, vif, condition, ar, firststage, overid, hausman, endogenous, margins, overdispersion, classification, countprob, countgof, gof, did, drdid, dml, bayes, spatial, or report",
       ));
     }
   };

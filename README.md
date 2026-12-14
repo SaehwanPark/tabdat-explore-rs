@@ -59,6 +59,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   selection with analytic observed information, an independence test
   and optional AIC and BIC. [Original-scale means](examples/mma16p3selection/levels.md)
   compare Gaussian expectations with the author program's dollar calculations.
+  [Inspect collinearity](examples/mma16p3selection/diagnostics.md) using
+  `condition` on current columns or `estat condition` on a fitted design.
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.

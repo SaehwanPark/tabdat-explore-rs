@@ -636,3 +636,93 @@ fn criteria_are_opt_in_and_classical_ols_does_not_count_a_profiled_scale() {
   assert!(error(&mut s, "estimates table robust classic, criteria").contains("classical OLS"));
   assert_eq!(s.state(), before);
 }
+
+#[test]
+fn retained_condition_uses_expanded_fit_time_design_precision_and_structural_iv_columns() {
+  // Base R svd on sweep(X * sqrt(precision), 2, column_lengths, "/").
+  let fixture = Fixture::new();
+  for (fit, estimator, kappa, columns, constant) in [
+    (
+      "regress y x if x > 0, wls(w) robust",
+      "wls",
+      4.981651096842652,
+      2,
+      true,
+    ),
+    (
+      "regress y x, gls(w) cluster(g)",
+      "gls",
+      1.483824049878314,
+      2,
+      true,
+    ),
+    (
+      "ivregress 2sls y w, endog(x) iv(z) cluster(g)",
+      "2sls",
+      5.132789041816196,
+      3,
+      true,
+    ),
+    ("regress y i.z##c.x", "ols", 3.662304560929215, 4, true),
+    (
+      "regress y w x, noconstant",
+      "ols",
+      1.560684381801957,
+      2,
+      false,
+    ),
+  ] {
+    let mut s = fixture.load();
+    run(&mut s, fit);
+    run(&mut s, "estimates store original");
+    let before = s.state();
+    let ExecutionResult::Condition(r) = run(&mut s, "estat condition") else {
+      panic!()
+    };
+    assert_eq!(r.source, tabdat_runtime::ConditionSource::Retained);
+    assert_eq!(r.estimator.as_deref(), Some(estimator));
+    assert_eq!(
+      r.weight_variable.as_deref(),
+      matches!(estimator, "wls" | "gls").then_some("w")
+    );
+    assert_eq!(r.include_intercept, constant);
+    assert_eq!(r.total_observations, 10);
+    assert_eq!(r.eligible_rows, None);
+    assert_eq!(r.diagnostics.rank, columns);
+    assert_eq!(r.parameter_names.len(), columns);
+    assert!(
+      (r.diagnostics.condition_number.unwrap() - kappa).abs() < 6e-14,
+      "{fit}"
+    );
+    if estimator == "wls" {
+      assert_eq!(r.retained_indices, [3, 4, 5, 6, 7, 9]);
+    }
+    if estimator == "2sls" {
+      assert!(!r.parameter_names.iter().any(|v| v == "z"));
+    }
+    assert_eq!(s.state(), before);
+    run(&mut s, "replace w = 0");
+    run(&mut s, "replace x = 0");
+    let edited = s.state();
+    assert_eq!(
+      run(&mut s, "estat condition"),
+      ExecutionResult::Condition(r)
+    );
+    assert!(error(&mut s, "condition x").contains("zero column"));
+    assert_eq!(s.state(), edited);
+    run(&mut s, "estimates table original");
+  }
+}
+
+#[test]
+fn retained_condition_failures_leave_ineligible_fits_untouched() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  for cmd in ["describe", "regress y x, noconstant", "logit y x"] {
+    run(&mut s, cmd);
+    let before = s.state();
+    assert!(!error(&mut s, "estat condition").is_empty());
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "predict probability, pr");
+}
