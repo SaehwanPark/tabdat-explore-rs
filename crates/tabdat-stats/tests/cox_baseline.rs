@@ -42,7 +42,10 @@ fn ties_censor_only_times_and_terminal_failure_match_survfit() {
     let jump = cox_predict_row(&fit, &[], Some(t), HazardJump).unwrap();
     close(jump, x[3].unwrap());
     checks += 1;
-    for ((kind, curve), expected) in curves.iter().zip(x[4..].chunks_exact(4)) {
+    let (references, tail) = x[4..].as_chunks::<4>();
+    assert_eq!(references.len(), curves.len());
+    assert!(tail.is_empty());
+    for ((kind, curve), expected) in curves.iter().zip(references) {
       let row = curve.at(t).unwrap();
       assert_eq!(
         row.value,

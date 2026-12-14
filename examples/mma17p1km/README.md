@@ -1,6 +1,9 @@
 # Strike duration: bounded nonparametric survival workflow
 
-## Implemented contract
+For the rest of the author program see [Cox baseline comparison and
+Nelson–Aalen confidence limits](baseline.md). Both scripts use `strikes.csv`.
+
+## Implemented contract for `survival.td`
 
 Cameron–Trivedi (2005), §17.2 pp.574–575 and §17.5.1 pp.581–583,
 `mma17p1km.do`: original Kennan strike data `strkdur.asc`, 566 complete
@@ -29,8 +32,8 @@ Acceptance:
 
 Exclusions: no censoring/truncation/delayed entry, weights, groups, regression,
 Cox baseline equivalence, smoothed instantaneous hazards, simultaneous bands or
-whole-chapter claims. General survival declarations/estimators and the separate
-artificial censoring example remain required. The program's comment labels the
+whole-chapter claims. The [artificial censoring example](../mma17p2kmextra/README.md) covers
+right-censored spells separately. The program's comment labels the
 printed table both17.2 and17.3; use author `sts list` as the exact source locator
 rather than silently claiming an unverified book table number. The author index
 also uses Table17.3. That numbering discrepancy remains explicit; numeric source
@@ -135,8 +138,7 @@ artifact hashes were reconciled afterward. This is local macOS evidence, not CI,
 other-platform or release certification. No production crates changed, so the
 unaffected non-root workspace and Rust doctests were not rerun.
 
-No source uncertainty discrepancy is hidden by tolerance changes. General
-survival declarations, Cox/parametric models, Cox-baseline equivalence and
-remaining illustrations stay required. A separate [bounded artificial
+No source uncertainty discrepancy is hidden by tolerance changes. The [baseline comparison](baseline.md) and [duration regressions](../mma17p4duration/README.md)
+cover separate source questions. General survival declarations remain open. A separate [bounded artificial
 right-censoring workflow](../mma17p2kmextra/README.md) now validates the author's
 80-spell example; it does not install general survival-estimation syntax.

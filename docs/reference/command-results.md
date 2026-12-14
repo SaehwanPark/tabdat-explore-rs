@@ -10,6 +10,7 @@ source and fixtures below are relative to the repository root; use in-session
 - [Gaussian GEE result contracts](#gaussian-gee-result-contracts)
 - [Summaries and percentiles](#summaries-and-percentiles)
 - [Frequencies and conditional cohorts](#frequencies-and-conditional-cohorts)
+- [Cox baseline predictions](#cox-baseline-predictions)
 - [Selected-cohort regression](#selected-cohort-regression)
 - [One-way categorical factor design](#one-way-categorical-factor-design)
 - [Multinomial logit and continuous marginal effects](#multinomial-logit-and-continuous-marginal-effects)
@@ -1554,6 +1555,45 @@ reviews and local workspace gates pass:1515 tests/two pre-existing ignored acros
 tests. This is not other-platform/release certification. See the
 [source-intended workflow/reference](../../examples/mma16p1tobit/truncreg.md),
 not a historical coefficient/table or whole-Chapter16 certification.
+
+## Cox baseline predictions
+
+`stcox time [xvars], failure(event) [robust] [kp]` fits entry-zero, independent
+single spells with Breslow ties. The joint finite sample must have positive times,
+exact binary events and at least one failure. Each failure knot includes censors
+at that time in its risk set. The `CoxResult` owns the reference means and
+baseline from this fit. `kp` also retains product-limit steps. The
+[adjusted example](../../examples/mma17p4duration/cox.md) documents partial
+likelihood, scale, convergence and model-based and robust slope inference.
+
+`predict out, hazjump` reports the reference Breslow increment multiplied by
+exp((current X − reference means)β) at an exact failure knot. Elsewhere it
+is zero. This differs from the instantaneous `hazard` of a parametric fit.
+`cumhaz` accumulates the fitted increments through the current time, `survival`
+is exp(−H), and `kpsurvival` requires `kp`. All four read current time and X
+without requiring a current event. Cumulative curves hold the last step after
+the final failure. Missing or nonfinite required inputs return NULL. A finite
+negative time, an existing output name, a missing column or an unrepresentable
+result fails before publication. Prediction allows at most 10,000 rows.
+
+The CLI-v1 `baseline_uncertainty` string describes inference available through
+`predict`. For a predictor-free, nonrobust fit, `pointwise_via_predict_aalen_log`
+enables `cumhaz` and `survival`. With `kp`,
+`pointwise_via_predict_aalen_log_and_greenwood_log_log` adds `kpsurvival`.
+Robust or adjusted fits retain `unavailable`. Fit rows do not acquire extra
+interval fields. Add `se` for one standard-error column or `interval [level(95)]`
+for point, `_lower` and `_upper` columns published together. The finite level
+must be strictly between 0 and 100 with a representable positive normal critical
+value. Standalone `se` uses no level. Before the first failure, zero estimated
+variance gives coincident endpoints.
+
+For d failures among Y at risk, H sums d/Y and the variance sums d/Y².
+Use a pointwise log-H interval, transform in reverse order for exp(−H)
+and multiply the SE by exp(−H) on that scale. KM uses Greenwood variance
+and log-log limits. When all at risk fail the KM point is 0 with NULL SE
+and endpoints. There is no jump SE, adjusted-curve inference or simultaneous
+band. The [strike example](../../examples/mma17p1km/baseline.md) checks all
+three estimands on their distinct scales.
 
 ## Bounded Weibull proportional hazards
 
