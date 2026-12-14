@@ -1784,6 +1784,9 @@ impl LpolyCommand {
 /// Stable tied-X row order matters; no inferential or out-of-sample model is installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LowessCommand {
+  /// Optional lower and upper pointwise sensitivity columns in that order.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub tie_bounds: Option<[String; 2]>,
   /// The dependent variable.
   pub outcome: String,
   /// The predictor variable.

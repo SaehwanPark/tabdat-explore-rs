@@ -1253,6 +1253,9 @@ pub struct LpolyResult {
 /// No inferential model is installed and any prior estimation state is unchanged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LowessResult {
+  /// Optional lower and upper pointwise sensitivity columns in that order.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub tie_bounds: Option<[String; 2]>,
   pub dataset: DatasetInfo,
   pub outcome: String,
   pub predictor: String,

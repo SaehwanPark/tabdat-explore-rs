@@ -1631,8 +1631,11 @@ fn get_command_schema(
       }, OptionDescriptor {
         name: "bandwidth".to_string(),
         required: false,
+      }, OptionDescriptor {
+        name: "tiebounds".to_string(),
+        required: false,
       }],
-      syntax: "lowess y x, gen(newvar) [bandwidth=<0,1>]".to_string(),
+      syntax: "lowess y x, gen(newvar) [bandwidth=<0,1>] [tiebounds(lower upper)]".to_string(),
     }),
     "mi" => Ok(CommandSchemaResult {
       arguments: ["y", "x1", "x2"]

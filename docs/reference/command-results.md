@@ -3587,7 +3587,7 @@ compares native estimates with the original SQL composition and R weighted QR.
 
 ## Ordered-row LOWESS smoothing
 
-`lowess y x, gen(newvar) [bandwidth=span]` returns additive `LowessResult` with
+`lowess y x, gen(newvar) [bandwidth=span] [tiebounds(lower upper)]` returns additive `LowessResult` with
 post-publication `dataset`, variable roles/target, bandwidth, joint-finite
 `sample` (original0-based retained indices/total/dropped), `observation_count`,
 `half_window` and `local_constant_windows`. Explicit method metadata identifies
@@ -3603,6 +3603,17 @@ Equal X can have different fits; permuting within ties can change them. No slope
 SE, p-value or confidence band is implied. See `help lowess`,
 [method/source evidence](../../examples/mma09p1np/lowess.md) and MIG-0023 for the
 intentional distinction from Python/R nearest-neighbour/robust defaults.
+
+The optional `tiebounds(lo hi)` adds a `tie_bounds` object only on request.
+`lower` and `upper` name the two additional columns. `scope` is
+`pointwise_at_each_predictor_over_all_tied_orders_and_ranks` and
+`confidence_interval` is false. The three new DOUBLE columns are published
+together and require distinct, unused names ignoring ASCII case. Each row
+at the same eligible X receives the same range over all within-tie orders
+and all ranks there. `gen()` retains the stable-order fit. Excluded rows
+receive three NULLs. At k = 0 the extrema are the minimum and maximum Y
+at each X. Endpoints at different X can require different tie orders.
+See the [source and drawing checks](../../examples/lowess-ties/README.md).
 
 ## Explicit-formula nonlinear least squares
 

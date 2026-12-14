@@ -957,8 +957,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       }),
       "LpolyResult",
     ),
-    ExecutionResult::Lowess(result) => (
-      json!({
+    ExecutionResult::Lowess(result) => {
+      let mut data = json!({
         "dataset": dataset_info_data(&result.dataset),
         "outcome": result.outcome, "predictor": result.predictor,
         "target_variable": result.target_variable, "bandwidth": result.bandwidth,
@@ -971,9 +971,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "fallback": "exact_zero_radius_window_local_mean",
         "inference": "none_training_row_smoother", "out_of_sample_prediction": false,
         "estimation_state": "unchanged",
-      }),
-      "LowessResult",
-    ),
+      });
+      if let Some([lower, upper]) = &result.tie_bounds {
+        data["tie_bounds"] = json!({
+          "lower":lower,"upper":upper,
+          "scope":"pointwise_at_each_predictor_over_all_tied_orders_and_ranks",
+          "confidence_interval":false
+        });
+      }
+      (data, "LowessResult")
+    }
     ExecutionResult::Replace(result) => (
       json!({"dataset": dataset_info_data(&result.dataset)}),
       "ReplaceResult",

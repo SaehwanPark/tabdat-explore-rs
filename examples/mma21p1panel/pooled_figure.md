@@ -1,5 +1,10 @@
 # Chapter 21 Figure 21.1: pooled source-data adaptation
 
+[Check sensitivity to ties](../lowess-ties/README.md). The largest
+pointwise range is 0.006107. The stable curve meets all 253 distinct
+endpoint boxes in the authors’ vector drawing. Its quantized coordinates
+cannot identify a unique internal sort.
+
 This bounded terminal/script workflow builds the pooled scatter,
 nonparametric fit and linear fit of Figure 21.1 (§21.3, p.712) in Cameron and
 Trivedi (2005), using the March 2005

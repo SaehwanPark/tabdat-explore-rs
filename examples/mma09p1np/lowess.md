@@ -1,4 +1,9 @@
-# WIP: native centred-rank LOWESS source-data workflow
+# Figure 9.3 on the PSID wage sample
+
+[Measure sensitivity to tied schooling values](../lowess-ties/README.md)
+for all three spans with `tiebounds(lo hi)`. The companion drawing and
+the default stable curve differ most at span 0.1. The source-order
+checks below remain available without the additional columns.
 
 ## Exact bounded outcome
 

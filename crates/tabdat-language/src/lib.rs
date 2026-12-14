@@ -8278,7 +8278,7 @@ fn parse_lowess_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let mut unsupported = options
     .iter()
-    .filter(|option| !matches!(option.name.as_str(), "gen" | "bandwidth"))
+    .filter(|option| !matches!(option.name.as_str(), "gen" | "bandwidth" | "tiebounds"))
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -8353,8 +8353,33 @@ fn parse_lowess_command(body: &str) -> Result<Command, ParseError> {
     None => (2.0f64 / 3.0f64).to_string(),
   };
 
+  let mut tie_bounds = None;
+  for option in options.iter().filter(|o| o.name == "tiebounds") {
+    if tie_bounds.is_some() {
+      return Err(ParseError::new(
+        "lowess option tiebounds may only be supplied once",
+      ));
+    }
+    let message = "lowess expects tiebounds(lower upper) with two new variable names";
+    let UseOptionValue::Identifiers(names) = &option.value else {
+      return Err(ParseError::new(message));
+    };
+    let [lower, upper] = names.as_slice() else {
+      return Err(ParseError::new(message));
+    };
+    if lower.eq_ignore_ascii_case(upper)
+      || names
+        .iter()
+        .any(|v| v.eq_ignore_ascii_case(&target_variable))
+    {
+      return Err(ParseError::new("lowess output names must be distinct"));
+    }
+    tie_bounds = Some([lower.clone(), upper.clone()]);
+  }
+
   Ok(Command::Lowess {
     command: LowessCommand {
+      tie_bounds,
       outcome: parts.arguments[0].text.clone(),
       predictor: parts.arguments[1].text.clone(),
       target_variable,
@@ -19161,6 +19186,7 @@ mod tests {
       parse_command("lowess y x, gen(y_hat)").unwrap(),
       Command::Lowess {
         command: LowessCommand {
+          tie_bounds: None,
           outcome: "y".to_string(),
           predictor: "x".to_string(),
           target_variable: "y_hat".to_string(),
@@ -19172,6 +19198,7 @@ mod tests {
       parse_command("lowess y x, gen(y_hat) bandwidth=0.5").unwrap(),
       Command::Lowess {
         command: LowessCommand {
+          tie_bounds: None,
           outcome: "y".to_string(),
           predictor: "x".to_string(),
           target_variable: "y_hat".to_string(),
@@ -19183,6 +19210,7 @@ mod tests {
       parse_command("LOWESS y x, gen(y_hat) bandwidth=0.8").unwrap(),
       Command::Lowess {
         command: LowessCommand {
+          tie_bounds: None,
           outcome: "y".to_string(),
           predictor: "x".to_string(),
           target_variable: "y_hat".to_string(),
@@ -19194,6 +19222,7 @@ mod tests {
       parse_command("lowess `y var` `x var`, gen(y_hat)").unwrap(),
       Command::Lowess {
         command: LowessCommand {
+          tie_bounds: None,
           outcome: "y var".to_string(),
           predictor: "x var".to_string(),
           target_variable: "y_hat".to_string(),
@@ -19205,6 +19234,7 @@ mod tests {
       parse_command("lowess \"y var\" \"x var\", gen(y_hat)").unwrap(),
       Command::Lowess {
         command: LowessCommand {
+          tie_bounds: None,
           outcome: "y var".to_string(),
           predictor: "x var".to_string(),
           target_variable: "y_hat".to_string(),

@@ -1,7 +1,12 @@
 # Chapter 21 Figure 21.3: within-person source-data adaptation
 
+[Check sensitivity to ties](../lowess-ties/README.md). The largest
+pointwise range is 0.002452. The stable curve meets all 284 distinct
+endpoint boxes in the authors’ vector drawing. Its quantized coordinates
+cannot identify a unique internal sort.
+
 This bounded terminal/script workflow builds the within-person scatter,
-nonparametric fit and linear fit of Figure 21.3 (§21.3 p.712) in Cameron and
+nonparametric fit and linear fit of Figure 21.3 (§21.3 p.713) in Cameron and
 Trivedi (2005), using the March 2005
 [author program](https://cameron.econ.ucdavis.edu/mmabook/mma21p1panfeandre.do).
 It is a reproducible native source-data adaptation, not literal historical

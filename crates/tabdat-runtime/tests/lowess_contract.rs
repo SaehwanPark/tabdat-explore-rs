@@ -61,6 +61,7 @@ fn close(actual: f64, expected: f64) {
 fn direct(target: &str, bandwidth: &str) -> Command {
   Command::Lowess {
     command: LowessCommand {
+      tie_bounds: None,
       outcome: "y".into(),
       predictor: "x".into(),
       target_variable: target.into(),
@@ -247,6 +248,7 @@ fn schema_target_and_direct_api_option_refusals_leave_full_state_and_data_unchan
   ] {
     commands.push(Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: y.into(),
         predictor: x.into(),
         target_variable: "not_published".into(),
@@ -324,4 +326,106 @@ fn limits_count_retained_pairs_and_null_outputs_keep_all_candidate_rows() {
   let counts = table(&mut s, "sql SELECT count(smoothed),count(*) FROM active");
   assert_eq!(numeric(&counts[0][0]), 2.);
   assert_eq!(numeric(&counts[0][1]), 10002.);
+}
+
+#[test]
+fn tie_outputs_publish_together_preserving_missingness_order_types_labels_and_estimates() {
+  let f = Fixture::new(INPUT);
+  let mut s = f.load();
+  mixed(&mut s);
+  run(&mut s, "regress y x");
+  run(&mut s, "lowess y x, gen(stable) bandwidth=0.4");
+  let prior = s.state().estimation;
+  let labels = s.active_label_metadata().cloned();
+  let before = s.active_dataset().unwrap().clone();
+  let data = table(&mut s, "sql SELECT * FROM active");
+  let ExecutionResult::Lowess(r) = run(
+    &mut s,
+    "lowess y x, gen(smoothed) tiebounds(lo hi) bandwidth=0.4",
+  ) else {
+    panic!()
+  };
+  assert_eq!(r.tie_bounds, Some(["lo".into(), "hi".into()]));
+  assert_eq!(
+    &r.dataset.columns[..before.columns.len()],
+    before.columns.as_slice()
+  );
+  for (col, name) in r.dataset.columns[before.columns.len()..]
+    .iter()
+    .zip(["smoothed", "lo", "hi"])
+  {
+    assert_eq!(col.name, name);
+    assert_eq!(col.data_type, "DOUBLE");
+  }
+  assert_eq!(s.state().estimation, prior);
+  assert_eq!(s.active_label_metadata(), labels.as_ref());
+  assert_eq!(s.named_tables()["analysis"], r.dataset);
+  let rows = table(&mut s, "sql SELECT * FROM active");
+  assert_eq!(rows.len(), data.len());
+  let j = before.columns.len();
+  let mut varying = false;
+  for (row, old) in rows.iter().zip(data) {
+    for (a, b) in row[..j].iter().zip(&old) {
+      match (a, b) {
+        (CellValue::Float(u), CellValue::Float(v)) => assert_eq!(u.to_bits(), v.to_bits()),
+        _ => assert_eq!(a, b),
+      }
+    }
+    assert_eq!(row[j], row[j - 1]);
+    if row[j] == CellValue::Null {
+      assert_eq!(row[j + 1..], [CellValue::Null, CellValue::Null]);
+    } else {
+      let (fit, lo, hi) = (numeric(&row[j]), numeric(&row[j + 1]), numeric(&row[j + 2]));
+      assert!(lo <= fit && fit <= hi);
+      varying |= lo + 1e-7 < hi;
+    }
+  }
+  assert!(varying);
+  run(&mut s, "predict old_fit, xb");
+}
+
+#[test]
+fn direct_duplicate_or_occupied_bound_targets_fail_atomically() {
+  let f = Fixture::new(INPUT);
+  let mut s = f.load();
+  mixed(&mut s);
+  run(&mut s, "regress y x");
+  let before = s.state();
+  let hash = run(&mut s, "datasignature");
+  for names in [
+    ["lo", "LO"],
+    ["lo", "Fit"],
+    ["lo", "Tag"],
+    ["x", "hi"],
+    ["", "hi"],
+  ] {
+    let Command::Lowess { mut command } = direct("fit", "0.4") else {
+      panic!()
+    };
+    command.tie_bounds = Some(names.map(str::to_owned));
+    assert!(matches!(
+      s.execute(Command::Lowess { command }),
+      Err(RuntimeError::LowessFailed(_))
+    ));
+    assert_eq!(before, s.state());
+    assert_eq!(hash, run(&mut s, "datasignature"));
+  }
+}
+
+#[test]
+fn numeric_failure_preserves_all_three_outputs_and_the_prior_model() {
+  let f = Fixture::new("x,y,j\n-1e308,1,1\n-1e308,2,2\n1e308,3,3\n1e308,5,4\n1e308,5,5\n");
+  let mut s = f.load();
+  run(&mut s, "regress y j");
+  let state = s.state();
+  let hash = run(&mut s, "datasignature");
+  let command = parse_command("lowess y x, gen(fit) bandwidth=0.8 tiebounds(lo hi)").unwrap();
+  assert!(
+    s.execute(command)
+      .unwrap_err()
+      .to_string()
+      .contains("difference")
+  );
+  assert_eq!(state, s.state());
+  assert_eq!(hash, run(&mut s, "datasignature"));
 }
