@@ -1,6 +1,6 @@
 # bootstrap
 
-`bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [coefdraws(table) | quantiles(values) [contrast(variable)]]`
+`bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] [coefdraws(table)]`
 
 By default, compute a read-only pairs-bootstrap OLS report on CURRENT complete-finite
 outcome/predictor rows, with an intercept unless noconstant is specified. At

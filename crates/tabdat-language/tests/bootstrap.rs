@@ -191,7 +191,6 @@ fn coefdraws_is_an_explicit_ols_table_write_with_one_valid_name() {
     "coefdraws(2)",
     "coefdraws(a b)",
     "coefdraws(a) coefdraws(b)",
-    "coefdraws(a) quantiles(.5)",
     "coefdraws(a) model(poisson) cluster(g)",
     "coefdraws(a) model(psmatch) nearest",
     "coefdraws(a) model(gaussian_ar1_gee) cluster(g)",
@@ -242,6 +241,46 @@ fn gaussian_pair_draws_add_one_named_write_without_changing_legacy_wire_format()
       "coefdraws(a) quantiles(.5)",
     ] {
       assert!(parse_command(&format!("{base} {invalid}")).is_err());
+    }
+  }
+}
+
+#[test]
+fn quantile_coefdraws_is_an_explicit_write_and_plain_wire_is_unchanged() {
+  use tabdat_domain::CommandEffect::{Read, Write};
+  for options in [
+    "quantiles(.5)",
+    "quantiles(.25 .75) contrast(x) cluster(g)",
+    "quantiles(.25 .5 .75) noconstant",
+  ] {
+    let plain = format!("bootstrap y x, seed(10) {options}");
+    let command = parse_command(&plain).unwrap();
+    assert_eq!(command.effects(), &[Read]);
+    let old = serde_json::to_value(&command).unwrap();
+    assert!(!old.to_string().contains("draw_table"));
+    assert_eq!(
+      command,
+      serde_json::from_value::<Command>(old.clone()).unwrap()
+    );
+    let saved = parse_command(&format!("{plain} coefdraws(pairs)")).unwrap();
+    assert_eq!(saved.effects(), &[Read, Write]);
+    assert_eq!(saved.name(), "bootstrap");
+    let mut wire = serde_json::to_value(&saved).unwrap();
+    assert_eq!(
+      saved,
+      serde_json::from_value::<Command>(wire.clone()).unwrap()
+    );
+    assert_eq!(
+      wire["payload"]["command"]
+        .as_object_mut()
+        .unwrap()
+        .remove("draw_table")
+        .unwrap(),
+      "pairs"
+    );
+    assert_eq!(wire, old);
+    for invalid in ["active", "__tabdat_x", "a b", "a) coefdraws(b", ""] {
+      assert!(parse_command(&format!("{plain} coefdraws({invalid})")).is_err());
     }
   }
 }

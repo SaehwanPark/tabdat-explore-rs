@@ -203,6 +203,31 @@ pub fn supports_script_command(command: &Command) -> bool {
   supports_batch_command(command)
 }
 
+fn quantile_bootstrap_json(
+  result: &tabdat_stats::QuantileBootstrapResult,
+) -> (Value, &'static str) {
+  let mut data = serde_json::to_value(result).expect("finite quantile bootstrap");
+  data["estimator"] = if result.cluster_count.is_some() {
+    json!("whole_cluster_pairs_bootstrap_joint_quantiles")
+  } else {
+    json!("iid_pairs_bootstrap_joint_quantiles")
+  };
+  data["seed"] = json!(result.seed.to_string());
+  data["sample"] = match &result.sample {
+    Some(s) => {
+      json!({"total_observations":s.total_observations,"dropped_observations":s.dropped_observations})
+    }
+    None => Value::Null,
+  };
+  data["covariance_convention"] = if result.cluster_count.is_some() {
+    json!("common_whole_cluster_pairs_b_minus_1")
+  } else {
+    json!("common_iid_pairs_b_minus_1")
+  };
+  data["simultaneous_coverage"] = json!(false);
+  (data, "QuantileBootstrapResult")
+}
+
 fn ar1_gee_bootstrap_json(
   result: &tabdat_stats::Ar1GaussianGeeBootstrapResult,
 ) -> (Value, &'static str) {
@@ -303,28 +328,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       });
       (data, "MaximumScoreResult")
     }
-    ExecutionResult::QuantileBootstrap(result) => {
-      let mut data = serde_json::to_value(result).expect("finite quantile bootstrap");
-      data["estimator"] = if result.cluster_count.is_some() {
-        json!("whole_cluster_pairs_bootstrap_joint_quantiles")
-      } else {
-        json!("iid_pairs_bootstrap_joint_quantiles")
-      };
-      data["seed"] = json!(result.seed.to_string());
-      data["sample"] = match &result.sample {
-        Some(s) => {
-          json!({"total_observations":s.total_observations,"dropped_observations":s.dropped_observations})
-        }
-        None => Value::Null,
-      };
-      data["covariance_convention"] = if result.cluster_count.is_some() {
-        json!("common_whole_cluster_pairs_b_minus_1")
-      } else {
-        json!("common_iid_pairs_b_minus_1")
-      };
-      data["simultaneous_coverage"] = json!(false);
-      (data, "QuantileBootstrapResult")
-    }
+    ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_json(result),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_json(result),
     ExecutionResult::ExchangeableGeeBootstrap(result) => exchangeable_gee_bootstrap_json(result),
     ExecutionResult::NormalPoissonBootstrap(result) => {
@@ -386,6 +390,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::BootstrapDraws(result) => {
       let (mut data, kind) = match &result.report {
+        tabdat_domain::BootstrapDrawsReport::Quantile(r) => quantile_bootstrap_json(r),
         tabdat_domain::BootstrapDrawsReport::Ar1Gee(r) => ar1_gee_bootstrap_json(r),
         tabdat_domain::BootstrapDrawsReport::ExchangeableGee(r) => {
           exchangeable_gee_bootstrap_json(r)

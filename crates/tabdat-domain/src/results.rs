@@ -27,6 +27,7 @@ pub struct BootstrapDrawsResult {
 #[serde(tag = "model", content = "report", rename_all = "snake_case")]
 pub enum BootstrapDrawsReport {
   Ols(BootstrapOlsResult),
+  Quantile(QuantileBootstrapResult),
   ClusterOls(ClusterBootstrapOlsResult),
   Ar1Gee(tabdat_stats::Ar1GaussianGeeBootstrapResult),
   ExchangeableGee(tabdat_stats::ExchangeableGaussianGeeBootstrapResult),

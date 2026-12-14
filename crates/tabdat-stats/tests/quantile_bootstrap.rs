@@ -342,3 +342,45 @@ fn malformed_contrasts_fail_and_zero_variance_keeps_marginal_results_without_nor
   );
   assert_eq!(report.coefficients.len(), 4);
 }
+
+#[test]
+fn quantile_coefficient_draws_match_r_before_percentile_sorts() {
+  let p = problem("joint");
+  let q = [0.25, 0.75];
+  let (fit, d) =
+    tabdat_stats::bootstrap_quantiles_with_draws(&p, &q, 8, u64::MAX, Some("x"), false).unwrap();
+  assert_eq!(
+    fit,
+    tabdat_stats::bootstrap_quantiles_with_contrast(&p, &q, 8, u64::MAX, "x").unwrap()
+  );
+  assert_eq!(
+    fit.covariance_parameter_names,
+    [
+      "q0.25:intercept",
+      "q0.25:x",
+      "q0.25:z",
+      "q0.75:intercept",
+      "q0.75:x",
+      "q0.75:z"
+    ]
+  );
+  assert_eq!(d.columns.len(), 6);
+  assert_eq!(d.observation_counts, vec![120; 8]);
+  let mut compared = 0;
+  for line in include_str!("fixtures/quantile-bootstrap/coefficients.csv")
+    .lines()
+    .filter(|l| l.starts_with("iid,"))
+  {
+    let r = line.split(',').collect::<Vec<_>>();
+    let i = r[1].parse::<usize>().unwrap() - 1;
+    for (column, value) in d.columns.iter().zip(&r[3..]) {
+      // Independent quantreg simplex vs polished LP, on unrounded paired rows.
+      assert!((column[i] - value.parse::<f64>().unwrap()).abs() < 1e-9);
+      compared += 1;
+    }
+  }
+  assert_eq!(compared, 48);
+  let (_, single) =
+    tabdat_stats::bootstrap_quantiles_with_draws(&p, &q[1..], 8, u64::MAX, None, false).unwrap();
+  assert_eq!(single.columns, d.columns[3..]);
+}
