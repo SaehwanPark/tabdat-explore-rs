@@ -215,7 +215,7 @@ pub enum Command {
   Did { command: DidCommand },
   /// Fit a paired two-period difference-in-differences model.
   DrDid { command: DrDidCommand },
-  /// Fit a double machine learning model (execution is deferred).
+  /// Fit a partial-linear treatment model with cross-fitted Lasso nuisances.
   Dml { command: DmlCommand },
   /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
@@ -1652,8 +1652,7 @@ pub struct DrDidCommand {
   pub seed: Option<i64>,
 }
 
-/// The parser-only `dml` double machine learning estimator form retained for a later
-/// statistical runtime slice.
+/// Cross-fitted partial-linear treatment effect specification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DmlCommand {
   /// The dependent variable.
@@ -1666,11 +1665,11 @@ pub struct DmlCommand {
   pub folds: i64,
   /// Regularization penalty parameter, retained as string spelling (default: "1.0").
   pub alpha: String,
-  /// Request robust covariance in the eventual runtime.
+  /// Request HC1 for the pooled residual regression.
   pub robust: bool,
   /// Random seed for cross-fitting splits.
   pub seed: Option<i64>,
-  /// Whether the eventual runtime should include an intercept.
+  /// Include unpenalized intercepts in the nuisance regressions.
   pub include_intercept: bool,
 }
 

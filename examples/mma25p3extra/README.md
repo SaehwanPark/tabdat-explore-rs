@@ -16,6 +16,11 @@ contrast alone cannot validate a particular observational comparison.
 | Companion OLS | 1,794.34 | 632.85 | 0.00479 | [550.57, 3,038.11] |
 | Additional HC1 | 1,794.34 | 670.82 | 0.00775 | [475.95, 3,112.74] |
 
+## [Adjust the trial comparison by cross-fitting](dml.md)
+
+Fit separate Lasso regressions for earnings and treatment, examine
+held-out predictions and compare splits on the same participants.
+
 ## [Compare the same treated people with CPS controls](cps.md)
 
 The second part of the supplement rebuilds three propensity score models and

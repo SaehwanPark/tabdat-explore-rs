@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::Dml { .. }
     | Command::DrDid { .. }
     | Command::Did { .. }
     | Command::XtLogit { .. }
@@ -173,6 +174,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
         EstatCommand {
           subcommand:
             EstatSubcommand::HetTest { .. }
+            | EstatSubcommand::Dml
             | EstatSubcommand::Drdid
             | EstatSubcommand::Did
             | EstatSubcommand::Condition
@@ -2086,6 +2088,30 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::Dml(r) => {
+      let mut data = serde_json::to_value(r).expect("finite dml result");
+      for field in ["assignment", "outcome_fit", "treatment_fit"] {
+        data.as_object_mut().unwrap().remove(field);
+      }
+      if let Some(s) = &r.sample {
+        data["sample"] = json!({"total_observations":s.total_observations,"dropped_observations":s.dropped_observations});
+      }
+      data["estimator"] = json!("partial_linear_dml");
+      data["nuisance"] = json!("lasso_squared_error");
+      data["split_rng"] = json!("mt19937_randomstate_permutation");
+      data["covariance"] = json!(if r.robust { "robust" } else { "nonrobust" });
+      data["covariance_method"] = json!(if r.robust {
+        "residual_hc1"
+      } else {
+        "residual_classical"
+      });
+      data["reference_distribution"] = json!("student_t");
+      data["confidence_level"] = json!(95);
+      data["assumptions"] = json!(
+        "independent_sampling_conditional_exogeneity_overlap_constant_additive_treatment_effect_for_ate"
+      );
+      (data, "DmlRegressionResult")
     }
     ExecutionResult::DrDid(r) => {
       let mut data = serde_json::to_value(r).expect("finite drdid result");

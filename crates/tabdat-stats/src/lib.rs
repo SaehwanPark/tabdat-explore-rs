@@ -29,6 +29,10 @@ mod clad;
 mod cluster_gmm;
 mod conditional_logit;
 mod conditional_poisson;
+mod dml;
+mod penalized;
+mod shuffled_folds;
+pub use dml::{DmlFold, DmlOptions, DmlResult, fit_linear_dml};
 mod difference_gmm;
 pub use conditional_poisson::{
   ConditionalPoissonEffect, ConditionalPoissonOptions, ConditionalPoissonResult,

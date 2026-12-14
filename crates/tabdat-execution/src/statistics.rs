@@ -1302,6 +1302,15 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::Dml {
+      return match &self.estimation {
+        Some(EstimationState::DmlFit(fit)) => Ok(dml::diagnostics(fit)),
+        _ => Err(RuntimeError::TreatmentFailed {
+          command: "estat dml",
+          message: "requires a prior dml model".into(),
+        }),
+      };
+    }
     if command.subcommand == EstatSubcommand::Drdid {
       return match &self.estimation {
         Some(EstimationState::DrDidFit(fit)) => Ok(drdid::diagnostics(fit)),
