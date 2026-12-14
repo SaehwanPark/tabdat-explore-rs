@@ -5,6 +5,10 @@ Installed syntax:
 or `streg time_var xvars, failure(event_var) dist(gompertz) [robust noconstant]`.
 At least one explicit predictor is required; no syntax-only new family is implied.
 
+After `stset time_var, failure(event_var)`, use `streg xvars, dist(weibull)`
+or `dist(gompertz)` with the same model options. `stset time_var` counts
+all exits as failures. A declaration with `enter()` cannot be used here.
+
 Native unweighted entry-zero/single-spell Weibull proportional-hazards ML:
 H(t|X)=exp(X beta)*t^a, h(t|X)=a*exp(X beta)*t^(a-1), S(t|X)=exp(-H), a>0.
 Time and X/event must be numeric. Joint missing/nonfinite rows are excluded

@@ -165,7 +165,8 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   survival (net exp(-H)), and kpsurvival (Kalbfleisch–Prentice product-limit
   survival, only after `stcox ..., kp`); no instantaneous hazard from baseline
   jumps. `xb` needs only current X. `martingale` subtracts the current
-  integrated hazard from the current binary event. Other modes do not
+  integrated hazard from the current binary event. A model fitted with
+  all exits as failures always uses 1 for this event. Other modes do not
   need the event. With `enter(start)`, use current entry and exit for
   cumulative hazards, both survival modes and martingales. Include failure
   knots strictly after entry through exit. `hazjump` needs only exit and X.

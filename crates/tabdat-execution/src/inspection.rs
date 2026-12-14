@@ -25,6 +25,7 @@ impl Session {
     ExecutionResult::Status(StatusResult {
       panel_metadata: self.active_panel().cloned(),
       survey_metadata: self.active_survey().cloned(),
+      survival_metadata: self.active_survival().cloned(),
       data_initialized: self.backend.is_some(),
       dataset: self.active_dataset.clone(),
       active_table_name: self.active_table_name.clone(),
@@ -687,6 +688,7 @@ impl Session {
     self.active_table_name = None;
     self.set_active_panel(None);
     self.clear_active_survey();
+    self.clear_active_survival();
     self.active_dataset = Some(dataset.clone());
     Ok(ExecutionResult::Load(LoadResult { dataset }))
   }

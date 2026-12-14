@@ -169,6 +169,9 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Nlogit { .. }
     | Command::NlogitNormalizedCommon(..)
     | Command::Tobit { .. }
+    | Command::Stset { .. }
+    | Command::DeclaredStreg { .. }
+    | Command::DeclaredStcox { .. }
     | Command::Streg { .. }
     | Command::Stcox { .. }
     | Command::Stcif { .. }
@@ -658,6 +661,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         json!("valid_instruments_homoskedastic_errors_exact_F_requires_conditional_normality");
       (data, "AndersonRubinResult")
     }
+    ExecutionResult::Stset(result) => (json!(result), "StsetResult"),
     ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),
     ExecutionResult::Reg3(result) => {
       let fit = &result.fit;
@@ -780,6 +784,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "dataset": result.dataset.as_ref().map(|dataset| {
           let mut data=dataset_info_data(dataset);
           data["panel_metadata"]=json!(result.panel_metadata);
+          if let Some(d)=&result.survival_metadata{data["survival_metadata"]=json!(d);}
           if let Some(design) = &result.survey_metadata {
             data["survey_metadata"] = json!(design);
           }

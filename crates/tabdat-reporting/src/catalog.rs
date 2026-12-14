@@ -98,6 +98,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "stcif",
   "stcox",
   "streg",
+  "stset",
   "summarize",
   "sureg",
   "svy",
@@ -535,6 +536,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "streg".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Control],
+      name: "stset".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2244,17 +2249,17 @@ fn get_command_schema(
       syntax: "stcif time cause".to_string(),
     }),
     "stcox" => Ok(CommandSchemaResult {
-      arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: true }, ArgumentDescriptor { name: "variables".to_string(), required: false }],
+      arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: false }, ArgumentDescriptor { name: "variables".to_string(), required: false }],
       help_topic,
       name: "stcox".to_string(),
-      options: ["failure","enter","robust","cluster","kp"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:name=="failure"}).collect(),
-      syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp]".to_string(),
+      options: ["failure","enter","robust","cluster","kp"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp] | stcox [vars] [, robust | cluster(group)] [kp] (after stset)".to_string(),
     }),
     "streg" => Ok(CommandSchemaResult {
       arguments: vec![
         ArgumentDescriptor {
           name: "time_variable".to_string(),
-          required: true,
+          required: false,
         },
         ArgumentDescriptor {
           name: "variables".to_string(),
@@ -2266,18 +2271,26 @@ fn get_command_schema(
       options: vec![
         OptionDescriptor {
           name: "failure".to_string(),
-          required: true,
+          required: false,
         },
         OptionDescriptor {
           name: "dist".to_string(),
           required: true,
         },
+        OptionDescriptor {name:"robust".into(), required:false},
+        OptionDescriptor {name:"noconstant".into(), required:false},
         OptionDescriptor {
           name: "frailty".to_string(),
           required: false,
         },
       ],
-      syntax: "streg time vars, failure(var) dist(name) [frailty(invgauss)]".to_string(),
+      syntax: "streg time vars, failure(var) dist(name) [robust noconstant frailty(invgauss)] | streg vars, dist(name) [robust noconstant frailty(invgauss)] (after stset)".to_string(),
+    }),
+    "stset"=>Ok(CommandSchemaResult{
+      arguments:vec![ArgumentDescriptor{name:"time_variable".into(),required:false}],
+      name:"stset".into(),help_topic,
+      options:["failure","fail","enter","id","clear"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"stset time [, failure(event) enter(start) id(subject)] | stset | stset, clear".into(),
     }),
     "sureg" => Ok(CommandSchemaResult {
       arguments:vec![ArgumentDescriptor {name:"equations".into(), required:true}],

@@ -2,6 +2,11 @@
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
 
+After `stset`, use `stcox [xvars] [, robust | cluster(group)] [kp]`.
+The declaration supplies exit, entry and event. `id()` checks for overlap.
+Request `cluster()` explicitly for covariance grouped by subject.
+For example, `stset duration, fail(failed=1)` then `stcox, kp`.
+
 Unweighted Cox proportional hazards with Breslow ties. Entry defaults to zero.
 No intercept; omitting xvars fits a baseline-only Nelson–Aalen cumulative hazard.
 Its exp(-H) survival is not the Kaplan–Meier product estimate. At a tied time all

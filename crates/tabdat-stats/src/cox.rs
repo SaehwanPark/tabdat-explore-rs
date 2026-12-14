@@ -72,6 +72,9 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  /// True for an stset declaration with no failure indicator.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub all_failures: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub entry_variable: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -662,6 +665,7 @@ pub fn fit_cox_intervals(
   exits.sort_by(f64::total_cmp);
   exits.dedup();
   Ok(CoxResult {
+    all_failures: false,
     time_variable: problem.time_variable.clone(),
     failure_variable: problem.failure_variable.clone(),
     predictor_names: problem.predictor_names.clone(),
