@@ -1,5 +1,9 @@
 # Native Poisson ML / robust QMLE and NB2: RAND doctor visits
 
+Start with [the original person-years, visit frequencies and corrected
+covariate summaries](visits.md) for Tables 20.3 and 20.4. The comparison
+keeps the two upper-tail cutoffs and the remaining CHILD difference visible.
+
 [Estimate the uncertainty in expected doctor visits](mean_intervals.md)
 using Poisson and NB2 with the original person clusters. Use `mu interval`
 for a fitted mean and `n interval` for a future count.
@@ -61,7 +65,7 @@ preserves decimal tokens and assigns **prepared_row**, an export position, **not
 a person ID, year, or original DTA row ID**. No author data/code is redistributed.
 
 The sample has count total **57,746**, **6,308 zeros**, maximum **77**, mean
-**2.8606955315566713** and sample variance **20.29290442579822**. These raw moments
+**2.8606955315565243** and sample variance **20.292904425798213**. These raw moments
 motivate checking the fitted variance assumption; they do not themselves test
 conditional overdispersion.
 
@@ -200,7 +204,7 @@ synthetic method evidence in [exposure.md](exposure.md); it adds no new RAND or
 Table20.5 illustration. Exposure integrations beyond these two estimators,
 household/site/multiway/survey inference and weights remain, as do the unresolved
 printed Table20.6 NB2 row, other formal NB specification tests,
-factors/discrete changes, and remaining Tables20.3–20.6 workflows. Immutable
+factors/discrete changes, and the [two printing discrepancies](visits.md). Immutable
 Poisson/NB2 named reports are
 available through `estimates store/table/drop`; they do not restore or persist
 fits.

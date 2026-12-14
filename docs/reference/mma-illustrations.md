@@ -182,8 +182,8 @@ without changing any locator.
 | --- | ---: | --- | --- |
 | Table 20.1 | 666 | Context | Literature comparison of zero proportions. Identify the source studies before attempting new estimates. |
 | Table 20.2 | 667 | Context | Comparison of published patent panels. The later firm application uses its own cohort. |
-| Table 20.3 | 672 | In progress | The RAND support counts are available. Verify printed percentages, the upper tail and maximum. [Evidence](../../examples/mma20p1count/README.md) |
-| Table 20.4 | 672 | Planned | Match printed variable definitions, means and standard deviations on the exact estimation sample. [Related analysis](../../examples/mma20p1count/README.md) |
+| Table 20.3 | 672 | Validated | [59 RAND frequencies](../../examples/mma20p1count/visits.md), all 17 displayed low counts and the maximum. The printed 1.0% includes 21. A strict cutoff gives 0.9%. |
+| Table 20.4 | 672 | Validated | [All 36 RAND log moments](../../examples/mma20p1count/visits.md) on the original DTA. After six published corrections 35 printed moments agree. CHILD is 0.401 in the data and 0.402 in print. |
 | Table 20.5 | 673 | Validated | Compare Poisson and NB2 estimates under model-based and robust uncertainty on 20,186 person-years. [Evidence](../../examples/mma20p1count/README.md) |
 | Table 20.6 | 674 | In progress | Observed and fitted frequencies match the revised program. Printed NB2 probabilities differ. [Evidence](../../examples/mma20p1count/README.md) |
 | Table 21.1 | 699 | Context | Mapping from assumptions to linear panel estimators. |
