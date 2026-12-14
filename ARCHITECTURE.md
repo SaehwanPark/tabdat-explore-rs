@@ -63,6 +63,13 @@ independently of the analytic-weight and cluster conventions. A survey GLM
 retains its link and fit diagnostics. Logistic odds ratios are a display
 transform. Hypotheses and covariance remain on the index scale.
 
+Each GEE result owns both covariance blocks. An optional `GeeCovariance`
+records which one the user selected for postestimation. Execution borrows
+the selected coefficients and full matrix from the current fit and calls
+the shared normal contrast, Wald and pointwise prediction routines.
+The response link comes from the retained model. A named report has
+its own selector and cannot alter this choice.
+
 ## Data and execution flow
 
 ```text

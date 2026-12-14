@@ -571,6 +571,30 @@ missing/zero-variance terms, limits, failure atomicity and script/terminal/JSON.
 This bounded reporting subset is not full Stata estimates parity, stored-model
 prediction, disk persistence or whole-illustration completion.
 
+## GEE postestimation covariance
+
+`xtgee` accepts `covariance(working)` or `covariance(sandwich)` on all
+Gaussian and Poisson forms. An explicit choice adds `covariance` to the
+typed command payload and `data.postestimation_covariance` to its CLI-v1
+fit, with value `working` or `sandwich`. Omit the option to omit both
+fields. All existing result names and both full inference blocks remain.
+A named snapshot requires its own matrix choice even after selection.
+
+The selected matrix drives `LincomResult` (normal z and 95% limits),
+`TestResult` (Wald chi-square, one df per independent restriction)
+and pointwise index or response mean uncertainty. Both hypothesis results
+have null `df_residual`. Use the fitted `_cons` and slopes on the index
+scale. The matrix includes exactly the reported group correction.
+
+`predict` can now use `stdp`, `xb se`, `xb interval`, `mu`, `mu se` or
+`mu interval`. A `level` applies only to intervals. Identity means equal
+the fitted index. For both log links, exponentiate the normal index
+limits and multiply its SE by the mean. Only current predictors enter.
+An interval publishes the point and both suffixed columns together.
+Absent selection, ambiguous names, nonfinite endpoints and target
+collisions leave the table and fit intact. Original point predictions
+remain available. See the [two-cohort check](../../examples/mma21p1panel/gee_intervals.md).
+
 ## Gaussian GEE result contracts
 
 The Gaussian log-link independent command has the distinct command wire
@@ -596,7 +620,7 @@ the log mean, mean applies the exponential and residuals use y minus exp(Xb).
 By default each identity-link method reports a raw unit sandwich. An
 explicit `sandwich(adjusted)` multiplies that matrix by G/(G−1), using
 the retained group count, including retained singletons where supported.
-The working matrix, coefficients, scale and predictions are unchanged.
+The working matrix, coefficients, scale and point predictions are unchanged.
 Standard errors, z tests, normal 95% limits, joint Wald chi-square and
 p-values all use the selected covariance. The identity-link option is
 invalid for Gaussian and Poisson log links.
