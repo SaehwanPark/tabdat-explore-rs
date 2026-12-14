@@ -1,4 +1,4 @@
-//! Reproducible two-equation SUR workflow for the first Table 13.3 companion case.
+//! Reproducible two-equation SUR workflow for the Table 13.3 companion settings.
 
 mod support;
 
@@ -7,7 +7,7 @@ use std::error::Error;
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use rand_xoshiro::{Xoshiro256PlusPlus, rand_core::SeedableRng};
@@ -27,7 +27,9 @@ const PARAMETERS: [&str; 7] = [
   "sigma22",
 ];
 const LAGS: usize = 20;
-const USAGE: &str = "Usage: mma13_bayesian_sur OUTPUT_DIRECTORY [ROWS BURN RETAINED TAU SEED]";
+const USAGE: &str = "Usage: mma13_bayesian_sur OUTPUT_DIRECTORY [ROWS BURN RETAINED TAU SEED]\n       mma13_bayesian_sur --sensitivity OUTPUT_DIRECTORY";
+const SUMMARY_HEADER: &str = "segment,parameter,count,mean,sd,mean_over_sd";
+const ACF_HEADER: &str = "parameter,lag,value";
 
 fn parse<T: FromStr>(value: &OsStr, name: &str) -> Result<T, Box<dyn Error>> {
   value
@@ -106,9 +108,101 @@ fn autocorrelation(draws: &[[f64; 7]], summaries: &[Summary; 7]) -> [[f64; LAGS]
   })
 }
 
+fn write_diagnostics(
+  draws: &[[f64; 7]],
+  prefix: &str,
+  summary_file: &mut impl Write,
+  acf_file: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+  let last_half = &draws[draws.len() / 2..];
+  let all_summary = summarize(draws)?;
+  let last_half_summary = summarize(last_half)?;
+  let acf = autocorrelation(draws, &all_summary);
+  if acf.iter().flatten().any(|value| !value.is_finite()) {
+    return Err("posterior autocorrelation is nonrepresentable".into());
+  }
+  for (segment, count, summaries) in [
+    ("all", draws.len(), all_summary),
+    ("last_half", last_half.len(), last_half_summary),
+  ] {
+    for (
+      name,
+      Summary {
+        mean,
+        sd,
+        mean_over_sd,
+        ..
+      },
+    ) in PARAMETERS.iter().zip(summaries)
+    {
+      writeln!(
+        summary_file,
+        "{prefix}{segment},{name},{count},{mean},{sd},{mean_over_sd}"
+      )?;
+    }
+  }
+  for (name, values) in PARAMETERS.iter().zip(acf) {
+    for (lag, value) in values.iter().enumerate() {
+      writeln!(acf_file, "{prefix}{name},{lag},{value}")?;
+    }
+  }
+  Ok(())
+}
+
+fn sensitivity(directory: &Path) -> Result<(), Box<dyn Error>> {
+  if directory.try_exists()? {
+    return Err(format!("output directory already exists: {}", directory.display()).into());
+  }
+  let mut summaries = Vec::new();
+  let mut correlations = Vec::new();
+  let header = "n,burn,retained,tau,seed,prior_df";
+  writeln!(summaries, "{header},{SUMMARY_HEADER}")?;
+  writeln!(correlations, "{header},{ACF_HEADER}")?;
+  let burn = 5000;
+  let seed = 10101;
+  for n in [1000, 10_000] {
+    let observations = generated_observations(n, seed);
+    for prior_variance in [10., 1., 0.1] {
+      // The first half of each retained chain is the shorter run with the
+      // same seed. Recompute its own full and last-half summary and ACF.
+      let chain = sample_bayesian_sur(
+        &observations,
+        BayesianSurOptions {
+          burn,
+          seed,
+          prior_variance,
+          retained: 100_000,
+        },
+      )?;
+      for retained in [50_000, 100_000] {
+        let prefix = format!(
+          "{n},{burn},{retained},{prior_variance},{seed},{BAYESIAN_SUR_PRIOR_PRECISION_DF},"
+        );
+        write_diagnostics(
+          &chain[..retained],
+          &prefix,
+          &mut summaries,
+          &mut correlations,
+        )?;
+      }
+    }
+  }
+  fs::create_dir(directory)?;
+  File::create_new(directory.join("sensitivity.csv"))?.write_all(&summaries)?;
+  File::create_new(directory.join("autocorrelation.csv"))?.write_all(&correlations)?;
+  println!("Wrote 12 SUR settings to {}", directory.display());
+  Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
   let arguments: Vec<_> = env::args_os().skip(1).collect();
   let (output, parameters) = arguments.split_first().ok_or(USAGE)?;
+  if output == "--sensitivity" {
+    let [directory] = parameters else {
+      return Err(USAGE.into());
+    };
+    return sensitivity(Path::new(directory));
+  }
   if output == "--help" || output == "-h" {
     println!("{USAGE}\nDefaults: 1000 5000 50000 10 10101");
     return Ok(());
@@ -140,13 +234,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     seed,
   };
   let draws = sample_bayesian_sur(&observations, options)?;
-  let last_half = &draws[draws.len() / 2..];
-  let all_summary = summarize(&draws)?;
-  let last_half_summary = summarize(last_half)?;
-  let acf = autocorrelation(&draws, &all_summary);
-  if acf.iter().flatten().any(|value| !value.is_finite()) {
-    return Err("posterior autocorrelation is nonrepresentable".into());
-  }
+  let mut summary_rows = Vec::new();
+  let mut acf_rows = Vec::new();
+  write_diagnostics(&draws, "", &mut summary_rows, &mut acf_rows)?;
 
   fs::create_dir(&directory)?;
   let create = |name| File::create_new(directory.join(name)).map(BufWriter::new);
@@ -178,36 +268,13 @@ fn main() -> Result<(), Box<dyn Error>> {
   draw_file.flush()?;
 
   let mut summary_file = create("summary.csv")?;
-  writeln!(summary_file, "segment,parameter,count,mean,sd,mean_over_sd")?;
-  for (segment, count, summaries) in [
-    ("all", draws.len(), all_summary),
-    ("last_half", last_half.len(), last_half_summary),
-  ] {
-    for (
-      name,
-      Summary {
-        mean,
-        sd,
-        mean_over_sd,
-        ..
-      },
-    ) in PARAMETERS.iter().zip(summaries)
-    {
-      writeln!(
-        summary_file,
-        "{segment},{name},{count},{mean},{sd},{mean_over_sd}"
-      )?;
-    }
-  }
+  writeln!(summary_file, "{SUMMARY_HEADER}")?;
+  summary_file.write_all(&summary_rows)?;
   summary_file.flush()?;
 
   let mut acf_file = create("autocorrelation.csv")?;
-  writeln!(acf_file, "parameter,lag,value")?;
-  for (name, values) in PARAMETERS.iter().zip(acf) {
-    for (lag, value) in values.iter().enumerate() {
-      writeln!(acf_file, "{name},{lag},{value}")?;
-    }
-  }
+  writeln!(acf_file, "{ACF_HEADER}")?;
+  acf_file.write_all(&acf_rows)?;
   acf_file.flush()?;
   println!(
     "Wrote {retained} posterior draws to {}",

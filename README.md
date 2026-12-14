@@ -85,6 +85,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   resulting slope uncertainty with joint SUR estimation. Use
   [`bayesplot`](examples/mma13p2bayesgibbs/diagnostics.md) to inspect
   trace, density and autocorrelation panels from either prefix fit.
+  [Compare 12 paired SUR settings](examples/mma13p2bayesgibbs/sensitivity.md)
+  by sample size, prior variance and chain length.
 - [Compare structural and conditional probabilities](examples/mma04linear/iv_probit.md)
   for the same binary event. `ivprobit` fits one continuous endogenous
   regressor with a single excluded instrument and joint inference.

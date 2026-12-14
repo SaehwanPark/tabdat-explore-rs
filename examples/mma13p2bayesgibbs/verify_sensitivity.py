@@ -2,7 +2,6 @@
 """Audit the complete grid of settings in the Table 13.3 companion source."""
 
 import argparse
-import csv
 from pathlib import Path
 import subprocess
 
@@ -34,8 +33,30 @@ def prepare(author, output):
                         trial / "settings.csv", trial / "reference"], check=True)
 
 
+def check_compact(binary, output):
+  compact = output / "compact"
+  subprocess.run([binary, "--sensitivity", compact], check=True)
+  for report, source, size in [("sensitivity", "summary", 168),
+                               ("autocorrelation", "autocorrelation", 1680)]:
+    expected = []
+    for n in SIZES:
+      for tau in VARIANCES:
+        for draws in DRAWS:
+          native = output / str(n) / f"{draws}-{tau}" / "native"
+          for row in sur.rows(native / f"{source}.csv"):
+            expected.append(dict(n=str(n), burn=str(sur.BURN), retained=str(draws),
+                                 tau=str(tau), seed=str(sur.SEED), prior_df="5", **row))
+    actual = sur.rows(compact / f"{report}.csv")
+    if len(actual) != size or actual != expected:
+      raise ValueError(f"compact {report} differs from separate runs")
+  before = {p.name: p.read_bytes() for p in compact.iterdir()}
+  for args in [[], [compact], [compact, "extra"]]:
+    proc = subprocess.run([binary, "--sensitivity", *args], capture_output=True)
+    if proc.returncode == 0 or before != {p.name: p.read_bytes() for p in compact.iterdir()}:
+      raise ValueError("invalid sensitivity request succeeded or overwrote a report")
+
+
 def audit(binary, output):
-  results = []
   for n in SIZES:
     case = output / str(n)
     observations = [tuple(map(float, row.values())) for row in sur.rows(case / "rows.csv")]
@@ -56,16 +77,9 @@ def audit(binary, output):
           shorter = case / f"{DRAWS[0]}-{tau}" / "native" / "draws.csv"
           if not (native / "draws.csv").read_bytes().startswith(shorter.read_bytes()):
             raise ValueError("longer chain does not preserve the draw prefix")
-        for row in sur.rows(native / "summary.csv"):
-          results.append(dict(n=n, retained=draws, tau=tau, **row))
         del samples
   sur.controls(binary, output)
-  if len(results) != 168:
-    raise ValueError("incomplete SUR sensitivity report")
-  with (output / "sensitivity.csv").open("x", newline="") as stream:
-    writer = csv.DictWriter(stream, fieldnames=results[0].keys(), lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(results)
+  check_compact(binary, output)
   print("PASS 12 settings, 900000 draws, 168 summaries, 1680 autocorrelations, 6 prefix checks")
 
 
