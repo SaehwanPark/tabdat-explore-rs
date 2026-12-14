@@ -9,6 +9,14 @@ two main assignment models. Keep the program's additional DW02 variant
 with squared 1975 earnings separate. It enters the historical nearest,
 radius and kernel rows only.
 
+The [authors' corrections for pp. 895–896](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
+affect the design and interpretation separately. The DW99 logit in
+footnote b omits the `RE74 × RE75` product and retains `RE75²` and
+`U74 × BLACK`. Treat the bootstrap entries in Tables 25.6–25.7 as historical
+reports. The authors flag them as invalid for inference. Table 25.6
+marks radius SEs separately as analytical. Their validity needs a
+method-specific check.
+
 ## Reproduce
 
 From a fresh directory containing [`nswpsid.da1`](https://cameron.econ.ucdavis.edu/mmabook/nswpsid.da1)

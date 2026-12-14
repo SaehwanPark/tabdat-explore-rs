@@ -49,8 +49,9 @@ marriage, no degree, Black and Hispanic indicators, 1974 and 1975 earnings
 and squared 1974 earnings. For numerical scaling, divide age and education
 by 10 and earnings by 10,000 before forming squares. DW02 adds both zero
 indicators and `u74` times the Hispanic indicator. DW99 adds squared 1975
-earnings and `u74` times the Black indicator. Follow the program's
-correction to the footnote about the earnings product. The additional
+earnings and `u74` times the Black indicator. The
+[May 2005 correction to Table 25.6 footnote b](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
+excludes the product of 1974 and 1975 earnings from DW99. The additional
 squared 1975 earnings regressor used in some historical DW02 matching
 rows is absent from the Table 25.5 fit. The outcome `re78` is retained
 for later comparisons and is excluded from both score designs.

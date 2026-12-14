@@ -6,6 +6,11 @@ restarts seed 10101 for each comparison. This example uses TabDat's versioned
 IID stream to ask how much the [observed differences](matching.md) vary
 across 200 draws of 2,675 whole rows from the NSW/PSID sample.
 
+The [October 2007 correction for pp. 895–896](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
+warns against using the bootstrap SEs reported in Tables 25.6 and 25.7
+for inference. Table 25.6 distinguishes those entries (c) from analytical
+calculations (d). Keep both separate from the resampled values here.
+
 **Use the spread as a diagnostic.** For DW02 at radius 0.001, giving every
 matched treated person equal weight yields a difference of $1,045.96 and
 a draw SD of $2,010.13. Weighting controls by their total number of links
