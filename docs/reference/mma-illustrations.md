@@ -196,7 +196,7 @@ without changing any locator.
 | Table 21.4 | 715 | Validated | Verify the year-pair matrix after removing worker effects. [Evidence](../../examples/mma21p1panel/within_residual_correlations.md) |
 | Table 21.5 | 721 | Context | Variance formulas for pooled regressions. |
 | Table 21.6 | 724 | Context | Equicorrelation variance identities. The program header uses this number for the comparison on page 725. |
-| Table 21.7 | 725 | In progress | Compare working and adjusted results for each dependence structure. Historical unstructured moments remain unresolved. [Evidence](../../examples/mma21p1panel/gls_inventory.md) |
+| Table 21.7 | 725 | Validated | Compare four working structures using explicit pooled pivots. Check 15 printed matches and four differences. Diagnose 69 failed refits separately from the missing fourth SE. [Evidence](../../examples/mma21p1panel/pooled_gls.md) |
 | Table 22.1 | 752 | Context | Instruments implied by different timing assumptions. |
 | Table 22.2 | 755 | In progress | Check differenced OLS, IV and two-step GMM. Keep the discrepancy in the stacked first stage visible. [Evidence](../../examples/mma22p1panel/README.md) |
 | Figure 23.1 | 793 | Validated | Check the pooled patent curve on 1,730 observations. Measure sensitivity to R&D ties and compare 593 smoother endpoints. [Evidence](../../examples/lowess-ties/README.md) |

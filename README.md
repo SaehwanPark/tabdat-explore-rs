@@ -39,6 +39,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   and prediction, including [two-way factor interactions](examples/factor-interactions/README.md),
   [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md)
   and a [pooled unstructured sensitivity check](examples/mma21p1panel/pooled_pivot.md).
+  [Check which years contribute to a GEE fit across resamples](examples/mma21p1panel/pooled_gls.md)
+  with `bootstrap ..., model(gaussian_pooled_pivot_gee) diagnose`.
   [Compare four panel working structures](examples/mma21p1panel/gee_p4.md)
   with an optional group-adjusted sandwich and
   [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
