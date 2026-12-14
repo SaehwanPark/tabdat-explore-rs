@@ -13,8 +13,8 @@ skewness 0.493 and Pearson kurtosis 3.584. The authors renamed `lnhhinc` to
 `LNHHEXP`. We keep their values without assigning units or settling the
 income/expenditure interpretation. Row 27,734 stays in the source with all
 measurements missing. These are unweighted empirical distributions. The [Table 24.5 comparison](visits.md)
-accounts for every count difference by source position. The printed-book
-LNHHEXP and MEDEXP issues in [Table 24.3](individual_descriptives.md) remain open.
+accounts for every count difference by source position. [Table 24.3](../mma24p1olscluster/summary.md)
+separates the log measure from missing individual medical expenditure.
 
 ## Output and definitions
 

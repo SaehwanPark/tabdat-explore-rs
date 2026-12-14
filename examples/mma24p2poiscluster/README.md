@@ -60,7 +60,9 @@ summaries](individual_descriptives.md) now validate60 R fields/all27766 source
 and prepared records and333180 variable/key pairs on both modes, plus60 printed
 DTA log facts. The wholly missing27734 is retained; source N27766 is not a common
 finite sample. Partially missing/all-missing/singleton, state and export/forgery
-controls are included. The book's LNHHEXP and absent MEDEXP differences remain.
+controls are included. See the
+[Table 24.3 comparison](../mma24p1olscluster/summary.md) for the age, injury
+and expenditure differences on two samples.
 The named pooled comparison below checks the author log. Printed Table 24.6
 reconciliation remains open.
 

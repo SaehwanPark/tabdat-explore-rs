@@ -67,9 +67,9 @@ RE-ML. Printed historical ML SE discrepancies and remaining source outputs stay
 required. The separate [household variable-wise source summaries](household_descriptives.md)
 now validate45 independent R fields/all5999 source and prepared rows/memberships,
 plus45 printed DTA log facts. Outcome N5006 is not a common filter for the other
-source-variable N5999 summaries; HHEXP uses explicit DOUBLE EXP. The book's
-URBAN/source differences remain unresolved. These bounded workflows do not
-establish whole-table/chapter coverage.
+source-variable N5999 summaries; HHEXP uses explicit DOUBLE EXP. [Compare Table 24.3](summary.md)
+using three original DTA files, including Chapter 4 for urban residence and
+schooling years. See the remaining differences in size and spending.
 
 ## Source and preparation
 

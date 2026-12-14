@@ -67,9 +67,9 @@ aggregate overflow may still fail rather than claim general numerical stability.
 ## Scope / stop conditions
 
 The author explicitly notes differences from printed Table24.3 and substitutes
-FARM for URBAN. This slice validates the **companion household summary workflow**,
-not missing URBAN or literal full-table/chapter/book coverage. Keep those source/
-book distinctions, individual summaries and all other inventory gaps required.
+FARM for URBAN. The separate [Table 24.3 comparison](summary.md) obtains urban
+residence and years of schooling from Chapter 4 after checking all 5,999
+positions. Keep the companion variables for the original models.
 If an author gate differs under declared precision, investigate and document it;
 do not replace values or widen tolerance to manufacture agreement. Reassess
 scope if an unavailable essential source or new public contract is required.
