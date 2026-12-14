@@ -236,6 +236,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.
+- [Compare a $100 price change with a local slope](examples/mma15p1mnl/substitution.md)
+  for each of four fishing options and trace the substitution to the other three.
 - [Fishing-mode frequency charts](examples/mma15p1mnl/bar.md) show
   why an income-only multinomial logit predicts just two of four
   observed categories as most likely. `bar` shows counts and shares.
