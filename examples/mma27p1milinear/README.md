@@ -30,6 +30,7 @@ The author program explicitly states that its seed differs from the book tables.
 The published ASCII files contain only `y x1missing x2missing`. The
 [simulation replay](replay.md) restores the complete predictors for column 1
 and checks columns 2 and 3 at the companion programs' original precision.
+[Compare the four imputation spacings](spacing.md) for columns 4–7.
 The case 4 overview says 35% missing. The executed program and published
 input use 25% per predictor.
 

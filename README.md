@@ -202,6 +202,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   fold errors and a training-mean benchmark.
 - [Recreate the complete simulated predictors](examples/mma27p1milinear/replay.md)
   before masking and compare OLS and logit estimates across four designs.
+  [Vary the spacing between imputations](examples/mma27p1milinear/spacing.md)
+  to see how much the coefficients and their standard errors change.
 - [Compare imputation counts](examples/mma27p1milinear/efficiency.md) for
   nine scenarios and inspect the estimated fraction of missing information
   in a [pooled regression](examples/mma27p1milinear/rubin_pooling.md).

@@ -4,6 +4,7 @@ The [linear](normal_mi.md) and [logit](../mma27p3milogit/README.md) workflows
 run on all eight published generated inputs. Each has 1,000 observations and
 a fully observed outcome. This comparison holds the native initialization,
 seed and ten-dataset schedule fixed across the reported cases.
+[Change the spacing](spacing.md) to compare the last four book columns.
 [Author program and data index](https://cameron.econ.ucdavis.edu/mmabook/mmaprograms.html)
 
 | Source | Missing per predictor | Missing both | Complete rows | Observed events |

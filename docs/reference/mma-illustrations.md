@@ -226,11 +226,11 @@ without changing any locator.
 | Table 26.2 | 920 | Blocked | The variance ratios in the column headings differ from the simulation paragraph. Reconstruct both and document additional assumptions. |
 | Figure 27.1 | 924 | Context | Missing predictor patterns. Track the assumed missingness mechanism in the imputation workflows. |
 | Table 27.1 | 935 | Validated | [All nine relative efficiencies](../../examples/mma27p1milinear/efficiency.md) agree under truncation to three decimals. Three differ from rounding. The grid uses assumed percentages. |
-| Table 27.2 | 936 | In progress | OLS, high correlation, 10% missing. [First three companion columns](../../examples/mma27p1milinear/replay.md) checked. Compare all four imputation spacings. [Current MI evidence](../../examples/mma27p1milinear/imputation_cases.md) |
-| Table 27.3 | 937 | In progress | OLS, high correlation, 25% missing. [First three companion columns](../../examples/mma27p1milinear/replay.md) checked. Compare all four imputation spacings. [Current MI evidence](../../examples/mma27p1milinear/imputation_cases.md) |
-| Table 27.4 | 937 | In progress | OLS, low correlation. The heading says 10%. The text and executable use 25%. Both cases are available. [First three companion columns](../../examples/mma27p1milinear/replay.md) checked. Compare all four imputation spacings. [Current MI evidence](../../examples/mma27p1milinear/imputation_cases.md) |
-| Table 27.5 | 938 | In progress | Logit, high correlation, 10% missing. [First three companion columns](../../examples/mma27p1milinear/replay.md) checked. Compare all four imputation spacings. [Current MI evidence](../../examples/mma27p1milinear/imputation_cases.md) |
-| Table 27.6 | 939 | In progress | Logit, low correlation, 25% missing. [First three companion columns](../../examples/mma27p1milinear/replay.md) checked. Compare all four imputation spacings. [Current MI evidence](../../examples/mma27p1milinear/imputation_cases.md) |
+| Table 27.2 | 936 | Validated | OLS, high correlation, 10% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
+| Table 27.3 | 937 | Validated | OLS, high correlation, 25% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
+| Table 27.4 | 937 | Validated | OLS, low correlation. The heading says 10%. The text and executable use 25%. Both cases are available. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
+| Table 27.5 | 938 | Validated | Logit, high correlation, 10% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
+| Table 27.6 | 939 | Validated | Logit, low correlation, 25% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
 
 ## Appendices · Reference tables
 
