@@ -87,6 +87,13 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   missing/nonfinite current predictors write NULL. This is sign classification,
   not a probability prediction or inferential interval.
 - Supported regress/2SLS: xb (default) or residuals (outcome minus xb).
+- After `xtreg ..., be`, classical `fe`, `re` or `mle`, use `stdp` or `xb se`
+  for the pointwise standard error, or `xb interval [level(95)]` for the
+  fitted index and limits at current X. Between and classical FE use t,
+  RE uses normal limits. No unit or time key is needed. Missing or nonfinite
+  predictors yield NULL. The limits exclude unit effects and future errors.
+  Clustered FE lacks normalized common-intercept covariance and rejects
+  index uncertainty. See `help xtreg`.
 - Between (`xtreg ..., be`) uses current predictors for xb and current
   y minus xb for residuals. Missing required values give NULL. Fit-time
   mean predictions remain in the JSON regression report.
