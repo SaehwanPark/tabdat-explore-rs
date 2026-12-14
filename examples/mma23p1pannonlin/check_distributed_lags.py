@@ -119,10 +119,11 @@ def check_model(name, j, fit, stored, indices, ref):
     return count, next(x["estimate"] for x in reference if x["term"] == "logr")
 
 
-def check(raw, out, ref):
+def check(raw, out, ref, events=None):
     assert hashlib.sha256(raw.read_bytes()).hexdigest() == RAW
     retained = design(out, ref)
-    events = [json.loads(s) for s in (out / "out.jsonl").read_text().splitlines()]
+    if events is None:
+        events = [json.loads(s) for s in (out / "out.jsonl").read_text().splitlines()]
     assert all(e["schema_version"] == 1 and "error" not in e for e in events)
     def select(kind):
         return [e["data"] for e in events if e["result_type"] == kind]

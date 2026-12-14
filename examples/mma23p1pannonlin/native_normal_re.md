@@ -1,8 +1,8 @@
 # Native normal random-intercept Poisson: patents1975–79
 
-For applied panel-count users who need a real retained fit rather than SQL-only
-reported coefficients. This is a bounded CT2005 §23.3/Table23.1 adaptation, not
-historical Stata convergence/inference parity or whole-table/chapter completion.
+Fit a retained normal random-intercept model to the §23.3 patent sample.
+[Table 23.1](patent_table.md) uses gamma RE. The normal fit comes from the
+companion program, whose missing standard errors remain unresolved.
 The [SQL composition](normal_re_poisson.md) remains separate and retains its
 pooled starter; this native workflow owns the actual normal-RE model.
 

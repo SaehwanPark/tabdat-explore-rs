@@ -247,6 +247,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
   with the same predictors under Gaussian and Poisson working models.
+  [Table 23.1](examples/mma23p1pannonlin/patent_table.md) compares five
+  elasticities and three SE conventions using 2,500 whole-firm refits.
   [R&D and patent counts over six years](examples/mma23p1pannonlin/distributed_lags.md)
   distinguishes a sum of elasticities from a joint test of the lag coefficients.
   [Whole-firm bootstrap tables](examples/mma23p1pannonlin/bootstrap_matrices.md)

@@ -94,9 +94,10 @@ def verify_matrix(pair, model, ref, summary):
   return result
 
 
-def audit(work, ref, raw, log, text):
+def audit(work, ref, raw, log, text, events=None):
   old = historical(log)
-  events = [json.loads(line) for line in (work/"result.json").read_text().splitlines()]
+  if events is None:
+    events = [json.loads(line) for line in (work/"result.json").read_text().splitlines()]
   assert all(r["schema_version"] == 1 and "error" not in r for r in events)
   ends = [i+1 for i,r in enumerate(events) if r["result_type"] == "ExportResult"]
   assert len(ends) == 4 and ends[-1]+8 == len(events)

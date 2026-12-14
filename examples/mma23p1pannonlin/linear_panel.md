@@ -6,9 +6,8 @@ Swamy–Arora RE-GLS sequence in the March 2005
 and [log](https://cameron.econ.ucdavis.edu/mmabook/mma23p1pannonlin.txt) for
 the §23.3 patents/R&D illustration in Cameron and Trivedi (2005). It loads and
 checks the panel, constructs the outcome, fits and diagnoses each model,
-reports native text or JSON results, and exports ordered predictions. The
-separate author Figure 23.1 and remaining Table 23.1 analyses are not covered
-by this workflow.
+reports native text or JSON results, and exports ordered predictions. See also
+[Figure 23.1](figure.md) and the [Table 23.1 count models](patent_table.md).
 
 ## Sample and specification
 

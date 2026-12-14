@@ -116,9 +116,6 @@ byte-identical to the separately tested conditional-FE bootstrap expression,
 whose high-bit and forced-rejection controls are retained. R/Python and author
 data are development-only.
 
-The [conditional-FE](conditional_fe_bootstrap.md) and [NLS](exponential_nls_bootstrap.md)
-bootstraps are separate, as is the [distinct-copy GEE bootstrap](exchangeable_gee_bootstrap.md); RE bootstrap, general GEE, normal-RE Poisson, Figure 23.1 and other
-Table 23.1 output remain required. The bounded [exchangeable Poisson GEE](exchangeable_gee.md)
-and [gamma-RE Poisson](gamma_re_poisson.md) are validated separately. Neither this composition nor the other
-bounded workflows completes the chapter, graduate-method core or full book
-inventory.
+[Table 23.1](patent_table.md) checks the five reported bootstrap SEs,
+including the historical count of 338 usable GEE replications.
+The [normal RE bootstrap](native_normal_re_bootstrap.md) is an additional analysis.

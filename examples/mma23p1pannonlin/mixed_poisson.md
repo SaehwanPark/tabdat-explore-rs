@@ -125,7 +125,7 @@ fit values and names are exact.
 - Both Vietnam modes passed 339 reference checks each, 55,436 group assignments
   and 55,530 prediction records. All 46 printed values and six empty positions
   in the [compact log](https://cameron.econ.ucdavis.edu/mmabook/mma24p2poiscluster.txt)
-  agree to half a printed unit. Printed-book Table 24.6 reconciliation remains open.
+  agree to half a printed unit. See the [printed Table 24.6 comparison](../mma24p2poiscluster/visit_models.md).
 - Text and JSON exports agree byte for byte with each other and with the
   corresponding standalone analyses. [Offline checks](../../tests/mma_panel_poisson_reports.rs)
   use the same R programs with `tests/fixtures/mma23_conditional_fe/source.asc`

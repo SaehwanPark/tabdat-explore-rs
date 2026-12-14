@@ -149,7 +149,7 @@ original predictions. This is resampling inference, not added analytic weighted/
 offset/cluster FE covariance. Pooled bootstrap stays256; the separate [native gamma bootstrap](native_gamma_re_bootstrap.md) now permits512. [Native gamma RE](native_gamma_re.md),
 [native balanced Poisson GEE](native_poisson_gee.md) and the
 [normal-RE composition](normal_re_poisson.md) remain different methods with
-explicit assumptions/historical limits. General/unbalanced GEE, native normal
-RE, normal-RE bootstrap, other required illustrations and historical source/
-stopping/bootstrap reconciliation stay open. No unresolved required entry is
-silently excluded or marked complete by this source replay.
+explicit assumptions/historical limits. The [native normal fit](native_normal_re.md)
+and [bootstrap](native_normal_re_bootstrap.md) are separate. See
+[Table 23.1](patent_table.md) for the five slope comparisons and unresolved
+historical differences. General unbalanced GEE remains open.

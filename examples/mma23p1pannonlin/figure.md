@@ -93,6 +93,7 @@ original native/R LOWESS difference is `1.51e-14`. Original JSON/text CSV and
 SVG bytes match. A reproducible 40-firm, 200-row R fixture has 16 tied-X rows;
 tests exercise reversed source order, input/case-insensitive name guards,
 no-clobber, retained pooled state, forged shared-wrong numeric fits and SVG
-path/marker geometry. The validation checks this explicitly defined native
-adaptation; historical tie/precision geometry, individual FE intercept
-uncertainty, other Table 23.1 outputs and the full chapter remain required.
+path/marker geometry. The [tie audit](../lowess-ties/README.md) bounds sensitivity
+to the unknown historical ordering. See [Table 23.1](patent_table.md) for
+the corresponding nonlinear count fits. Individual FE intercept
+uncertainty remains open.
