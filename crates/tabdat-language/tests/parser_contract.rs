@@ -6215,6 +6215,31 @@ fn bayes_prefix_parses_supported_commands_and_options() {
 }
 
 #[test]
+fn bayes_prefix_preserves_seed_and_rejects_duplicate_or_lossy_sampler_settings() {
+  let Command::BayesPrefix { command } =
+    parse_command("bayes, draws(3.0e1) rseed(9007199254740993): regress y x").unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(command.seed, Some(9007199254740993));
+  assert_eq!(command.draws, Some(30));
+  for bad in [
+    "draws(3.9)",
+    "seed(9223372036854775808)",
+    "thin(1.0000000000000000001)",
+    "draws(10) draws(20)",
+    "seed(0) rseed(1)",
+    "burnin(0) tune(20)",
+    "chains(1e300)",
+  ] {
+    assert!(
+      parse_command(&format!("bayes, {bad}: regress y x")).is_err(),
+      "{bad}"
+    );
+  }
+}
+
+#[test]
 fn bayes_prefix_rejects_malformed_syntax_and_unsupported_commands() {
   let cases = [
     (

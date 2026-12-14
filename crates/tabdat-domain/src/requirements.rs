@@ -121,7 +121,16 @@ impl Command {
       Self::Cvlasso { .. } | Self::Cvridge { .. } | Self::Cvelasticnet { .. } => {
         required.extend([Data, ClassicalStatistics, FileIo]);
       }
-      // Post-estimation requirements depend on the fitted family at dispatch.
+      Self::Predict { command } if command.kind == crate::PredictKind::PosteriorPredictive => {
+        required.extend([Data, Bayesian]);
+        if command.saving.is_some() {
+          required.insert(FileIo);
+        }
+      }
+      Self::Estat { command } if command.subcommand == crate::EstatSubcommand::Bayes => {
+        required.extend([Data, Bayesian]);
+      }
+      // Other post-estimation requirements depend on the fitted family at dispatch.
       Self::Predict { .. } | Self::Estat { .. } => {
         required.insert(Data);
       }

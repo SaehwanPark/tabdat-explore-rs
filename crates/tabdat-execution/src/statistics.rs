@@ -1302,6 +1302,9 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::Bayes {
+      return self.execute_estat_bayes();
+    }
     if command.subcommand == EstatSubcommand::Dml {
       return match &self.estimation {
         Some(EstimationState::DmlFit(fit)) => Ok(dml::diagnostics(fit)),
@@ -1792,6 +1795,11 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.kind == PredictKind::PosteriorPredictive
+      || matches!(self.estimation, Some(EstimationState::BayesMcmcFit(_)))
+    {
+      return self.execute_bayes_mcmc_prediction(command);
+    }
     if command.kind == PredictKind::HurdlePositiveMean
       && !matches!(self.estimation, Some(EstimationState::HurdleFit(_)))
     {

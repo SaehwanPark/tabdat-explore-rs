@@ -7144,26 +7144,11 @@ fn parse_bayes_prefix_command(command: &str, depth: usize) -> Result<Command, Pa
 
     for option in parsed_options {
       match option.name.as_str() {
-        "draws" => {
-          let value = parse_bayes_numeric_option(&option.name, &option.value, "draws")?;
-          draws = Some(value);
-        }
-        "burnin" | "tune" => {
-          let value = parse_bayes_numeric_option(&option.name, &option.value, "burnin")?;
-          burnin = Some(value);
-        }
-        "chains" => {
-          let value = parse_bayes_numeric_option(&option.name, &option.value, "chains")?;
-          chains = Some(value);
-        }
-        "thin" => {
-          let value = parse_bayes_numeric_option(&option.name, &option.value, "thin")?;
-          thin = Some(value);
-        }
-        "seed" | "rseed" => {
-          let value = parse_bayes_numeric_option(&option.name, &option.value, "seed")?;
-          seed = Some(value);
-        }
+        "draws" => parse_bayes_numeric_option(&mut draws, &option.value, "draws")?,
+        "burnin" | "tune" => parse_bayes_numeric_option(&mut burnin, &option.value, "burnin")?,
+        "chains" => parse_bayes_numeric_option(&mut chains, &option.value, "chains")?,
+        "thin" => parse_bayes_numeric_option(&mut thin, &option.value, "thin")?,
+        "seed" | "rseed" => parse_bayes_numeric_option(&mut seed, &option.value, "seed")?,
         "prior" => match option.value {
           UseOptionValue::Prior(var, dist) => {
             priors.push((var, dist));
@@ -7211,33 +7196,22 @@ fn parse_bayes_prefix_command(command: &str, depth: usize) -> Result<Command, Pa
 }
 
 fn parse_bayes_numeric_option(
-  _option_name: &str,
+  slot: &mut Option<i64>,
   value: &UseOptionValue,
-  error_name: &str,
-) -> Result<i64, ParseError> {
-  match value {
-    UseOptionValue::Number(text) => {
-      if let Ok(num) = text.parse::<f64>() {
-        Ok(num as i64)
-      } else {
-        Err(ParseError::new(format!(
-          "{error_name} must be a numeric value"
-        )))
-      }
-    }
-    UseOptionValue::String(text) => {
-      if let Ok(num) = text.parse::<f64>() {
-        Ok(num as i64)
-      } else {
-        Err(ParseError::new(format!(
-          "{error_name} must be a numeric value"
-        )))
-      }
-    }
-    _ => Err(ParseError::new(format!(
-      "{error_name} must be a numeric value"
-    ))),
+  name: &str,
+) -> Result<(), ParseError> {
+  if slot.is_some() {
+    return Err(ParseError::new(format!("duplicate bayes option: {name}")));
   }
+  let text = match value {
+    UseOptionValue::Number(v) | UseOptionValue::String(v) if v.parse::<f64>().is_ok() => v,
+    _ => return Err(ParseError::new(format!("{name} must be a numeric value"))),
+  };
+  *slot =
+    Some(exact_option_integer(text).ok_or_else(|| {
+      ParseError::new(format!("{name} must be an integer in signed 64-bit range"))
+    })?);
+  Ok(())
 }
 
 fn parse_ivregress_command(body: &str) -> Result<Command, ParseError> {

@@ -1,6 +1,11 @@
 # bayes
 
-`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]`
+`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]`
+
+Use `bayes: regress` to sample the full Gaussian posterior. See
+`help bayes_prefix` for priors, diagnostics, prediction and limits.
+
+## bayes linear
 
 Fit Gaussian empirical Bayes ridge regression. Slopes share a zero-centered
 normal prior with precision lambda. The noise precision is alpha. The

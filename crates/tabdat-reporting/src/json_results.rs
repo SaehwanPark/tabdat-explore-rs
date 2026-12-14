@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::BayesPrefix { .. }
     | Command::Bayes { .. }
     | Command::Dml { .. }
     | Command::DrDid { .. }
@@ -176,6 +177,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
         EstatCommand {
           subcommand:
             EstatSubcommand::HetTest { .. }
+            | EstatSubcommand::Bayes
             | EstatSubcommand::Dml
             | EstatSubcommand::Drdid
             | EstatSubcommand::Did
@@ -2091,6 +2093,43 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "BinaryClassificationResult",
       )
     }
+    ExecutionResult::BayesMcmc(r) => {
+      // Build the envelope directly to avoid materializing raw draws in JSON.
+      let sample = r.sample.as_ref().map(|s| {
+        json!({
+          "total_observations": s.total_observations,
+          "dropped_observations": s.dropped_observations,
+        })
+      });
+      let sigma_prior = r.sigma_prior_scale.map(|scale| {
+        json!({
+          "family": "half_student_t", "df":4, "scale":scale
+        })
+      });
+      (
+        json!({
+          "outcome": r.outcome, "predictors": r.predictors, "command_name": r.command_name,
+          "include_intercept": r.include_intercept, "observation_count": r.observation_count,
+          "sample":sample, "draws": r.draws, "burnin": r.burnin, "chains": r.chains, "thin": r.thin,
+          "seed": r.seed, "sampler":r.sampler, "rng": tabdat_stats::BAYES_MCMC_RNG,
+          "priors": r.priors, "predictor_centers":r.predictor_centers,
+          "sigma_prior":sigma_prior, "ci_level":r.ci_level, "interval_method":"equal_tail",
+          "estimates":r.estimates, "diagnostics": r.diagnostics,
+        }),
+        "BayesMcmcResult",
+      )
+    }
+    ExecutionResult::PosteriorDrawsSaved {
+      path,
+      complete_observations,
+      chains,
+      draws,
+    } => (
+      json!({"path":path.to_string_lossy(), "complete_observations":complete_observations,
+        "chains":chains, "draws":draws, "row_count": complete_observations * chains * draws,
+        "format":"parquet"}),
+      "PosteriorDrawsSavedResult",
+    ),
     ExecutionResult::BayesLinear(r) => {
       let mut data = serde_json::to_value(r).expect("finite empirical Bayes result");
       if let Some(sample) = &r.sample {

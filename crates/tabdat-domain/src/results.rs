@@ -1194,6 +1194,13 @@ pub enum ExecutionResult {
   Panel(PanelResult),
   XtData(XtDataResult),
   BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
+  BayesMcmc(Box<tabdat_stats::BayesMcmcResult>),
+  PosteriorDrawsSaved {
+    path: PathBuf,
+    complete_observations: usize,
+    chains: usize,
+    draws: usize,
+  },
   Dml(Box<tabdat_stats::DmlResult>),
   DrDid(Box<tabdat_stats::DrDidResult>),
   Did(Box<tabdat_stats::DidResult>),

@@ -356,7 +356,7 @@ pub enum Command {
   Cvelasticnet { command: CvelasticnetCommand },
   /// Fit a Gaussian empirical Bayes ridge regression.
   Bayes { command: BayesCommand },
-  /// Run a Bayesian estimation model using MCMC sampling (execution is deferred).
+  /// Run posterior simulation for a supported Bayesian regression command.
   BayesPrefix { command: BayesPrefixCommand },
   /// Generate joint-normal multiple imputations and marginal fit summaries.
   GaussianImputation { command: GaussianImputationCommand },

@@ -4,6 +4,15 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `bayes: regress`, use `predict name, posterior_predictive`.
+  Each retained draw contributes one simulated response per complete
+  predictor row. The mean goes in `name`. Add `interval level(90)` for
+  `name_lower` and `name_upper` (central 90%, default 95%) and/or `std`
+  for the population SD in `name_std`. Missing or nonfinite predictors
+  yield NULL in every new column. The outcome is unnecessary.
+- `predict name, posterior_predictive saving("draws.parquet")` writes
+  one new file and leaves the table unchanged. Omit `interval` and `std`.
+  See `help bayes_prefix` for the file schema and limits.
 - After `bayes linear`, `xb` (default) uses current predictors and the
   empirical Bayes slope means and plug-in intercept. `residuals` requires
   the current outcome. See `help bayes`.
@@ -222,7 +231,7 @@ failures leave data and fit unchanged. Current rows excluded during fitting can
 still be scored when their predictors are available.
 
 Not installed for the other families: binary residuals, spatial_lag,
-posterior_predictive, general std/interval/level()/saving() prediction, or
+general std/interval/level()/saving() prediction, or
 count cutoffs beyond the bounded integer 0..100000. `se` is limited to binary
 `pr` and count PMF/CDF. Count PMF/CDF and `n` intervals are the bounded
 exceptions described below.

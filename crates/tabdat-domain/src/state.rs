@@ -389,6 +389,7 @@ pub enum EstimationState {
   BayesLinear(ModelState),
   BayesLinearFit(Box<tabdat_stats::BayesianRidgeResult>),
   BayesMcmc(ModelState),
+  BayesMcmcFit(Box<tabdat_stats::BayesMcmcResult>),
   Spatial(ModelState),
   Quantile(ModelState),
   /// Installed certified conditional-quantile fit; legacy Quantile remains readable.
@@ -513,7 +514,7 @@ impl EstimationState {
       Self::Cvridge(..) => EstimationFamily::Cvridge,
       Self::Cvelasticnet(..) => EstimationFamily::Cvelasticnet,
       Self::BayesLinearFit(..) | Self::BayesLinear(..) => EstimationFamily::BayesLinear,
-      Self::BayesMcmc(..) => EstimationFamily::BayesMcmc,
+      Self::BayesMcmcFit(..) | Self::BayesMcmc(..) => EstimationFamily::BayesMcmc,
       Self::Spatial(..) => EstimationFamily::Spatial,
       Self::CladFit { .. } => EstimationFamily::Clad,
       Self::Quantile(..) | Self::QuantileFit(..) => EstimationFamily::Quantile,

@@ -1,6 +1,7 @@
 # estat
 
 How to invoke:
+`estat bayes` (after `bayes: regress`, see `help bayes_prefix`)
 `estat dml` (after `dml linear`, counts, split and held-out errors)
 `estat drdid` (after `drdid`, paired counts and propensity weight diagnostics)
 `estat did` (after `did`, four cell counts, means, changes and fitted contrast)

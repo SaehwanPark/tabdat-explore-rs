@@ -28,7 +28,7 @@ pub struct GaussianImputationDiagnostics {
   pub metrics: [GaussianDiagnosticMetrics; 9],
 }
 
-fn split(chains: &[Vec<f64>]) -> Vec<Vec<f64>> {
+pub(crate) fn split(chains: &[Vec<f64>]) -> Vec<Vec<f64>> {
   let half = chains[0].len() / 2;
   chains
     .iter()
@@ -59,12 +59,12 @@ fn rank_normalize(chains: &[Vec<f64>]) -> Vec<Vec<f64>> {
     .collect()
 }
 
-fn mean(xs: &[f64]) -> f64 {
+pub(crate) fn mean(xs: &[f64]) -> f64 {
   let anchor = xs[0];
   anchor + xs.iter().map(|x| x - anchor).sum::<f64>() / xs.len() as f64
 }
 
-fn sample_variance(xs: &[f64], center: f64) -> f64 {
+pub(crate) fn sample_variance(xs: &[f64], center: f64) -> f64 {
   xs.iter().map(|x| (x - center).powi(2)).sum::<f64>() / (xs.len() - 1) as f64
 }
 
@@ -88,7 +88,7 @@ fn split_rhat(chains: &[Vec<f64>]) -> Option<f64> {
 
 // Use direct biased within-chain autocovariances. The bounded trace length
 // keeps even the worst-case lag calculation small and avoids an FFT dependency.
-fn effective_size(chains: &[Vec<f64>]) -> Option<f64> {
+pub(crate) fn effective_size(chains: &[Vec<f64>]) -> Option<f64> {
   let size = chains[0].len();
   let samples = size * chains.len();
   let (centers, within, total) = chain_variance(chains);
@@ -146,14 +146,14 @@ fn effective_size(chains: &[Vec<f64>]) -> Option<f64> {
   Some(samples as f64 / tau.max(1.0 / (samples as f64).log10()))
 }
 
-fn quantile(ordered: &[f64], fraction: f64) -> f64 {
+pub(crate) fn quantile(ordered: &[f64], fraction: f64) -> f64 {
   let position = (ordered.len() - 1) as f64 * fraction;
   let lower = position.floor() as usize;
   let weight = position.fract();
   ordered[lower] * (1.0 - weight) + ordered[position.ceil() as usize] * weight
 }
 
-fn diagnostic(chains: &[Vec<f64>]) -> GaussianDiagnosticMetrics {
+pub(crate) fn diagnostic(chains: &[Vec<f64>]) -> GaussianDiagnosticMetrics {
   let mut ordered = chains.iter().flatten().copied().collect::<Vec<_>>();
   ordered.sort_unstable_by(f64::total_cmp);
   let median = quantile(&ordered, 0.5);

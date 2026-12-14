@@ -4,7 +4,7 @@
 mod output;
 mod plot;
 mod stata_input;
-pub use output::{OutputFormat, prepare_output_path};
+pub use output::{OutputFormat, prepare_output_path, publish_parquet};
 pub use plot::{publish_svg, validate_svg_path};
 pub use stata_input::{StataColumn, StataInput, StataStorage};
 

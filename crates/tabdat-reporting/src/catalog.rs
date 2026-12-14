@@ -665,8 +665,16 @@ fn get_command_schema(
           name: "noconstant".to_string(),
           required: false,
         },
+        OptionDescriptor { name: "draws".to_string(), required: false },
+        OptionDescriptor { name: "burnin".to_string(), required: false },
+        OptionDescriptor { name: "tune".to_string(), required: false },
+        OptionDescriptor { name: "chains".to_string(), required: false },
+        OptionDescriptor { name: "thin".to_string(), required: false },
+        OptionDescriptor { name: "seed".to_string(), required: false },
+        OptionDescriptor { name: "rseed".to_string(), required: false },
+        OptionDescriptor { name: "prior".to_string(), required: false },
       ],
-      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]".to_string(),
+      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]".to_string(),
     }),
     "bayesplot" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1054,7 +1062,7 @@ fn get_command_schema(
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
+      syntax: "estat bayes | estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -1675,8 +1683,11 @@ fn get_command_schema(
         OptionDescriptor { name: "cdf".to_string(), required: false },
         OptionDescriptor { name: "interval".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
+        OptionDescriptor { name: "posterior_predictive".to_string(), required: false },
+        OptionDescriptor { name: "std".to_string(), required: false },
+        OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![
