@@ -9,6 +9,7 @@ generated sample has 1,000 rows, 394 events, 100 missing values per predictor
 and 813 complete rows. Thirteen rows are missing both predictors. All outcomes
 are observed. The same workflow runs on the other three
 [published logit cases](../mma27p1milinear/imputation_cases.md).
+[Compare all four spacings](../mma27p1milinear/spacing.md) for columns 4–7.
 [Author SAS program](https://cameron.econ.ucdavis.edu/mmabook/mma27p4milogit.sas)
 
 The [native joint-normal chain](../mma27p1milinear/normal_mi.md) conditions
