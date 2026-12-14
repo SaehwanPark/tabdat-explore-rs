@@ -8,6 +8,9 @@ sample medians. Within 1e-6 of both values, the original sample has
 77 nonrecipients and 64 recipients. No record has both rates zero.
 All four fits retain 3,343 spells and 1,073 full-time exits. This is an
 observational extension of the author analysis.
+The [Cox score tests](ph.md) flag time variation in the UI terms.
+The fitted comparison summarizes the constant-slope model and may
+miss changes in the association across unemployment durations.
 
 Run [the script](ui_contrasts.td) from a directory containing the
 [prepared duration CSV](README.md#reproduce-the-original-analysis).

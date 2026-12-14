@@ -4,7 +4,9 @@ The [author program](https://cameron.econ.ucdavis.edu/mmabook/mma17p4duration.do
 fits four models on the same 3,343 spells in `ema1996.dta`. Each uses 40
 predictors, 1,073 observed full-time exits, 2,270 censored spells and a
 robust covariance. See [preparation](README.md#reproduce-the-original-analysis)
-for the status codes, source files and CSV conversion.
+for the status codes, source files and CSV conversion. The
+[Cox score tests](ph.md) find evidence against constant coefficients.
+Interpret the fitted ratios with this limitation in mind.
 
 ## Run all four models
 
