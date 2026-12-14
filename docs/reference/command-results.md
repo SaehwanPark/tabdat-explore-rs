@@ -1125,9 +1125,63 @@ inputs before conversion to float64.
   and excludes that observation from a raw file. See the
   [fishing workflow](../../examples/mma14p1binary/bayes.md).
 
+## Paired Gaussian posterior simulation
+
+`bayes [, options]: sureg (y1 x1) (y2 x2)` uses two numeric outcomes
+and one exogenous predictor in each equation. Predictors can be shared.
+The sample consists of complete finite pairs on 1 to 10000 input rows.
+The shared proper prior permits constant predictors. Weights, extra
+predictors, a response as predictor and classical `corr` are unavailable.
+
+- `BayesMcmcResult` has `command_name="sureg"`, `sampler="normal_wishart_gibbs"`
+  and an ordered `equations` array with `outcome` and `predictors`.
+  Use the array for names. Top-level `outcome` is a combined display
+  label. `predictors` lists both predictors in equation order and
+  `predictor_centers` is [0,0].
+- The four independent original-unit normal coefficient priors have mean
+  zero and common `coefficient_prior_variance` (default 10). A single
+  `prior(coefficients,normal(0,sd))` sets the shared standard deviation.
+  `precision_prior` has `family="wishart"`, `df=5` and identity `scale`.
+  `sigma_prior` is null. Each sweep draws the coefficients jointly and
+  then the precision, initially identity.
+- `estimates` and `diagnostics` list `outcome__intercept` followed by
+  `outcome__predictor` within each equation, then `sigma11`, `sigma12`
+  and `sigma22` (variance, covariance, variance). Diagnostics, intervals
+  and sample counts follow the existing Gaussian prefix conventions.
+- Retain 20 to 100000 draws per chain with up to 10000 burn-in sweeps,
+  1 to 8 chains and thinning 1 to 100. Draws times thinning must be at
+  most 100000 per chain. Across chains, retain at most 100000 draws in
+  at most 200000 sweeps. An ESS that requires over 200 million lagged
+  products is null. Derived metrics with unavailable ESS are also null.
+- `predict` defaults to the first equation. `equation(outcome)` selects
+  the second or names the first. `xb` averages the fitted conditional
+  mean and `interval` adds pointwise credible limits. `posterior_predictive`
+  simulates new responses with the pair's covariance at every draw.
+  Existing `std`, `interval` and raw `saving()` conventions and work
+  limits apply. Only the selected predictor is needed. Keep row order
+  fixed and match raw files on `observation_index`, `chain` and `draw`
+  for paired innovations. See the [replay](../../examples/mma13p2bayesgibbs/joint/README.md).
+
+## Posterior contrasts
+
+After `bayes: regress`, `bayes: logit` or `bayes: sureg`, `lincom`
+applies an affine expression to each draw using the parameter names from
+`estimates`. `BayesLincomResult` contains `label`, `mean`, `sd`, `mcse`
+for the mean, `ci_level=0.95`, `interval_method="equal_tail"`, `ci_lower`,
+`ci_upper`, `probability_positive` (strictly positive fraction) and the
+five `diagnostics` fields. It has no p-value, Wald reference or denominator
+df. The contrast must have finite positive sample variation. Failure leaves
+the fit and data intact. This does not apply to `bayes linear`.
+
+For every prefix fit and contrast, `mcse_sd` uses the split-chain
+effective sample size of **squared deviations from the pooled mean**.
+This delta-method calculation follows
+[posterior](https://mc-stan.org/posterior/reference/mcse_sd.html).
+`mcse_mean` uses the effective sample size of the original values.
+
 ## Posterior diagnostic plots
 
-After `bayes: regress` or `bayes: logit`,
+After `bayes: regress`, `bayes: logit` or `bayes: sureg`,
 `bayesplot trace|density|autocorrelation, saving("file.svg") noopen`
 returns CLI-v1 `BayesPlotResult`. It reads retained original-scale draws
 and preserves the current data, fit and named estimates. The result has
