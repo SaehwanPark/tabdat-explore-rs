@@ -902,6 +902,36 @@ inputs before conversion to float64.
   and excludes that observation from a raw file. See the
   [fishing workflow](../../examples/mma14p1binary/bayes.md).
 
+## Posterior diagnostic plots
+
+After `bayes: regress` or `bayes: logit`,
+`bayesplot trace|density|autocorrelation, saving("file.svg") noopen`
+returns CLI-v1 `BayesPlotResult`. It reads retained original-scale draws
+and preserves the current data, fit and named estimates. The result has
+`path`, `format="svg"`, `kind`, `width`, `height`, `command_name`, `outcome`,
+`parameters` in fit order, `chains`, `draws` per chain, `thin`, `seed`,
+`bins`, `max_lag` and `constant_chain_count`. The last counts constant
+parameter-by-chain pairs. No samples or SVG bytes appear in this envelope.
+
+- One `g.panel` per parameter gives `data-parameter`, x and y limits and
+  a drawing rectangle in SVG units. A trace or autocorrelation panel has
+  one `path.chain` per chain with one-based `data-chain` and comma-separated
+  `data-values`. A trace contains every retained value, indexed from zero,
+  up to 250,000 total plotted values. Review that file before sharing.
+- `density` pools chains. `bins` is floor(chains × draws / 2) bounded to
+  5 through 30, otherwise null. Each `rect.bin` carries its endpoints,
+  count and density. Bins are left-closed and the final one includes the
+  maximum. A constant pooled sample uses the value plus or minus 0.5.
+- `autocorrelation` sets `max_lag` to min(30, draws − 1), otherwise null.
+  Lagged products of within-chain deviations from the chain mean use the
+  lag-zero sum of squares as denominator. For a constant chain only lag
+  zero is one and the rest are zero. The panel flags the constant series.
+- The SVG path must be local and new. Each outcome or parameter name must
+  be valid XML text with 1 to 80 characters. Missing chains, excessive
+  trace size, unrepresentable axes and path conflicts fail without
+  replacement. See [Chapter 13](../../examples/mma13p2bayesgibbs/diagnostics.md)
+  for a checked export.
+
 ## Partial-linear treatment adjustment
 
 `dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]`

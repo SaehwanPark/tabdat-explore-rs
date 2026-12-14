@@ -146,6 +146,7 @@ pub enum RuntimeError {
   LineFailed { message: String },
   /// A histogram request or selected numeric sample could not be rendered.
   HistogramFailed { message: String },
+  BayesPlotFailed { message: String },
   /// Invalid difference-GMM design, sample or numerical fit.
   DifferenceGmmFailed { message: String },
   /// A complete SVG could not be published without replacing a destination.
@@ -781,6 +782,7 @@ impl fmt::Display for RuntimeError {
       Self::EstimatesFailed { message } => write!(formatter, "estimates: {message}"),
       Self::LineFailed { message } => write!(formatter, "line: {message}"),
       Self::ScatterFailed { message } => write!(formatter, "scatter: {message}"),
+      Self::BayesPlotFailed {message} => write!(formatter, "bayesplot: {message}"),
       Self::HistogramFailed { message } => write!(formatter, "histogram: {message}"),
       Self::DifferenceGmmFailed { message } => write!(formatter, "xtabond: {message}"),
       Self::PlotWriteFailed { path, message } => write!(

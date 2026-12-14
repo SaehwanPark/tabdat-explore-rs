@@ -713,6 +713,26 @@ pub struct PlotArtifactResult {
   pub coordinate_precision: String,
 }
 
+/// Published chain diagnostics. Each panel uses one fitted parameter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BayesPlotResult {
+  pub path: PathBuf,
+  pub format: String,
+  pub kind: crate::BayesPlotKind,
+  pub width: u32,
+  pub height: u32,
+  pub command_name: String,
+  pub outcome: String,
+  pub parameters: Vec<String>,
+  pub chains: usize,
+  pub draws: usize,
+  pub thin: usize,
+  pub seed: u64,
+  pub bins: Option<usize>,
+  pub max_lag: Option<usize>,
+  pub constant_chain_count: usize,
+}
+
 /// Published SVG with independently selected lines and no scatter series.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinePlotResult {
@@ -1253,6 +1273,7 @@ pub enum ExecutionResult {
   Plot(PlotArtifactResult),
   LinePlot(LinePlotResult),
   Histogram(HistogramArtifactResult),
+  BayesPlot(BayesPlotResult),
   /// Fits and publishes pointwise quantile-slope bands without changing state.
   QuantileSlopePlot(Box<QuantileSlopePlotResult>),
   /// Projects an explicit ordered set of columns in the active dataset.

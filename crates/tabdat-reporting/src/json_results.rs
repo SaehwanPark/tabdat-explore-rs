@@ -118,6 +118,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Save { .. }
     | Command::Export { .. }
     | Command::Line { .. }
+    | Command::BayesPlot { .. }
     | Command::Scatter { .. }
     | Command::Histogram { .. }
     | Command::QregPlot { .. }
@@ -706,6 +707,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::LinePlot(result) => (json!(result), "LinePlotResult"),
     ExecutionResult::Plot(result) => (json!(result), "PlotArtifactResult"),
+    ExecutionResult::BayesPlot(result) => (json!(result), "BayesPlotResult"),
     ExecutionResult::Histogram(result) => (json!(result), "HistogramArtifactResult"),
     ExecutionResult::QuantileSlopePlot(result) => {
       let mut data = serde_json::to_value(result).expect("finite quantile slope plot result");
