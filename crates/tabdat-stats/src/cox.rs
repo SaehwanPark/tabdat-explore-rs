@@ -1,4 +1,4 @@
-//! Cox PH with optional delayed entry, clustering, Breslow ties, owned reference-baseline and efficient scores.
+//! Cox PH with Breslow ties, optional delayed entry, strata and clustered inference.
 //! No intercept: the unspecified baseline absorbs every constant design direction.
 #![allow(clippy::needless_range_loop)]
 

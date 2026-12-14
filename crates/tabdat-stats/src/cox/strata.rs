@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxStrata {
   pub variable: String,
-  /// Physical source type when the caller supplies table metadata.
+  /// Logical source type when the caller supplies table metadata.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub key_type: Option<String>,
   /// Sorted by the exact key. Tied exits can appear in multiple baselines.

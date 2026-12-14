@@ -5463,11 +5463,12 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           .unwrap();
         }
         if let Some(steps) = kp {
-          baseline.push_str(if level.is_some() {
-          "Kalbfleisch–Prentice product-limit baseline within stratum\nFailure time\tlog(-log survival)\tNet survival\n"
-        } else {
-          "Kalbfleisch–Prentice product-limit baseline (all retained covariate means):\nFailure time\tlog(-log survival)\tNet survival\n"
-        });
+          let scope = if level.is_some() {
+            "within stratum"
+          } else {
+            "(all retained covariate means)"
+          };
+          writeln!(baseline,"Kalbfleisch–Prentice product-limit baseline {scope}:\nFailure time\tlog(-log survival)\tNet survival").unwrap();
           for step in steps {
             writeln!(
               baseline,
