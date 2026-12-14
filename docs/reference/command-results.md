@@ -1723,6 +1723,55 @@ See MIG-0020. Remaining multiway/survey/few-cluster, exposure integrations beyon
 other formal tests and richer count requirements are not removed; current-row
 probability prediction has its own bounded contract below.
 
+## Zero-inflated Poisson and NB2
+
+The existing commands `zip y xvars, inflate(zvars)` and
+`zinb y xvars, inflate(zvars)` return CLI-v1 `ZipRegressionResult` and
+`ZinbRegressionResult`. Both support optional `robust` or `cluster(unit)`
+and `noconstant`. They replace the previous runtime deferral. The parser
+and existing command envelopes stay unchanged. The logit inflation equation
+models structural membership. Both equations include intercepts by default.
+`noconstant` omits both. A variable can enter each equation once.
+
+- `outcome`, `predictors`, `inflate_predictors`, `include_intercept`,
+  `observation_count` and `sample` describe the ordered joint complete
+  sample. `sample` includes `total_observations` and `dropped_observations`.
+  A missing cluster key on an otherwise usable observation is an error.
+- `estimator` is `zero_inflated_poisson` or `zero_inflated_nb2`.
+  `coefficients`, `covariance_parameter_names` and `covariance_matrix` use
+  `count:` terms, then `inflate:` terms, with each intercept first.
+  ZINB2 appends `lnalpha` and reports `alpha=exp(lnalpha)`. Its z test
+  compares alpha to one. ZIP has null `alpha`. Shared count coefficient
+  fields are `name`, `value`, `standard_error`, `statistic`, `p_value`,
+  `confidence_lower` and `confidence_upper`. Zero SE gives unavailable
+  z, tail and bounds. All intervals are asymptotic normal 95%.
+- `covariance` uses `nonrobust`, `robust` or `cluster(key)`. Detailed
+  `covariance_method` is `joint_observed_information`,
+  `joint_score_sandwich_n_over_n_minus_1` or
+  `joint_score_sandwich_g_over_g_minus_1` respectively.
+  `covariance_multiplier` records the applied factor. The `cluster`
+  object gives `variable` and `group_count` when present.
+- `log_likelihood`, `log_likelihood_null`, `pseudo_r_squared`, `aic`,
+  `bic`, `observed_zeros`, `expected_zeros` and `pearson_chi2` describe the
+  joint fit. `null_model` distinguishes `count_and_inflation_intercepts`,
+  `unavailable_without_intercepts` and `unavailable_no_interior_null_fit`.
+  The last two imply null comparison fields. `optimization` is
+  `two_start_interior_local_ml`. `converged_starts`, `iterations`,
+  `max_abs_scaled_score` and `max_abs_scaled_newton_step` expose the checks.
+
+`estat gof` returns a two-column `TableResult` with `Metric` and `Value`
+using retained diagnostics. Pearson is descriptive. `predict` returns
+the standard prediction result on current X and Z. Default `xb` is the
+count log mean. `n` is the unconditional mean. `pr` is the structural
+probability. `pmf(0)` includes both sources of zeros. `pmf(k)` and
+`cdf(k)` allow fixed cutoffs through 100000 and 10000000 prefix terms.
+Raw and Pearson residuals also need the current outcome. Invalid inputs
+or numerical failures leave the current rows and model unchanged.
+Missing/nonfinite inputs become NULL. New fit failures clear stale inference.
+
+See the [original-source example](../../examples/mma20p1count/zero_inflated.md)
+for likelihood assumptions, failure cases and independent checks.
+
 ## Retained count probability-frequency reports
 
 `estat countprob [, max(10)]` is read-only after an owned Poisson/NB2 fit,
@@ -1822,8 +1871,9 @@ binary logit or probit fit. The integer request range is 3..20. It groups the
 retained response and fitted probabilities by approximate probability
 quantiles, keeping exact fitted-probability ties together. Ties can reduce the
 actual group count; fewer than three actual groups or a zero expected outcome
-cell is an error. Robust and clustered fits are rejected. Bare `estat gof` and
-its distinct covariate-pattern Pearson test remain outside this slice.
+cell is an error. Robust and clustered binary fits are rejected. Bare
+`estat gof` is reserved for zero-inflated count metrics. The distinct
+binary covariate-pattern Pearson test remains unavailable.
 
 CLI-v1 returns `BinaryGoodnessOfFitResult` with `estimator`,
 `method: "hosmer_lemeshow_quantile_group_calibration"`, `outcome`,
