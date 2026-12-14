@@ -13,6 +13,8 @@ mod treatment_panel;
 pub use treatment_panel::{
   TREATMENT_PANEL_MAX_CONTROLS, TREATMENT_PANEL_MAX_ROWS, TreatmentObservation, TreatmentPanel,
 };
+mod drdid;
+pub use drdid::{DrDidBootstrap, DrDidEstimator, DrDidOverlap, DrDidResult, fit_drdid};
 mod did;
 pub use did::{DidCell, DidCoefficient, DidResult, fit_did};
 mod panel_logit;
