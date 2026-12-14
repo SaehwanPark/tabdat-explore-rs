@@ -155,7 +155,7 @@ mod tests {
     let r = sktest(&X, true).unwrap();
     assert!((r.skewness_z + 0.822804910779111).abs() < 1e-13);
     assert!((r.kurtosis_z - 0.5566727882728754).abs() < 1e-13);
-    assert!((r.chi_squared - 1.0991741700184441).abs() < 1e-13);
+    assert!((r.chi_squared - 1.099_174_170_018_444).abs() < 1e-13);
     assert!((r.p_value - 0.5771880907975119).abs() < 1e-13);
     let raw = sktest(&X, false).unwrap();
     assert_eq!(r.raw_chi_squared, raw.chi_squared);
