@@ -531,3 +531,103 @@ fn selection_terms_count_separately_toward_the_comparison_union_bound() {
   );
   assert_eq!(s.state(), before);
 }
+
+#[test]
+fn joint_ml_snapshot_and_selection_criteria_keep_equations_samples_and_dependence() {
+  for case in ["exclusion", "no_constant"] {
+    let fixture = Fixture::new(case);
+    let mut s = fixture.load();
+    let intercept = case == "exclusion";
+    fit(&mut s, intercept);
+    run(&mut s, "estimates store step");
+    let command = if intercept {
+      "heckman y x, selectdep(d) select(w z)"
+    } else {
+      "heckman y x, selectdep(d) select(w z) noconstant"
+    };
+    let ExecutionResult::HeckmanMl(ml) = run(&mut s, command) else {
+      panic!()
+    };
+    let before = s.state();
+    run(&mut s, "estimates store joint");
+    let mut after = s.state();
+    after.stored_estimates.remove("joint").unwrap();
+    assert_eq!(before, after);
+    let before = s.state();
+    let ExecutionResult::EstimateTable(plain) = run(&mut s, "estimates table step joint") else {
+      panic!()
+    };
+    assert!(
+      serde_json::to_value(&plain)
+        .unwrap()
+        .get("criteria")
+        .is_none()
+    );
+    let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table step joint, criteria")
+    else {
+      panic!()
+    };
+    assert_eq!(s.state(), before);
+    assert_eq!(plain.models, table.models);
+    let saved = &table.models[1];
+    assert_eq!(saved.sample, *ml.selection_sample.as_ref().unwrap());
+    assert_eq!(
+      saved.covariance_parameter_names,
+      ml.covariance_parameter_names
+    );
+    assert_eq!(saved.covariance_matrix, ml.covariance);
+    assert_eq!(saved.log_likelihood, Some(ml.log_likelihood));
+    assert_eq!(saved.reference_distribution, "asymptotic_standard_normal");
+    let detail = saved.joint_selection().unwrap();
+    assert_eq!(
+      detail.stage.selected_sample,
+      *ml.outcome_sample.as_ref().unwrap()
+    );
+    assert_eq!(
+      detail.stage.selection_coefficients,
+      ml.selection_coefficients
+    );
+    assert!(detail.stage.selection_log_likelihood.is_none());
+    assert_eq!(detail.ancillary_coefficients, ml.ancillary_coefficients);
+    assert_eq!(
+      detail.independence_lr_chi_square,
+      ml.independence_lr_chi_square
+    );
+    assert_eq!(detail.independence_lr_p_value, ml.independence_lr_p_value);
+    assert_eq!(detail.lambda_standard_error, ml.lambda_standard_error);
+    assert_eq!(detail.stage.sigma, ml.sigma);
+    assert_eq!(detail.stage.rho, ml.rho);
+    let offset = ml.outcome_coefficients.len();
+    for (i, row) in detail.stage.selection_covariance_matrix.iter().enumerate() {
+      assert_eq!(
+        row,
+        &ml.covariance[i + offset][offset..offset + ml.selection_coefficients.len()]
+      );
+    }
+    let v = serde_json::to_value(&table).unwrap();
+    assert_eq!(v["models"][1]["limited_outcome"]["method"], "heckman_ml");
+    assert_eq!(
+      serde_json::from_value::<tabdat_domain::EstimateTableResult>(v).unwrap(),
+      table
+    );
+    let c = table.criteria.as_ref().unwrap();
+    let k = if intercept { 7 } else { 5 };
+    assert_eq!(c[0].parameter_count, k - 1);
+    assert_eq!(c[1].parameter_count, k);
+    assert!(c[0].aic.is_none() && c[0].bic.is_none());
+    close(c[1].aic.unwrap(), 2.0 * k as f64 - 2.0 * ml.log_likelihood);
+    close(
+      c[1].bic.unwrap(),
+      360_f64.ln() * k as f64 - 2.0 * ml.log_likelihood,
+    );
+    run(&mut s, "predict current, pr");
+    let before = s.state();
+    fail(&mut s, "estimates store duplicate, covariance(working)");
+    assert_eq!(s.state(), before);
+    run(&mut s, "sort row");
+    assert_eq!(
+      run(&mut s, "estimates table step joint, criteria"),
+      ExecutionResult::EstimateTable(table)
+    );
+  }
+}

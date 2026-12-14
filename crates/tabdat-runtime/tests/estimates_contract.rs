@@ -607,3 +607,32 @@ fn weighted_and_iv_reports_keep_fit_time_roles_covariance_weights_and_samples() 
   assert!(session.state().estimation.is_none());
   assert_eq!(table(&mut session, names), comparison);
 }
+
+#[test]
+fn criteria_are_opt_in_and_classical_ols_does_not_count_a_profiled_scale() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  for (name, cmd) in [
+    ("classic", "regress y x"),
+    ("robust", "regress y x, robust"),
+    ("binary", "probit y x"),
+    ("logistic", "logit y x"),
+  ] {
+    run(&mut s, cmd);
+    run(&mut s, &format!("estimates store {name}"));
+  }
+  let before = s.state();
+  let plain = table(&mut s, "classic binary logistic");
+  assert!(plain.criteria.is_none());
+  let request = table(&mut s, "classic binary logistic, criteria");
+  assert_eq!(plain.models, request.models);
+  for (r, c) in request.models.iter().zip(request.criteria.unwrap()) {
+    assert_eq!(r.name, c.name);
+    assert_eq!(c.parameter_count, 2);
+    let ll = r.log_likelihood.unwrap();
+    assert!((c.aic.unwrap() - (4.0 - 2.0 * ll)).abs() < 1e-12);
+    assert!((c.bic.unwrap() - (2.0 * 10_f64.ln() - 2.0 * ll)).abs() < 1e-12);
+  }
+  assert!(error(&mut s, "estimates table robust classic, criteria").contains("classical OLS"));
+  assert_eq!(s.state(), before);
+}

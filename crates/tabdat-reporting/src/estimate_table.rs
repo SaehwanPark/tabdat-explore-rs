@@ -94,7 +94,7 @@ fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
       .map_or_else(|| "NA".into(), |s| s.unselected_count.to_string())
   });
   row(output, "Selection log likelihood", models, |m| {
-    number(m.selection_stage().map(|s| s.selection_log_likelihood))
+    number(m.selection_stage().and_then(|s| s.selection_log_likelihood))
   });
   row(output, "Selection exclusions", models, |m| {
     m.selection_stage().map_or_else(
@@ -123,11 +123,66 @@ fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
       });
     }
   }
+  if models.iter().any(|m| m.joint_selection().is_some()) {
+    for (i, name) in ["lnsigma", "athrho"].iter().enumerate() {
+      for field in ["coefficient", "standard error", "statistic"] {
+        row(output, &format!("ML {name} {field}"), models, |m| {
+          number(
+            m.joint_selection()
+              .and_then(|s| s.ancillary_coefficients.get(i))
+              .map(|c| match field {
+                "coefficient" => c.value,
+                "standard error" => c.standard_error,
+                _ => c.statistic,
+              }),
+          )
+        });
+      }
+    }
+    row(output, "ML sigma", models, |m| {
+      number(m.joint_selection().map(|s| s.stage.sigma))
+    });
+    row(output, "ML rho", models, |m| {
+      number(m.joint_selection().map(|s| s.stage.rho))
+    });
+    row(output, "ML lambda", models, |m| {
+      number(m.joint_selection().map(|s| s.lambda))
+    });
+    row(output, "ML independence log likelihood", models, |m| {
+      number(m.joint_selection().map(|s| s.independent_log_likelihood))
+    });
+    row(output, "ML independence LR chi2(1)", models, |m| {
+      number(m.joint_selection().map(|s| s.independence_lr_chi_square))
+    });
+    row(output, "ML independence p-value", models, |m| {
+      m.joint_selection().map_or_else(
+        || "NA".into(),
+        |s| format!("{:.6e}", s.independence_lr_p_value),
+      )
+    });
+    output.push_str("Heckman ML uses the joint Gaussian likelihood and normal z. N counts eligible selection rows. The independence LR test constrains rho to zero on that sample.\n");
+  }
+  if !models.iter().any(|m| {
+    matches!(
+      m.limited_outcome,
+      Some(LimitedOutcomeDetails::HeckmanTwoStep(_))
+    )
+  }) {
+    return;
+  }
   row(output, "Two-step sigma", models, |m| {
-    number(m.selection_stage().map(|s| s.sigma))
+    number(
+      m.selection_stage()
+        .filter(|_| m.joint_selection().is_none())
+        .map(|s| s.sigma),
+    )
   });
   row(output, "Two-step rho", models, |m| {
-    number(m.selection_stage().map(|s| s.rho))
+    number(
+      m.selection_stage()
+        .filter(|_| m.joint_selection().is_none())
+        .map(|s| s.rho),
+    )
   });
   output.push_str("Heckman two-step N counts selection rows. The corrected outcome includes the Mills coefficient. Separate probit and outcome blocks use normal z. There is no joint likelihood or cross-equation test.\n");
 }
@@ -617,6 +672,19 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     number(m.r_squared.filter(|_| m.estimator == "ols"))
   });
   limited_rows(&mut output, models);
+  if let Some(criteria) = &table.criteria {
+    let item = |m: &EstimateSnapshot| criteria.iter().find(|c| c.name == m.name);
+    row(&mut output, "Coefficient count", models, |m| {
+      item(m).map_or_else(|| "NA".into(), |c| c.parameter_count.to_string())
+    });
+    row(&mut output, "AIC", models, |m| {
+      number(item(m).and_then(|c| c.aic))
+    });
+    row(&mut output, "BIC", models, |m| {
+      number(item(m).and_then(|c| c.bic))
+    });
+    output.push_str("Information criteria use the coefficient count. OLS excludes the profiled variance. Compare only like likelihoods on the same observations.\n");
+  }
   linear_panel_rows(&mut output, models);
   if models
     .iter()

@@ -164,7 +164,9 @@ impl Command {
       Command::Help { .. } => &[CommandEffect::Control],
       Command::Status => &[CommandEffect::Read],
       Command::Estimates { command } => match command {
-        crate::EstimatesCommand::Table(_) => &[CommandEffect::Read],
+        crate::EstimatesCommand::Table(_) | crate::EstimatesCommand::TableCriteria(_) => {
+          &[CommandEffect::Read]
+        }
         _ => &[CommandEffect::Control],
       },
       Command::Exit => &[CommandEffect::Control],

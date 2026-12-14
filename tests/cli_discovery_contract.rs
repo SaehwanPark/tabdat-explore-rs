@@ -544,7 +544,7 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
   );
   assert_eq!(
     envelope["data"]["options"],
-    serde_json::json!([{"name":"covariance","required":false}])
+    serde_json::json!([{"name":"covariance","required":false},{"name":"criteria","required":false}])
   );
   for (topic, phrases) in [
     (
@@ -552,6 +552,8 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
       vec![
         "covariance(working)",
         "covariance(sandwich)",
+        "criteria",
+        "athrho",
         "Student t(N-G-p)",
         "uncorrected unit sandwich",
         "actual marginal Gaussian",

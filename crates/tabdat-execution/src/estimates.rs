@@ -454,6 +454,7 @@ fn snapshot(
   }
   let mut report = match state {
     EstimationState::TobitFit(state) => limited::tobit(name, state)?,
+    EstimationState::HeckmanMlFit(state) => limited::heckman_ml(name, state)?,
     EstimationState::HeckmanTwoStepFit(state) => limited::heckman_two_step(name, state)?,
     EstimationState::Linear(state) => linear_snapshot(name, state, None)?,
     EstimationState::BetweenEffects(state) => linear_panel::between(name, state)?,
@@ -1315,7 +1316,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Tobit, Heckman two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Tobit, Heckman ML or two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };
@@ -1341,6 +1342,54 @@ fn snapshot(
     ));
   }
   Ok(report)
+}
+
+/// The historical comparison counts OLS coefficients without a profiled
+/// residual-variance parameter. Keep this opt-in convention explicit.
+fn criteria(report: &EstimateSnapshot) -> Result<EstimateCriteria, RuntimeError> {
+  let k = report.covariance_parameter_names.len();
+  let (parameter_count, convention) = match report.estimator.as_str() {
+    "ols" if report.covariance == "nonrobust" => {
+      (k, "ols_coefficients_excluding_profiled_variance")
+    }
+    "logit" | "probit" if report.covariance.starts_with("model_based_") => {
+      (k, "bernoulli_coefficients")
+    }
+    "tobit" => (k, "tobit_beta_and_lnsigma"),
+    "heckman_ml" => (k, "joint_outcome_selection_lnsigma_athrho"),
+    "heckman_two_step" => {
+      let stage = report
+        .selection_stage()
+        .ok_or_else(|| failure("two-step selection report is incomplete"))?;
+      (
+        k + stage.selection_coefficients.len(),
+        "two_step_augmented_outcome_and_probit",
+      )
+    }
+    _ => {
+      return Err(failure(
+        "criteria supports classical OLS, model-based logit or probit, Tobit and Heckman reports",
+      ));
+    }
+  };
+  let (aic, bic) = if let Some(ll) = report.log_likelihood {
+    let k = parameter_count as f64;
+    let aic = 2.0 * k - 2.0 * ll;
+    let bic = (report.observation_count as f64).ln() * k - 2.0 * ll;
+    if !aic.is_finite() || !bic.is_finite() {
+      return Err(failure("nonfinite information criterion"));
+    }
+    (Some(aic), Some(bic))
+  } else {
+    (None, None)
+  };
+  Ok(EstimateCriteria {
+    name: report.name.clone(),
+    parameter_count,
+    parameter_count_convention: convention.into(),
+    aic,
+    bic,
+  })
 }
 
 impl Session {
@@ -1377,7 +1426,9 @@ impl Session {
           stored_count: self.stored_estimates.len(),
         }))
       }
-      EstimatesCommand::Table(names) | EstimatesCommand::Drop(names) => {
+      EstimatesCommand::Table(names)
+      | EstimatesCommand::TableCriteria(names)
+      | EstimatesCommand::Drop(names) => {
         // Validate the whole request before even a multi-name drop can mutate.
         for name in names {
           if !self.stored_estimates.contains_key(name) {
@@ -1407,14 +1458,25 @@ impl Session {
             }
           }
         }
-        if parameter_names.len() + EstimateSnapshot::selection_names(&models).len()
+        // ML ancillary coordinates are distinct from outcome and selection
+        // parameters, even if a regressor has the same spelling.
+        let ancillary = if models.iter().any(|r| r.joint_selection().is_some()) {
+          2
+        } else {
+          0
+        };
+        if parameter_names.len() + EstimateSnapshot::selection_names(&models).len() + ancillary
           > MAX_COMPARISON_TERMS
         {
           return Err(failure(
             "comparison union exceeds 64 coefficients; request fewer models",
           ));
         }
+        let criteria = matches!(command, EstimatesCommand::TableCriteria(_))
+          .then(|| models.iter().map(criteria).collect::<Result<Vec<_>, _>>())
+          .transpose()?;
         Ok(ExecutionResult::EstimateTable(EstimateTableResult {
+          criteria,
           models,
           parameter_names,
         }))
