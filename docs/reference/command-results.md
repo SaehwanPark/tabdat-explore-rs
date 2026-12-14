@@ -800,6 +800,39 @@ each retained period. A failed fit clears stale estimation.
   declaration. It omits absorbed effects. Failed predictions preserve data
   and estimation. See the [independent comparison](../../examples/mma25p1treatment/did.md).
 
+## Partial-linear treatment adjustment
+
+`dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]`
+returns CLI-v1 `DmlRegressionResult`. Use unweighted finite complete rows,
+numeric controls and an exactly binary treatment with both groups present.
+Keep source order. Splits always follow complete-case selection.
+
+- `outcome`, `controls`, `treatment_variable`, `observation_count`,
+  `count_treated`, `count_control` and `sample` describe the fitted rows.
+  `folds`, `seed`, `alpha` and `include_intercept` record the split and
+  common penalty for both nuisance regressions. Defaults are 5, 0, 1 and
+  true. `split_rng` identifies the 32-bit seeded permutation.
+- `coefficients` contains one `ATE` with the pooled partial-linear slope,
+  `standard_error`, `statistic` and `p_value`. The final stage always
+  excludes an intercept. `covariance` is `nonrobust` or `robust`.
+  `covariance_method` is `residual_classical` or `residual_hc1`.
+  Both use Student t, `df_residual` of N−1 and 95% endpoints `lci` and
+  `uci`. A zero SE leaves test and endpoints null. Interpreting the slope
+  as the average treatment effect requires additional assumptions.
+- `diagnostics` lists per-fold validation counts, treated counts, selected
+  slope counts, sweeps and maximum relative optimality errors. The CLI
+  omits row assignments and individual predictions. `outcome_rmse` and
+  `treatment_rmse` use held-out residuals. `raw_min`, `raw_max`,
+  `raw_mean`, `clipped_min`, `clipped_max`, `clipped_mean` and `outside`
+  summarize the treatment fits. `one_arm_training_folds` counts training
+  samples containing only one group. `estat dml` returns an 18-row
+  `TableResult`. The fit does not install a prediction or hypothesis
+  testing model.
+- The solver rejects nonpositive penalties, fewer than two or more than
+  N folds, nonconvergence, excessive work and treatment residual RMSE
+  below 10⁻⁵. See `help dml` for bounds and the
+  [NSW replay](../../examples/mma25p3extra/dml.md) for interpretation.
+
 ## Paired treatment adjustment
 
 `drdid y [covariates], treat(d) post(t) [method(or|ipw|aipw) robust bootstrap(n) seed(n)]`

@@ -42,7 +42,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   row and unit-clustered uncertainty. [Adjust changes for baseline differences](examples/mma25p1treatment/drdid.md)
   and inspect how much weight the comparison rests on.
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
-  classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
+  classical and HC1 uncertainty and original file positions. [Cross-fit two Lasso regressions](examples/mma25p3extra/dml.md)
+  and compare the result across seeds and penalties. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.
 - [Propensity score diagnostics](examples/mma25p2matching/README.md) with
   treatment-group counts, adaptive blocks, testable covariate differences

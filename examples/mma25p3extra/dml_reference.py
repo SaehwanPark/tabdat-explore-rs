@@ -9,6 +9,10 @@ from sklearn.model_selection import KFold
 import statsmodels.api as sm
 
 
+# Use the original sklearn stopping setting only for the migration audit.
+TOL = 1e-4 if "--legacy" in sys.argv[2:] else 1e-13
+
+
 def save(path, rows):
   with Path(path).open("x", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
@@ -23,7 +27,7 @@ def fit(x,y,d,folds,seed,alpha,constant):
   for k,(train,test) in enumerate(split.split(x),1):
     fold[test] = k
     for j,z in enumerate([y,d]):
-      learner = Lasso(alpha=alpha,fit_intercept=constant,tol=1e-13,max_iter=10000)
+      learner = Lasso(alpha=alpha,fit_intercept=constant,tol=TOL,max_iter=10000)
       learner.fit(x[train],z[train])
       assert learner.n_iter_<10000
       pred[test,j] = learner.predict(x[test])
