@@ -436,6 +436,8 @@ pub enum EstimationState {
   /// Legacy normalized placeholder, not an installed fit.
   NegativeBinomial(ModelState),
   NegativeBinomialFit(Box<NegativeBinomialFitState>),
+  /// Fully estimated joint count and inflation equations.
+  ZeroInflatedFit(Box<tabdat_stats::ZeroInflatedResult>),
   ZeroInflatedPoisson(ModelState),
   ZeroInflatedNegativeBinomial(ModelState),
   Survival(ModelState),
@@ -521,6 +523,10 @@ impl EstimationState {
       Self::NegativeBinomial(..) | Self::NegativeBinomialFit(..) => {
         EstimationFamily::NegativeBinomial
       }
+      Self::ZeroInflatedFit(result) => match result.law {
+        tabdat_stats::ZeroInflatedLaw::Poisson => EstimationFamily::ZeroInflatedPoisson,
+        tabdat_stats::ZeroInflatedLaw::Nb2 => EstimationFamily::ZeroInflatedNegativeBinomial,
+      },
       Self::ZeroInflatedPoisson(..) => EstimationFamily::ZeroInflatedPoisson,
       Self::ZeroInflatedNegativeBinomial(..) => EstimationFamily::ZeroInflatedNegativeBinomial,
       Self::Survival(..) | Self::WeibullFit(..) | Self::GompertzFit(..) | Self::CoxFit(..) => {

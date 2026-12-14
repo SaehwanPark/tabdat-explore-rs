@@ -101,7 +101,7 @@ fn binary_gof_json_and_terminal_output_name_the_grouped_estimand_and_reference()
 }
 
 #[test]
-fn grouped_gof_is_admitted_and_discoverable_without_admitting_bare_gof() {
+fn grouped_binary_gof_and_zero_inflated_gof_have_distinct_dispatch() {
   let command = parse_command("estat gof, group(10)").unwrap();
   assert!(supports_batch_command(&command));
   assert!(supports_script_command(&command));
@@ -113,10 +113,17 @@ fn grouped_gof_is_admitted_and_discoverable_without_admitting_bare_gof() {
       },
     }
   );
-  assert!(!supports_batch_command(
-    &parse_command("estat gof").unwrap()
-  ));
+  let bare = parse_command("estat gof").unwrap();
+  assert!(supports_batch_command(&bare) && supports_script_command(&bare));
+  assert_eq!(
+    bare,
+    tabdat_domain::Command::Estat {
+      command: tabdat_domain::EstatCommand {
+        subcommand: EstatSubcommand::Gof
+      }
+    }
+  );
   let schema = describe_command_result("estat").unwrap();
-  assert!(schema.syntax.contains("estat gof, group(10)"));
+  assert!(schema.syntax.contains("estat gof | estat gof, group(10)"));
   assert!(schema.options.iter().any(|option| option.name == "group"));
 }

@@ -160,3 +160,44 @@ impl Design {
     ll.is_finite().then_some(ll)
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn analytic_cross_blocks_and_zero_scores_match_off_optimum_differences() {
+    let p = EstimationProblem::new(
+      "y",
+      vec!["x".into(), "z".into()],
+      vec![0., 1., 2., 0., 0., 4., 1., 7., 0., 2.],
+      (0..10).map(|i| vec![i as f64, (i % 3) as f64]).collect(),
+    )
+    .unwrap();
+    for law in [ZeroInflatedLaw::Poisson, ZeroInflatedLaw::Nb2] {
+      let d = Design::new(&p, 1, law).unwrap();
+      let mut b = vec![0.13, -0.51, 0.24, 0.41];
+      if d.nb {
+        b.push(-0.53);
+      }
+      let current = d.evaluate(&b, true).unwrap();
+      let h = 1e-5;
+      for j in 0..b.len() {
+        let mut plus = b.clone();
+        let mut minus = b.clone();
+        plus[j] += h;
+        minus[j] -= h;
+        let a = d.evaluate(&plus, false).unwrap();
+        let c = d.evaluate(&minus, false).unwrap();
+        assert!(((a.ll - c.ll) / (2.0 * h) - current.gradient[j]).abs() < 1e-8);
+        for i in 0..b.len() {
+          let observed = (c.gradient[i] - a.gradient[i]) / (2.0 * h);
+          assert!(
+            (observed - current.information[i][j]).abs() < 1e-8,
+            "{law:?} ({i},{j})"
+          );
+        }
+      }
+    }
+  }
+}

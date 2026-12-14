@@ -341,6 +341,73 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn zero_inflated_report(r: &tabdat_stats::ZeroInflatedResult) -> String {
+  let model = match r.law {
+    tabdat_stats::ZeroInflatedLaw::Poisson => "Poisson (ZIP)",
+    tabdat_stats::ZeroInflatedLaw::Nb2 => "negative binomial (ZINB2)",
+  };
+  let mut text = format!(
+    "Zero-inflated {model} with logit structural zeros\nOutcome = {}, N = {}, candidates = {}, dropped = {}\n",
+    r.outcome.escape_debug(),
+    r.observation_count,
+    r.sample
+      .as_ref()
+      .map_or(r.observation_count, |s| s.total_observations),
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations)
+  );
+  if let Some(c) = &r.cluster {
+    writeln!(
+      text,
+      "Joint cluster sandwich by {}, G = {}, G/(G-1). Assumes many independent clusters.",
+      c.variable.escape_debug(),
+      c.group_count
+    )
+    .unwrap();
+  } else if r.robust {
+    writeln!(text, "Independent-row joint score sandwich, N/(N-1).").unwrap();
+  } else {
+    writeln!(text, "Model-based inverse joint observed information.").unwrap();
+  }
+  writeln!(text, "Interior local ML, {} of 2 starts converged. Selected iterations = {}, max scaled score = {:.4e}, Newton step = {:.4e}.",
+    r.converged_starts,r.iterations,r.max_abs_scaled_score,r.max_abs_scaled_newton_step).unwrap();
+  writeln!(
+    text,
+    "Log likelihood = {}, AIC = {}, BIC = {}",
+    r.log_likelihood, r.aic, r.bic
+  )
+  .unwrap();
+  writeln!(
+    text,
+    "Observed zeros = {}, expected zeros = {}, Pearson chi2 = {} (descriptive)",
+    r.observed_zeros, r.expected_zeros, r.pearson_chi2
+  )
+  .unwrap();
+  writeln!(
+    text,
+    "Two-intercept null log likelihood = {}, pseudo R2 = {}",
+    optional_number(r.log_likelihood_null),
+    optional_number(r.pseudo_r_squared)
+  )
+  .unwrap();
+  if r.log_likelihood_null.is_none() {
+    writeln!(
+      text,
+      "Null comparison requires intercepts and an identified interior null fit."
+    )
+    .unwrap();
+  }
+  if let Some(alpha) = r.alpha {
+    writeln!(
+      text,
+      "NB2 alpha = {alpha}, size = 1/alpha. lnalpha is the log dispersion."
+    )
+    .unwrap();
+  }
+  writeln!(text,"Count coefficients model log component means. Inflation coefficients model structural-zero log odds.\nAsymptotic normal inference, 95% intervals.").unwrap();
+  text.push_str(&poisson_estimates(&r.coefficients));
+  text
+}
+
 fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   let mut output = format!(
     "Negative binomial NB2 log-link regression ({})\nOutcome: {}; N = {}; count total (float64) = {}; zeros = {}\nVariance = mu + alpha*mu^2; size = 1/alpha, alpha = exp(lnalpha)\n",
@@ -4794,6 +4861,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::ZeroInflated(result) => zero_inflated_report(result),
     ExecutionResult::Nbreg(result) => nb2_report(result),
     ExecutionResult::NbregMarginalEffects(result) => format!(
       "NB2 continuous average partial effects; retained estimation N = {}\nPredictor-column derivatives beta_j*mean(mu), not discrete changes or original-variable chain rules.\nDelta-method uncertainty conditional on observed X; {}, asymptotic normal 95% intervals. Uses beta block of FULL joint beta/lnalpha covariance.\n{}{}{}{}",

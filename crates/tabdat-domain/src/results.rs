@@ -1320,6 +1320,8 @@ pub enum ExecutionResult {
   PoissonMarginalEffects(Box<PoissonMarginalEffects>),
   /// NB2 ML/independent-row robust fit with joint log-dispersion covariance.
   Nbreg(Box<Nb2Result>),
+  /// ZIP or ZINB2 with joint estimates in count, inflation and dispersion order.
+  ZeroInflated(Box<tabdat_stats::ZeroInflatedResult>),
   /// Retained-X continuous effects using the full joint selected covariance.
   NbregMarginalEffects(Box<Nb2MarginalEffects>),
   /// Descriptive observed/fitted count probabilities; no test or uncertainty.

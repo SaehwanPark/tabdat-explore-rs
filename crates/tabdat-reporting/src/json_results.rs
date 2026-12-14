@@ -152,6 +152,8 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Truncreg { .. }
     | Command::Poisson { .. }
     | Command::Nbreg { .. }
+    | Command::Zip { .. }
+    | Command::Zinb { .. }
     | Command::Clad { .. }
     | Command::Qreg { .. }
     | Command::Nl { .. }
@@ -185,6 +187,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::FactorMargins { .. }
             | EstatSubcommand::CountProbabilities { .. }
             | EstatSubcommand::CountGoodnessOfFit { .. }
+            | EstatSubcommand::Gof
             | EstatSubcommand::BinaryGoodnessOfFit { .. }
             | EstatSubcommand::BinaryClassification { .. },
           ..
@@ -2037,6 +2040,45 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::ZeroInflated(result) => {
+      let (estimator, kind) = match result.law {
+        tabdat_stats::ZeroInflatedLaw::Poisson => ("zero_inflated_poisson", "ZipRegressionResult"),
+        tabdat_stats::ZeroInflatedLaw::Nb2 => ("zero_inflated_nb2", "ZinbRegressionResult"),
+      };
+      let (label, method) = if let Some(c) = &result.cluster {
+        (
+          format!("cluster({})", c.variable),
+          "joint_score_sandwich_g_over_g_minus_1",
+        )
+      } else if result.robust {
+        ("robust".to_owned(), "joint_score_sandwich_n_over_n_minus_1")
+      } else {
+        ("nonrobust".to_owned(), "joint_observed_information")
+      };
+      let mut data = serde_json::to_value(result).expect("finite zero-inflated fit");
+      data["sample"] = result.sample.as_ref().map_or(Value::Null, |s| {
+        json!({
+          "total_observations":s.total_observations,"dropped_observations":s.dropped_observations
+        })
+      });
+      data["estimator"] = json!(estimator);
+      data["inflation_link"] = json!("logit");
+      data["count_link"] = json!("log");
+      data["covariance"] = json!(label);
+      data["covariance_method"] = json!(method);
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["confidence_level"] = json!(95);
+      data["parameter_count"] = json!(result.coefficients.len());
+      data["optimization"] = json!("two_start_interior_local_ml");
+      data["null_model"] = json!(if !result.include_intercept {
+        "unavailable_without_intercepts"
+      } else if result.log_likelihood_null.is_none() {
+        "unavailable_no_interior_null_fit"
+      } else {
+        "count_and_inflation_intercepts"
+      });
+      (data, kind)
     }
     ExecutionResult::Nbreg(result) => {
       let mut data = json!({

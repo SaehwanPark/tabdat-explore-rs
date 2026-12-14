@@ -307,9 +307,9 @@ pub enum Command {
   XtGeePoisson { command: XtGeeCommand },
   /// Fit bounded unweighted NB2 with jointly estimated log dispersion.
   Nbreg { command: NbregCommand },
-  /// Fit a zero-inflated Poisson regression model (execution is deferred).
+  /// Fit a zero-inflated Poisson regression with logit inflation.
   Zip { command: ZipCommand },
-  /// Fit a zero-inflated negative binomial regression model (execution is deferred).
+  /// Fit a zero-inflated negative binomial regression with logit inflation.
   Zinb { command: ZinbCommand },
   /// Fit a lower-censored median by successive LAD trimming.
   Clad { command: CladCommand },
@@ -875,8 +875,7 @@ pub struct NbregCommand {
   pub include_intercept: bool,
 }
 
-/// The parser-only `zip` form retained for a later statistical runtime
-/// slice.
+/// Zero-inflated Poisson with a separate logit equation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZipCommand {
   /// The dependent variable.
@@ -885,16 +884,15 @@ pub struct ZipCommand {
   pub predictors: Vec<String>,
   /// Ordered zero-inflation predictor variables.
   pub inflate_predictors: Vec<String>,
-  /// Request robust covariance in the eventual runtime.
+  /// Request the full joint independent-row score sandwich.
   pub robust: bool,
-  /// Optional cluster variable for the eventual runtime.
+  /// Optional key for full joint cluster-score inference.
   pub cluster_variable: Option<String>,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether both equations include an intercept.
   pub include_intercept: bool,
 }
 
-/// The parser-only `zinb` form retained for a later statistical runtime
-/// slice.
+/// Zero-inflated NB2 with a separate logit equation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZinbCommand {
   /// The dependent variable.
@@ -903,11 +901,11 @@ pub struct ZinbCommand {
   pub predictors: Vec<String>,
   /// Ordered zero-inflation predictor variables.
   pub inflate_predictors: Vec<String>,
-  /// Request robust covariance in the eventual runtime.
+  /// Request the full joint independent-row score sandwich.
   pub robust: bool,
-  /// Optional cluster variable for the eventual runtime.
+  /// Optional key for full joint cluster-score inference.
   pub cluster_variable: Option<String>,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether both equations include an intercept.
   pub include_intercept: bool,
 }
 

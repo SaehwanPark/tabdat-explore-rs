@@ -17,9 +17,17 @@ impl ZeroInflatedPrediction {
   pub(super) fn new(xb: f64, zg: f64, alpha: Option<f64>) -> Result<Self, StatsError> {
     let mu = xb.exp();
     let pi = (-softplus(-zg)).exp();
-    let q = (-softplus(zg)).exp();
-    let mean = q * mu;
-    let variance = mean * (1.0 + mu * (pi + alpha.unwrap_or(0.0)));
+    // The count weight alone can underflow even when the mean and
+    // mixture variance remain representable after multiplication by mu.
+    let log_q = -softplus(zg);
+    let q = log_q.exp();
+    let log_mean = xb + log_q;
+    let mean = log_mean.exp();
+    let log_extra = match alpha {
+      None => -softplus(-zg),
+      Some(a) => (pi + a).ln(),
+    };
+    let variance = (log_mean + softplus(xb + log_extra)).exp();
     let (law, log_p0) = match alpha {
       Some(a) if a.is_finite() && a > 0.0 => (
         CountProbabilityLaw::Nb2 { alpha: a },
@@ -89,4 +97,22 @@ pub fn zero_inflated_predict_row(
     )
   };
   ZeroInflatedPrediction::new(index(0, x), index(k, z), fit.alpha)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn zero_rounded_count_weight_can_have_representable_mixture_moments() {
+    for alpha in [None, Some(2.0)] {
+      let p = ZeroInflatedPrediction::new(500.0, 800.0, alpha).unwrap();
+      assert_eq!(p.count_weight, 0.0);
+      assert_eq!(p.structural_zero_probability, 1.0);
+      assert_eq!(p.zero_probability, 1.0);
+      assert!((p.mean.ln() + 300.0).abs() < 1e-12);
+      assert!((p.variance.ln() - 200.0 - (1.0 + alpha.unwrap_or(0.0)).ln()).abs() < 1e-12);
+      assert!(ZeroInflatedPrediction::new(0.0, 1000.0, alpha).is_err());
+      assert!(ZeroInflatedPrediction::new(500.0, 0.0, alpha).is_err());
+    }
+  }
 }

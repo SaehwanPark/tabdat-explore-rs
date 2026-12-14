@@ -1,11 +1,13 @@
 use crate::*;
+use tabdat_stats::ZeroInflatedLaw;
 
-const MAX_COUNT_POINT_EXPANSION_WORK: usize = 10_000_000;
+pub(crate) const MAX_COUNT_POINT_EXPANSION_WORK: usize = 10_000_000;
 
 #[derive(Clone, Copy)]
 pub(crate) enum CountFamily {
   Poisson,
   Nb2,
+  ZeroInflated(ZeroInflatedLaw),
   ConditionalPoisson,
   GammaPoisson,
   NormalPoisson,
@@ -38,22 +40,32 @@ impl<'a> CountFixedTerm<'a> {
   }
 }
 impl CountFamily {
-  fn command(self) -> &'static str {
+  pub(crate) fn command(self) -> &'static str {
     match self {
       Self::Poisson => "poisson",
       Self::Nb2 => "nbreg",
+      Self::ZeroInflated(ZeroInflatedLaw::Poisson) => "zip",
+      Self::ZeroInflated(ZeroInflatedLaw::Nb2) => "zinb",
       Self::ConditionalPoisson | Self::GammaPoisson | Self::NormalPoisson => "xtpoisson",
     }
   }
-  fn maximum(self) -> i128 {
+  pub(crate) fn maximum(self) -> i128 {
     match self {
       Self::Poisson => 9_007_199_254_740_991,
-      Self::Nb2 | Self::ConditionalPoisson | Self::GammaPoisson | Self::NormalPoisson => 100_000,
+      Self::Nb2
+      | Self::ZeroInflated(_)
+      | Self::ConditionalPoisson
+      | Self::GammaPoisson
+      | Self::NormalPoisson => 100_000,
     }
   }
   pub(crate) fn error(self, message: impl Into<String>) -> RuntimeError {
     match self {
       Self::Poisson => RuntimeError::PoissonFailed {
+        message: message.into(),
+      },
+      Self::ZeroInflated(_) => RuntimeError::ZeroInflatedFailed {
+        command: self.command(),
         message: message.into(),
       },
       Self::Nb2 => RuntimeError::NbregFailed {
@@ -69,22 +81,26 @@ impl CountFamily {
   fn count_error(self) -> RuntimeError {
     self.error(match self {
       Self::Poisson => "outcome must be an exact nonnegative integer at most 2^53-1 on the complete finite estimation sample",
+      Self::ZeroInflated(_) => "outcome must be an exact nonnegative integer in 0..100000 on the joint sample",
       Self::Nb2 => "NB2 outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
       Self::ConditionalPoisson => "conditional Poisson outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
       Self::GammaPoisson => "gamma RE Poisson outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
       Self::NormalPoisson => "normal RE Poisson outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
     })
   }
-  fn current_outcome_error(self) -> RuntimeError {
+  pub(crate) fn current_outcome_error(self) -> RuntimeError {
     self.error(format!(
       "current outcome must be an exact nonnegative integer in 0..={} or missing",
       self.maximum()
     ))
   }
-  fn prediction_error(self) -> RuntimeError {
+  pub(crate) fn prediction_error(self) -> RuntimeError {
     match self {
       Self::Poisson => RuntimeError::PredictPoissonUnsupported,
       Self::Nb2 => RuntimeError::PredictNbregUnsupported,
+      Self::ZeroInflated(_) => self.error(
+        "predict supports xb, n, pr, pmf(k), cdf(k), residuals or pearson without intervals",
+      ),
       Self::ConditionalPoisson => {
         self.error("conditional Poisson supports xb, n or residuals only")
       }
@@ -100,7 +116,7 @@ impl CountFamily {
 
 // Validate loaded integer identity BEFORE f64 rounding, jointly with model
 // missingness. This does not recover digits a loader already rounded to DOUBLE.
-fn exact_count(cell: &CellValue, maximum: i128) -> Option<f64> {
+pub(crate) fn exact_count(cell: &CellValue, maximum: i128) -> Option<f64> {
   match cell {
     CellValue::Float(y)
       if y.is_finite() && *y >= 0.0 && *y <= maximum as f64 && y.fract() == 0.0 =>
@@ -203,6 +219,11 @@ impl Session {
               .cell(variables.len())
               .map_err(|_| family.error("could not read cluster cell"))?;
             let Some(group) = cluster_key(cell).map_err(|message| family.error(message))? else {
+              if matches!(family, CountFamily::ZeroInflated(_)) {
+                return Err(family.error(
+                  "requires complete finite cluster keys on the joint count and inflation sample",
+                ));
+              }
               return Ok(());
             };
             Some(group)
@@ -920,6 +941,8 @@ fn exact_counts_reject_fractional_decimal_and_wide_integer_rounding_for_each_fam
   for family in [
     CountFamily::Poisson,
     CountFamily::Nb2,
+    CountFamily::ZeroInflated(ZeroInflatedLaw::Poisson),
+    CountFamily::ZeroInflated(ZeroInflatedLaw::Nb2),
     CountFamily::ConditionalPoisson,
     CountFamily::GammaPoisson,
     CountFamily::NormalPoisson,

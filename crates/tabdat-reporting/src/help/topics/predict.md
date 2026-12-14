@@ -4,6 +4,12 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `zip` or `zinb`, use `xb` (default) for the count-component log
+  mean, `n` for the unconditional mean or `pr` for the structural-zero
+  probability. `pmf(0)` includes zeros from **both** processes.
+  `pmf(k)` and `cdf(k)` take a fixed count. `residuals` and `pearson`
+  require the current outcome. Both equations require current predictors.
+  There are no intervals or standard errors. See `help zip` and `help zinb`.
 - After `clad`, the default or `xb` gives the latent median index.
   `predict target, median` returns the observed median clipped from below at
   the fitted censoring limit. Both use the current predictor alone. Missing

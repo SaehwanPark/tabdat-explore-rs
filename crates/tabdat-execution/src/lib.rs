@@ -54,6 +54,7 @@ mod tobit;
 mod transforms;
 mod truncreg;
 mod xtdes;
+mod zero_inflated;
 
 struct AffineCombination {
   offset: f64,
@@ -246,6 +247,22 @@ impl Session {
       Command::XtGeeGaussianLog { command } => self.execute_xtgee_gaussian_log(&command),
       Command::XtGeePoisson { command } => self.execute_xtgee_poisson(&command),
       Command::Nbreg { command } => self.execute_nbreg(&command),
+      Command::Zip { command } => self.execute_zero_inflated(
+        tabdat_stats::ZeroInflatedLaw::Poisson,
+        &command.outcome,
+        (&command.predictors, &command.inflate_predictors),
+        command.include_intercept,
+        command.robust,
+        command.cluster_variable.as_deref(),
+      ),
+      Command::Zinb { command } => self.execute_zero_inflated(
+        tabdat_stats::ZeroInflatedLaw::Nb2,
+        &command.outcome,
+        (&command.predictors, &command.inflate_predictors),
+        command.include_intercept,
+        command.robust,
+        command.cluster_variable.as_deref(),
+      ),
       Command::Clad { command } => self.execute_clad(&command),
       Command::Qreg { command } => self.execute_qreg(&command),
       Command::MaximumScore { command } => self.execute_maximum_score(&command),

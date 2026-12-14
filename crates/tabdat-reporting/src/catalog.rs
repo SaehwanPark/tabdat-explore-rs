@@ -1073,7 +1073,7 @@ fn get_command_schema(
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof, group(10)".to_string(),
+      syntax: "estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2451,7 +2451,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -2474,7 +2474,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "zinb y x1 x2, inflate(vars)".to_string(),
+      syntax: "zinb y xvars, inflate(zvars) [robust | cluster(unit)] [noconstant]".to_string(),
     }),
     "zip" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2484,7 +2484,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -2507,7 +2507,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "zip y x1 x2, inflate(vars)".to_string(),
+      syntax: "zip y xvars, inflate(zvars) [robust | cluster(unit)] [noconstant]".to_string(),
     }),
     _ => Err(format!("unknown command name: {name}")),
   }

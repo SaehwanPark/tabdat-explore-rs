@@ -23,6 +23,7 @@ How to invoke:
 `estat countprob [, max(10)]` (after Poisson or NB2)
 `estat countgof [, max(10)]` (after a model-based unclustered or one-way
 clustered NB2 fit)
+`estat gof` (after `zip` or `zinb`)
 `estat gof, group(10)` (after an unweighted model-based logit or probit fit)
 `estat classification [, cutoff(#)]` (after logit or probit; default cutoff 0.5)
 
@@ -77,7 +78,16 @@ Notes:
 - A supplied `mean_vif` aggregate row follows predictor rows when values are available. Labels are not unique identifiers; a predictor can itself be called `mean_vif`. Undefined factors appear as missing cells; the aggregate is absent if no values are available. An auxiliary-fit failure is an execution error.
 - A lone predictor without an intercept uses the zero-column auxiliary model: its fitted values are zero, so SSR equals uncentered TSS and VIF/mean-VIF are 1 for a nonzero finite predictor. The library returns an undefined factor for an all-zero predictor; ordinary regression rank and zero-parameter validation are unchanged. This corrects the former diagnostic failure, allowing batches/scripts to continue normally (MIG-0011).
 - Terminal output remains the ordered `Variable`/`VIF` table. CLI-v1 JSON returns `result_type: "TableResult"`, `data.headers` and ordered `data.rows`. Cells use the existing scalar policy: unavailable/non-finite numbers become `null`, finite zero remains numeric. JSON null does not distinguish unavailable values from infinity. No VIF-specific result type or extra model arrays are included; parent-fit metadata is in the preceding `RegressionResult`.
-- Other `estat` forms may parse, but are not installed in this bounded runtime or admitted by CLI-v1 JSON. The supported forms are `vif`, `ar`, `overid`, classical panel `hausman`, `endogenous`, binary/count/Tobit/truncated-Gaussian continuous `margins`, binary numeric-0/1 discrete changes and retained-factor probability contrasts, grouped binary `gof`, the Poisson NB2-direction score test `overdispersion`, its explicit NB1 variance-direction option, descriptive count `countprob`, and the model-based NB2 grouped distribution test `countgof` (described below). Bare `estat gof` remains outside this slice, as do other binary specification tests. Generic table serialization alone does not admit additional commands. Direct `sql` SELECT/WITH queries are independently admitted as `TableResult`; `sql ... into name` returns `SqlCreateResult`, and `use name` returns `ActivateResult`. See `help sql` for supported forms and native validation/state limits.
+- Other `estat` forms may parse, but are not installed in this bounded runtime or admitted by CLI-v1 JSON. The supported forms are `vif`, `ar`, `overid`, classical panel `hausman`, `endogenous`, binary/count/Tobit/truncated-Gaussian continuous `margins`, binary numeric-0/1 discrete changes and retained-factor probability contrasts, grouped binary `gof`, the Poisson NB2-direction score test `overdispersion`, its explicit NB1 variance-direction option, descriptive count `countprob`, and the model-based NB2 grouped distribution test `countgof` (described below). Bare `estat gof` returns descriptive metrics for the two zero-inflated count families only. Other binary specification tests remain unavailable. Generic table serialization alone does not admit additional commands. Direct `sql` SELECT/WITH queries are independently admitted as `TableResult`; `sql ... into name` returns `SqlCreateResult`, and `use name` returns `ActivateResult`. See `help sql` for supported forms and native validation/state limits.
+
+## Zero-inflated count diagnostics
+
+After `zip` or `zinb`, `estat gof` uses the retained joint sample and
+returns the fitted log likelihood, the two-intercept null and pseudo R²
+when available, Pearson sum, AIC, BIC, optional log dispersion, N and
+observed and expected numbers of zeros. The Pearson sum has no calibrated
+reference test here. The likelihood criteria count all parameters in both
+equations, including joint log dispersion for `zinb`. See `help zip`.
 
 ## Dynamic-panel residual serial correlation
 
