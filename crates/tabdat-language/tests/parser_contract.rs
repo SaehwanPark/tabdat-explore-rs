@@ -798,8 +798,14 @@ fn xtreg_hausman_taylor_parses_roles_and_rejects_conflicting_options() {
   assert_eq!(command.correlated_predictors, ["ed"]);
   assert_eq!(command.id_variable.as_deref(), Some("person"));
   assert_eq!(command.time_variable.as_deref(), Some("year"));
+  let Command::XtReg { command } = parse_command("xtreg wage exper ed, ht correlated(ed)").unwrap()
+  else {
+    panic!("expected xtreg")
+  };
+  assert_eq!(command.estimator, XtRegEstimator::HausmanTaylor);
+  assert_eq!((command.id_variable, command.time_variable), (None, None));
   for (options, error) in [
-    ("ht", "requires id() and time()"),
+    ("ht id(person)", "requires id() and time()"),
     ("ht ht id(person) time(year)", "may only be supplied once"),
     (
       "ht id(person) time(year) robust",
@@ -6423,7 +6429,7 @@ fn rejects_malformed_regress_factor_terms() {
 }
 
 #[test]
-fn xtreg_between_requires_keys_and_restricts_inference_to_mean_rows() {
+fn xtreg_between_allows_declared_keys_and_restricts_inference_to_mean_rows() {
   for suffix in ["", " robust"] {
     let Command::XtReg { command } =
       parse_command(&format!("xtreg y x z, be id(person) time(year){suffix}")).unwrap()
@@ -6436,8 +6442,12 @@ fn xtreg_between_requires_keys_and_restricts_inference_to_mean_rows() {
     assert_eq!(command.predictors, ["x", "z"]);
     assert_eq!(command.robust, !suffix.is_empty());
   }
+  let Command::XtReg { command } = parse_command("xtreg y x, be").unwrap() else {
+    panic!("expected xtreg")
+  };
+  assert_eq!(command.estimator, XtRegEstimator::BetweenEffects);
+  assert_eq!((command.id_variable, command.time_variable), (None, None));
   for flags in [
-    "be",
     "be id(i)",
     "be id(i) time(i)",
     "be be id(i) time(t)",

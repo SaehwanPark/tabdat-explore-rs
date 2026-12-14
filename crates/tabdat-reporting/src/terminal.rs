@@ -3179,6 +3179,37 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output.push_str("Assumes valid instruments and homoskedastic errors; exact F requires conditional normality.\nIncluded exogenous coefficients are unrestricted nuisance parameters. No confidence set or subvector inference is included in this joint-test result.\n");
       output
     }
+    ExecutionResult::Panel(result) => {
+      let Some(keys) = &result.metadata else {
+        return if matches!(result.action, tabdat_domain::PanelAction::Clear) {
+          "Panel cleared\n".into()
+        } else {
+          "Panel: none\n".into()
+        };
+      };
+      let prefix = if matches!(result.action, tabdat_domain::PanelAction::Set { .. }) {
+        "Panel set"
+      } else {
+        "Panel"
+      };
+      let mut text = format!(
+        "{prefix}: id={}, time={}\n",
+        keys.id_variable().escape_debug(),
+        keys.time_variable().escape_debug()
+      );
+      if let Some(s) = &result.summary {
+        let yes = |value| if value { "yes" } else { "no" };
+        writeln!(text,"Observations: {}\nEntities: {}\nTime periods: {}\nObs per entity: min={}, max={}\nBalanced: {} (equal counts)\nCommon time grid: {}",
+        s.observation_count,s.entity_count,s.time_count,s.min_observations_per_entity,s.max_observations_per_entity,yes(s.is_balanced()),yes(s.has_common_time_grid())).unwrap();
+      }
+      text
+    }
+    ExecutionResult::XtData(result) => format!(
+      "Applied xtdata {} transform: {} rows, {} columns\n",
+      result.transform.suffix(),
+      result.dataset.row_count,
+      result.dataset.columns.len()
+    ),
     ExecutionResult::Status(status) => {
       let mut output = format!(
         "Session status\nData engine initialized: {}\n",
@@ -3193,6 +3224,15 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           dataset.columns.len()
         )
         .unwrap();
+        if let Some(keys) = &status.panel_metadata {
+          writeln!(
+            output,
+            "Panel: id={}, time={}",
+            keys.id_variable().escape_debug(),
+            keys.time_variable().escape_debug()
+          )
+          .unwrap();
+        }
         output.push_str("Current columns:\n");
         for column in &dataset.columns {
           writeln!(output, "  {:?}: {:?}", column.name, column.data_type).unwrap();

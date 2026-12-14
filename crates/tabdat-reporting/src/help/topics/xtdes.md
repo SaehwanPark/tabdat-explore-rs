@@ -3,7 +3,7 @@
 `xtdes, i(panelvar) t(timevar) [patterns(#)]`
 
 The `xtdescribe` spelling is an alias. Both panel and numeric time keys must be
-explicit because no panel declaration is retained. The command is read-only,
+explicit even when `panel` keys are set. The command is read-only,
 uses all active rows, permits repeated panel-time keys, and reports those
 duplicates. It does not infer a calendar step or declared delta.
 

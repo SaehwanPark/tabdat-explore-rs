@@ -1483,7 +1483,7 @@ pub enum XtRegEstimator {
   HausmanTaylor,
 }
 
-/// Executable panel estimators require explicit id/time options.
+/// Keys may be explicit or inherited from the active panel declaration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XtRegCommand {
   /// The dependent variable.

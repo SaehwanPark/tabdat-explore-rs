@@ -1,7 +1,7 @@
 # xtreg
 
 Installed bounded syntax:
-`xtreg y xvars, fe|re|mle|ht|be id(unit) time(year)`
+`xtreg y xvars, fe|re|mle|ht|be [id(unit) time(year)]`
 FE and default RE accept `robust` or `cluster(unit)`; robust clusters on the declared unit.
 RE also accepts `vcmethod(swamy_arora|equal_group_between)`; the default is
 `swamy_arora`. The opt-in equal-group method supports model-based covariance only.
@@ -46,8 +46,8 @@ Example, after loading numeric y/x with person/year keys:
 - `export within_predictions.csv`
 
 Within FE keys and sample:
-- Both explicit key options are required for execution. There is no retained
-  panel declaration: parser-accepted `panel`/`xtdata` do not install one.
+- Declare `panel unit year` or supply both `id(unit) time(year)`. Explicit
+  keys override a declaration for this fit only. See `help panel`.
 - All raw unit/time keys must be nonmissing/finite, with unique unit-time pairs,
   even on rows subsequently excluded for missing model values. Time is numeric
   integer; integer/decimal keys preserve exact wide identity. DOUBLE time must
@@ -109,12 +109,12 @@ Current-data prediction (retained slopes and unit centers, never refitted):
 
 Not installed: general between/two-way effects, weights, factors/interactions,
 if filters, arbitrary cluster variables, clustered FE named report snapshots,
-persistent panel state, bootstrap, panel-specific diagnostics or prediction intervals.
+bootstrap, panel-specific diagnostics or prediction intervals.
 Model-based FE supports `estimates store NAME` when classical normalized
 common-intercept inference is available; comparison preserves Student t(N-G-p),
 full covariance and optional panel provenance. See `help estimates`.
-Legacy bare `xtreg ..., fe` remains parseable but needs explicit keys to execute;
-`re` without explicit keys remains unsupported. See examples/mma21p1panel/README.md for the
+See examples/mma21p1panel/declared.md for the declaration workflow and
+examples/mma21p1panel/README.md for the
 independently audited Table21.2 Within slope/conditional-prediction portion, not
 whole-table/chapter coverage.
 

@@ -1557,7 +1557,7 @@ fn get_command_schema(
       arguments: vec![
         ArgumentDescriptor {
           name: "id_variable".to_string(),
-          required: true,
+          required: false,
         },
         ArgumentDescriptor {
           name: "time_variable".to_string(),
@@ -1567,7 +1567,7 @@ fn get_command_schema(
       help_topic,
       name: "panel".to_string(),
       options: vec![],
-      syntax: "panel id time".to_string(),
+      syntax: "panel [id time | clear]".to_string(),
     }),
     "poisson" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2295,14 +2295,14 @@ fn get_command_schema(
       help_topic,
       name: "xtabond".to_string(),
       options: [
-        ("id", true), ("time", true), ("lags", false), ("instlag", false),
+        ("id", false), ("time", false), ("lags", false), ("instlag", false),
         ("maxlag", false), ("collapse", false), ("twostep", false), ("robust", false),
         ("predetermined", false), ("endogenous", false), ("timeeffects", false),
         ("system", false),
       ].into_iter().map(|(name, required)| OptionDescriptor {
         name: name.to_string(), required,
       }).collect(),
-      syntax: "xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse twostep robust predetermined(varlist) endogenous(varlist) timeeffects system]".to_string(),
+      syntax: "xtabond y [xvars] [, [id(unit) time(period)] [lags(n) instlag(n) maxlag(n) collapse twostep robust predetermined(varlist) endogenous(varlist) timeeffects system]]".to_string(),
     }),
     "xtdata" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -2321,7 +2321,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "xtdata varlist [, within between]".to_string(),
+      syntax: "xtdata varlist, within|between".to_string(),
     }),
     "psbalance" => Ok(CommandSchemaResult {
       name: name.to_owned(),
@@ -2444,7 +2444,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "xtreg y xvars, fe|re|mle|ht|be id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]".to_string(),
+      syntax: "xtreg y xvars, fe|re|mle|ht|be [id(unit) time(year)] [robust | cluster(unit) | correlated(varlist)]".to_string(),
     }),
     "zinb" => Ok(CommandSchemaResult {
       arguments: vec![

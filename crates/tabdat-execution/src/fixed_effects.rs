@@ -57,7 +57,7 @@ impl Session {
     let (Some(entity), Some(time)) = (&command.id_variable, &command.time_variable) else {
       return Err(panel_fit_error(
         command,
-        "panel fit requires explicit id(variable) and time(variable)",
+        "panel fit requires a panel declaration or explicit id(variable) and time(variable)",
       ));
     };
     if entity == time {

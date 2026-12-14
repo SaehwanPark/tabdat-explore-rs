@@ -57,6 +57,12 @@ impl PanelStructureSummary {
   pub fn is_balanced(&self) -> bool {
     self.min_observations_per_entity == self.max_observations_per_entity
   }
+
+  /// For unique, complete pairs, every entity spans the same observed
+  /// periods exactly when each count matches the global period count.
+  pub fn has_common_time_grid(&self) -> bool {
+    self.is_balanced() && self.time_count == self.min_observations_per_entity
+  }
 }
 
 /// General metadata contract, including an uncomputed lazy row count.
@@ -476,6 +482,8 @@ pub struct ExecutionState {
   pub named_tables: BTreeMap<String, DatasetInfo>,
   pub labels: LabelMetadata,
   pub panel: Option<PanelMetadata>,
+  #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+  pub named_panels: BTreeMap<String, PanelMetadata>,
   pub last_operation: Option<String>,
   pub last_materialization_reason: Option<MaterializationReason>,
   pub estimation: Option<EstimationState>,

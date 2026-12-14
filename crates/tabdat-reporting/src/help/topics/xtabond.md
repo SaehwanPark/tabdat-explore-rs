@@ -2,6 +2,8 @@
 
 `xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse system twostep robust predetermined(varlist) endogenous(varlist) timeeffects]`
 
+Declare `panel unit period` first to omit `id(unit) time(period)`. Supply
+both options for a command-local override. Partial pairs fail.
 Estimate a dynamic panel regression by Arellano–Bond difference GMM.
 Panel keys must uniquely identify rows. Time records an integer period;
 a difference uses two consecutive periods in the same unit.

@@ -886,3 +886,36 @@ fn new_panel_selectors_require_the_corresponding_fit() {
     }
   }
 }
+
+#[test]
+fn panel_declaration_and_explicit_linear_keys_produce_identical_fits_and_state() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "generate education = id * id");
+  let _ = fit(&mut s);
+  let previous = s.state();
+  for cmd in ["xtreg y x, re", "xtreg y x, mle"] {
+    let err = s.execute(parse_command(cmd).unwrap()).unwrap_err();
+    assert!(err.to_string().contains("declare panel keys"));
+    assert_eq!(s.state(), previous);
+  }
+  run(&mut s, "panel id year");
+  for cmd in [
+    HT,
+    "xtreg y x, be id(id) time(year) robust",
+    "xtreg y x, fe id(id) time(year) cluster(id)",
+    "xtreg y x, re id(id) time(year)",
+    "xtreg y x, mle id(id) time(year)",
+    "xtreg y x, re id(id) time(year) vcmethod(equal_group_between)",
+  ] {
+    let explicit = run(&mut s, cmd);
+    let state = s.state();
+    let inferred = run(&mut s, &cmd.replace(" id(id) time(year)", ""));
+    assert_eq!(inferred, explicit, "{cmd}");
+    assert_eq!(s.state(), state);
+  }
+  run(&mut s, "panel year id");
+  // A different declaration cannot override explicit options or be changed by them.
+  assert_eq!(fit(&mut s).time_variable, "year");
+  assert_eq!(s.state().panel.unwrap().id_variable(), "year");
+}

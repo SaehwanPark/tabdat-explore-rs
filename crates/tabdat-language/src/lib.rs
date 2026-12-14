@@ -7427,18 +7427,10 @@ fn parse_xtreg_command(body: &str) -> Result<Command, ParseError> {
       "xtreg requires exactly one of fe, re, mle, ht or be",
     ));
   }
-  if has_be {
-    if id_variable.is_none() {
-      return Err(ParseError::new("xtreg be requires id() and time()"));
-    }
-    if cluster_variable.is_some() {
-      return Err(ParseError::new(
-        "xtreg be supports classical or robust HC1 inference on unit means",
-      ));
-    }
-  }
-  if has_ht && id_variable.is_none() {
-    return Err(ParseError::new("xtreg ht requires id() and time()"));
+  if has_be && cluster_variable.is_some() {
+    return Err(ParseError::new(
+      "xtreg be supports classical or robust HC1 inference on unit means",
+    ));
   }
 
   let robust = options.iter().any(|option| option.name == "robust");

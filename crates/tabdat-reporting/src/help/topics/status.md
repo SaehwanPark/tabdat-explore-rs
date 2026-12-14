@@ -1,5 +1,7 @@
 # status
 
+The active panel declaration, when present, is shown without scanning the rows.
+
 How to invoke:
 `status`
 
