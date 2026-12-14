@@ -354,7 +354,10 @@ pub use linear_prediction::{LinearIndexInference, LinearIndexPrediction};
 pub use local_polynomial::{
   LocalPolynomialPoint, MAX_LOCAL_PAIRS, MAX_LOCAL_ROWS, local_polynomial,
 };
-pub use lowess::{LowessSmoothing, MAX_LOWESS_OBSERVATIONS, MAX_LOWESS_WORK, smooth_lowess};
+pub use lowess::{
+  LowessSmoothing, LowessTieBounds, MAX_LOWESS_OBSERVATIONS, MAX_LOWESS_WORK, smooth_lowess,
+  smooth_lowess_with_tie_bounds,
+};
 pub use matrix::{
   covariance_matrix, f_distribution_survival_probability, invert, mean, multiply, multiply_vector,
   sample_covariance, sample_variance, scale, student_t_pvalue, student_t_quantile, transpose,

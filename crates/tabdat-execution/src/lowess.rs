@@ -14,16 +14,22 @@ impl Session {
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "lowess" })?
       .clone();
-    if command.target_variable.is_empty()
-      || dataset
-        .columns
-        .iter()
-        .any(|c| c.name.eq_ignore_ascii_case(&command.target_variable))
-    {
-      return Err(lowess_error(
-        "target must be a nonempty new column name (case-insensitive collisions are not replaced)"
-          .into(),
-      ));
+    let mut targets = vec![command.target_variable.as_str()];
+    if let Some([lower, upper]) = &command.tie_bounds {
+      targets.extend([lower.as_str(), upper.as_str()]);
+    }
+    for (i, name) in targets.iter().enumerate() {
+      if name.is_empty()
+        || targets[..i]
+          .iter()
+          .any(|prior| name.eq_ignore_ascii_case(prior))
+        || dataset
+          .columns
+          .iter()
+          .any(|c| c.name.eq_ignore_ascii_case(name))
+      {
+        return Err(lowess_error("targets must be distinct, nonempty new column names (case-insensitive collisions are not replaced)".into()));
+      }
     }
     for name in [&command.outcome, &command.predictor] {
       let column = dataset
@@ -79,26 +85,39 @@ impl Session {
         },
         lowess_error,
       )?;
-    let smoothing = tabdat_stats::smooth_lowess(&predictor, &outcome, bandwidth)
-      .map_err(|e| lowess_error(e.to_string()))?;
+    let (smoothing, bounds) = if command.tie_bounds.is_some() {
+      tabdat_stats::smooth_lowess_with_tie_bounds(&predictor, &outcome, bandwidth)
+        .map(|(fit, bounds)| (fit, Some(bounds)))
+    } else {
+      tabdat_stats::smooth_lowess(&predictor, &outcome, bandwidth).map(|fit| (fit, None))
+    }
+    .map_err(|e| lowess_error(e.to_string()))?;
     let dropped = total - retained.len();
     let sample = tabdat_stats::EstimationSample::new(retained, total, dropped, None, None)
       .map_err(|e| lowess_error(e.to_string()))?;
-    let mut values = vec![None; total];
-    for (index, value) in sample.retained_indices.iter().zip(smoothing.values) {
-      values[*index] = Some(value);
+    let restore = |v: Vec<f64>| {
+      let mut values = vec![None; total];
+      for (&index, value) in sample.retained_indices.iter().zip(v) {
+        values[index] = Some(value);
+      }
+      values
+    };
+    let mut columns = vec![restore(smoothing.values)];
+    if let Some(range) = bounds {
+      columns.extend([restore(range.lower), restore(range.upper)]);
     }
-    // No data/model mutation during sample construction or smoothing. Typed
-    // staged publication keeps original storage/order and excluded-row NULLs;
-    // unlike a new estimator attempt this operation never clears the old fit.
+    let values = columns.iter().map(Vec::as_slice).collect::<Vec<_>>();
+    // Publish every requested output together, including the excluded-row
+    // NULLs. A smoother never installs or clears an inferential model.
     let next = self
       .backend
       .as_mut()
       .ok_or_else(|| lowess_error("data backend unavailable".into()))?
-      .add_numeric_prediction_column(&dataset, &command.target_variable, &values)
-      .map_err(|_| lowess_error("could not publish new numeric column".into()))?;
+      .add_numeric_prediction_columns(&dataset, &targets, &values)
+      .map_err(|_| lowess_error("could not publish new numeric columns".into()))?;
     let dataset = self.sync_active_dataset(next)?;
     Ok(ExecutionResult::Lowess(Box::new(LowessResult {
+      tie_bounds: command.tie_bounds.clone(),
       dataset,
       outcome: command.outcome.clone(),
       predictor: command.predictor.clone(),

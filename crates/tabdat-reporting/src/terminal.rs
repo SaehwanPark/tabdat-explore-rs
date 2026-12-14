@@ -4569,7 +4569,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       dataset_outcome("Generated", &result.dataset)
     ),
     ExecutionResult::Lowess(result) => format!(
-      "Centered-rank LOWESS (nonrobust local linear / tricube)\nOutcome {:?}; predictor {:?}; generated {:?}\nRetained {} / {}; excluded {}\nBandwidth fraction {}; half-window {}; coincident-X local means {}\nStable numeric-X / eligible input tie order; shrinking endpoint rank windows.\nTied-X fits may differ and depend on input order.\nTraining-row smoother only: no inference or out-of-sample model; previous estimation state unchanged.\n{}",
+      "Centered-rank LOWESS (nonrobust local linear / tricube)\nOutcome {:?}; predictor {:?}; generated {:?}\nRetained {} / {}; excluded {}\nBandwidth fraction {}; half-window {}; coincident-X local means {}\nStable numeric-X / eligible input tie order; shrinking endpoint rank windows.\nTied-X fits may differ and depend on input order.\nTraining-row smoother only: no inference or out-of-sample model; previous estimation state unchanged.\n{}{}",
       result.outcome,
       result.predictor,
       result.target_variable,
@@ -4579,6 +4579,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.bandwidth,
       result.half_window,
       result.local_constant_windows,
+      result.tie_bounds.as_ref().map_or_else(String::new, |[lower,upper]|format!(
+        "Tie sensitivity at each X across all tied orders and ranks\nLower {lower:?}   Upper {upper:?}   No confidence level applies.\n"
+      )),
       dataset_outcome("Smoothed", &result.dataset)
     ),
     ExecutionResult::Replace(result) => dataset_outcome("Replaced", &result.dataset),

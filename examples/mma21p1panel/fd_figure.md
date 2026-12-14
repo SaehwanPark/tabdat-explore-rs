@@ -1,7 +1,12 @@
 # Chapter 21 Figure 21.4: first-differences source-data adaptation
 
+[Check sensitivity to ties](../lowess-ties/README.md). The largest
+pointwise range is 0.031170. The stable curve meets all 195 distinct
+endpoint boxes in the authors’ vector drawing. Its quantized coordinates
+cannot identify a unique internal sort.
+
 This bounded terminal/script workflow builds the first-differences scatter,
-nonparametric fit and linear fit of Figure 21.4 (§21.3 p.713) in Cameron and
+nonparametric fit and linear fit of Figure 21.4 (§21.3 p.714) in Cameron and
 Trivedi (2005), using the March 2005
 [author program](https://cameron.econ.ucdavis.edu/mmabook/mma21p1panfeandre.do).
 It is a reproducible native source-data adaptation, not literal historical

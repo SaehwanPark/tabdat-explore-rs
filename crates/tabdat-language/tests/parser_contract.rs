@@ -1449,6 +1449,7 @@ fn lowess_parses_bounded_smoother_forms() {
     parse_command("lowess y x, gen(y_hat)").unwrap(),
     Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: "y".to_owned(),
         predictor: "x".to_owned(),
         target_variable: "y_hat".to_owned(),
@@ -1460,6 +1461,7 @@ fn lowess_parses_bounded_smoother_forms() {
     parse_command("lowess y x, gen(y_hat) bandwidth=0.5").unwrap(),
     Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: "y".to_owned(),
         predictor: "x".to_owned(),
         target_variable: "y_hat".to_owned(),
@@ -1471,6 +1473,7 @@ fn lowess_parses_bounded_smoother_forms() {
     parse_command("LOWESS y x, gen(y_hat) bandwidth=0.8").unwrap(),
     Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: "y".to_owned(),
         predictor: "x".to_owned(),
         target_variable: "y_hat".to_owned(),
@@ -1482,6 +1485,7 @@ fn lowess_parses_bounded_smoother_forms() {
     parse_command("lowess `y var` `x var`, gen(y_hat)").unwrap(),
     Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: "y var".to_owned(),
         predictor: "x var".to_owned(),
         target_variable: "y_hat".to_owned(),
@@ -1493,6 +1497,7 @@ fn lowess_parses_bounded_smoother_forms() {
     parse_command("lowess \"y var\" \"x var\", gen(y_hat)").unwrap(),
     Command::Lowess {
       command: LowessCommand {
+        tie_bounds: None,
         outcome: "y var".to_owned(),
         predictor: "x var".to_owned(),
         target_variable: "y_hat".to_owned(),
@@ -1500,6 +1505,31 @@ fn lowess_parses_bounded_smoother_forms() {
       },
     }
   );
+}
+
+#[test]
+fn lowess_accepts_two_distinct_optional_sensitivity_targets() {
+  let Command::Lowess { command } =
+    parse_command("lowess hours wage, tiebounds(low high) gen(stable) bandwidth=0.8").unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(command.tie_bounds, Some(["low".into(), "high".into()]));
+  assert_eq!(command.target_variable, "stable");
+  for bad in [
+    "tiebounds",
+    "tiebounds=1",
+    "tiebounds(a)",
+    "tiebounds(a b c)",
+    "tiebounds(a A)",
+    "tiebounds(low FIT)",
+    "tiebounds(a b) tiebounds(c d)",
+  ] {
+    assert!(
+      parse_command(&format!("lowess y x, gen(fit) {bad}")).is_err(),
+      "{bad}"
+    );
+  }
 }
 
 #[test]

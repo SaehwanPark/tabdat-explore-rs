@@ -10,6 +10,7 @@ use tabdat_stats::EstimationSample;
 
 fn result() -> ExecutionResult {
   ExecutionResult::Lowess(Box::new(LowessResult {
+    tie_bounds: None,
     dataset: DatasetInfo {
       source: "input.csv".into(),
       row_count: 9,
@@ -47,6 +48,7 @@ fn lowess_cli_v1_reports_exact_sample_and_method_without_invented_inference() {
   assert_eq!(v["schema_version"], 1);
   assert_eq!(v["result_type"], "LowessResult");
   let d = &v["data"];
+  assert!(d.get("tie_bounds").is_none());
   assert_eq!(d["outcome"], "outcome\nvar");
   assert_eq!(d["predictor"], "x");
   assert_eq!(d["target_variable"], "fit\tcol");
@@ -107,7 +109,11 @@ fn lowess_human_output_explains_order_state_and_scope_and_escapes_names() {
 }
 #[test]
 fn lowess_batch_script_admission_schema_and_help_match_installed_parser() {
-  for command in ["lowess y x, gen(fit)", "lowess y x, gen(fit) bandwidth=0.4"] {
+  for command in [
+    "lowess y x, gen(fit) tiebounds(lo hi)",
+    "lowess y x, gen(fit)",
+    "lowess y x, gen(fit) bandwidth=0.4",
+  ] {
     let parsed = parse_command(command).unwrap();
     assert!(supports_batch_command(&parsed));
     assert!(supports_script_command(&parsed));
@@ -122,11 +128,21 @@ fn lowess_batch_script_admission_schema_and_help_match_installed_parser() {
       .iter()
       .any(|o| o.name == "bandwidth" && !o.required)
   );
-  assert_eq!(schema.syntax, "lowess y x, gen(newvar) [bandwidth=<0,1>]");
+  assert!(
+    schema
+      .options
+      .iter()
+      .any(|o| o.name == "tiebounds" && !o.required)
+  );
+  assert_eq!(
+    schema.syntax,
+    "lowess y x, gen(newvar) [bandwidth=<0,1>] [tiebounds(lower upper)]"
+  );
   let help = render_interactive_help(Some("lowess")).unwrap();
   for text in [
     "default 2/3",
     "within-tie row order",
+    "tiebounds(lower upper)",
     "window-local",
     "23,000,000",
     "PREVIOUS retained model",
@@ -134,4 +150,25 @@ fn lowess_batch_script_admission_schema_and_help_match_installed_parser() {
   ] {
     assert!(help.contains(text), "missing {text}: {help}");
   }
+}
+
+#[test]
+fn sensitivity_labels_distinguish_order_extrema_from_sampling_intervals() {
+  let mut r = result();
+  let ExecutionResult::Lowess(fit) = &mut r else {
+    panic!()
+  };
+  fit.tie_bounds = Some(["lower\ncol".into(), "upper".into()]);
+  let v: Value = serde_json::from_str(&serialize_execution_result(&r).unwrap()).unwrap();
+  assert_eq!(
+    v["data"]["tie_bounds"],
+    json!({
+      "lower":"lower\ncol","upper":"upper",
+      "scope":"pointwise_at_each_predictor_over_all_tied_orders_and_ranks",
+      "confidence_interval":false
+    })
+  );
+  let text = render_execution_result(&r);
+  assert!(text.contains("Tie sensitivity at each X") && text.contains("lower\\ncol"));
+  assert!(!text.contains("lower\ncol"));
 }

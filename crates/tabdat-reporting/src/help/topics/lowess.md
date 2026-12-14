@@ -1,7 +1,7 @@
 # lowess
 
 How to invoke:
-`lowess y x, gen(newvar) [bandwidth=<0,1>]`
+`lowess y x, gen(newvar) [bandwidth=<0,1>] [tiebounds(lower upper)]`
 
 Omitting bandwidth preserves the existing parser default 2/3. Specify 0.8 explicitly
 for a Stata-default-span source-data adaptation; the algorithms' historical tie
@@ -37,6 +37,19 @@ silent clipping, ridge, pseudoinverse or replacement. Calculate all fits before
 typed staged column publication; validation/numerical/collision failures preserve
 data, labels and any retained fit.
 
+Detect sensitivity to ties
+Add `tiebounds(lower upper)` to publish two more DOUBLE columns.
+At each distinct eligible X, they give the smallest and largest fits
+over every possible ordering within all numeric-X ties and all fitted
+ranks at that X. Each tied row gets the same range. The `gen()` value
+still uses the current stable order. A unique X may also be affected
+if its window includes only part of a nearby tie.
+
+These are pointwise sensitivity bounds. Different extrema can need
+different orderings. No confidence level or probability applies.
+All three names must be distinct new columns. All three are added
+together, with NULLs on excluded rows.
+
 Interpretation and model state:
 Use several spans to inspect smoothing sensitivity, not confidence bands or causal
 effects. There are no robust reweighting iterations, interpolated fitted rows,
@@ -51,6 +64,7 @@ its defaults are not a numerical oracle for this centred-rank method.
 Examples:
 - `lowess wage educ, gen(wage_lowess)`
 - `lowess wage educ, gen(wage_local) bandwidth=0.4`
+- `lowess wage educ, gen(fit) bandwidth=0.1 tiebounds(lo hi)`
 - `export "smoothed.csv"`
 
 Links:

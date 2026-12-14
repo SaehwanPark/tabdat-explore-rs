@@ -104,7 +104,7 @@ without changing any locator.
 | Table 8.3 | 291 | Validated | Compare fit measures for two count regressions on the same 100 rows. [Evidence](../../examples/mma08p3diagnostics/README.md) |
 | Figure 9.1 | 296 | Validated | Verify bin membership and heights for the PSID wage sample. [Evidence](../../examples/mma09p1np/histogram.md) |
 | Figure 9.2 | 296 | Validated | Compare smoothing bandwidths on the log wage grid. [Evidence](../../examples/mma09p1np/README.md) |
-| Figure 9.3 | 297 | In progress | The PSID education smoother is checked under explicit row ordering. Historical handling of ties is unresolved. [Evidence](../../examples/mma09p1np/lowess.md) |
+| Figure 9.3 | 297 | Validated | Measure three pointwise tie ranges on 177 observations. The narrow span has 145 endpoint differences under stable order. The historical sort is unidentified. [Evidence](../../examples/lowess-ties/README.md) |
 | Figure 9.4 | 300 | Validated | Compare four density kernels at common PSID evaluation points. [Evidence](../../examples/mma09p1np/kernels.md) |
 | Table 9.1 | 300 | Context | Kernel definitions. The linked supplement evaluates ten shapes. [Example](../../examples/mma-curves/README.md) |
 | Figure 9.5 | 309 | Validated | Check both running means and their truncated endpoint windows on 100 generated rows. [Evidence](../../examples/mma09p2npmore/README.md) |
@@ -188,10 +188,10 @@ without changing any locator.
 | Table 20.6 | 674 | In progress | Observed and fitted frequencies match the revised program. Printed NB2 probabilities differ. [Evidence](../../examples/mma20p1count/README.md) |
 | Table 21.1 | 699 | Context | Mapping from assumptions to linear panel estimators. |
 | Table 21.2 | 710 | In progress | Reconcile the compact PSID comparison, identifying every coefficient, variance estimate and bootstrap target. [Evidence](../../examples/mma21p1panel/inventory.md) |
-| Figure 21.1 | 712 | In progress | PSID levels and fitted lines are checked. Resolve historical smoothing at tied wages. [Evidence](../../examples/mma21p1panel/pooled_figure.md) |
-| Figure 21.2 | 713 | In progress | One point per worker. Confirm the historical curve at tied person means. [Evidence](../../examples/mma21p1panel/between_figure.md) |
-| Figure 21.3 | 713 | In progress | Check ties on the recentered within data. The auxiliary fit has a different variance from fixed effects. [Evidence](../../examples/mma21p1panel/within_figure.md) |
-| Figure 21.4 | 714 | In progress | Annual changes have corrected labels. Historical smoothing ties remain open. [Evidence](../../examples/mma21p1panel/fd_figure.md) |
+| Figure 21.1 | 712 | Validated | Check 5,320 pooled observations, OLS, LOWESS and all 253 distinct smoother endpoints against the authors’ drawing. [Evidence](../../examples/lowess-ties/README.md) |
+| Figure 21.2 | 713 | Validated | Compare 532 person means and 269 smoother endpoints. The largest tie range is 0.002252. [Evidence](../../examples/lowess-ties/README.md) |
+| Figure 21.3 | 713 | Validated | Check the recentered within series and 284 smoother endpoints. Keep its auxiliary OLS variance separate from fixed effects. [Evidence](../../examples/lowess-ties/README.md) |
+| Figure 21.4 | 714 | Validated | Verify 4,788 consecutive differences and 195 smoother endpoints, with corrected axis labels. [Evidence](../../examples/lowess-ties/README.md) |
 | Table 21.3 | 714 | Validated | Verify the year-pair matrix on pooled residuals. [Evidence](../../examples/mma21p1panel/pooled_residual_correlations.md) |
 | Table 21.4 | 715 | Validated | Verify the year-pair matrix after removing worker effects. [Evidence](../../examples/mma21p1panel/within_residual_correlations.md) |
 | Table 21.5 | 721 | Context | Variance formulas for pooled regressions. |
@@ -199,7 +199,7 @@ without changing any locator.
 | Table 21.7 | 725 | In progress | Compare working and adjusted results for each dependence structure. Historical unstructured moments remain unresolved. [Evidence](../../examples/mma21p1panel/gls_inventory.md) |
 | Table 22.1 | 752 | Context | Instruments implied by different timing assumptions. |
 | Table 22.2 | 755 | In progress | Check differenced OLS, IV and two-step GMM. Keep the discrepancy in the stacked first stage visible. [Evidence](../../examples/mma22p1panel/README.md) |
-| Figure 23.1 | 793 | In progress | The patent and R&D curve has independent geometry checks. Historical smoothing ties remain open. [Evidence](../../examples/mma23p1pannonlin/figure.md) |
+| Figure 23.1 | 793 | Validated | Check the pooled patent curve on 1,730 observations. Measure sensitivity to R&D ties and compare 593 smoother endpoints. [Evidence](../../examples/lowess-ties/README.md) |
 | Table 23.1 | 794 | In progress | Inspect the 37-block patent audit including historical resampling failures and variance estimates. [Evidence](../../examples/mma23p1pannonlin/inventory.md) |
 | Table 24.1 | 823 | Context | Designs for drawing samples within strata. |
 | Table 24.2 | 832 | Context | Assumptions for estimation with grouped errors. |

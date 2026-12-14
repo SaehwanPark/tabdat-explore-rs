@@ -1,5 +1,10 @@
 # Chapter 23 Figure 23.1: pooled log-patents/R&D source-data adaptation
 
+[Check sensitivity to ties](../lowess-ties/README.md). The largest
+pointwise range is 0.008577. The stable curve meets all 593 distinct
+endpoint boxes in the authors’ vector drawing. Its quantized coordinates
+cannot identify a unique internal sort.
+
 This terminal/script workflow recreates the **data and three visual layers**
 of Figure 23.1 in Cameron and Trivedi (2005), §23.3: 1,730 raw observations,
 a nonparametric local fit, and a pooled linear fit. The March 2005

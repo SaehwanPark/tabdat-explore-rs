@@ -1,7 +1,12 @@
 # Chapter 21 Figure 21.2: between-person source-data adaptation
 
+[Check sensitivity to ties](../lowess-ties/README.md). The largest
+pointwise range is 0.002252. The stable curve meets all 269 distinct
+endpoint boxes in the authors’ vector drawing. Its quantized coordinates
+cannot identify a unique internal sort.
+
 This bounded terminal/script workflow builds the **between-person** scatter,
-nonparametric fit and linear fit of Figure 21.2 (§21.3, p.712) in Cameron and
+nonparametric fit and linear fit of Figure 21.2 (§21.3, p.713) in Cameron and
 Trivedi (2005). It uses the March 2005
 [author program](https://cameron.econ.ucdavis.edu/mmabook/mma21p1panfeandre.do)
 and its `xtdata, be` plot, but it is a native source-data adaptation rather
@@ -40,7 +45,7 @@ band, optimal-span selection or evidence of a causal wage effect.
 
 The native smoother's centred-rank windows are not R `stats::lowess`'s
 nearest-neighbour windows. The historical Stata tie sort, storage precision
-and plotted curve remain unresolved; specifying the historical default span
+and exact per-rank values remain unresolved. Specifying the historical default span
 does not establish historical tied-vertex parity.
 
 ## Exact source-scale means and ties

@@ -66,14 +66,14 @@ def smooth(x,y,span):
   return result,k,constant
 
 
-def check_svg(path,table):
+def check_svg(path,table,series=SERIES):
   root=ET.parse(path).getroot();attrs=root.attrib;n=len(table)
   assert attrs['width']=='900'and attrs['height']=='660'and attrs['viewBox']=='0 0 900 660'
   assert attrs['data-candidate-rows']==str(n)and float(attrs['data-jitter-y'])==0
   assert attrs['data-coordinate-precision']=='float64'
   for key,value in [('left',90),('top',75),('width',730),('height',400)]:assert float(attrs['data-plot-'+key])==value
   xs=[float(r['educatn'])for r in table]
-  ys=[float(r[key])for r in table for key in ['lnhwage',*SERIES]]
+  ys=[float(r[key])for r in table for key in ['lnhwage',*series]]
   for axis,values in [('x',xs),('y',ys)]:
     low,high=min(values),max(values);padding=(high-low)*.05 if high>low else max(abs(low),1)*.05
     close(float(attrs[f'data-{axis}-min']),low-padding);close(float(attrs[f'data-{axis}-max']),high+padding)
@@ -82,8 +82,8 @@ def check_svg(path,table):
       75+(float(attrs['data-y-max'])-y)/(float(attrs['data-y-max'])-float(attrs['data-y-min']))*400)
   order=sorted(range(n),key=lambda i:(xs[i],i))
   lines=[e for e in root.iter()if e.attrib.get('class')=='line-series']
-  assert [e.attrib['data-variable']for e in lines]==SERIES
-  for node,name in zip(lines,SERIES):
+  assert [e.attrib['data-variable']for e in lines]==series
+  for node,name in zip(lines,series):
     a=node.attrib;assert list(map(int,a['data-row-indices'].split(',')))==order
     xx=a['data-x-values'].split(',');yy=a['data-y-values'].split(',')
     number=r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'

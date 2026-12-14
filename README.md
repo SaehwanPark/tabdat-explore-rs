@@ -106,6 +106,9 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [How precise is the fitted wage at each grade?](examples/mma09p1np/linear.md)
   Compare classical, HC1 and clustered standard errors, plot pointwise
   confidence limits and test whether schooling slopes differ across groups.
+- [How much can ties change a smoothed curve?](examples/lowess-ties/README.md)
+  Use `lowess wage educ, gen(fit) tiebounds(lo hi)` to find the pointwise
+  range across tie orders. Compare three spans on 177 wage observations.
 - [Does a straight line fit the wage data?](examples/mma09p1np/spline.md)
   Build a restricted cubic spline, test curvature jointly and reuse the fit
   on a finer grid of schooling values.
