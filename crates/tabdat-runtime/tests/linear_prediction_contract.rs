@@ -148,12 +148,16 @@ fn conflicts_missing_columns_and_overflow_publish_nothing() {
   ));
   run(&mut s, "generate event = 0");
   run(&mut s, "replace event = 1 if g <= 4");
-  run(&mut s, "logit event z");
-  assert!(matches!(
-    fail(&mut s, "predict p, xb interval"),
-    RuntimeError::LinearPredictionFailed { .. }
-  ));
-  run(&mut s, "predict p, pr interval");
+  for (model, expected) in [
+    ("logit", RuntimeError::PredictLogitUnsupported),
+    ("probit", RuntimeError::PredictBinaryUnsupported),
+  ] {
+    run(&mut s, &format!("{model} event z"));
+    for opts in ["xb interval", "xb se", "stdp"] {
+      assert_eq!(fail(&mut s, &format!("predict p, {opts}")), expected);
+    }
+    run(&mut s, &format!("predict p_{model}, pr interval"));
+  }
 }
 
 #[test]

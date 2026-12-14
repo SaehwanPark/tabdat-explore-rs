@@ -1872,8 +1872,14 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    if command.kind == PredictKind::LinearIndexStandardError
-      || (command.kind == PredictKind::Xb && command.interval)
+    // Binary fits already own the diagnostics for unsupported index
+    // uncertainty. Keep those requests on the binary prediction path.
+    if (command.kind == PredictKind::LinearIndexStandardError
+      || (command.kind == PredictKind::Xb && command.interval))
+      && !matches!(
+        self.estimation,
+        Some(EstimationState::Logit(_) | EstimationState::Probit(_))
+      )
     {
       return self.execute_linear_prediction_inference(command);
     }
