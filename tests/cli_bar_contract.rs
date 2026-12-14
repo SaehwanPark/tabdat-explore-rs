@@ -81,6 +81,10 @@ fn bar_export_reports_the_native_order_and_stops_on_an_existing_destination() {
   assert_eq!(svg, fs::read(d.path().join("another.svg")).unwrap());
   let (ok, failed) = run("--json", "bar.svg");
   assert!(!ok);
+  assert!(
+    failed.contains("could not publish SVG bar.svg") && !failed.contains("scatter"),
+    "{failed}"
+  );
   assert!(!failed.contains("HeadResult") && !failed.contains("BarPlotResult"));
   assert_eq!(svg, fs::read(d.path().join("bar.svg")).unwrap());
 }

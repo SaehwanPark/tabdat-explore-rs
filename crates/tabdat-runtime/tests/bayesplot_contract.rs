@@ -80,7 +80,12 @@ fn bayesplot_needs_chains_an_explicit_svg_destination_and_noopen() {
   assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
   let raw = dir.0.join("existing.svg");
   fs::write(&raw, b"keep").unwrap();
-  error(&mut s, &dir.command("trace", "existing.svg"));
+  let occupied = error(&mut s, &dir.command("trace", "existing.svg"));
+  assert!(
+    occupied.contains("could not publish SVG")
+      && occupied.contains("existing.svg")
+      && !occupied.contains("scatter")
+  );
   assert_eq!(fs::read(raw).unwrap(), b"keep");
   assert_eq!(s.state(), before);
   assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);

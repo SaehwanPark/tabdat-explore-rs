@@ -790,8 +790,8 @@ impl fmt::Display for RuntimeError {
       Self::DifferenceGmmFailed { message } => write!(formatter, "xtabond: {message}"),
       Self::PlotWriteFailed { path, message } => write!(
         formatter,
-        "scatter could not publish {}: {message}",
-        path.display()
+        "could not publish SVG {}: {message}",
+        path.to_string_lossy().escape_debug()
       ),
       Self::PreviewFailed { command } => write!(formatter, "{command} failed"),
       Self::CountUnknownVariable { variables } => write!(
