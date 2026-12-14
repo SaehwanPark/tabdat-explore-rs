@@ -783,6 +783,30 @@ fn panel_logit_report(r: &tabdat_stats::PanelLogitResult) -> String {
   )
 }
 
+fn fractional_report(f: &tabdat_stats::FractionalResult) -> String {
+  let link = match f.model {
+    tabdat_stats::BinaryModel::Logit => "logit",
+    tabdat_stats::BinaryModel::Probit => "probit",
+  };
+  format!(
+    "Fractional {link} for {} (equal rows)\nN = {}, dropped = {}, intercept = {}\nMean share = {:.8}, zeros = {}, ones = {}\nBernoulli quasi-log likelihood = {:.8}, null = {:.8}\nMean squared error = {:.8}, steps = {}\nObserved information bread, {}\nAsymptotic normal inference{}\n{}",
+    f.outcome.escape_debug(),
+    f.observation_count,
+    f.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    f.include_intercept,
+    f.response_mean,
+    f.zero_count,
+    f.one_count,
+    f.quasi_log_likelihood,
+    f.null_quasi_log_likelihood,
+    f.mean_squared_error,
+    f.iterations,
+    binary_covariance_note(true, f.cluster.as_ref(), ""),
+    binary_wald_note(Some(&f.omnibus_wald)),
+    logit_estimates(&f.coefficients)
+  )
+}
+
 fn eiv_logit_report(f: &tabdat_stats::EivLogitResult) -> String {
   let cov = if f.robust {
     "Row score sandwich, N/(N-1)"
@@ -5485,6 +5509,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
+    ExecutionResult::Fractional(result) => fractional_report(result),
     ExecutionResult::EivLogit(result) => eiv_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
     ExecutionResult::ZeroInflated(result) | ExecutionResult::Hurdle(result) => {

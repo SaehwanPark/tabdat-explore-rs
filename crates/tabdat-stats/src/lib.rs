@@ -234,7 +234,7 @@ pub use binary::{
   BinaryFactorContrast, BinaryFactorContrastDesign, BinaryFactorContrasts,
   BinaryHosmerLemeshowGroup, BinaryHosmerLemeshowResult, BinaryLogitResult,
   BinaryMarginalEffectDesign, BinaryMleResult, BinaryModel, BinaryOmnibusWald,
-  BinaryProbabilityPrediction, LogitEstimate, LogitMarginalEffects, LogitOptions,
+  BinaryProbabilityPrediction, FractionalResult, LogitEstimate, LogitMarginalEffects, LogitOptions,
   MAX_BINARY_GOODNESS_OF_FIT_GROUPS, MIN_BINARY_GOODNESS_OF_FIT_GROUPS, ProbitOptions,
   binary_average_discrete_change, binary_average_discrete_change_for_design,
   binary_average_factor_contrasts, binary_average_factor_contrasts_with_products,
@@ -242,8 +242,8 @@ pub use binary::{
   binary_average_marginal_effects_for_derivatives, binary_classification,
   binary_hosmer_lemeshow_test, binary_linear_combination, binary_probability_prediction,
   binary_wald_test, fit_binary_clustered, fit_binary_logit, fit_binary_logit_with_options,
-  fit_binary_probit, fit_binary_probit_with_options, fit_binary_robust,
-  logit_average_marginal_effects,
+  fit_binary_probit, fit_binary_probit_with_options, fit_binary_robust, fit_fractional,
+  logit_average_marginal_effects, response_mean_prediction,
 };
 pub use bootstrap::{
   BOOTSTRAP_RNG, BootstrapCoefficient, BootstrapCoefficientDraws, BootstrapOlsResult,

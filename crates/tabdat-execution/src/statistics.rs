@@ -1795,6 +1795,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::Fractional(_))) {
+      return self.execute_fractional_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::EivLogitFit(_))) {
       return self.execute_eiv_prediction(command);
     }

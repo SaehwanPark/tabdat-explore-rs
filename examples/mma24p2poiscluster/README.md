@@ -1,5 +1,8 @@
 # Chapter 24 individual pooled Poisson comparison
 
+For a descriptive extension, [compare pharmacy-visit shares across 761
+cells](fractional.md) with fractional logit and probit using the original DTA.
+
 For the other named comparison in this program, see the
 [shared-gamma RE and conditional FE table](../mma23p1pannonlin/mixed_poisson.md).
 

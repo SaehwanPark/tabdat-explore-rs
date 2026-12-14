@@ -176,6 +176,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "dml",
       "cfregress",
       "eivlogit",
+      "fracreg",
       "lincom",
       "test",
       "histogram",
@@ -320,6 +321,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "dml",
       "cfregress",
       "eivlogit",
+      "fracreg",
       "lincom",
       "test",
       "histogram",
@@ -475,6 +477,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "count" | "head" | "tail" => parse_inspection_command(normalized_name.as_str(), body),
     "sql" => parse_sql_command(body),
     "regress" => parse_regress_command(body),
+    "fracreg" => parse_binary_or_count_response_command("fracreg", body),
     "logit" => parse_binary_or_count_response_command("logit", body),
     "probit" => parse_binary_or_count_response_command("probit", body),
     "mlogit" => parse_mlogit_command(body),
@@ -4348,7 +4351,9 @@ fn parse_binary_or_count_response_command(
   command_name: &str,
   body: &str,
 ) -> Result<Command, ParseError> {
-  let syntax = if matches!(command_name, "poisson" | "nbreg") {
+  let syntax = if command_name == "fracreg" {
+    "fracreg expects syntax: fracreg logit|probit <share> <xvars> [, robust | cluster(variable)] [noconstant]".into()
+  } else if matches!(command_name, "poisson" | "nbreg") {
     format!("{command_name} expects syntax: {command_name} <y> [<xvars>]")
   } else {
     format!("{command_name} expects syntax: {command_name} <y> <xvars>")
@@ -4368,7 +4373,7 @@ fn parse_binary_or_count_response_command(
   let parts = parse_simple_body_with_factor_terms(
     argument_body,
     false,
-    matches!(command_name, "logit" | "probit"),
+    matches!(command_name, "logit" | "probit" | "fracreg"),
   )?;
   if parts.has_condition
     || parts.has_options
@@ -4446,6 +4451,40 @@ fn parse_binary_or_count_response_command(
     return Err(ParseError::new(format!(
       "{command_name} cannot combine robust and cluster"
     )));
+  }
+
+  if command_name == "fracreg" {
+    if parts.arguments.len() < 3
+      || parts.arguments[0].quoted
+      || (!parts.arguments[1].backtick_quoted && !is_plain_identifier(&parts.arguments[1].text))
+      || option_body.is_some() && options.is_empty()
+    {
+      return Err(ParseError::new(syntax));
+    }
+    for flag in ["robust", "noconstant"] {
+      if options.iter().filter(|option| option.name == flag).count() > 1 {
+        return Err(ParseError::new(format!(
+          "fracreg option {flag} may only be supplied once"
+        )));
+      }
+    }
+    let link = match parts.arguments[0].text.to_ascii_lowercase().as_str() {
+      "logit" => FractionalLink::Logit,
+      "probit" => FractionalLink::Probit,
+      _ => return Err(ParseError::new(syntax)),
+    };
+    return Ok(Command::FracReg {
+      command: FracRegCommand {
+        link,
+        outcome: parts.arguments[1].text.clone(),
+        predictors: parts.arguments[2..]
+          .iter()
+          .map(|arg| arg.text.clone())
+          .collect(),
+        cluster_variable: cluster_values,
+        include_intercept: !options.iter().any(|option| option.name == "noconstant"),
+      },
+    });
   }
 
   let outcome = parts.arguments[0].text.clone();

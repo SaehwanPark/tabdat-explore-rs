@@ -219,6 +219,8 @@ pub enum Command {
   Dml { command: DmlCommand },
   /// Fit a logit for one noisy measurement of a uniform latent covariate.
   EivLogit { command: EivLogitCommand },
+  /// Unweighted fractional response by Bernoulli quasi-ML.
+  FracReg { command: FracRegCommand },
   /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
   /// Compute a linear combination of fitted model parameters.
@@ -1703,6 +1705,18 @@ impl EivLogitCommand {
     }
     (1e-6..=100.).contains(&value).then_some(value)
   }
+}
+
+pub use tabdat_stats::BinaryModel as FractionalLink;
+
+/// Row-robust inference is the default. A cluster variable selects grouped scores.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FracRegCommand {
+  pub link: FractionalLink,
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub cluster_variable: Option<String>,
+  pub include_intercept: bool,
 }
 
 /// Linear residual inclusion with one endogenous regressor.

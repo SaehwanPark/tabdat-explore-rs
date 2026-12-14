@@ -132,6 +132,7 @@ pub enum EstimationFamily {
   DrDid,
   Dml,
   DynamicPanel,
+  Fractional,
   EivLogit,
   ControlFunction,
 }
@@ -286,11 +287,11 @@ pub struct RandomEffectsState {
   pub hausman_problem: Option<tabdat_stats::EstimationProblem>,
 }
 
-/// Owned binary logit design and maximum likelihood fit, independent of current data.
+/// Retained estimation design and response fit, independent of current data.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct BinaryLogitState {
+pub struct ResponseState<T> {
   pub problem: tabdat_stats::EstimationProblem,
-  pub result: tabdat_stats::BinaryLogitResult,
+  pub result: T,
   /// Ordered source terms for explicit factor or continuous-interaction designs.
   /// Empty for legacy continuous-only fits.
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -299,6 +300,9 @@ pub struct BinaryLogitState {
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub interaction_source_values: Vec<BinaryInteractionSourceValues>,
 }
+
+pub type BinaryLogitState = ResponseState<tabdat_stats::BinaryLogitResult>;
+pub type FractionalState = ResponseState<tabdat_stats::FractionalResult>;
 
 /// Owned binary probit fit; the shared design/fit record with the family
 /// encoded by `EstimationState::Probit` and the fitted `result.model`.
@@ -473,6 +477,7 @@ pub enum EstimationState {
   Dml(ModelState),
   DynamicPanel(ModelState),
   DifferenceGmm(Box<crate::DifferenceGmmReport>),
+  Fractional(Box<FractionalState>),
   EivLogitFit(Box<tabdat_stats::EivLogitResult>),
   ControlFunctionFit(Box<tabdat_stats::ControlFunctionResult>),
   ControlFunction(ModelState),
@@ -583,6 +588,7 @@ impl EstimationState {
       Self::DrDidFit(..) | Self::DrDid(..) => EstimationFamily::DrDid,
       Self::DmlFit(..) | Self::Dml(..) => EstimationFamily::Dml,
       Self::DynamicPanel(..) | Self::DifferenceGmm(..) => EstimationFamily::DynamicPanel,
+      Self::Fractional(_) => EstimationFamily::Fractional,
       Self::EivLogitFit(_) => EstimationFamily::EivLogit,
       Self::ControlFunctionFit(..) | Self::ControlFunction(..) => EstimationFamily::ControlFunction,
     }

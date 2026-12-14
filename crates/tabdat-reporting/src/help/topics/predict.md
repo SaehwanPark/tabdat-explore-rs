@@ -4,6 +4,9 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `fracreg`, `mean` or `pr` gives the conditional share, `xb` the index,
+  `pr se` the delta SE and `pr interval [level(95)]` pointwise confidence limits
+  for the mean on current rows. Only the predictor columns are required.
 - After `bayes: logit`, `predict p, pr interval` reports the posterior
   mean of the fitted probability and pointwise equal-tail credible limits.
   Omit `interval` for the mean alone. `posterior_predictive` simulates

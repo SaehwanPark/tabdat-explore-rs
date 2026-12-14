@@ -2330,6 +2330,52 @@ Base R 4.6.2 independently checks both links at cutoffs 0.5 and 0.35; runtime
 checks cover current-data edits, boundary cutoffs, zero denominators and no-fit
 failure. See the [fixture and reference](../../examples/binary-classification/README.md).
 
+## Fractional response
+
+`fracreg logit|probit share xvars [, robust | cluster(group)] [noconstant]`
+returns `FractionalRegressionResult`. See the [Vietnam share
+comparison](../../examples/mma24p2poiscluster/fractional.md). Supply at least
+one predictor with the numeric, factor and two-way product syntax of
+`logit`. Model the conditional mean by a logistic CDF or standard normal
+CDF. The intercept is included by default. This is an equal-row,
+unweighted fit with no binomial denominators.
+
+- The sample uses complete finite outcomes, predictors and any cluster
+  key. A share must lie in [0, 1] and vary in that sample. Zero and one
+  are retained. Interior decimals rounding to an endpoint fail. The
+  response scale is unchanged. Group counts require at least two groups.
+- `estimator` is `fracreg` and `link` is `logit` or `probit`. The output
+  records `outcome`, expanded `predictors`, `include_intercept`,
+  `weighting`, `observation_count`, `sample` totals and drops, `zero_count`,
+  `one_count` and `response_mean`. The session retains the selected indices,
+  fitted means and design. The batch result omits row identifiers and scores.
+- `quasi_log_likelihood` sums `y log(p) + (1-y) log(1-p)` at the fitted
+  means. `null_quasi_log_likelihood` uses the sample mean with an
+  intercept and 0.5 otherwise. `mean_squared_error` averages squared
+  response residuals. Binary event counts, LR tests and classification
+  are unavailable for shares.
+- `coefficients` include z statistics and two-sided normal inference with
+  95% confidence limits. `covariance_matrix` follows coefficient order.
+  The bread is inverse observed information at convergence. `covariance`
+  is `robust_sandwich_n_over_n_minus_1` by default or with `robust`.
+  `cluster(group)` uses `cluster_sandwich_g_over_g_minus_1` with score
+  sums inside groups and reports the variable and retained group count in
+  `cluster`. The normal approximation requires many independent units.
+  `omnibus_wald` tests all slopes jointly against zero with a chi-square
+  reference or reports an explicit unavailability reason.
+- `iterations` counts evaluations. Both the largest absolute score and
+  full Newton step in unit-column-norm coordinates must be at most 1e−10.
+  Failure to converge, deficient rank or invalid coefficient variances
+  clear the active fit while leaving the data and named estimates intact.
+- `predict v, mean` and `predict v, pr` return current-row conditional
+  means. `xb` reports the index and `pr se` the delta-method SE.
+  `pr interval [level(95)]` appends `v`, `v_lower` and `v_upper` together.
+  Apply the inverse link to the normal interval for the index. These limits
+  quantify pointwise uncertainty about the mean, conditional on current
+  predictors. Neither the outcome nor a cluster-only key is needed.
+  Unseen levels, missing and nonfinite predictor values yield NULL.
+  A missing required column or target collision publishes no new columns.
+
 ## Known measurement error in one logit predictor
 
 `eivlogit y w, uniform01 ratio(r) [robust]` returns `EivLogitResult`.
