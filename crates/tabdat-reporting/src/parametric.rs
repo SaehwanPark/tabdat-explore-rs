@@ -121,7 +121,7 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
     );
   }
   if let Some(rows) = &r.hazard_ratios {
-    out.push_str(&ratio_table(rows, frailty.is_some()));
+    out.push_str(&ratio_table(rows, RatioScale::hazard(frailty.is_some())));
     if frailty.is_none() {
       out.push_str("Hazard is constant over time at fixed X.\n");
     }
@@ -156,16 +156,40 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
   out
 }
 
-pub(super) fn ratio_table(rows: &[tabdat_stats::HazardRatio], frailty: bool) -> String {
-  let mut out = String::from("\nHazard ratios for a one-unit increase at fixed other predictors\n");
-  if frailty {
+pub(super) enum RatioScale {
+  Hazard,
+  FixedFrailty,
+  ConditionalOdds,
+}
+
+impl RatioScale {
+  pub fn hazard(frailty: bool) -> Self {
+    if frailty {
+      Self::FixedFrailty
+    } else {
+      Self::Hazard
+    }
+  }
+}
+
+pub(super) fn ratio_table(rows: &[tabdat_stats::HazardRatio], scale: RatioScale) -> String {
+  let (label, short) = match scale {
+    RatioScale::ConditionalOdds => ("Conditional odds ratios", "OR"),
+    _ => ("Hazard ratios", "HR"),
+  };
+  let mut out = format!("\n{label} for a one-unit increase at fixed other predictors\n");
+  if matches!(scale, RatioScale::FixedFrailty) {
     out.push_str("Conditional on fixed frailty. Marginal hazards can have time-varying ratios.\n");
   }
-  out.push_str("Delta SE, two-sided log-scale z for HR = 1 and 95% log-Wald limits\n");
+  writeln!(
+    out,
+    "Delta SE, two-sided log-scale z for {short} = 1 and 95% log-Wald limits"
+  )
+  .unwrap();
   writeln!(
     out,
     "{:<13} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
-    "Variable", "HR", "Std. err.", "z", "P>|z|", "Lower", "Upper"
+    "Variable", short, "Std. err.", "z", "P>|z|", "Lower", "Upper"
   )
   .unwrap();
   for row in rows {
@@ -186,10 +210,28 @@ pub(super) fn ratio_table(rows: &[tabdat_stats::HazardRatio], frailty: bool) -> 
   out
 }
 
+pub(super) fn cox_ties(ties: tabdat_stats::CoxTies) -> &'static str {
+  use tabdat_stats::CoxTies::*;
+  match ties {
+    Breslow => "Breslow",
+    Efron => "Efron",
+    Exactp => "Exact conditional (exactp)",
+  }
+}
+
 pub(super) fn contrast(result: &tabdat_stats::HazardContrast) -> String {
   let b = &result.log_hazard_ratio;
   let h = &result.hazard_ratio;
-  let mut out = format!("Hazard ratio contrast   {}\n", b.name.escape_debug());
+  let (label, short) = if result.conditional_on_failure_count {
+    ("Odds ratio", "OR")
+  } else {
+    ("Hazard ratio", "HR")
+  };
+  let mut out = format!("{label} contrast   {}\n", b.name.escape_debug());
+  if result.conditional_on_failure_count {
+    out
+      .push_str("Exactp compares failure odds conditional on the failure count in the risk set.\n");
+  }
   if result.conditional_on_frailty {
     out.push_str("Conditional on a fixed frailty value.\n");
   }
@@ -208,7 +250,7 @@ pub(super) fn contrast(result: &tabdat_stats::HazardContrast) -> String {
       b.confidence_upper,
     ),
     (
-      "Hazard ratio",
+      label,
       h.value,
       h.standard_error,
       h.confidence_lower,
@@ -227,7 +269,7 @@ pub(super) fn contrast(result: &tabdat_stats::HazardContrast) -> String {
   }
   writeln!(
     out,
-    "Test of HR = 1   z = {}   Two-sided p = {}",
+    "Test of {short} = 1   z = {}   Two-sided p = {}",
     show(b.statistic),
     show(b.p_value)
   )
@@ -244,11 +286,7 @@ pub(super) fn ph_test(r: &tabdat_stats::CoxPhTest) -> String {
     CoxTimeScale::Rank => "midrank of exit time",
     CoxTimeScale::Km => "1 - KM just before each failure",
   };
-  let ties = if r.ties.is_breslow() {
-    "Breslow"
-  } else {
-    "Efron"
-  };
+  let ties = cox_ties(r.ties);
   let mut out = format!(
     "Cox proportional hazards score test   {ties} ties\nTime transform   {scale}\nRows {}   Failures {}   Distinct failure times {}\n",
     r.observation_count, r.failure_count, r.distinct_failure_times

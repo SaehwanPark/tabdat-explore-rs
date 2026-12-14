@@ -146,6 +146,9 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
+- [Model discrete re-employment times](examples/mma17p4duration/exactp.md).
+  Choose `stcox ..., exactp` to compare failure odds given the number of
+  exits in each interval. Use `estat phtest` to check for changing slopes.
 - [Check sensitivity to tied exit times](examples/mma17p4duration/efron.md).
   Choose `stcox ..., efron` for fractional risk sets at tied failures.
 - [Fit separate UI baselines with `stcox ..., strata(ui)`](examples/mma17p4duration/strata.md).

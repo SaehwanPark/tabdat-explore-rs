@@ -67,7 +67,7 @@ pub struct CoxBaselineCurve {
 // For a predictor-free fit the substep risk count drops by one with
 // each Efron substep. Compute these sums once per knot, never once per row.
 fn hazards(n: usize, d: usize, ties: super::CoxTies) -> (f64, f64) {
-  if ties.is_breslow() {
+  if ties != super::CoxTies::Efron {
     let n = n as f64;
     (d as f64 / n, d as f64 / (n * n))
   } else {

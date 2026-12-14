@@ -20,6 +20,8 @@ pub struct HazardContrast {
   pub log_hazard_ratio: NormalEstimate,
   pub hazard_ratio: HazardRatio,
   pub conditional_on_frailty: bool,
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub conditional_on_failure_count: bool,
   pub confidence_level: f64,
 }
 
@@ -163,6 +165,7 @@ impl<'a> PhInference<'a> {
     Ok(HazardContrast {
       hazard_ratio: HazardRatio::from(&log_hazard_ratio),
       log_hazard_ratio,
+      conditional_on_failure_count: matches!(self, Self::Cox(r) if r.ties == crate::CoxTies::Exactp),
       conditional_on_frailty: match self {
         Self::Weibull(r) => r.inverse_gaussian_frailty.is_some(),
         Self::Exponential(r) => r.inverse_gaussian_frailty.is_some(),

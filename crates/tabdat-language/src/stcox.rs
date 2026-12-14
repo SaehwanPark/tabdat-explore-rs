@@ -29,7 +29,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.missing_condition_expression
   {
     return Err(ParseError::new(
-      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp]",
+      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [strata(group)] [breslow | efron | exactp] [robust | cluster(group)] [kp]",
     ));
   }
   for option in &mut options {
@@ -38,6 +38,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       option.name.as_str(),
       "breslow"
         | "efron"
+        | "exactp"
         | "failure"
         | "robust"
         | "kp"
@@ -68,15 +69,15 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   }
   let mut ties = options
     .iter()
-    .filter(|o| matches!(o.name.as_str(), "breslow" | "efron"));
-  let efron = match ties.next() {
-    None => false,
+    .filter(|o| matches!(o.name.as_str(), "breslow" | "efron" | "exactp"));
+  let (efron, exactp) = match ties.next() {
+    None => (false, false),
     Some(option) if option.value == UseOptionValue::Flag && ties.next().is_none() => {
-      option.name == "efron"
+      (option.name == "efron", option.name == "exactp")
     }
     _ => {
       return Err(ParseError::new(
-        "stcox accepts breslow or efron once without a value",
+        "stcox accepts breslow, efron or exactp once without a value",
       ));
     }
   };
@@ -103,7 +104,13 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   let entry_variable = variable("enter")?;
   let cluster_variable = variable("cluster")?;
   let strata_variable = variable("strata")?;
-  if cluster_variable.is_some() && options.iter().any(|o| o.name == "robust") {
+  let robust = options.iter().any(|o| o.name == "robust");
+  if exactp && (robust || cluster_variable.is_some()) {
+    return Err(ParseError::new(
+      "stcox exactp requires model-based inference without robust or cluster()",
+    ));
+  }
+  if cluster_variable.is_some() && robust {
     return Err(ParseError::new(
       "stcox accepts either robust or cluster(), not both",
     ));
@@ -117,10 +124,11 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     return Ok(Command::DeclaredStcox {
       command: DeclaredStcoxCommand {
         efron,
+        exactp,
         strata_variable,
         hazard_ratios,
         predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
-        robust: options.iter().any(|o| o.name == "robust"),
+        robust,
         cluster_variable,
         kp: options.iter().any(|o| o.name == "kp"),
       },
@@ -151,6 +159,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   Ok(Command::Stcox {
     command: StcoxCommand {
       efron,
+      exactp,
       strata_variable,
       hazard_ratios,
       entry_variable,
@@ -161,7 +170,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
         .map(|a| a.text.clone())
         .collect(),
       failure_variable: names[0].clone(),
-      robust: options.iter().any(|o| o.name == "robust"),
+      robust,
       kp: options.iter().any(|o| o.name == "kp"),
     },
   })

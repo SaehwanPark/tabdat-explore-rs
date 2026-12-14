@@ -9,6 +9,8 @@ use tabdat_domain::{
 };
 use tabdat_language::{Command, EstatCommand, EstatSubcommand, ExecutionMode, LazyEngine};
 
+use tabdat_stats::CoxTies;
+
 use crate::catalog::ResultEnvelope;
 
 pub const BATCH_UNSUPPORTED_MESSAGE: &str = "--json has no supported result contract for this command in batch mode; use --json --help-topic COMMAND for syntax, then see docs/reference/command-results.md for supported options";
@@ -1574,10 +1576,10 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::CoxPhTest(r) => {
       let mut data = json!(r);
-      data["method"] = json!(if r.ties.is_breslow() {
-        "breslow_time_interaction_score"
-      } else {
-        "efron_time_interaction_score"
+      data["method"] = json!(match r.ties {
+        CoxTies::Breslow => "breslow_time_interaction_score",
+        CoxTies::Efron => "efron_time_interaction_score",
+        CoxTies::Exactp => "exactp_time_interaction_score",
       });
       data["reference_distribution"] = json!("asymptotic_chi_square");
       (data, "CoxPhTestResult")
@@ -1930,10 +1932,10 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         object.remove("baseline");
         object.remove("baseline_reference_values");
       }
-      data["estimator"] = json!(if result.ties.is_breslow() {
-        "stcox_breslow"
-      } else {
-        "stcox_efron"
+      data["estimator"] = json!(match result.ties {
+        CoxTies::Breslow => "stcox_breslow",
+        CoxTies::Efron => "stcox_efron",
+        CoxTies::Exactp => "stcox_exactp",
       });
       if result.hazard_ratios.is_some() {
         data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
@@ -1956,13 +1958,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["covariance_parameter_names"] = json!(result.predictor_names);
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95.0);
-      data["log_likelihood_convention"] = json!(if result.ties.is_breslow() {
-        "breslow_tied_partial_likelihood_not_duration_density"
-      } else {
-        "efron_tied_partial_likelihood_not_duration_density"
+      data["log_likelihood_convention"] = json!(match result.ties {
+        CoxTies::Breslow => "breslow_tied_partial_likelihood_not_duration_density",
+        CoxTies::Efron => "efron_tied_partial_likelihood_not_duration_density",
+        CoxTies::Exactp => "exact_conditional_partial_likelihood_given_failure_count",
       });
-      if !result.ties.is_breslow() {
+      if result.ties == CoxTies::Efron {
         data["martingale_exposure"] = json!("fractional_at_current_tied_failure_full_otherwise");
+      }
+      if result.ties == CoxTies::Exactp {
+        data["baseline_method"] = json!("breslow_at_exactp_coefficients");
+        data["martingale_exposure"] = json!("full_breslow_at_exactp_coefficients");
+        data["conditional_on_failure_count"] = json!(true);
+        data["exponentiated_slope"] = json!("conditional_failure_odds_ratio_within_risk_set");
       }
       data["null_model"] = json!("all_beta_zero_same_sample");
       data["likelihood_ratio_reference_distribution"] = json!(

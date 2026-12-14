@@ -2137,7 +2137,7 @@ fail. The command preserves the retained model and data. See the
 
 ## Cox baseline predictions
 
-`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp]`
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron | exactp] [robust | cluster(group)] [kp] [hr | nohr]`
 uses Breslow ties by default. Entry defaults to zero with independent single spells. The joint finite sample must have positive times,
 exact binary events and at least one failure. Each failure knot includes censors
 at that time in its risk set. The `CoxResult` owns the reference means and
@@ -2158,6 +2158,30 @@ of event status. `kp` uses the product-limit equation at the estimated
 coefficients. The selected method applies within each stratum and to the
 zero-slope null, score tests and covariance. See the
 [formulas and reference calculations](../../examples/mma17p4duration/efron.md).
+
+For discrete event times, `exactp` selects the exact conditional partial
+likelihood in either form. The optional `exactp` command field is omitted
+when false. Select exactly one tie flag or use the default. This method
+rejects `robust` and `cluster()`. It supports delayed entry, strata and
+`kp`. A single failure uses the ordinary Cox contribution. If every
+subject at risk fails together, that step supplies no slope information.
+
+The `CoxResult` sets `estimator=stcox_exactp`, `ties=exactp`,
+`conditional_on_failure_count=true` and
+`log_likelihood_convention=exact_conditional_partial_likelihood_given_failure_count`.
+The zero-slope log likelihood sums −log choose(Y,d) within risk sets.
+Observed information uses the covariance of the selected covariate sum.
+The ordinary prediction convention is `baseline_method=breslow_at_exactp_coefficients`
+and `martingale_exposure=full_breslow_at_exactp_coefficients`. The latter
+describes a prediction residual. The conditional likelihood has its own
+score. The `kp` baseline still solves the product-limit equation.
+
+With K predictors, limit work to 5 million subset updates and 1 billion
+scalar updates per evaluation. Each subset state holds 1 + K + K(K+1)/2
+scalars. For zero entry, charge each stratum's rows times its largest tie
+with 1 < d < Y. With delayed entry, sum Yd over those informative ties.
+Predictor-free fits use log binomial coefficients directly. See the
+[full design and independent checks](../../examples/mma17p4duration/exactp.md).
 
 ### Stratified Cox fits
 
@@ -2232,7 +2256,7 @@ If all at risk fail, origin survival remains zero. Local factors allow a
 later interval to have positive conditional survival. Zero-length and
 reversed prediction intervals fail atomically. See the [Stanford example](../../examples/heart-cox/README.md).
 
-`predict out, hazjump` reports the reference increment under the selected tie rule multiplied by
+`predict out, hazjump` reports the reference increment (Breslow for `exactp`) multiplied by
 exp((current X − reference means)β) at an exact failure knot. Elsewhere it
 is zero. This differs from the instantaneous `hazard` of a parametric fit.
 `cumhaz` accumulates the fitted increments through the current time, `survival`
@@ -2253,7 +2277,9 @@ must be strictly between 0 and 100 with a representable positive normal critical
 value. Standalone `se` uses no level. Before the first failure, zero estimated
 variance gives coincident endpoints.
 
-For d failures among Y at risk, H sums d/Y and the variance sums d/Y².
+For d failures among Y at risk, Breslow and `exactp` predictions sum d/Y
+for H and d/Y² for its variance. Efron uses the sum of reciprocals
+from Y through Y−d+1 and the sum of their squares.
 Use a pointwise log-H interval, transform in reverse order for exp(−H)
 and multiply the SE by exp(−H) on that scale. KM uses Greenwood variance
 and log-log limits. When all at risk fail the KM point is 0 with NULL SE
@@ -2266,8 +2292,10 @@ three estimands on their distinct scales.
 `estat phtest [, detail] [log | rank | km]` after a model-based Cox fit
 returns `CoxPhTestResult`. The optional `detail` flag is independent of
 the choice of one transform. `time_scale` is `identity` by default or
-`log`, `rank` or `km`. The `method` is `breslow_time_interaction_score`
-or `efron_time_interaction_score` with `ties=efron` for an Efron fit.
+`log`, `rank` or `km`. The `method` is `breslow_time_interaction_score`,
+`efron_time_interaction_score` or `exactp_time_interaction_score`.
+The latter two also set `ties=efron` or `ties=exactp`. With `exactp`,
+the score and information use conditional subsets throughout.
 The `reference_distribution` is `asymptotic_chi_square`. The global
 `statistic`, `degrees_of_freedom` and upper-tail `p_value` are accompanied
 by `observation_count`, `failure_count` and `distinct_failure_times`.
@@ -2300,13 +2328,18 @@ intercept and ancillary weights. `HazardContrastResult` reports
 `log_hazard_ratio` and `hazard_ratio` with estimate, standard error,
 95% limits, expression name and shared z and p-value. The log-scale test
 uses `null_hazard_ratio` equal to one. `conditional_on_frailty` is true
-for an inverse-Gaussian frailty fit. Each unrepresentable ratio-scale
+for an inverse-Gaussian frailty fit. An `exactp` contrast has
+`conditional_on_failure_count=true`. Its existing ratio fields measure
+conditional failure odds for the specified profile change.
+Each unrepresentable ratio-scale
 quantity is null independently. These commands leave data and model
 untouched on success and failure. See [UI comparisons](../../examples/mma17p4duration/ui_contrasts.md).
 
 ## Hazard ratios
 
 On `streg` and `stcox` with predictors, `hr` displays hazard ratios.
+For `stcox ..., exactp` it displays conditional odds ratios and the fit
+sets `exponentiated_slope=conditional_failure_odds_ratio_within_risk_set`.
 Omission or `nohr` keeps the existing coefficient report. These flags are
 exclusive and take no value. The parsed `hazard_ratios` flag is omitted
 when false. All four JSON result types keep `coefficients` and their

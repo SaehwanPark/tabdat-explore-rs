@@ -12,7 +12,8 @@ The author analysis uses the default Breslow approximation. To choose
 the [Efron alternative](https://www.stata.com/manuals/ststcox.pdf), add
 `efron` to either form of `stcox`. These are approximations to a
 continuous-time model with grouped observations. The order of events
-inside a two-week interval is unknown.
+inside a two-week interval is unknown. If time itself is discrete,
+[fit conditional failure odds](exactp.md) with `exactp`.
 
 ```text
 use duration.csv

@@ -7,6 +7,8 @@ pub enum CoxTies {
   #[default]
   Breslow,
   Efron,
+  /// Conditional on the count of failures at each discrete risk time.
+  Exactp,
 }
 
 impl CoxTies {

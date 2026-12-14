@@ -1,6 +1,6 @@
 # stcox
 
-`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp] [hr | nohr]`
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron | exactp] [robust | cluster(group)] [kp] [hr | nohr]`
 
 Choose `hr` to display hazard ratios in predictor order. `nohr` selects
 the default PH coefficients. A ratio is exp(b) for a one-unit change
@@ -13,7 +13,7 @@ examples/mma17p4duration/hazard_ratios.md for all four models.
 Use `lincom`, `lincom expression, hr` and `test` to compare profiles
 and jointly test restrictions with the retained covariance.
 
-After `stset`, use `stcox [xvars] [, strata(group)] [breslow | efron] [robust | cluster(group)] [kp]`.
+After `stset`, use `stcox [xvars] [, strata(group)] [breslow | efron | exactp] [robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.
 Request `cluster()` explicitly for covariance grouped by subject.
 For example, `stset duration, fail(failed=1)` then `stcox, kp`.
@@ -46,8 +46,25 @@ Unweighted Cox proportional hazards with no intercept. Entry defaults
 to zero. Omit the tie option or use `breslow` to count all same-time
 failures and censors in the denominator throughout the step. Without
 predictors this gives Nelson–Aalen cumulative hazard. Choose `efron`
-to reduce the tied failures' contribution gradually. Exact conditional
-ties are unavailable. See examples/mma17p4duration/efron.md.
+to reduce the tied failures' contribution gradually.
+See examples/mma17p4duration/efron.md.
+
+For discrete times, `exactp` conditions on the count of failures within
+each risk set. It compares the observed failing subset with every subset
+of that size. Use model-based covariance only. Choose one tie option.
+`exactm`, `robust` and `cluster()` are unavailable with `exactp`.
+`hr` and `lincom ..., hr` then report conditional failure odds ratios.
+The ordinary baseline and `martingale` use full Peto–Breslow exposure at
+the fitted slopes. The latter is a prediction residual. The score test
+uses the conditional subset moments. `kp` still solves its own equation.
+See examples/mma17p4duration/exactp.md.
+
+For `exactp` with predictors the limit per evaluation is 5 million
+subset updates and 1 billion scalar updates. Each subset update counts
+1 + K + K(K+1)/2 scalars. With zero entry count rows times the largest
+informative tie within each stratum. With delayed entry count the sum
+of risk size times failures over informative ties. A single failure
+or complete depletion needs no subset table of its own.
 
 ```text
 stcox spell age ui, failure(censor1) efron

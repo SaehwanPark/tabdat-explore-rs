@@ -598,7 +598,7 @@ fn delayed_score_and_information_match_tied_risk_set_differences() {
   let d = [1., 0., 1., 1., 1., 0., 1.];
   let order = [0, 1, 2, 3, 4, 5, 6];
   let theta = [0.38, -0.23];
-  for ties in [CoxTies::Breslow, CoxTies::Efron] {
+  for ties in [CoxTies::Breslow, CoxTies::Efron, CoxTies::Exactp] {
     let group = Group {
       key: String::new(),
       rows: order.to_vec(),
@@ -642,6 +642,11 @@ fn delayed_score_and_information_match_tied_risk_set_differences() {
         assert!(((a.score[k] - b.score[k]) / (2. * h) + e.information[j][k]).abs() < 1e-8);
       }
     }
+    if ties == CoxTies::Exactp {
+      // Breslow exposures serve prediction only. They cannot reconstruct
+      // the gradient of the conditional subset likelihood.
+      continue;
+    }
     let (_, steps) = baseline(risks).unwrap();
     let mut total = [0.; 2];
     for i in order {
@@ -680,4 +685,45 @@ fn delayed_kp_uses_only_present_risks_even_at_extreme_indices() {
   )
   .unwrap_err();
   assert!(err.to_string().contains("relative risk"));
+}
+
+#[test]
+fn exactp_preserves_within_tie_variation_when_individual_risks_overflow() {
+  // Three dominant rows. The leading three pairs have second-coordinate
+  // totals -1, 0 and 1. Each pair involving the fourth row has relative
+  // weight exp(-2000), smaller than the least representable subnormal.
+  let x = vec![vec![1., 1.], vec![1., 0.], vec![1., -1.], vec![-1., 0.]];
+  let group = Group {
+    key: String::new(),
+    rows: vec![0, 1, 2, 3],
+    order: vec![0, 1, 2, 3],
+    center: vec![0.; 2],
+  };
+  let evaluate = |b| {
+    evaluate_collect(
+      &x,
+      &[1.; 4],
+      &[1., 1., 0., 0.],
+      std::slice::from_ref(&group),
+      &[b, 0.],
+      Collection {
+        ties: CoxTies::Exactp,
+        retain: true,
+        ph: None,
+      },
+      None,
+    )
+    .unwrap()
+  };
+  let (e, knots) = evaluate(1000.);
+  // Adding log(3) to 2000 loses up to half an ulp at that scale.
+  assert!((e.log_likelihood + 3_f64.ln()).abs() < 1e-12);
+  assert!(e.score[0].abs() < 1e-12 && (e.score[1] - 1.).abs() < 1e-12);
+  assert!((e.information[1][1] - 2. / 3.).abs() < 1e-12);
+  assert!(knots[0][0].log_increment.is_finite());
+  let null = evaluate(0.).0;
+  assert!((null.log_likelihood + 6_f64.ln()).abs() < 1e-14);
+  assert_eq!(null.information[0][0], 1.);
+  assert_eq!(null.information[1][1], 2. / 3.);
+  assert_eq!(null.information[0][1], 0.);
 }

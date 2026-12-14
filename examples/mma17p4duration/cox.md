@@ -11,7 +11,8 @@ all-zero status rows as censor1=0 and stateur from original DTA. ASCII omits
 stateur and rounds floats; it is not an equivalent full design. The author's
 comment says Weibull before stcox; executed command/output identify Cox/Breslow.
 The [additional PH tests](ph.md) on the same design detect time variation.
-[Compare Efron ties](efron.md) on all 24 tied failure times.
+[Compare Efron ties](efron.md) on all 24 tied failure times or
+[condition on the number of exits in each interval](exactp.md).
 
 ```text
 stcox time [xvars], failure(event) [robust]
