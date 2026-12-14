@@ -181,6 +181,28 @@ pub struct SummaryRow {
   pub maximum: Option<CellValue>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConditionSource {
+  Current,
+  Retained,
+}
+
+/// Sample positions refer to the dataset at the time of the named source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConditionResult {
+  pub source: ConditionSource,
+  pub estimator: Option<String>,
+  pub weight_variable: Option<String>,
+  pub parameter_names: Vec<String>,
+  pub include_intercept: bool,
+  pub total_observations: usize,
+  pub eligible_rows: Option<usize>,
+  pub retained_indices: Vec<usize>,
+  #[serde(flatten)]
+  pub diagnostics: tabdat_stats::condition::ConditionDiagnostics,
+}
+
 /// One complete sample for the entire symmetric matrix.
 /// A constant variable makes the corresponding correlations undefined.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1111,6 +1133,7 @@ pub enum ExecutionResult {
   /// Metadata-only current data and retained linear-fit inspection.
   Status(StatusResult),
   /// Descriptive statistics for selected numeric columns.
+  Condition(ConditionResult),
   Correlate(CorrelateResult),
   Summarize(SummarizeResult),
   SummarizeDetail(SummarizeDetailResult),

@@ -115,3 +115,54 @@ fn exact_wide_inputs_preserve_adjacent_observations_despite_unused_missingness()
   };
   assert!((r.matrix[0][1].unwrap() + 1.).abs() < 1e-14);
 }
+
+#[test]
+fn condition_keeps_complete_positions_and_fails_without_altering_active_data_or_model() {
+  let (_file, mut s) = session();
+  run(&mut s, "label variable x \"Logged amount\"");
+  run(&mut s, "regress y id");
+  run(&mut s, "estimates store before");
+  let before = s.state();
+  let ExecutionResult::Condition(r) = run(&mut s, "condition x y if keepme") else {
+    panic!()
+  };
+  assert_eq!(r.source, tabdat_runtime::ConditionSource::Current);
+  assert_eq!(r.parameter_names, ["intercept", "x", "y"]);
+  assert_eq!(r.retained_indices, [0, 1, 2, 3, 4]);
+  assert_eq!(
+    (
+      r.total_observations,
+      r.eligible_rows,
+      r.diagnostics.observation_count
+    ),
+    (10, Some(8), 5)
+  );
+  assert!((r.diagnostics.condition_number.unwrap() - 3.734497630986681).abs() < 5e-14);
+  let ExecutionResult::Condition(r) = run(&mut s, "condition x fixed if id != 1") else {
+    panic!()
+  };
+  assert_eq!(r.retained_indices, [0, 2, 3, 4, 8, 9]);
+  assert_eq!(r.diagnostics.condition_number, None);
+  assert_eq!(r.diagnostics.rank, 2);
+  run(&mut s, "condition id fixed, noconstant");
+  assert_eq!(s.state(), before);
+  for text in [
+    "condition id tag",
+    "condition id y if missingvar > 0",
+    "condition x missingvar",
+    "condition id if id",
+    "condition x y if id > 8",
+    "condition y x if id == 6",
+  ] {
+    assert!(
+      matches!(
+        s.execute(parse_command(text).unwrap()),
+        Err(RuntimeError::ConditionFailed { .. })
+      ),
+      "{text}"
+    );
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "predict fitted, xb");
+  run(&mut s, "estimates table before");
+}

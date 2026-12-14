@@ -176,6 +176,7 @@ pub enum RuntimeError {
   SummaryUnsupportedPredicate,
   /// DuckDB could not produce or own one summary row.
   SummaryFailed { variable: String },
+  ConditionFailed{message:String},
   CorrelateFailed { message: String },
   PsBalanceFailed { message: String },
   PsMatchFailed { message: String },
@@ -805,6 +806,7 @@ impl fmt::Display for RuntimeError {
       Self::SummaryFailed { variable } => {
         write!(formatter, "summarize failed for variable: {variable}")
       }
+      Self::ConditionFailed{message}=> write!(formatter,"condition {message}"),
       Self::CorrelateFailed{message}=> write!(formatter,"correlate {message}"),
       Self::PsMatchFailed { message } => write!(formatter, "psmatch {message}"),
       Self::PsBalanceFailed { message } => write!(formatter, "psbalance {message}"),

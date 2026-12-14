@@ -46,6 +46,12 @@ pub enum Command {
   Describe,
   /// Inspect environment and capability health (execution is deferred).
   Doctor,
+  /// Uncentered condition indices of the column-normalized design.
+  Condition {
+    variables: Vec<String>,
+    condition: Option<GenerateExpression>,
+    include_intercept: bool,
+  },
   /// Listwise Pearson correlation or sample covariance in the requested order.
   Correlate {
     variables: Vec<String>,
@@ -1843,6 +1849,7 @@ pub enum EstatSubcommand {
   },
   /// Report variance inflation factors for a linear regression model.
   Vif,
+  Condition,
   /// Scalar AR confidence set using the covariance on the retained IV fit; level is a percentage.
   AndersonRubinConfidenceSet {
     level: String,

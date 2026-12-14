@@ -2,6 +2,7 @@
 
 How to invoke:
 `estat vif`
+`estat condition` (see `help condition` for the retained linear design and scaling)
 `estat ar, null(b1 b2 ...)`
 `estat ar, ci [level(95)]`
 `estat ar, ci coefficient(name) [level(95)]`
