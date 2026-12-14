@@ -33,12 +33,31 @@ fn selection_point_kinds_are_typed_flag_only_and_mutually_exclusive() {
     ("mills", PredictKind::SelectionMills),
     ("ycond", PredictKind::SelectionConditionalMean),
     ("yexpected", PredictKind::SelectionObservedContribution),
+    ("expcond", PredictKind::SelectionExpConditional),
+    ("expall", PredictKind::SelectionExpAll),
+    ("sigma", PredictKind::SelectionSigma),
   ] {
     let Command::Predict { command } = parse_command(&format!("predict p, {name}")).unwrap() else {
       panic!()
     };
     assert_eq!(command.kind, kind);
     assert!(parse_command(&format!("predict p, {name}(1)")).is_err());
+    if matches!(name, "expcond" | "expall" | "sigma") {
+      for other in [
+        name,
+        "std",
+        "se",
+        "interval",
+        "level(95)",
+        "outcome(1)",
+        "saving(file)",
+      ] {
+        assert!(
+          parse_command(&format!("predict p, {name} {other}")).is_err(),
+          "{name}/{other}"
+        );
+      }
+    }
     for other in [
       "xb",
       "pr",
@@ -48,6 +67,9 @@ fn selection_point_kinds_are_typed_flag_only_and_mutually_exclusive() {
       "mills",
       "ycond",
       "yexpected",
+      "expcond",
+      "expall",
+      "sigma",
       "pmf(1)",
       "xbu",
       "u",

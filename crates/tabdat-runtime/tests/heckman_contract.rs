@@ -640,3 +640,84 @@ fn joint_ml_snapshot_and_selection_criteria_keep_equations_samples_and_dependenc
     );
   }
 }
+
+#[test]
+fn original_scale_predictions_are_current_row_point_estimates_for_both_heckman_fits() {
+  for method in ["", " twostep"] {
+    let fixture = Fixture::new("exclusion");
+    let mut s = fixture.load();
+    let sigma = match run(
+      &mut s,
+      &format!("heckman y x, selectdep(d) select(w z){method}"),
+    ) {
+      ExecutionResult::HeckmanMl(r) => r.sigma,
+      ExecutionResult::HeckmanTwoStep(r) => r.sigma,
+      _ => panic!(),
+    };
+    let owned = s.state().estimation;
+    run(&mut s, "drop y d");
+    run(&mut s, "label variable x \"log outcome input\"");
+    let labels = s.state().labels;
+    for command in [
+      "predict p, pr",
+      "predict positive, expcond",
+      "predict overall, expall",
+    ] {
+      run(&mut s, command);
+      assert_eq!(s.state().estimation, owned);
+      assert_eq!(s.state().labels, labels);
+    }
+    let data = rows(&mut s);
+    for row in &data {
+      if [1, 2, 3].into_iter().any(|j| row[j] == CellValue::Null) {
+        assert_eq!(row[6], CellValue::Null);
+        assert_eq!(row[7], CellValue::Null);
+      } else {
+        let positive = number(&row[6]);
+        assert!(positive > 0.0);
+        assert!((number(&row[7]) / (number(&row[5]) * positive) - 1.0).abs() < 1e-12);
+      }
+    }
+    run(&mut s, "replace x = 1000000");
+    let before = s.state();
+    let prior = rows(&mut s);
+    for command in ["predict overflow, expall", "predict overflow, expcond"] {
+      assert!(matches!(
+        fail(&mut s, command),
+        RuntimeError::HeckmanFailed(_)
+      ));
+      assert_eq!(s.state(), before);
+      unchanged(&mut s, &prior);
+    }
+    run(&mut s, "drop x w z");
+    run(&mut s, "predict scale, sigma");
+    assert_eq!(s.state().estimation, owned);
+    for row in rows(&mut s) {
+      assert_eq!(number(row.last().unwrap()), sigma);
+    }
+    let before = s.state();
+    for command in [
+      "predict missing, expall",
+      "predict missing, expcond",
+      "predict scale, sigma",
+    ] {
+      fail(&mut s, command);
+      assert_eq!(before, s.state());
+    }
+  }
+}
+
+#[test]
+fn selection_level_predictions_never_use_a_different_model_family() {
+  let fixture = Fixture::new("exclusion");
+  let mut s = fixture.load();
+  run(&mut s, "regress y x");
+  let before = s.state();
+  for kind in ["expall", "expcond", "sigma"] {
+    assert!(matches!(
+      fail(&mut s, &format!("predict bad, {kind}")),
+      RuntimeError::HeckmanFailed(_)
+    ));
+    assert_eq!(before, s.state());
+  }
+}

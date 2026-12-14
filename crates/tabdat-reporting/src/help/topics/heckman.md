@@ -71,6 +71,14 @@ predict selected_probability, pr
 predict inverse_mills, mills
 predict selected_mean, ycond
 predict zero_filled_contribution, yexpected
+predict latent_sd, sigma
+```
+
+If y is a natural log, request original-scale means explicitly.
+
+```text
+predict selected_dollars, expcond
+predict all_dollars, expall
 ```
 
 `xb` is x'b. `pr` is Phi(z'a); `mills` is phi(z'a)/Phi(z'a). `ycond` is
@@ -80,6 +88,20 @@ causal effect, and may not equal the mean of the originally measured outcome
 when zero has no meaning for an unobserved response. In the RAND illustration,
 the author program explicitly cautions against interpreting zero-filled log
 expenditure this way.
+
+`expcond` gives E[exp(y*) | d=1,x,z] and `expall` gives
+E[d exp(y*) | x,z]. Use the latter only when nonparticipants
+contribute zero on the original scale. Write q = z'a and
+m = x'b. Under joint normality the all-row mean is
+`exp(m + sigma²/2) Phi(q + rho sigma)`. Divide by `Phi(q)` for the
+selected mean. Exponentiating `ycond` with an unconditional variance
+adjustment generally gives a different result. Both options use X
+and Z and fail if the positive mean cannot be represented. Neither
+option detects the log transformation or fits a new model.
+
+`sigma` repeats the fitted latent outcome disturbance scale on every
+row. It needs no current columns and is constant even on incomplete
+rows. All three options support joint ML and explicit two-step fits.
 
 Current y/d are unnecessary. Each prediction requires only the relevant
 outcome and/or selection regressors; missing/nonfinite required regressors

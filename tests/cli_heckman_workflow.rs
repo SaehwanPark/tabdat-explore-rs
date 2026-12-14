@@ -289,3 +289,63 @@ fn actual_heckman_script_preserves_colliding_export_and_stops_on_missing_input_o
     existing
   );
 }
+
+#[test]
+fn original_scale_predictions_match_r_quadrature_even_on_unselected_rows() {
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("selection.csv"),
+    include_str!("../crates/tabdat-stats/tests/fixtures/heckman_data.csv"),
+  )
+  .unwrap();
+  fs::write(
+    f.0.join("heckman.td"),
+    r#"use selection.csv
+sql """SELECT d,y,x,z FROM active WHERE "case"='exclusion' ORDER BY "row" """ into sample
+heckman y x, selectdep(d) select(x z)
+predict ml_selected, expcond
+predict ml_spending, expall
+predict ml_sigma, sigma
+heckman y x, selectdep(d) select(x z) twostep
+predict ts_selected, expcond
+predict ts_spending, expall
+predict ts_sigma, sigma
+export original.csv
+"#,
+  )
+  .unwrap();
+  let output = f.run("--json");
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let events = records(&output);
+  assert_eq!(events.len(), 11);
+  assert_eq!(
+    events
+      .iter()
+      .filter(|e| e["result_type"] == "PredictionResult")
+      .count(),
+    6
+  );
+  let csv = fs::read_to_string(f.0.join("original.csv")).unwrap();
+  let row = cells(csv.lines().nth(1).unwrap());
+  assert_eq!(&row[..2], &["0", ""]);
+  // R integrates the conditional lognormal mean over u > -z using
+  // the separately fitted exclusion controls in the two R references.
+  // Those fixtures stop at different parameters by up to about 1e-7.
+  let reference = [
+    9.609774336090203,
+    0.9308736187934005,
+    1.01898628278247,
+    9.725153282623065,
+    0.9351132762059006,
+    1.02264423455855,
+  ];
+  assert_eq!(row.len(), 10);
+  for (&actual, expected) in row[4..].iter().zip(reference) {
+    let x = actual.parse::<f64>().unwrap();
+    assert!((x / expected - 1.0).abs() < 2e-6, "{x} != {expected}");
+  }
+}

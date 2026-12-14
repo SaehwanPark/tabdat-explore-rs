@@ -1336,10 +1336,16 @@ pub enum PredictKind {
   CensoredMedian,
   /// Selection inverse Mills ratio phi(Z gamma)/Phi(Z gamma).
   SelectionMills,
-  /// E[Y*|D=1,X,Z] after Heckman two-step.
+  /// E[Y*|D=1,X,Z] after either Heckman fit.
   SelectionConditionalMean,
   /// E[D Y*|X,Z], with zero contribution when not selected.
   SelectionObservedContribution,
+  /// E[exp(Y*)|D=1,X,Z] under Gaussian selection.
+  SelectionExpConditional,
+  /// E[D exp(Y*)|X,Z] under Gaussian selection.
+  SelectionExpAll,
+  /// Latent outcome disturbance scale, constant across current rows.
+  SelectionSigma,
   /// Multinomial scalar probability for an explicitly selected retained category.
   MultinomialPr(i64),
   /// Multinomial reference-relative index (zero for the base category).

@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
 - After `clad`, the default or `xb` gives the latent median index.
@@ -73,13 +73,16 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   Retained-X conditional-mean effects use `estat margins`; see help truncreg.
 - Heckman ML or explicit two-step: xb (latent X beta), pr (selection
   probability), mills (selection inverse Mills ratio), ycond
-  (conditional-selected outcome mean) or yexpected (zero-filled observed
-  contribution). Current y/d are unused.
-  xb needs only outcome X, pr/Mills only selection Z, other modes both; relevant
-  missing/nonfinite regressors give NULL, irrelevant columns need not exist.
-  Numerical/Mills-range failures abort atomically. At most10000 current rows;
-  point-only, no margins or auxiliary options. Not Tobit mean/count n or causal
-  effects; see help heckman for formulas and identification limits.
+  (conditional-selected outcome mean) and yexpected (zero-filled
+  contribution) use the modeled outcome scale. With a natural-log
+  outcome, expcond gives the selected mean in original units, expall
+  gives the all-row mean with zeros for nonparticipants. Sigma repeats
+  the fitted latent error scale and needs no current variables.
+  Current y/d are unused. xb needs only outcome X, pr and mills only Z.
+  The four conditional or contribution means require both designs.
+  Missing or nonfinite required regressors give NULL. A numerical range
+  failure aborts atomically. At most 10,000 current rows, point estimates
+  only. See help heckman for the Gaussian assumptions and formulas.
 - Native Weibull/Gompertz streg: xb (PH X beta), hazard (instantaneous hazard), cumhaz
   (cumulative hazard), survival (net exp(-H)). Timed modes require current X and
   the original time name, never event; xb requires current X only. Missing/nonfinite
