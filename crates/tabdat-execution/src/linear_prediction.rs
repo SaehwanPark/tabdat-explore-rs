@@ -81,6 +81,44 @@ impl Session {
         state.estimates.len(),
         LinearIndexInference::count_log_mean(state.law, state.estimates, state.covariance, level),
       )
+    } else if let Some(EstimationState::RandomEffects(state)) = &self.estimation {
+      let result = &state.result;
+      (
+        &result.predictor_names,
+        &[][..],
+        true,
+        result.gls.coefficients.len(),
+        result.index_inference(level),
+      )
+    } else if let Some(EstimationState::BetweenEffects(state)) = &self.estimation {
+      let result = &state.result;
+      let model = PostEstimationModel::from_least_squares(&result.regression);
+      (
+        &result.predictor_names,
+        &[][..],
+        true,
+        model.parameters.len(),
+        LinearIndexInference::new(model, level),
+      )
+    } else if let Some(EstimationState::FixedEffects(state)) = &self.estimation {
+      // A slope-only covariance cannot supply uncertainty for the
+      // normalized common intercept in the fitted level.
+      let result = &state.result;
+      let model = result.normalized_level.as_ref().ok_or_else(|| {
+        failed(
+          result
+            .normalized_level_unavailable_reason
+            .as_deref()
+            .unwrap_or("FE xb uncertainty requires the normalized level covariance"),
+        )
+      })?;
+      (
+        &result.within.parameter_names,
+        &[][..],
+        true,
+        model.parameters.len(),
+        LinearIndexInference::new(model.clone(), level),
+      )
     } else if let Some(EstimationState::QuantileFit(state)) = &self.estimation {
       (
         &state.predictors,

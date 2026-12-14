@@ -44,6 +44,7 @@ pub(crate) struct PreparedRegression {
 enum NormalTarget<'a> {
   Ph(tabdat_stats::PhInference<'a>),
   Quantile(&'a tabdat_stats::QuantileResult),
+  Re(&'a tabdat_stats::RandomEffectsResult),
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
@@ -55,6 +56,7 @@ impl NormalTarget<'_> {
     match self {
       Self::Ph(result) => result.parameter_names(),
       Self::Quantile(result) => result.covariance_parameter_names.clone(),
+      Self::Re(result) => result.gls.parameter_names.clone(),
       Self::Sur(result) => result.parameter_names(),
       Self::Binary(result) => result
         .coefficients
@@ -86,6 +88,7 @@ impl NormalTarget<'_> {
       }
       Self::Ph(result) => result.lincom(weights, offset, confidence_level),
       Self::Quantile(result) => result.lincom(weights, offset, confidence_level),
+      Self::Re(result) => result.lincom(weights, offset, confidence_level),
       Self::Sur(result) => result.lincom(weights, offset, confidence_level),
       Self::Poisson(result) => {
         tabdat_stats::poisson_linear_combination(result, weights, offset, confidence_level)
@@ -103,6 +106,7 @@ impl NormalTarget<'_> {
     match self {
       Self::Ph(result) => result.test(r_matrix, r_vector),
       Self::Quantile(result) => result.test(r_matrix, r_vector),
+      Self::Re(result) => result.test(r_matrix, r_vector),
       Self::Sur(result) => result.test(r_matrix, r_vector),
       Self::Binary(result) => tabdat_stats::binary_wald_test(result, r_matrix, r_vector),
       Self::Poisson(result) => tabdat_stats::poisson_wald_test(result, r_matrix, r_vector),
@@ -884,6 +888,7 @@ impl Session {
     use tabdat_stats::PhInference;
     match &self.estimation {
       Some(EstimationState::QuantileFit(state)) => Some(NormalTarget::Quantile(state)),
+      Some(EstimationState::RandomEffects(state)) => Some(NormalTarget::Re(&state.result)),
       Some(EstimationState::Sureg(state)) => Some(NormalTarget::Sur(&state.fit.model)),
       Some(EstimationState::Reg3(state)) => Some(NormalTarget::Sur(&state.fit.model)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
@@ -917,6 +922,7 @@ impl Session {
     let has_intercept = match self.normal_target() {
       Some(NormalTarget::Ph(model)) => model.include_intercept(),
       Some(NormalTarget::Quantile(model)) => model.include_intercept,
+      Some(NormalTarget::Re(_)) => true,
       _ => false,
     };
     if has_intercept && names.first().is_some_and(|s| s == "intercept") {
@@ -934,9 +940,6 @@ impl Session {
       return Err(RuntimeError::LincomFailed {
         message: "lincom, hr requires a retained streg or stcox model".into(),
       });
-    }
-    if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
-      return Err(RuntimeError::LincomFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
     if let Some(EstimationState::BayesMcmcFit(fit)) = &self.estimation {
       let names = fit
@@ -1049,9 +1052,6 @@ impl Session {
     &self,
     command: &TestCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
-      return Err(RuntimeError::TestFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
-    }
     let wald_target = self.normal_target();
     let survey = self.survey_regression();
     let post_estimation = if wald_target.is_none() && survey.is_none() {
