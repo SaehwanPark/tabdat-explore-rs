@@ -15,4 +15,5 @@ pub mod scatter_svg;
 mod sts;
 mod sureg;
 mod survival_summary;
+pub mod survival_svg;
 pub mod terminal;

@@ -1957,6 +1957,26 @@ counts as an end of observation and later re-entry. All-censor samples
 yield constant curves. Survival of zero has null SE and limits, as does
 the corresponding failure probability. See the [MMA example and audit](../../examples/mma17p2kmextra/sts.md).
 
+## Survival plots
+
+`sts graph [, survival | failure | na] [by(group) ci level(95)]`
+returns `StsGraphResult`. Its `estimates` object has the complete
+`StsListResult` for the chosen curve and level, even without displayed
+limits. `confidence` controls the display. `gwood` requests Kaplan–Meier
+limits and `cna` selects cumulative hazard with limits. `level()` requires
+limits. Use at most one of `ci`, `gwood` and `cna`.
+
+`times` contains the horizontal ticks. `groups` follows table order with
+`label`, first entry `origin` and a parallel `at_risk` count vector.
+Count entries at zero for the first tick and intervals covering t in
+(entry, exit] thereafter. Each curve stops at its own last exit. The
+display includes `title`, `xtitle`, `ytitle` and `y_max`. Up to eight
+groups are allowed. Width and height refer to plot cells for `terminal`
+or pixels for `svg`. `path` is null unless `saving("file.svg") noopen`
+selects SVG. Publication uses the same no-overwrite rule as other plots.
+Data, declaration and retained model are unchanged on success or failure.
+See the [examples and audit](../../examples/mma17p4duration/graphs.md).
+
 ## Cox baseline predictions
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`

@@ -232,6 +232,7 @@ impl Command {
       | Command::Sureg { .. }
       | Command::Reg3 { .. } => &[CommandEffect::Read],
       Command::Sts { command } => match command.action {
+        crate::StsAction::Graph { .. } => &[CommandEffect::Read, CommandEffect::Plot],
         crate::StsAction::List { .. } => &[CommandEffect::Read],
         crate::StsAction::Generate { .. } => &[CommandEffect::Read, CommandEffect::Write],
       },

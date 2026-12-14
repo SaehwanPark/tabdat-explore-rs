@@ -1278,6 +1278,7 @@ pub enum ExecutionResult {
   Svyset(Box<crate::SvysetResult>),
   Stset(Box<crate::StsetResult>),
   StsList(Box<crate::StsListResult>),
+  StsGraph(Box<crate::StsGraphResult>),
   Stsum(Box<crate::StsumResult>),
   Stdescribe(Box<crate::StdescribeResult>),
   StsGenerate(Box<crate::StsGenerateResult>),

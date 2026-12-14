@@ -666,6 +666,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::Stdescribe(result) => (json!(result), "StdescribeResult"),
     ExecutionResult::Stsum(result) => (json!(result), "StsumResult"),
+    ExecutionResult::StsGraph(result) => (json!(result), "StsGraphResult"),
     ExecutionResult::StsList(result) => (json!(result), "StsListResult"),
     ExecutionResult::StsGenerate(result) => {
       let mut data = json!(result);

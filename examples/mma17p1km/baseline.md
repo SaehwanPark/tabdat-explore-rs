@@ -8,7 +8,8 @@ and 581–583. See [the original workflow](README.md) for the separate survival
 graph and the source's inconsistent table numbering.
 
 For the original `sts list` and `sts gen` commands, see the
-[native unadjusted curves](../mma17p2kmextra/sts.md).
+[native unadjusted curves](../mma17p2kmextra/sts.md). For `sts graph, gwood`
+and `sts graph, cna` see the [strike plots](../mma17p4duration/graphs.md).
 
 ## Run
 
