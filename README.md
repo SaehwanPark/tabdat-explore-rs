@@ -104,6 +104,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   original design covariance. [Fit survey logit and probit](examples/nhanes-survey/binary.md),
   interpret odds ratios and calculate pointwise intervals for predicted
   probabilities over the full sample and a domain.
+  [Estimate conditional mean counts](examples/nhanes-survey/poisson.md)
+  with `svy: poisson` and use `predict fitted, mu interval` to report
+  pointwise uncertainty in those means.
 - [Model the share of people visiting a pharmacy](examples/mma24p2poiscluster/fractional.md)
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two

@@ -183,6 +183,36 @@ This includes exact decimal validation before conversion to double.
   default. All measure coefficient uncertainty at fixed covariates.
   See the [NHANES II comparison](../../examples/nhanes-survey/binary.md).
 
+### Survey Poisson regression
+
+`svy [, subpop(indicator)]: poisson outcome predictor [predictors]` adds
+`model=poisson` to `svy_glm`. Use the same design, listwise rule, sample
+limits, predictor requirements and QR work bound as survey binary regression.
+Complete members require exact integers from 0 through 100,000, including
+decimal values, and at least one positive outcome. Zero-only groups that
+produce separation, rank loss or failure to converge reject the fit.
+No offset, exposure, factor terms or additional covariance options apply.
+
+- `SurveyCountResult` uses the same sample and parameter layout as
+  `SurveyBinaryResult`, `estimator=poisson`, `information=expected_fisher`,
+  both scales `linear_index` and no odds ratios. `r_squared` is null.
+  `glm.mean_log_score` uses Poisson probabilities, `glm.count.mean_deviance`
+  and `glm.count.mean_squared_pearson` are weighted means over the domain.
+  These are descriptive and supply no scale multiplier or reference test.
+- `lincom` and `test` operate on coefficients of the log mean and use the
+  design df. Constant positive outcomes with full rank give the exact
+  log intercept, zero slopes, zero covariance and unavailable t ratios.
+- `predict` defaults to `xb` and accepts `stdp`, `xb se` and `xb interval`.
+  `mu` (`fitted_count_mean`) gives the conditional mean at current X.
+  `mu se` (`fitted_count_mean_standard_error`) gives the mean times
+  the index SE. `mu interval [level(95)]` appends the mean and exponentiated
+  index t limits together. Incomplete X gives nulls, while unrepresentable
+  limits, estimates or SEs fail before publishing any columns.
+- `n` remains `mean_count` and gives a point mean after survey Poisson.
+  The discrete future-count option `n interval` belongs to ordinary
+  Poisson and NB2. It is unavailable after survey Poisson.
+  See the [rural domain replay](../../examples/nhanes-survey/poisson.md).
+
 ## Seemingly unrelated regression
 
 `sureg (outcome predictors) (outcome predictors) [...] [, corr]` estimates
