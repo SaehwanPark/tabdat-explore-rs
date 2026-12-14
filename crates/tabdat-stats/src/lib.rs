@@ -98,9 +98,10 @@ pub use exchangeable_gaussian_gee_bootstrap::{
 };
 mod timed_gaussian_gee;
 pub use timed_gaussian_gee::{
-  Ar1GaussianGeeBootstrapResult, Ar1GaussianGeeResult, PooledPivotDiagnostics,
-  TimedGaussianGeeResult, UnstructuredGaussianGeeOptions, UnstructuredGaussianGeeResult,
-  bootstrap_ar1_gaussian_gee, fit_ar1_gaussian_gee, fit_pooled_pivot_gaussian_gee,
+  Ar1GaussianGeeBootstrapResult, Ar1GaussianGeeResult, PooledPivotAttempt, PooledPivotDiagnostics,
+  PooledPivotPoint, PooledPivotStabilityResult, TimedGaussianGeeResult,
+  UnstructuredGaussianGeeOptions, UnstructuredGaussianGeeResult, bootstrap_ar1_gaussian_gee,
+  diagnose_pooled_pivot_gee, fit_ar1_gaussian_gee, fit_pooled_pivot_gaussian_gee,
   fit_unstructured_gaussian_gee,
 };
 mod poisson_gee;

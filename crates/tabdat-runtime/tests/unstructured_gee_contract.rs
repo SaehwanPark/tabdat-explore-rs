@@ -677,3 +677,38 @@ fn selected_working_raw_and_adjusted_blocks_drive_all_identity_inference() {
     );
   }
 }
+
+#[test]
+fn resampling_diagnostic_preserves_live_reports_and_rejects_bad_grids() {
+  let f = Fixture::new();
+  let mut s = Session::new();
+  let path = f.0.join("input.csv");
+  run(&mut s, &format!("use \"{}\"", path.display()));
+  run(&mut s, "regress y x");
+  run(&mut s, "estimates store previous");
+  run(&mut s, "label variable y \"Outcome\"");
+  let before = s.state();
+  let cmd = "bootstrap y x, model(gaussian_pooled_pivot_gee) diagnose cluster(id) time(year) seed(10001) reps(5)";
+  let ExecutionResult::PooledPivotStability(report) = run(&mut s, cmd) else {
+    panic!()
+  };
+  assert_eq!(s.state(), before);
+  assert_eq!(report.successful, 5);
+  assert_eq!(report.failed, 0);
+  assert_eq!(report.parameter_names, ["_cons", "x"]);
+  assert_eq!(report.time_values, [0.0, 1.0, 2.0, 3.0]);
+  assert_eq!(report.sample.retained_indices, (0..320).collect::<Vec<_>>());
+  assert_eq!(report.cluster_labels.len(), 80);
+  rejected(
+    &mut s,
+    &cmd.replace("y x,", "y x x,"),
+    "duplicate design term",
+  );
+  rejected(&mut s, &cmd.replace("time(year)", "time(id)"), "xtgee");
+  run(&mut s, "predict fitted, xb");
+  run(
+    &mut s,
+    "sql SELECT * FROM active WHERE NOT (id=0 AND year=1) into incomplete",
+  );
+  rejected(&mut s, cmd, "every entity");
+}

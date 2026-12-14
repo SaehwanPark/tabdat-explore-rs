@@ -1585,6 +1585,8 @@ pub enum ExecutionResult {
   GammaPoissonBootstrap(Box<tabdat_stats::GammaPoissonBootstrapResult>),
   NormalPoissonBootstrap(Box<tabdat_stats::NormalPoissonBootstrapResult>),
   Ar1GeeBootstrap(Box<tabdat_stats::Ar1GaussianGeeBootstrapResult>),
+  /// Complete attempt ledger, including failed point fits, without bootstrap inference.
+  PooledPivotStability(Box<tabdat_stats::PooledPivotStabilityResult>),
   ExchangeableGeeBootstrap(Box<tabdat_stats::ExchangeableGaussianGeeBootstrapResult>),
   /// Scalar homoskedastic AR confidence set, including unbounded or empty sets.
   AndersonRubinConfidenceSet(tabdat_stats::AndersonRubinConfidenceSet),
