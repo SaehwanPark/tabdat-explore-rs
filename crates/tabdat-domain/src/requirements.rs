@@ -69,7 +69,8 @@ impl Command {
       Self::BayesPlot { .. } => {
         required.extend([Bayesian, Plotting, FileIo]);
       }
-      Self::Qreg { .. }
+      Self::Sqreg { .. }
+      | Self::Qreg { .. }
       | Self::Bootstrap { .. }
       | Self::BootstrapDraws { .. }
       | Self::QuantileBootstrap { .. }

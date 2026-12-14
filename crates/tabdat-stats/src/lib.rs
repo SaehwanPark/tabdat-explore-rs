@@ -207,6 +207,7 @@ pub use poisson_moment_tests::{
 pub use poisson_vuong::{
   MAX_POISSON_VUONG_ROWS, PoissonVuongComparison, PoissonVuongRow, fit_poisson_vuong,
 };
+mod joint_quantile;
 pub mod post_estimation;
 pub mod problem;
 pub mod propensity;
@@ -430,6 +431,7 @@ pub use ttest::{
   TtestSampleStatistics, TtestStatistics, independent_ttest, one_sample_ttest, paired_ttest,
 };
 
+pub use joint_quantile::{JointQuantileFit, JointQuantileResult, fit_joint_quantiles};
 pub use quantile::{
   QuantileCoefficient, QuantileCovariance, QuantileResult, QuantileSandwichDetails, fit_quantile,
   fit_quantile_iid,

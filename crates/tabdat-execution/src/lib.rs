@@ -341,6 +341,7 @@ impl Session {
       ),
       Command::Clad { command } => self.execute_clad(&command),
       Command::Qreg { command } => self.execute_qreg(&command),
+      Command::Sqreg { command } => self.execute_sqreg(&command),
       Command::MaximumScore { command } => self.execute_maximum_score(&command),
       Command::Nl { command } => self.execute_nls(&command),
       Command::Lowess { command } => self.execute_lowess(&command),

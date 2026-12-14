@@ -1506,6 +1506,7 @@ pub enum ExecutionResult {
   ClassicalPanelHausman(tabdat_stats::ClassicalPanelHausmanResult),
   JointPanelHausman(tabdat_stats::JointPanelHausmanResult),
   Quantile(Box<tabdat_stats::QuantileResult>),
+  JointQuantile(Box<tabdat_stats::JointQuantileResult>),
   Clad(Box<tabdat_stats::CladResult>),
   Bootstrap(Box<tabdat_stats::BootstrapOlsResult>),
   BootstrapDraws(Box<BootstrapDrawsResult>),

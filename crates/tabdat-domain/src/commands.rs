@@ -343,6 +343,8 @@ pub enum Command {
   Clad { command: CladCommand },
   /// Fit a quantile regression model.
   Qreg { command: QregCommand },
+  /// Joint quantile regression retaining paired coefficient draws.
+  Sqreg { command: SqregCommand },
   /// Fit a bounded one-predictor binary maximum-score classifier.
   MaximumScore { command: MaximumScoreCommand },
   /// Fit joint quantile slopes and publish pointwise bootstrap bands as SVG.
@@ -1400,6 +1402,13 @@ pub struct ExchangeableGeeBootstrapCommand {
   pub entity_variable: String,
   pub replications: usize,
   pub seed: u64,
+}
+
+/// All equations share a common pairs draw for each replication.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SqregCommand {
+  pub bootstrap: BootstrapCommand,
+  pub quantiles: Vec<String>,
 }
 
 /// The quantile bootstrap is a report, not a retained estimator.

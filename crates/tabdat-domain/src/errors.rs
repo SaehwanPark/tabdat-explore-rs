@@ -515,6 +515,7 @@ pub enum RuntimeError {
   BayesMcmcFailed { message: String },
   /// Invalid/unsupported conditional-quantile request or failed numerical/IID fit.
   QregFailed { message: String },
+  SqregFailed(String),
   CladFailed { message:String },
   /// Invalid bounded maximum-score specification, sample or fit.
   MaximumScoreFailed { message: String },
@@ -1322,6 +1323,7 @@ impl fmt::Display for RuntimeError {
       Self::RegularizedFailed{command,message}=>write!(formatter,"{command}: {message}"),
       Self::BayesLinearFailed { message } => write!(formatter, "bayes linear: {message}"),
       Self::QregFailed { message } => write!(formatter, "qreg: {message}"),
+      Self::SqregFailed(message) => write!(formatter,"sqreg: {message}"),
       Self::MaximumScoreFailed { message } => write!(formatter, "maxscore: {message}"),
       Self::QregPlotFailed { message } => write!(formatter, "qregplot: {message}"),
       Self::LogitFailed { message } => write!(formatter, "logit: {message}"),

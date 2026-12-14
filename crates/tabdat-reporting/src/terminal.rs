@@ -3493,6 +3493,23 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       );
       text
     }
+    ExecutionResult::JointQuantile(result) => {
+      let mut text = quantile_bootstrap_report(&result.bootstrap);
+      writeln!(text, "Retained equations: {}", result.equations.join(", ")).unwrap();
+      writeln!(
+        text,
+        "Contrasts use paired draws, t and Wald F with {} reference df.",
+        result.inference_df
+      )
+      .unwrap();
+      writeln!(
+        text,
+        "Use predict with equation({}) to select the first quantile.",
+        result.equations[0]
+      )
+      .unwrap();
+      text
+    }
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_report(result),
     ExecutionResult::Bootstrap(result) => bootstrap_report(result, false),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_report(result),
