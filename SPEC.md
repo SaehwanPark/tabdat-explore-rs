@@ -125,6 +125,14 @@ references, with explicit scope decisions for exclusions. MUS2 chapter completio
 would likewise require an illustration-level inventory and evidence; this map
 alone is not that evidence.
 
+The [graduate lab](examples/graduate/README.md) supplies a reproducible
+cross-family check on one simulated worker panel. It exercises model-specific
+exclusions, robust IV inference, a seeded quantile contrast, promotion and
+visit predictions and a clustered within-worker comparison. The
+[integration test](tests/graduate_workflow.rs) runs both output modes
+against controls calculated independently in R. See the MMA ledger for
+separate evidence on the original studies.
+
 ## Further detail
 
 - [Roadmap](docs/TABDAT_RUST_PORT_ROADMAP.md): priorities and remaining outcomes.

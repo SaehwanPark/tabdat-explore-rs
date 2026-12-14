@@ -3,6 +3,7 @@
 ## Use and develop TabDat
 
 - [Project overview and quickstart](../README.md)
+- [Graduate lab with included data, diagnostics, estimates and exports](../examples/graduate/README.md)
 - [Current capabilities and guarantees](../SPEC.md)
 - [CLI, scripts and interactive editing](guides/cli-and-editor.md)
 - [Command semantics and CLI-v1 result contracts](reference/command-results.md)
