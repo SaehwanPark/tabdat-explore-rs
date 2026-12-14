@@ -10,6 +10,9 @@ This is a supplementary example for stratified and clustered sampling.
 The [MMA Vietnam household analysis](../mma24p1olscluster/README.md)
 uses the commune as a cluster. We do not impute a survey design for it.
 
+For a fitted age profile, continue with the
+[survey regression example](regression.md) and its own NHANES II extract.
+
 ## Run
 
 Build with `cargo build --locked --release` in the repository. In an empty
