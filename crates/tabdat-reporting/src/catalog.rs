@@ -38,6 +38,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "estimates",
   "exit",
   "export",
+  "fracreg",
   "generate",
   "gsort",
   "head",
@@ -278,6 +279,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
       name: "export".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "fracreg".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
@@ -1116,6 +1121,21 @@ fn get_command_schema(
       name: "export".to_string(),
       options: vec![],
       syntax: "export filename".to_string(),
+    }),
+    "fracreg" => Ok(CommandSchemaResult {
+      arguments: vec![
+        ArgumentDescriptor { name: "link".into(), required: true },
+        ArgumentDescriptor { name: "depvar".into(), required: true },
+        ArgumentDescriptor { name: "indepvars".into(), required: true },
+      ],
+      help_topic,
+      name: "fracreg".into(),
+      options: vec![
+        OptionDescriptor { name: "robust".into(), required: false },
+        OptionDescriptor { name: "cluster".into(), required: false },
+        OptionDescriptor { name: "noconstant".into(), required: false },
+      ],
+      syntax: "fracreg logit|probit share xvars [, robust | cluster(group)] [noconstant]".into(),
     }),
     "generate" => Ok(CommandSchemaResult {
       arguments: vec![

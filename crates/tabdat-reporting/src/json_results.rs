@@ -172,6 +172,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Hurdle { .. }
     | Command::Zip { .. }
     | Command::Zinb { .. }
+    | Command::FracReg { .. }
     | Command::EivLogit { .. }
     | Command::CfRegress { .. }
     | Command::Clad { .. }
@@ -2311,6 +2312,25 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         json!("independent_units_strictly_exogenous_predictors_conditional_logit_given_unit_total");
       (data, "XtLogitRegressionResult")
     }
+    ExecutionResult::Fractional(f) => (
+      json!({
+        "estimator": "fracreg", "link": f.model, "objective": "bernoulli_quasi_log_likelihood",
+        "outcome": f.outcome, "predictors": f.predictor_names, "include_intercept": f.include_intercept,
+        "weighting": "equal_rows", "observation_count": f.observation_count,
+        "sample": f.sample.as_ref().map(|s| json!({"total_observations": s.total_observations, "dropped_observations": s.dropped_observations})),
+        "zero_count": f.zero_count, "one_count": f.one_count, "response_mean": f.response_mean,
+        "quasi_log_likelihood": f.quasi_log_likelihood, "null_quasi_log_likelihood": f.null_quasi_log_likelihood,
+        "mean_squared_error": f.mean_squared_error, "coefficients": f.coefficients,
+        "covariance": if f.cluster.is_some() { "cluster_sandwich_g_over_g_minus_1" } else { "robust_sandwich_n_over_n_minus_1" },
+        "bread": "inverse_observed_information", "cluster": f.cluster, "covariance_matrix": f.covariance,
+        "omnibus_wald": binary_wald_json(Some(&f.omnibus_wald)),
+        "reference_distribution": "asymptotic_standard_normal", "confidence_level": 95.0,
+        "converged": true, "iterations": f.iterations, "convergence_coordinate_system": "unit_column_norm",
+        "convergence_absolute_tolerance": 1e-10, "max_abs_scaled_score": f.max_abs_scaled_score,
+        "max_abs_scaled_newton_step": f.max_abs_scaled_newton_step,
+      }),
+      "FractionalRegressionResult",
+    ),
     ExecutionResult::EivLogit(fit) => {
       let mut data = serde_json::to_value(fit).expect("finite measurement-error result");
       if let Some(sample) = &fit.sample {

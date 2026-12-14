@@ -584,6 +584,7 @@ pub enum RuntimeError {
   /// Only n/xb without auxiliary options are installed for NB2.
   PredictNbregUnsupported,
   /// Invalid proxy, measurement model, fit or current prediction.
+  FractionalFailed(String),
   EivLogitFailed(String),
   /// Invalid control function design, fit or current prediction.
   CfRegressFailed(String),
@@ -1361,6 +1362,7 @@ impl fmt::Display for RuntimeError {
       Self::PredictNbregUnsupported => formatter.write_str(
         "nbreg NB2 prediction supports only n (mean), xb, pmf(k), cdf(k), pmf(cutoff_variable) or cdf(cutoff_variable), without interval, std or saving options",
       ),
+      Self::FractionalFailed(message) => write!(formatter, "fracreg: {message}"),
       Self::EivLogitFailed(message)=>write!(formatter,"eivlogit: {message}"),
       Self::CfRegressFailed(message) => write!(formatter,"cfregress: {message}"),
       Self::IvRegressUnsupportedEstimator { estimator } => write!(

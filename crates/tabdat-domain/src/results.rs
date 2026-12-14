@@ -1333,6 +1333,7 @@ pub enum ExecutionResult {
   /// The result of executing a linear regression command.
   Regression(Box<RegressionResult>),
   /// Conditional likelihood with known Gaussian error in a uniform predictor.
+  Fractional(Box<tabdat_stats::FractionalResult>),
   EivLogit(Box<tabdat_stats::EivLogitResult>),
   /// Linear two-stage control function estimates and joint covariance.
   ControlFunction(Box<tabdat_stats::ControlFunctionResult>),

@@ -12,10 +12,32 @@ fn binary_error(model: BinaryModel) -> fn(String) -> RuntimeError {
   }
 }
 
-fn binary_family(model: BinaryModel) -> &'static str {
-  match model {
-    BinaryModel::Logit => "logit",
-    BinaryModel::Probit => "probit",
+#[derive(Clone, Copy)]
+enum ResponseModel {
+  Binary(BinaryModel),
+  Fractional(BinaryModel),
+}
+
+impl ResponseModel {
+  fn link(self) -> BinaryModel {
+    match self {
+      Self::Binary(link) | Self::Fractional(link) => link,
+    }
+  }
+
+  fn error(self) -> fn(String) -> RuntimeError {
+    match self {
+      Self::Binary(link) => binary_error(link),
+      Self::Fractional(_) => RuntimeError::FractionalFailed,
+    }
+  }
+
+  fn name(self) -> &'static str {
+    match self {
+      Self::Binary(BinaryModel::Logit) => "logit",
+      Self::Binary(BinaryModel::Probit) => "probit",
+      Self::Fractional(_) => "fracreg",
+    }
   }
 }
 
@@ -64,17 +86,31 @@ fn cluster_identity_is_exact_and_only_finite_values_are_retained() {
 type ProbabilityOutput = (Option<f64>, Option<f64>, Option<f64>);
 
 impl Session {
+  pub(crate) fn execute_fractional(
+    &mut self,
+    command: &FracRegCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.execute_response_fit(
+      &command.outcome,
+      &command.predictors,
+      command.cluster_variable.is_none(),
+      command.cluster_variable.as_deref(),
+      command.include_intercept,
+      ResponseModel::Fractional(command.link),
+    )
+  }
+
   pub(crate) fn execute_logit(
     &mut self,
     command: &LogitCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    self.execute_binary_fit(
+    self.execute_response_fit(
       &command.outcome,
       &command.predictors,
       command.robust,
       command.cluster_variable.as_deref(),
       command.include_intercept,
-      BinaryModel::Logit,
+      ResponseModel::Binary(BinaryModel::Logit),
     )
   }
 
@@ -82,32 +118,33 @@ impl Session {
     &mut self,
     command: &ProbitCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    self.execute_binary_fit(
+    self.execute_response_fit(
       &command.outcome,
       &command.predictors,
       command.robust,
       command.cluster_variable.as_deref(),
       command.include_intercept,
-      BinaryModel::Probit,
+      ResponseModel::Binary(BinaryModel::Probit),
     )
   }
 
-  fn execute_binary_fit(
+  fn execute_response_fit(
     &mut self,
     outcome: &str,
     predictors: &[String],
     robust: bool,
     cluster_variable: Option<&str>,
     include_intercept: bool,
-    model: BinaryModel,
+    family: ResponseModel,
   ) -> Result<ExecutionResult, RuntimeError> {
     // Match the supported linear/IV policy: a failed new fit clears stale inference.
     self.estimation = None;
-    let error = binary_error(model);
+    let error = family.error();
+    let model = family.link();
     if robust && cluster_variable.is_some() {
       return Err(error("cannot combine robust and cluster".to_owned()));
     }
-    let command_name = binary_family(model);
+    let command_name = family.name();
     let terms = crate::regress_design::parse_regress_terms(predictors)
       .map_err(|failure| error(failure.to_string()))?;
     let dataset = self
@@ -287,15 +324,23 @@ impl Session {
           } else {
             None
           };
-          if !outcome_is_binary {
+          // Validate *after* resolving the joint sample. Only exact endpoints
+          // may enter as 0 or 1, even if DECIMAL -> f64 lost low digits.
+          let value = if outcome_is_binary {
+            if outcome_value == 0.0 { 0.0 } else { 1.0 }
+          } else if matches!(family, ResponseModel::Binary(_)) {
             return Err(error(
               "outcome must be exactly 0 or 1 on the complete finite estimation sample".to_owned(),
             ));
-          }
+          } else if outcome_value > 0.0 && outcome_value < 1.0 {
+            outcome_value
+          } else {
+            return Err(error(
+              "retained shares must be in [0, 1] with representable interior values".into(),
+            ));
+          };
           retained.push(index);
-          // Canonicalize validated exact DECIMAL one: its f64 division need
-          // not itself round to bit-exact one at every scale.
-          response.push(if outcome_value == 0.0 { 0.0 } else { 1.0 });
+          response.push(value);
           design.push(raw_terms);
           interaction_rows.push(row_interactions);
           if let Some(group) = cluster_group {
@@ -333,17 +378,6 @@ impl Session {
     .map_err(|e| error(e.to_string()))?
     .with_intercept(include_intercept)
     .with_sample(sample);
-    let result = if let Some(variable) = cluster_variable {
-      tabdat_stats::fit_binary_clustered(&problem, model, variable)
-    } else if robust {
-      tabdat_stats::fit_binary_robust(&problem, model)
-    } else {
-      match model {
-        BinaryModel::Logit => tabdat_stats::fit_binary_logit(&problem),
-        BinaryModel::Probit => tabdat_stats::fit_binary_probit(&problem),
-      }
-    }
-    .map_err(|e| error(e.to_string()))?;
     let interaction_source_values = terms
       .iter()
       .filter_map(|term| match term {
@@ -370,6 +404,28 @@ impl Session {
         }
       })
       .collect::<Vec<_>>();
+    if let ResponseModel::Fractional(link) = family {
+      let result = tabdat_stats::fit_fractional(&problem, link, cluster_variable)
+        .map_err(|e| error(e.to_string()))?;
+      self.estimation = Some(EstimationState::Fractional(Box::new(FractionalState {
+        problem,
+        result: result.clone(),
+        design_terms,
+        interaction_source_values,
+      })));
+      return Ok(ExecutionResult::Fractional(Box::new(result)));
+    }
+    let result = if let Some(variable) = cluster_variable {
+      tabdat_stats::fit_binary_clustered(&problem, model, variable)
+    } else if robust {
+      tabdat_stats::fit_binary_robust(&problem, model)
+    } else {
+      match model {
+        BinaryModel::Logit => tabdat_stats::fit_binary_logit(&problem),
+        BinaryModel::Probit => tabdat_stats::fit_binary_probit(&problem),
+      }
+    }
+    .map_err(|e| error(e.to_string()))?;
     self.estimation = Some(match model {
       BinaryModel::Logit => EstimationState::Logit(Box::new(BinaryLogitState {
         problem,
@@ -491,6 +547,46 @@ impl Session {
     Ok(ExecutionResult::BinaryFactorContrasts(Box::new(contrasts)))
   }
 
+  pub(crate) fn execute_fractional_prediction(
+    &mut self,
+    command: &PredictCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let Some(EstimationState::Fractional(state)) = &self.estimation else {
+      return Err(RuntimeError::PredictRequiresPriorRegression);
+    };
+    if !matches!(
+      command.kind,
+      PredictKind::Pr | PredictKind::PrStandardError | PredictKind::TobitMean | PredictKind::Xb
+    ) || (command.interval && command.kind != PredictKind::Pr)
+      || command.std
+      || command.saving.is_some()
+    {
+      return Err(RuntimeError::FractionalFailed(
+        "predict after fracreg supports mean, xb, pr, pr se or pr interval [level(#)]".into(),
+      ));
+    }
+    let result = &state.result;
+    let family = ResponseModel::Fractional(result.model);
+    let terms = prediction_terms(&state.design_terms, &result.predictor_names);
+    if command.kind == PredictKind::PrStandardError || command.interval {
+      return self.execute_response_uncertainty(
+        command,
+        family,
+        result.coefficients.clone(),
+        result.covariance.clone(),
+        terms,
+        result.include_intercept,
+      );
+    }
+    self.execute_binary_design_prediction(
+      command,
+      family,
+      terms,
+      result.include_intercept,
+      result.coefficients.iter().map(|c| c.value).collect(),
+    )
+  }
+
   pub(crate) fn execute_logit_prediction(
     &mut self,
     command: &PredictCommand,
@@ -531,21 +627,12 @@ impl Session {
       return Err(RuntimeError::PredictRequiresPriorRegression);
     };
     if command.kind == PredictKind::PrStandardError || command.interval {
-      let result = state.result.clone();
-      let design_terms = if state.design_terms.is_empty() {
-        result
-          .predictor_names
-          .iter()
-          .map(|name| LinearDesignTerm::Continuous { name: name.clone() })
-          .collect()
-      } else {
-        state.design_terms.clone()
-      };
-      return self.execute_binary_probability_uncertainty(
+      return self.execute_response_uncertainty(
         command,
-        model,
-        result,
-        design_terms,
+        ResponseModel::Binary(model),
+        state.result.coefficients.clone(),
+        state.result.covariance.clone(),
+        prediction_terms(&state.design_terms, &state.result.predictor_names),
         state.problem.include_intercept,
       );
     }
@@ -560,7 +647,7 @@ impl Session {
         .collect();
       return self.execute_binary_design_prediction(
         command,
-        model,
+        ResponseModel::Binary(model),
         design_terms,
         include_intercept,
         coefficients,
@@ -636,15 +723,16 @@ impl Session {
     }))
   }
 
-  fn execute_binary_probability_uncertainty(
+  fn execute_response_uncertainty(
     &mut self,
     command: &PredictCommand,
-    model: BinaryModel,
-    result: tabdat_stats::BinaryMleResult,
+    family: ResponseModel,
+    coefficients: Vec<tabdat_stats::LogitEstimate>,
+    covariance: Vec<Vec<f64>>,
     design_terms: Vec<LinearDesignTerm>,
     include_intercept: bool,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let error = binary_error(model);
+    let error = family.error();
     let dataset = self
       .active_dataset
       .as_ref()
@@ -655,7 +743,7 @@ impl Session {
         .iter()
         .map(LinearDesignTerm::width)
         .sum::<usize>();
-    if result.coefficients.len() != expected_coefficients {
+    if coefficients.len() != expected_coefficients {
       return Err(RuntimeError::PredictFailed);
     }
     let required = crate::regress_design::design_input_variables(&design_terms);
@@ -741,9 +829,14 @@ impl Session {
               if include_intercept {
                 design.insert(0, 1.0);
               }
-              let prediction =
-                tabdat_stats::binary_probability_prediction(&result, &design, interval_level)
-                  .map_err(|failure| error(failure.to_string()))?;
+              let prediction = tabdat_stats::response_mean_prediction(
+                family.link(),
+                &coefficients,
+                &covariance,
+                &design,
+                interval_level,
+              )
+              .map_err(|failure| error(failure.to_string()))?;
               if command.interval {
                 (
                   Some(prediction.estimate),
@@ -804,12 +897,12 @@ impl Session {
   fn execute_binary_design_prediction(
     &mut self,
     command: &PredictCommand,
-    model: BinaryModel,
+    family: ResponseModel,
     design_terms: Vec<LinearDesignTerm>,
     include_intercept: bool,
     coefficients: Vec<f64>,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let error = binary_error(model);
+    let error = family.error();
     let dataset = self
       .active_dataset
       .as_ref()
@@ -920,8 +1013,8 @@ impl Session {
               if !xb.is_finite() {
                 return Err(RuntimeError::PredictFailed);
               }
-              let prediction = if command.kind == PredictKind::Pr {
-                binary_probability(model, xb)
+              let prediction = if matches!(command.kind, PredictKind::Pr | PredictKind::TobitMean) {
+                binary_probability(family.link(), xb)
               } else {
                 xb
               };
@@ -955,6 +1048,17 @@ impl Session {
 /// A numerical factor code can also occur in a product-only continuous
 /// term. Scoring such a fit is unambiguous, but changing only one encoding
 /// would construct an impossible counterfactual for that source.
+fn prediction_terms(terms: &[LinearDesignTerm], names: &[String]) -> Vec<LinearDesignTerm> {
+  if terms.is_empty() {
+    names
+      .iter()
+      .map(|name| LinearDesignTerm::Continuous { name: name.clone() })
+      .collect()
+  } else {
+    terms.to_vec()
+  }
+}
+
 fn check_binary_effect_roles(
   terms: &[LinearDesignTerm],
   target: Option<&str>,

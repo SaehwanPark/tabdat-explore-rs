@@ -201,6 +201,7 @@ impl Session {
       Command::RegressQuery { command, condition } => {
         self.execute_regress_query(&command, &condition)
       }
+      Command::FracReg { command } => self.execute_fractional(&command),
       Command::EivLogit { command } => self.execute_eiv_logit(&command),
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
