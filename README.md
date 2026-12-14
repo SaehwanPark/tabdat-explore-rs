@@ -23,6 +23,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
   [Declare a panel and compare within and between slopes](examples/mma21p1panel/declared.md)
   with `panel`, `xtdata` and `xtreg` on the 5,320 original person-years.
+  [Match exact lags, leads and changes](examples/mma21p1panel/calendar.md)
+  for annual wage regressions and five years of patent history.
   [Fit a fixed-effects logit for disability status](examples/mma21p1panel/panel_logit.md)
   and verify the conditional probability sum for each person.
   [Between regression](examples/mma21p1panel/native_between.md) gives

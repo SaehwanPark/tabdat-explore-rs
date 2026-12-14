@@ -146,6 +146,23 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
+    // The Python capture lists only the two entity-mean transforms.
+    if let Some(expected) = case["error"].as_str()
+      && matches!(
+        expected,
+        "xtdata requires exactly one of within or between"
+          | "xtdata expects syntax: xtdata <varlist>, within|between"
+      )
+    {
+      let current = expected
+        .replace(
+          "within or between",
+          "within, between, lag(k), lead(k) or diff(k)",
+        )
+        .replace("within|between", "within|between|lag(k)|lead(k)|diff(k)");
+      assert_eq!(result.unwrap_err().message(), current);
+      continue;
+    }
     // The historical capture predates the MLE, Hausman–Taylor and between estimators.
     if let Some(expected) = case["error"].as_str()
       && (expected == "xtreg requires exactly one of fe or re"

@@ -22,6 +22,9 @@ Acceptance cases:
  transaction: a later failure may leave an earlier successful export. Conversion
  stages beside its output and publishes only after complete validation.
 
+The separate [declared panel replay](../mma21p1panel/calendar.md#chapter-23-patent-history)
+checks the same lag history with `xtdata logr, lag(k)` at each distance.
+
 No estimator/refit or production R/Python dependency, general panel declaration,
 wide-schema summaries, historical float32/DTA/label restoration, named
 comparison or chapter completion is claimed. The separate bounded

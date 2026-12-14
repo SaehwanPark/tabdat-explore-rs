@@ -123,3 +123,97 @@ fn xtdata_quoted_keys_and_empty_selection_keep_shape() {
   assert_eq!(result.dataset.row_count, 0);
   assert_eq!(result.dataset.columns[4].name, "wage rate_between");
 }
+
+#[test]
+fn exact_periods_on_named_tables_respect_gaps_nulls_and_active_order() {
+  let mut s = fixture();
+  run(
+    &mut s,
+    r#"sql """SELECT *,row_number() OVER () AS original FROM active""" into work"#,
+  );
+  run(&mut s, "panel id year");
+  run(&mut s, "label variable y \"Outcome\"");
+  run(&mut s, "regress y x");
+  let before = s.state();
+  for line in [
+    "xtdata x y, lag(1)",
+    "xtdata y, lead(1)",
+    "xtdata x y, diff(1)",
+    "xtdata y, lag(2)",
+  ] {
+    run(&mut s, line);
+  }
+  assert_eq!(s.state().panel, before.panel);
+  assert_eq!(s.state().estimation, before.estimation);
+  assert_eq!(s.state().labels, before.labels);
+  run(&mut s, "use work");
+  let ExecutionResult::Head(preview) = run(&mut s, "head 18") else {
+    panic!()
+  };
+  let rows = &preview.rows;
+  use CellValue::{Float as F, Null as N, SignedInteger as I};
+  for (j, row) in rows.iter().enumerate() {
+    assert_eq!(row[5], I(j as i128 + 1));
+  }
+  // (m,2002) is first in input order, its prior values occur much later.
+  assert_eq!(&rows[0][6..], &[I(3), I(6), N, F(-1.), F(-1.), I(7)]);
+  assert_eq!(&rows[1][6..], &[N, N, I(3), N, N, N]);
+  // x missing now, valid one year earlier. y missing earlier, valid now.
+  assert_eq!(&rows[15][6..], &[I(98), N, N, N, N, N]);
+  // z has no 2001. Retain the 2000 endpoint only for k=2.
+  assert_eq!(&rows[17][6..], &[N, N, N, N, N, I(8)]);
+  let old = s.state();
+  fail(&mut s, "xtdata z y, lag(2)");
+  assert_eq!(s.state(), old);
+  assert_eq!(run(&mut s, "head 18"), ExecutionResult::Head(preview));
+}
+
+#[test]
+fn panel_shift_rejects_invalid_time_without_disrupting_other_transforms() {
+  for expression in [
+    "CAST(year AS VARCHAR)",
+    "year+0.25",
+    "year::DECIMAL(38,18)+0.000000000000000001",
+    "CAST(year AS HUGEINT)+9223372036854775808",
+    "CAST(year*4 AS DOUBLE)+9007199254740992",
+  ] {
+    let mut s = fixture();
+    run(
+      &mut s,
+      &format!(r#"sql """SELECT *,{expression} AS t FROM active""" into invalid"#),
+    );
+    run(&mut s, "panel id t");
+    let before = s.state();
+    let signature = run(&mut s, "datasignature");
+    let error = fail(&mut s, "xtdata y, lag(1)");
+    assert!(
+      error.to_string().contains("integer-valued"),
+      "{expression} {error}"
+    );
+    assert_eq!(s.state(), before);
+    assert_eq!(run(&mut s, "datasignature"), signature);
+    run(&mut s, "xtdata y, within");
+  }
+}
+
+#[test]
+fn exact_periods_use_the_current_filtered_table_without_compressing_time() {
+  let mut s = fixture();
+  run(&mut s, "panel id year");
+  run(&mut s, "keep if year != 2001");
+  run(&mut s, "xtdata y, diff(1)");
+  run(&mut s, "xtdata y, diff(2)");
+  let ExecutionResult::Head(preview) = run(&mut s, "head 1") else {
+    panic!()
+  };
+  assert_eq!(
+    &preview.rows[0][5..],
+    &[CellValue::Null, CellValue::Float(-2.)]
+  );
+  run(&mut s, "keep if year == 999");
+  run(&mut s, "xtdata z, lead(1)");
+  let ExecutionResult::Head(preview) = run(&mut s, "head 1") else {
+    panic!()
+  };
+  assert!(preview.rows.is_empty());
+}

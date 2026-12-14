@@ -92,5 +92,6 @@ exercise missing and duplicate keys, key mutations, named tables and changes
 of observation unit. [Transformation tests](../../crates/tabdat-runtime/tests/xtdata_contract.rs)
 cover interleaved groups, missing values, empty results and name collisions.
 This adds no printed cells beyond the separately audited Chapter 21 reports.
-Calendar declarations, general lag syntax and file-persistent metadata remain
-outside this workflow.
+[Integer-period lags, leads and changes](calendar.md) use the same
+declaration. Date calendars, inline lag syntax and file-persistent metadata
+remain outside this workflow.
