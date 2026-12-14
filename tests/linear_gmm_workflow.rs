@@ -112,3 +112,84 @@ export fit.csv
     close(&test["statistic"], expected[16]);
   }
 }
+
+#[test]
+fn named_table_discloses_pilot_and_gmm_inference_without_assigning_tests_to_exact_fits() {
+  let script = "use data.csv
+generate w = z2 * z2
+ivregress 2sls y w, endog(x) iv(z1 z2) robust
+estimates store pilot
+ivregress gmm y w, endog(x) iv(z1 z2) robust
+estimates store demand
+ivregress gmm y, endog(x) iv(z1 z2) noconstant cluster(id)
+estimates store book
+ivregress gmm y, endog(x) iv(z1) robust
+estimates store exactiv
+estimates table pilot demand book exactiv
+";
+  let dir = TestDir::new();
+  fs::write(
+    dir.path().join("data.csv"),
+    include_str!("../crates/tabdat-stats/tests/fixtures/cluster_gmm/data.csv"),
+  )
+  .unwrap();
+  fs::write(dir.path().join("run.td"), script).unwrap();
+  let run = |mode| {
+    let out = tabdat_bin()
+      .current_dir(dir.path())
+      .args([mode, "-f", "run.td"])
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "{} {}",
+      String::from_utf8_lossy(&out.stdout),
+      String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+  };
+  let rows: Vec<Value> = run("--json")
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  let table = rows.last().unwrap();
+  assert_eq!(table["result_type"], "EstimateTableResult");
+  let models = table["data"]["models"].as_array().unwrap();
+  assert_eq!(models.len(), 4);
+  let original: Vec<_> = rows
+    .iter()
+    .filter(|v| {
+      matches!(
+        v["result_type"].as_str(),
+        Some("LinearGmmResult" | "ClusterGmmResult")
+      )
+    })
+    .collect();
+  assert_eq!(original.len(), 3);
+  for (i, fit) in original.iter().enumerate() {
+    let f = &fit["data"];
+    let m = &models[i + 1];
+    let spec = &m["linear_specification"];
+    assert_eq!(spec["kind"], "two_step_gmm");
+    assert_eq!(spec["endogenous"], serde_json::json!(["x"]));
+    assert_eq!(m["sample"], f["sample"]);
+    assert_eq!(
+      m["covariance_matrix"],
+      f["fixed_weight_sandwich_covariance"]
+    );
+    assert_eq!(m["reference_distribution"], "asymptotic_standard_normal");
+    assert!(m["inference_degrees_of_freedom"].is_null());
+    if i == 2 {
+      assert!(spec["hansen_j"].is_null());
+    } else {
+      assert_eq!(spec["hansen_j"]["statistic"], f["fixed_weight_j"]);
+      assert_eq!(spec["hansen_j"]["p_value"], f["fixed_weight_j_p_value"]);
+    }
+  }
+  assert_eq!(models[0]["reference_distribution"], "student_t");
+  let text = run("--text");
+  assert!(text.contains("Hansen J\tNA\t0.514179\t0.645610\tNA"));
+  assert!(text.contains("Hansen J df\tNA\t1\t1\tNA"));
+  assert!(text.contains("fixed_weight_sandwich_hc0\tfixed_weight_sandwich_cr0"));
+  assert!(text.contains("exogenous(w) endog(x) iv(z1 z2)"));
+}

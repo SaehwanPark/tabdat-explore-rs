@@ -1,5 +1,6 @@
 use crate::*;
 
+mod gmm;
 mod limited;
 mod linear_panel;
 mod panel_poisson;
@@ -480,6 +481,7 @@ fn snapshot(
     EstimationState::HeckmanMlFit(state) => limited::heckman_ml(name, state)?,
     EstimationState::HeckmanTwoStepFit(state) => limited::heckman_two_step(name, state)?,
     EstimationState::Linear(state) => linear_snapshot(name, state, None)?,
+    EstimationState::LinearGmm(fit) | EstimationState::ClusterGmm(fit) => gmm::snapshot(name, fit)?,
     EstimationState::BetweenEffects(state) => linear_panel::between(name, state)?,
     EstimationState::InstrumentalVariables(state) => {
       linear_snapshot(name, &state.linear, Some(&state.problem))?
@@ -1347,7 +1349,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Tobit, Heckman ML or two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, linear IV GMM, logit, probit, Tobit, Heckman ML or two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };
