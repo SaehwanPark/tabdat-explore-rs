@@ -4,7 +4,7 @@
 use super::{CoxPredictionKind, CoxResult, failed, invalid, survival};
 use crate::{StatsError, normal_quantile};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CoxBaselineEstimate {
   pub value: f64,
   pub standard_error: Option<f64>,
@@ -13,6 +13,30 @@ pub struct CoxBaselineEstimate {
 }
 
 impl CoxBaselineEstimate {
+  /// Aalen log limits for H, or log-log limits for S=exp(-H) with the
+  /// corresponding variance of H. No failures gives the initial point.
+  pub(crate) fn from_hazard(
+    h: f64,
+    variance: f64,
+    z: f64,
+    cumulative_hazard: bool,
+  ) -> Result<Self, StatsError> {
+    if h == 0. {
+      let start = if cumulative_hazard { 0. } else { 1. };
+      return Self::bounded(start, 0., start, start);
+    }
+    let se = variance.sqrt();
+    let half = z * se / h;
+    let low = h.ln() - half;
+    let high = h.ln() + half;
+    if cumulative_hazard {
+      CoxBaselineEstimate::bounded(h, se, low.exp(), high.exp())
+    } else {
+      let s = (-h).exp();
+      CoxBaselineEstimate::bounded(s, s * se, survival(high), survival(low))
+    }
+  }
+
   fn bounded(value: f64, se: f64, lower: f64, upper: f64) -> Result<Self, StatsError> {
     if [value, se, lower, upper]
       .iter()
@@ -183,16 +207,12 @@ impl CoxBaselineCurve {
         variance += d / (n * n);
       }
     }
-    let se = variance.sqrt();
-    let half = self.z * se / h;
-    let low = h.ln() - half;
-    let high = h.ln() + half;
-    if self.kind == CoxPredictionKind::CumulativeHazard {
-      CoxBaselineEstimate::bounded(h, se, low.exp(), high.exp())
-    } else {
-      let s = (-h).exp();
-      CoxBaselineEstimate::bounded(s, s * se, survival(high), survival(low))
-    }
+    CoxBaselineEstimate::from_hazard(
+      h,
+      variance,
+      self.z,
+      self.kind == CoxPredictionKind::CumulativeHazard,
+    )
   }
 
   /// The time-zero step covers any current time before the first failure.
