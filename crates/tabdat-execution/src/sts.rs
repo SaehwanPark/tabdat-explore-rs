@@ -9,6 +9,7 @@ fn failed(message: impl ToString) -> RuntimeError {
 
 pub(super) struct Stratum {
   pub label: Option<String>,
+  pub subjects: usize,
   pub rows: Vec<usize>,
   pub intervals: Vec<SurvivalInterval>,
 }
@@ -70,9 +71,11 @@ impl Session {
       Some(name) => self.group_labels(name, indices)?,
       None => vec![None; indices.len()],
     };
+    let mut first = vec![true; indices.len()];
     for history in subjects {
       for pair in history.windows(2) {
         let (i, j) = (pair[0], pair[1]);
+        first[j] = false;
         if labels[i] != labels[j] {
           return Err(failed("by() must be constant within each subject"));
         }
@@ -87,12 +90,16 @@ impl Session {
       }
     }
     let mut grouped = BTreeMap::<Option<String>, Stratum>::new();
-    for ((label, interval), &row) in labels.into_iter().zip(intervals).zip(indices) {
+    for (((label, interval), &row), is_first) in
+      labels.into_iter().zip(intervals).zip(indices).zip(first)
+    {
       let group = grouped.entry(label).or_insert_with_key(|name| Stratum {
         label: name.clone(),
+        subjects: 0,
         rows: Vec::new(),
         intervals: Vec::new(),
       });
+      group.subjects += usize::from(is_first);
       group.rows.push(row);
       group.intervals.push(interval);
     }

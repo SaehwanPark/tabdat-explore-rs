@@ -71,6 +71,7 @@ mod sts;
 mod stset;
 mod sureg;
 mod survey;
+mod survival_summary;
 mod tobit;
 mod transforms;
 mod truncreg;
@@ -290,6 +291,8 @@ impl Session {
       Command::NlogitNormalizedCommon(command) => self.execute_nlogit_normalized_common(&command),
       Command::Stset { command } => self.execute_stset(command),
       Command::Sts { command } => self.execute_sts(command),
+      Command::Stsum { by } => self.execute_stsum(by),
+      Command::Stdescribe => self.execute_stdescribe(),
       Command::DeclaredStcox { command } => self.execute_declared_stcox(command),
       Command::DeclaredStreg { command } => self.execute_declared_streg(command),
       Command::Streg { command } => self.execute_streg(&command, false),

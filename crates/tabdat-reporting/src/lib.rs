@@ -14,4 +14,5 @@ pub mod regularized_cv;
 pub mod scatter_svg;
 mod sts;
 mod sureg;
+mod survival_summary;
 pub mod terminal;
