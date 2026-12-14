@@ -5073,10 +5073,43 @@ predictor yields NULL for the uncertainty request. The shared bound of
 100,000,000 current rows times squared coefficient count applies.
 Prediction and restriction errors preserve data and fit. See the
 [profile example](../../examples/mma04p2qreg/inference.md). Weighted and
-survey inference, retained cross-quantile tests, margins and named
-quantile reports remain unsupported.
+survey inference, margins and named quantile reports remain unsupported.
+Use `sqreg` for restrictions across quantiles.
 See `help qreg` and the [household workflow](../../examples/mma04p2qreg/README.md)
 for numerical bounds, assumptions and independent evidence.
+
+## Retained joint conditional quantiles
+
+`sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]`
+returns CLI-v1 `JointQuantileResult`. This native `read` command keeps
+active data intact and replaces estimation. A failed fit clears estimation.
+Require 2–19 increasing finite quantiles from .05 to .95 and unweighted
+numeric columns with plain predictor names. The sample, common IID row
+or whole-cluster pairs draws, seed string, work limits, B−1 covariance
+and marginal type-7 percentile summaries follow `QuantileBootstrapResult`.
+The read-only `bootstrap` syntax keeps its own result and state behavior.
+
+`equations` follows the grid. `coefficients` and
+`covariance_parameter_names` use percentile prefixes such as
+`q05__intercept`, `q12_5__x` and `q50__x`. A fit retains common unsorted
+draws privately. `restriction_reference` is `student_t_and_wald_f`,
+`approximate_inference` is true and `inference_df` uses `inference_df_rule`
+of `observations_minus_parameters_per_equation` (N−K) or `clusters_minus_one`
+(G−1). There is no further covariance multiplier.
+
+`lincom` and `test` project the same draws before computing the contrast
+covariance. They return ordinary `LincomResult` and `TestResult` with
+`df_residual` set to the reference df. Require independent restrictions
+with positive, numerically resolvable variation, fewer than B and, for
+clusters, fewer than G. The number of restrictions times total parameters
+times B cannot exceed 100,000,000. `predict` requires `equation(name)`
+and supports `xb`, `stdp`, `xb se`, `xb interval [level(95)]` and
+`residuals` with `PredictionResult`. Current missing or nonfinite inputs
+yield NULL. Residuals alone require the outcome. Limits are pointwise
+t limits for the fitted conditional quantile. The fitted equations need
+not preserve quantile order at every X. Prediction and restriction
+errors preserve the current table and fit. See the
+[paired inference example](../../examples/mma04p2qreg/joint.md).
 
 ## Bounded binary maximum score
 

@@ -76,7 +76,10 @@ use qreg_predictions.csv
 bootstrap lnmed lntotal, quantiles(.25 .75) contrast(lntotal) seed(10101) reps(200) coefdraws(paired_slopes)
 ```
 
-The direct contrast uses a normal reference. The squared estimate-to-SE
+For the [retained model and joint slope tests](joint.md), use `sqreg`
+on all 19 quantiles and follow with `test q25__lntotal = q75__lntotal`.
+
+The direct bootstrap contrast uses a normal reference. The squared estimate-to-SE
 ratio is 53.98493. The published F(1, 5004) is 55.14. TabDat uses the
 documented xoshiro256++ stream and the same 5,006 row draws at all
 quantiles in a replication. A common seed alone cannot recover the
