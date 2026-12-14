@@ -19,11 +19,10 @@ and the unweighted mean of panel means in unbalanced data.
 ## Bounded syntax
 
 ```text
-xtsum [varlist] [, i(panelvar)]
+xtsum [varlist], i(panelvar)
 ```
 
-The `i(panelvar)` option is required because this runtime does not yet retain a
-general `xtset` declaration. It identifies a panel only; a time variable is not
+The `i(panelvar)` option is required even with a [session panel](../../examples/mma21p1panel/declared.md). It identifies a panel only; a time variable is not
 required for this summary and no panel-time uniqueness or balance check is
 implied. The identifier must be a nonmissing numeric or string column. Numeric
 identifiers must be finite. Repeated rows for the same identifier are allowed.

@@ -26,5 +26,5 @@ statistics.
 
 Structured output uses `XtSumResult` with one ordered row per variable and
 separate overall, between, and within counts and moments. This bounded command
-does not add time-series operators, weights, `if`/`in`, a persistent panel
-declaration, or inferential output. See the [full command contract](../../../../../docs/commands/xtsum.md).
+requires its explicit key even when `panel` is set. It omits time-series
+operators, weights, `if`/`in` and inference. See the [full command contract](../../../../../docs/commands/xtsum.md).

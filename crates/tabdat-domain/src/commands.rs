@@ -164,9 +164,9 @@ pub enum Command {
   Append { table_name: String },
   /// Reshape the active dataset between long and wide layouts (execution is deferred).
   Reshape { command: ReshapeCommand },
-  /// Report or declare panel identifiers (execution is deferred).
+  /// Report, declare or clear the panel keys for the active dataset.
   Panel { command: PanelCommand },
-  /// Apply a panel within/between transform (execution is deferred).
+  /// Append within or between variables in current row order.
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.
   PsBalance { command: PsBalanceCommand },
@@ -593,7 +593,7 @@ pub struct ReshapeCommand {
   pub j_variable: String,
 }
 
-/// The actions accepted by the parser-only `panel` command.
+/// The actions accepted by the `panel` command.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "payload", rename_all = "snake_case")]
 pub enum PanelAction {
@@ -610,25 +610,34 @@ pub enum PanelAction {
   },
 }
 
-/// The parser-only panel form retained for a later relation runtime slice.
+/// Manage panel metadata owned by one active relation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelCommand {
   /// The requested panel action.
   pub action: PanelAction,
 }
 
-/// The panel-index transform forms accepted by the parser-only `xtdata`
+/// The panel-index transform forms accepted by the `xtdata`
 /// command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum XtDataTransform {
   /// Demean each requested variable within its panel entity.
   Within,
-  /// Replace each requested variable with its entity-level mean.
+  /// Append each variable's entity-level mean on all rows of the entity.
   Between,
 }
 
-/// The parser-only `xtdata` form retained for a later panel runtime slice.
+impl XtDataTransform {
+  pub fn suffix(self) -> &'static str {
+    match self {
+      Self::Within => "within",
+      Self::Between => "between",
+    }
+  }
+}
+
+/// Append entity-centered variables or entity means.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XtDataCommand {
   /// Ordered variables selected for transformation.
@@ -1474,7 +1483,7 @@ pub enum XtRegEstimator {
   HausmanTaylor,
 }
 
-/// Executable panel estimators require explicit id/time options.
+/// Keys may be explicit or inherited from the active panel declaration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XtRegCommand {
   /// The dependent variable.

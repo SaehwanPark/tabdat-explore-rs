@@ -41,6 +41,7 @@ mod labels;
 mod lowess;
 mod nb2;
 mod nls;
+mod panel;
 mod plotting;
 mod poisson;
 mod propensity;
@@ -69,6 +70,7 @@ pub struct Session {
   active_table_name: Option<String>,
   named_tables: HashMap<String, DatasetInfo>,
   label_metadata: LabelMetadata,
+  panels: BTreeMap<Option<String>, PanelMetadata>,
   estimation: Option<EstimationState>,
   stored_estimates: BTreeMap<String, EstimateSnapshot>,
 }
@@ -82,6 +84,7 @@ impl Session {
       active_table_name: None,
       named_tables: HashMap::new(),
       label_metadata: LabelMetadata::default(),
+      panels: BTreeMap::new(),
       estimation: None,
       stored_estimates: BTreeMap::new(),
     }
@@ -187,23 +190,27 @@ impl Session {
       }
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
-      Command::XtAbond { command } => self.execute_difference_gmm(&command),
-      Command::XtReg { command } if command.estimator == XtRegEstimator::BetweenEffects => {
-        self.execute_between_effects(&command)
+      Command::Panel { command } => self.execute_panel(command),
+      Command::XtData { command } => self.execute_xtdata(command),
+      Command::XtAbond { mut command } => {
+        self.resolve_panel(&mut command.id_variable, &mut command.time_variable);
+        self.execute_difference_gmm(&command)
       }
-      Command::XtReg { command } if command.estimator == XtRegEstimator::FixedEffects => {
-        self.execute_fixed_effects(&command)
-      }
-      Command::XtReg { command } if command.estimator == XtRegEstimator::HausmanTaylor => {
-        self.execute_hausman_taylor(&command)
+      Command::XtReg { mut command } => {
+        self.resolve_panel(&mut command.id_variable, &mut command.time_variable);
+        match command.estimator {
+          XtRegEstimator::FixedEffects => self.execute_fixed_effects(&command),
+          XtRegEstimator::BetweenEffects => self.execute_between_effects(&command),
+          XtRegEstimator::HausmanTaylor => self.execute_hausman_taylor(&command),
+          XtRegEstimator::RandomEffects
+          | XtRegEstimator::RandomEffectsMl
+          | XtRegEstimator::RandomEffectsEqualGroupBetween => self.execute_random_effects(&command),
+        }
       }
       Command::PsMatch { command } => self.execute_psmatch(command),
       Command::PsBalance { command } => self.execute_psbalance(command),
       Command::XtSum { command } => self.execute_xtsum(command),
       Command::XtDes { command } => self.execute_xtdes(command),
-      Command::XtReg { command } if command.id_variable.is_some() => {
-        self.execute_random_effects(&command)
-      }
       Command::Bootstrap { command } => self.execute_bootstrap(&command),
       Command::BootstrapDraws {
         command,
@@ -301,7 +308,6 @@ impl Session {
       .map(tabdat_stats::PostEstimationModel::from_least_squares)
   }
   /// Read an owned domain snapshot without initializing a backend.
-  /// Panel/operation/materialization tracking are not executed by this slice.
   pub fn state(&self) -> ExecutionState {
     ExecutionState {
       active_dataset: self.active_dataset.clone(),
@@ -312,6 +318,12 @@ impl Session {
         .map(|(name, dataset)| (name.clone(), dataset.clone()))
         .collect(),
       labels: self.label_metadata.clone(),
+      panel: self.active_panel().cloned(),
+      named_panels: self
+        .panels
+        .iter()
+        .filter_map(|(k, v)| k.as_ref().map(|key| (key.clone(), v.clone())))
+        .collect(),
       estimation: self.estimation.clone(),
       stored_estimates: self.stored_estimates.clone(),
       ..ExecutionState::default()

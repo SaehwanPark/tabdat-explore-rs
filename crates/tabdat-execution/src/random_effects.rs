@@ -11,6 +11,16 @@ impl Session {
     &mut self,
     command: &XtRegCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    // A bare RE command with no key source used to be rejected at dispatch.
+    // Keep that preflight non-mutating while giving the user a usable remedy.
+    if command.id_variable.is_none() && command.time_variable.is_none() {
+      if self.active_dataset.is_none() {
+        return Err(RuntimeError::NoActiveDataset { command: "xtreg" });
+      }
+      return Err(fit_error(
+        "declare panel keys or supply id(unit) and time(period)",
+      ));
+    }
     self.estimation = None;
     if command.estimator == XtRegEstimator::RandomEffectsEqualGroupBetween
       && (command.robust || command.cluster_variable.is_some())

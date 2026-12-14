@@ -14,8 +14,7 @@ impl Command {
       | Self::Exit
       | Self::Describe
       | Self::Doctor
-      | Self::Set { .. }
-      | Self::Panel { .. } => {}
+      | Self::Set { .. } => {}
       Self::Use { source, .. } => {
         required.extend([Data, FileIo]);
         if matches!(source, DataSource::Uri(_)) {
@@ -154,6 +153,7 @@ impl Command {
       | Self::Join { .. }
       | Self::Append { .. }
       | Self::Reshape { .. }
+      | Self::Panel { .. }
       | Self::XtData { .. }
       | Self::PsBalance { .. }
       | Self::PsMatch { .. }

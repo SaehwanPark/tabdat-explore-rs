@@ -52,6 +52,8 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Correlate { .. }
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
+    | Command::Panel { .. }
+    | Command::XtData { .. }
     | Command::XtSum { .. }
     | Command::XtDes { .. } => true,
     Command::Heckman { .. } => true,
@@ -608,10 +610,39 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         json!("valid_instruments_homoskedastic_errors_exact_F_requires_conditional_normality");
       (data, "AndersonRubinResult")
     }
+    ExecutionResult::Panel(result) => {
+      let action = match result.action {
+        tabdat_domain::PanelAction::Clear => "clear",
+        tabdat_domain::PanelAction::Report => "report",
+        tabdat_domain::PanelAction::Set { .. } => "set",
+      };
+      let summary = result.summary.as_ref().map(|s| {
+        let mut data = json!(s);
+        data["is_balanced"] = json!(s.is_balanced());
+        data["common_time_grid"] = json!(s.has_common_time_grid());
+        data
+      });
+      (
+        json!({"action":action,"metadata":result.metadata,"summary":summary}),
+        "PanelResult",
+      )
+    }
+    ExecutionResult::XtData(result) => {
+      let mut dataset = dataset_info_data(&result.dataset);
+      dataset["panel_metadata"] = json!(result.metadata);
+      (
+        json!({"message":format!("Applied xtdata {} transform",result.transform.suffix()),"dataset":dataset,"variables":result.variables,"transform":result.transform}),
+        "TransformResult",
+      )
+    }
     ExecutionResult::Status(result) => (
       json!({
         "data_initialized": result.data_initialized,
-        "dataset": result.dataset.as_ref().map(dataset_info_data),
+        "dataset": result.dataset.as_ref().map(|dataset| {
+          let mut data=dataset_info_data(dataset);
+          data["panel_metadata"]=json!(result.panel_metadata);
+          data
+        }),
         "active_table_name": result.active_table_name,
         "named_tables": result.named_tables,
         "estimation_family": result.estimation_family,

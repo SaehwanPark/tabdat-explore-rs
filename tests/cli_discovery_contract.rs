@@ -325,7 +325,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     ),
     (
       "xtreg",
-      "xtreg y xvars, fe|re|mle|ht|be id(unit) time(year) [robust | cluster(unit) | correlated(varlist)]",
+      "xtreg y xvars, fe|re|mle|ht|be [id(unit) time(year)] [robust | cluster(unit) | correlated(varlist)]",
       serde_json::json!([{"name":"depvar","required":true},{"name":"indepvars","required":true}]),
       vec![
         "id",

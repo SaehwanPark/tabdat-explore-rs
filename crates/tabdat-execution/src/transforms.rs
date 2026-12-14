@@ -66,6 +66,7 @@ impl Session {
       self.label_metadata = LabelMetadata::default();
       self.active_dataset = Some(next_dataset.clone());
       self.active_table_name = Some(target_table.to_owned());
+      self.set_active_panel(None);
       self
         .named_tables
         .insert(target_table.to_owned(), next_dataset.clone());
@@ -105,6 +106,7 @@ impl Session {
     let next_dataset = backend.join_named_table(&dataset, &right_dataset, command)?;
 
     self.retain_label_metadata(&next_dataset);
+    self.set_active_panel(None);
     let synced = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Join(JoinResult { dataset: synced }))
   }
@@ -132,6 +134,7 @@ impl Session {
 
     self.retain_label_metadata(&next_dataset);
     self.active_table_name = None;
+    self.set_active_panel(None);
     self.active_dataset = Some(next_dataset.clone());
     Ok(ExecutionResult::Append(AppendResult {
       dataset: next_dataset,
@@ -170,6 +173,7 @@ impl Session {
 
     self.retain_label_metadata(&next_dataset);
     self.active_table_name = None;
+    self.set_active_panel(None);
     self.active_dataset = Some(next_dataset.clone());
     Ok(ExecutionResult::Reshape(ReshapeResult {
       dataset: next_dataset,
@@ -191,6 +195,7 @@ impl Session {
         .named_tables
         .insert(current_table_name.clone(), dataset.clone());
     }
+    self.retain_panel(&dataset);
     self.active_dataset = Some(dataset.clone());
     Ok(dataset)
   }
@@ -323,16 +328,19 @@ impl Session {
       }
     }
 
+    let keys = self
+      .active_panel()
+      .filter(|k| variable == k.id_variable() || variable == k.time_variable())
+      .cloned();
     let backend = self.backend.as_mut().ok_or(RuntimeError::ReplaceFailed)?;
-    let next_dataset = backend
-      .replace_column(
-        &dataset,
-        &variable,
-        target_type,
-        &replacement,
-        condition.as_ref(),
-      )
-      .map_err(|_| RuntimeError::ReplaceFailed)?;
+    let next_dataset = backend.replace_column_checked(
+      &dataset,
+      &variable,
+      target_type,
+      &replacement,
+      condition.as_ref(),
+      keys.as_ref(),
+    )?;
     self.remove_value_label_attachment(&variable);
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Replace(ReplaceResult {
@@ -356,10 +364,12 @@ impl Session {
       return Err(RuntimeError::RenameTargetExists { variable: new_name });
     }
 
+    let renamed = self.renamed_panel(&old_name, &new_name)?;
     let backend = self.backend.as_mut().ok_or(RuntimeError::RenameFailed)?;
     let next_dataset = backend
       .rename_column(&dataset, &old_name, &new_name)
       .map_err(|_| RuntimeError::RenameFailed)?;
+    self.set_active_panel(renamed);
     self.rename_label_metadata(&old_name, &new_name);
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Rename(RenameResult {
@@ -522,10 +532,18 @@ impl Session {
       }
     }
 
+    let keys = self
+      .active_panel()
+      .filter(|k| {
+        matches!(target, RecodeTarget::Replace)
+          && variables
+            .iter()
+            .any(|v| v == k.id_variable() || v == k.time_variable())
+      })
+      .cloned();
     let backend = self.backend.as_mut().ok_or(RuntimeError::RecodeFailed)?;
-    let next_dataset = backend
-      .recode_columns(&dataset, &variables, &rules, &target)
-      .map_err(|_| RuntimeError::RecodeFailed)?;
+    let next_dataset =
+      backend.recode_columns_checked(&dataset, &variables, &rules, &target, keys.as_ref())?;
     if matches!(target, RecodeTarget::Replace) {
       for variable in &variables {
         self.remove_value_label_attachment(variable);
@@ -703,6 +721,7 @@ impl Session {
       )
       .map_err(|_| RuntimeError::CollapseFailed)?;
     self.retain_label_metadata(&next_dataset);
+    self.set_active_panel(None);
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Collapse(CollapseResult {
       dataset: next_dataset,

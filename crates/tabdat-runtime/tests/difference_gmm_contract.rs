@@ -526,3 +526,16 @@ fn duplicate_rank_and_unknown_schema_failures_clear_fit_without_changing_data() 
   assert!(rank_session.state().estimation.is_none());
   assert_eq!(rank_session.state().active_dataset, before.active_dataset);
 }
+
+#[test]
+fn panel_defaults_supply_both_dynamic_keys_without_overriding_partial_options() {
+  let fixture = Fixture::new(&panel_csv(panel_rows()));
+  let mut s = fixture.load();
+  let expected = run(&mut s, &fit_command("maxlag=4 collapse robust"));
+  run(&mut s, "panel id year");
+  let declared = run(&mut s, "xtabond y x, maxlag=4 collapse robust");
+  assert_eq!(declared, expected);
+  fail(&mut s, "xtabond y x, id(id) maxlag=4 collapse robust");
+  assert!(s.state().estimation.is_none());
+  assert!(s.state().panel.is_some());
+}

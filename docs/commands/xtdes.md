@@ -19,8 +19,8 @@ without changing that workflow's source guards or `xtsum` results.
 xtdes, i(panelvar) t(timevar) [patterns(#)]
 ```
 
-The panel and time keys are explicit because no persistent `xtset` declaration
-is available. The `xtdescribe` spelling is an alias for `xtdes`. Both keys are
+The panel and time keys are explicit even when a [session panel](../../examples/mma21p1panel/declared.md)
+has been declared. This lets the command inspect duplicate pairs independently. The `xtdescribe` spelling is an alias for `xtdes`. Both keys are
 required exactly once. `patterns(#)` defaults to 9 and accepts integers from 1
 through 100; this bounds structured and terminal output. The command reports
 the most frequent patterns and the number omitted. Ties are ordered by the

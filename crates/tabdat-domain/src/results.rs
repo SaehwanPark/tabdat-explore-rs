@@ -145,9 +145,28 @@ pub struct LinearModelStatus {
   pub sample_dropped_observations: Option<usize>,
 }
 
+/// Active declaration, with current structure on a report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelResult {
+  pub action: crate::PanelAction,
+  pub metadata: Option<crate::PanelMetadata>,
+  pub summary: Option<crate::PanelStructureSummary>,
+}
+
+/// Current-order panel transformation retaining the declared keys.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct XtDataResult {
+  pub dataset: DatasetInfo,
+  pub metadata: crate::PanelMetadata,
+  pub variables: Vec<String>,
+  pub transform: crate::XtDataTransform,
+}
+
 /// Metadata-only session inspection; not a model/current-data compatibility check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusResult {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub panel_metadata: Option<crate::PanelMetadata>,
   pub data_initialized: bool,
   pub dataset: Option<DatasetInfo>,
   pub active_table_name: Option<String>,
@@ -1172,6 +1191,8 @@ pub enum ExecutionResult {
   PsMatchBootstrap(Box<PsMatchBootstrapResult>),
   /// Overall, between-panel, and within-panel descriptive statistics.
   XtSum(XtSumResult),
+  Panel(PanelResult),
+  XtData(XtDataResult),
   /// Explicit-key panel structure and participation pattern counts.
   XtDes(XtDesResult),
   /// Profiles selected columns in the active dataset.
