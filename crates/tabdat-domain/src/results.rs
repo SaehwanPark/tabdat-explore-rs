@@ -1149,6 +1149,19 @@ pub struct PredictionResult {
   pub dataset: DatasetInfo,
 }
 
+/// Fixed knots and column order for an explicit restricted cubic design.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MksplineResult {
+  pub dataset: DatasetInfo,
+  pub source: String,
+  pub generated: Vec<String>,
+  pub knots: Vec<f64>,
+  pub finite_rows: u64,
+  pub missing_rows: u64,
+  pub below_first: u64,
+  pub above_last: u64,
+}
+
 /// Current-row smoother provenance; values live in the appended dataset column.
 /// No inferential model is installed and any prior estimation state is unchanged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1272,6 +1285,8 @@ pub enum ExecutionResult {
   Generate(GenerateResult),
   /// Appends a nonrobust centred-rank current-row smoother, not an inference model.
   Lowess(Box<LowessResult>),
+  /// Published columns from a fixed restricted cubic basis.
+  Mkspline(Box<MksplineResult>),
   /// Replaces values in an existing column in the active dataset.
   Replace(ReplaceResult),
   /// Renames one column in the active dataset.

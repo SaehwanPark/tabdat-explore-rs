@@ -32,8 +32,22 @@ impl DuckDbBackend {
     targets: &[&str],
     values: &[&[Option<f64>]],
   ) -> Result<DatasetInfo, DataError> {
+    if targets.len() > 4 {
+      return Err(DataError);
+    }
+    self.add_numeric_columns(dataset, targets, values)
+  }
+
+  /// Append a rectangular set of finite DOUBLE/NULL columns in one publication.
+  /// Transformations may have more columns than a prediction summary.
+  pub fn add_numeric_columns(
+    &mut self,
+    dataset: &DatasetInfo,
+    targets: &[&str],
+    values: &[&[Option<f64>]],
+  ) -> Result<DatasetInfo, DataError> {
     let rows = usize::try_from(dataset.row_count).map_err(|_| DataError)?;
-    if !(1..=4).contains(&targets.len())
+    if targets.is_empty()
       || targets.len() != values.len()
       || targets.iter().enumerate().any(|(i, name)| {
         name.is_empty()
@@ -265,6 +279,41 @@ mod tests {
         CellValue::Float(1.),
       ]]
     );
+  }
+
+  #[test]
+  fn generated_columns_can_be_wider_than_a_prediction_but_publish_only_complete_rows() {
+    let mut db = DuckDbBackend::new().unwrap();
+    db.connection
+      .execute_batch(&format!(
+        "CREATE TEMP TABLE {ACTIVE_TABLE}(id BIGINT); INSERT INTO {ACTIVE_TABLE} VALUES (8),(1)"
+      ))
+      .unwrap();
+    let data = metadata(&db);
+    let targets = ["x1", "x2", "x3", "x4", "x5", "x6"];
+    let values: &[Option<f64>] = &[Some(7.), None];
+    for last in [&values[..1], &[Some(0.), Some(f64::INFINITY)][..]] {
+      let mut partial = [values; 6];
+      partial[5] = last;
+      assert!(db.add_numeric_columns(&data, &targets, &partial).is_err());
+      assert_eq!(metadata(&db), data);
+    }
+    let mut names = targets;
+    names[5] = "X1";
+    assert!(db.add_numeric_columns(&data, &names, &[values; 6]).is_err());
+    assert_eq!(metadata(&db), data);
+    let next = db
+      .add_numeric_columns(&data, &targets, &[values; 6])
+      .unwrap();
+    assert_eq!(next.columns.len(), 7);
+    let rows = db
+      .run_sql(&format!("SELECT * FROM {ACTIVE_TABLE}"))
+      .unwrap()
+      .1;
+    assert_eq!(rows[0][0], CellValue::SignedInteger(8));
+    assert_eq!(rows[0][1..], vec![CellValue::Float(7.); 6]);
+    assert_eq!(rows[1][0], CellValue::SignedInteger(1));
+    assert_eq!(rows[1][1..], vec![CellValue::Null; 6]);
   }
 
   #[test]

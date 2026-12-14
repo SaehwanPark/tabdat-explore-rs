@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub use tabdat_stats::MAX_SPLINE_KNOTS;
 pub use tabdat_stats::hettest::HetMethod;
 
 mod endogenous_variables_wire {
@@ -211,6 +212,8 @@ pub enum Command {
   XtLogit { command: XtLogitCommand },
   /// Fit a locally weighted regression smoother (execution is deferred).
   Lowess { command: LowessCommand },
+  /// Append a restricted cubic basis at fixed knots without fitting a model.
+  Mkspline { command: MksplineCommand },
   /// Fit a common-adoption two-way fixed-effects difference-in-differences model.
   Did { command: DidCommand },
   /// Fit a paired two-period difference-in-differences model.
@@ -1612,6 +1615,33 @@ pub struct XtLogitCommand {
   pub predictors: Vec<String>,
   /// Request robust covariance in the eventual runtime.
   pub robust: bool,
+}
+
+/// Retain the user's numeric spellings. Generated columns are stub1, stub2, ...
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MksplineCommand {
+  pub stub: String,
+  pub source: String,
+  pub knots: Vec<String>,
+}
+
+impl MksplineCommand {
+  /// Check parsed and deserialized commands against the same numeric contract.
+  pub fn basis(&self) -> Result<tabdat_stats::RestrictedCubicSpline, String> {
+    let knots = self
+      .knots
+      .iter()
+      .map(|s| s.parse::<f64>())
+      .collect::<Result<Vec<_>, _>>()
+      .map_err(|_| "knots must be numeric".to_string())?;
+    tabdat_stats::RestrictedCubicSpline::new(knots).map_err(|error| error.to_string())
+  }
+
+  pub fn valid_stub(stub: &str) -> bool {
+    let mut chars = stub.chars();
+    chars.next().is_some_and(|c| c.is_alphabetic() || c == '_')
+      && chars.all(|c| c.is_alphanumeric() || c == '_')
+  }
 }
 
 /// Nonrobust centred-rank tricube row smoothing with explicit generated-column target.

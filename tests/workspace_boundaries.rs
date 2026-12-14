@@ -152,6 +152,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"line","effects":["read","plot"]},
     {"name":"maxscore","effects":["read"]},
     {"name":"mi","effects":["read","write"]},
+    {"name":"mkspline","effects":["read","write"]},
     {"name":"mlogit","effects":["read"]},
     {"name":"nlogit","effects":["read"]},
     {"name":"ologit","effects":["read"]},

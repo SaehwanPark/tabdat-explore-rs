@@ -180,6 +180,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Qreg { .. }
     | Command::Nl { .. }
     | Command::Lowess { .. }
+    | Command::Mkspline { .. }
     | Command::Predict { .. }
     | Command::Lincom { .. }
     | Command::Test { .. }
@@ -752,6 +753,24 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::Generate(result) => (
       json!({"dataset": dataset_info_data(&result.dataset)}),
       "GenerateResult",
+    ),
+    ExecutionResult::Mkspline(result) => (
+      json!({
+        "dataset": dataset_info_data(&result.dataset),
+        "source": result.source,
+        "generated": result.generated,
+        "knots": result.knots,
+        "finite_rows": result.finite_rows,
+        "missing_rows": result.missing_rows,
+        "below_first": result.below_first,
+        "above_last": result.above_last,
+        "basis": "restricted_cubic",
+        "first_column": "source",
+        "normalization": "squared_outer_knot_span",
+        "tails": "linear",
+        "estimation_state": "unchanged",
+      }),
+      "MksplineResult",
     ),
     ExecutionResult::Lowess(result) => (
       json!({
