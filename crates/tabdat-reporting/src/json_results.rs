@@ -118,6 +118,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Save { .. }
     | Command::Export { .. }
     | Command::Line { .. }
+    | Command::Bar { .. }
     | Command::BayesPlot { .. }
     | Command::Scatter { .. }
     | Command::Histogram { .. }
@@ -707,6 +708,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::LinePlot(result) => (json!(result), "LinePlotResult"),
     ExecutionResult::Plot(result) => (json!(result), "PlotArtifactResult"),
+    ExecutionResult::BarPlot(result) => (json!(result), "BarPlotResult"),
     ExecutionResult::BayesPlot(result) => (json!(result), "BayesPlotResult"),
     ExecutionResult::Histogram(result) => (json!(result), "HistogramArtifactResult"),
     ExecutionResult::QuantileSlopePlot(result) => {

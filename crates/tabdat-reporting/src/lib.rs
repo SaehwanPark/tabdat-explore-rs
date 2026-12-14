@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! Shared deterministic discovery, help and CLI-v1 JSON from owned domain results.
 
+pub mod bar_svg;
 pub mod bayes_svg;
 mod bootstrap_ratios;
 pub mod catalog;
