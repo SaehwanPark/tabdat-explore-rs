@@ -395,8 +395,8 @@ pub use result::LeastSquaresResult;
 pub use sample::EstimationSample;
 pub use spline::{MAX_SPLINE_KNOTS, RestrictedCubicSpline};
 pub use sureg::{
-  MAX_SUR_EQUATIONS, MAX_SUR_PARAMETERS, MAX_SUR_ROWS, SurEquation, SurEquationReport, SurResult,
-  fit_sur, validate_sur_design,
+  MAX_SUR_EQUATIONS, MAX_SUR_PARAMETERS, MAX_SUR_ROWS, SurEquation, SurEquationReport,
+  SurIteration, SurResult, fit_iterated_sur, fit_sur, validate_sur_design,
 };
 pub use survey::{
   MAX_SURVEY_CELLS, MAX_SURVEY_COLUMNS, MAX_SURVEY_ROWS, SurveyCountDiagnostics, SurveyDesign,

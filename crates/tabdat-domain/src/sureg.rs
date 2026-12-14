@@ -6,6 +6,9 @@ pub struct SuregCommand {
   pub equations: Vec<SurEquation>,
   /// Print the OLS residual correlation matrix and the independence test.
   pub corr: bool,
+  /// Iterate GLS and the common covariance until both stabilize.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub isure: bool,
 }
 
 impl SuregCommand {

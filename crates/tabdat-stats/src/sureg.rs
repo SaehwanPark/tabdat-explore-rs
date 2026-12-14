@@ -1,4 +1,4 @@
-//! One-step feasible GLS for seemingly unrelated linear regressions.
+//! One-step and iterated feasible GLS for seemingly unrelated linear regressions.
 //! All equations use the same complete observations. Only the small residual
 //! correlation matrix is factored. No observation-by-observation covariance.
 use crate::{
@@ -13,6 +13,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+
+mod iterated;
+pub use iterated::SurIteration;
 
 pub const MAX_SUR_ROWS: usize = 100_000;
 pub const MAX_SUR_EQUATIONS: usize = 8;
@@ -51,6 +54,10 @@ pub struct SurResult {
   pub independence_chi2: f64,
   pub independence_df: usize,
   pub independence_p_value: f64,
+  /// Present only when requested. The original OLS independence test
+  /// continues to use the initial residual correlations above.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub iteration: Option<SurIteration>,
 }
 
 fn invalid(reason: &str) -> StatsError {
@@ -122,6 +129,8 @@ struct Stage {
   start: usize,
   scales: Vec<f64>,
   y_scale: f64,
+  // In units of y/y_scale and X/scale, independent of the current whitening.
+  coefficients: Vec<f64>,
   residual: Vec<f64>,
   rms: f64,
 }
@@ -168,11 +177,13 @@ fn initial_ols(rows: &[Vec<f64>], start: usize, width: usize) -> Result<Stage, S
     start,
     scales,
     y_scale,
+    coefficients: b,
     residual,
     rms,
   })
 }
 
+#[derive(Clone)]
 struct System {
   covariance: Vec<Vec<f64>>,
   correlation: Vec<Vec<f64>>,
@@ -296,6 +307,29 @@ fn equation_report(
 /// Each complete row concatenates the outcome and its predictors for each
 /// equation in order. Repeat a shared predictor in every equation using it.
 pub fn fit_sur(equations: &[SurEquation], rows: &[Vec<f64>]) -> Result<SurResult, StatsError> {
+  fit_system(equations, rows, false)
+}
+
+/// Alternate Gaussian GLS and the unrestricted residual covariance update.
+/// Uses the same common sample and coefficient ordering as [fit_sur].
+pub fn fit_iterated_sur(
+  equations: &[SurEquation],
+  rows: &[Vec<f64>],
+) -> Result<SurResult, StatsError> {
+  fit_system(equations, rows, true)
+}
+
+struct Solution {
+  beta: Vec<f64>,
+  v: Vec<Vec<f64>>,
+  iteration: Option<SurIteration>,
+}
+
+fn fit_system(
+  equations: &[SurEquation],
+  rows: &[Vec<f64>],
+  iterated: bool,
+) -> Result<SurResult, StatsError> {
   let n = rows.len();
   let m = equations.len();
   let p = validate_sur_design(equations, n)?;
@@ -315,10 +349,17 @@ pub fn fit_sur(equations: &[SurEquation], rows: &[Vec<f64>]) -> Result<SurResult
     start += width;
   }
   let system = residual_system(&stages, n)?;
-  let (x, y) = whiten(rows, &stages, &system.lower, p);
-  let qr = qr_decompose_with_response(&x, &y)?;
-  let beta = solve_upper_triangular(&qr.r, &qr.qty)?;
-  let v = xtx_inverse_from_r(&qr.r)?;
+  let Solution { beta, v, iteration } = if iterated {
+    iterated::solve(rows, &mut stages, &system, p)?
+  } else {
+    let (x, y) = whiten(rows, &stages, &system.lower, p);
+    let qr = qr_decompose_with_response(&x, &y)?;
+    Solution {
+      beta: solve_upper_triangular(&qr.r, &qr.qty)?,
+      v: xtx_inverse_from_r(&qr.r)?,
+      iteration: None,
+    }
+  };
   let reports = equations
     .iter()
     .zip(&stages)
@@ -359,6 +400,7 @@ pub fn fit_sur(equations: &[SurEquation], rows: &[Vec<f64>]) -> Result<SurResult
     covariance_matrix,
     residual_covariance: system.covariance,
     residual_correlation: system.correlation,
+    iteration,
     independence_chi2: system.chi2,
     independence_df,
     independence_p_value: finite(chi_square_tail(system.chi2, independence_df))?,

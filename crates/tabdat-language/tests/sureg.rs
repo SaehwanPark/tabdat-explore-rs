@@ -10,12 +10,15 @@ fn paired_or_larger_systems_keep_quoted_names_and_order() {
   assert_eq!(cmd.name(), "sureg");
   assert_eq!(cmd.effects(), &[CommandEffect::Read]);
   assert!(command.corr);
+  assert!(!command.isure);
   assert_eq!(command.equations.len(), 3);
   assert_eq!(command.equations[0].predictors, ["foreign", "mpg"]);
   assert_eq!(command.equations[2].outcome, "y z");
   assert_eq!(command.equations[2].predictors, ["x,u"]);
   let v = serde_json::to_value(&cmd).unwrap();
   assert_eq!(v["kind"], "sureg");
+  assert_eq!(v["payload"]["command"]["corr"], true);
+  assert!(v["payload"]["command"].get("isure").is_none());
   assert_eq!(serde_json::from_value::<Command>(v).unwrap(), cmd);
   assert!(
     matches!(parse_command("sureg (y x)(w x)").unwrap(),Command::Sureg{command} if !command.corr)
@@ -67,6 +70,12 @@ fn ambiguous_systems_and_unsupported_options_fail_in_the_parser() {
     "sureg (y a)(x b), dfk",
     "sureg (y i.a)(w c)",
     "sureg (y a)(w b), corr corr",
+    "sureg (y a)(w b), isure isure",
+    "sureg (y a)(w b), corr isure CORR",
+    "sureg (y a)(w b), isure, corr",
+    "sureg (y a)(w b), isure(10)",
+    "sureg (y a)(w b), isure robust",
+    "sureg (y a)(w b), 'isure'",
     "sureg (y x)(w z),",
     "sureg (y x)(w z), robust",
     "predict p, xb equation(x y)",
@@ -79,5 +88,21 @@ fn ambiguous_systems_and_unsupported_options_fail_in_the_parser() {
     "predict p, equation(x) xb stdp",
   ] {
     assert!(parse_command(text).is_err(), "{text}");
+  }
+}
+
+#[test]
+fn iterated_systems_allow_independent_corr_and_round_trip() {
+  for (options, corr) in [("isure", false), ("CORR IsurE", true), ("isure corr", true)] {
+    let cmd = parse_command(&format!("sureg (y a)(z b), {options}")).unwrap();
+    let Command::Sureg { command } = &cmd else {
+      panic!()
+    };
+    assert_eq!(command.corr, corr);
+    assert!(command.isure);
+    let wire = serde_json::to_value(&cmd).unwrap();
+    assert_eq!(wire["payload"]["command"]["isure"], true);
+    assert_eq!(serde_json::from_value::<Command>(wire).unwrap(), cmd);
+    assert_eq!(cmd.effects(), &[CommandEffect::Read]);
   }
 }

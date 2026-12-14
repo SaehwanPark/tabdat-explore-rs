@@ -1,4 +1,6 @@
-use tabdat_stats::{MAX_SUR_ROWS, SurEquation, fit_sur, validate_sur_design};
+use tabdat_stats::{
+  MAX_SUR_ROWS, SurEquation, SurResult, fit_iterated_sur, fit_sur, validate_sur_design,
+};
 
 fn equation(outcome: &str, predictors: &[&str]) -> SurEquation {
   SurEquation {
@@ -44,6 +46,16 @@ fn check(x: f64, y: f64) {
 #[test]
 fn three_equation_gls_matches_dense_r_reference_including_cross_equation_covariance() {
   let fit = fit_sur(&equations(), &rows()).unwrap();
+  assert!(fit.iteration.is_none());
+  check_system(
+    &fit,
+    include_str!("fixtures/sureg/system_coef.csv"),
+    include_str!("fixtures/sureg/system_equations.csv"),
+    include_str!("fixtures/sureg/system_tests.csv"),
+  );
+}
+
+fn check_system(fit: &SurResult, coef: &str, diagnostics: &str, tests: &str) {
   assert_eq!(fit.observation_count, 45);
   assert_eq!(
     fit.parameter_names(),
@@ -58,7 +70,7 @@ fn three_equation_gls_matches_dense_r_reference_including_cross_equation_covaria
       "y3__a"
     ]
   );
-  let expected = numbers(include_str!("fixtures/sureg/system_coef.csv"));
+  let expected = numbers(coef);
   assert_eq!(expected.len(), 8);
   let mut count = 0;
   for (i, b) in fit.coefficients.iter().enumerate() {
@@ -75,7 +87,7 @@ fn three_equation_gls_matches_dense_r_reference_including_cross_equation_covaria
       count += 1;
     }
   }
-  let diagnostics = numbers(include_str!("fixtures/sureg/system_equations.csv"));
+  let diagnostics = numbers(diagnostics);
   for (eq, expected) in fit.equations.iter().zip(&diagnostics) {
     for (x, y) in [eq.rmse, eq.r_squared, eq.chi2, eq.df as f64, eq.p_value]
       .iter()
@@ -100,7 +112,7 @@ fn three_equation_gls_matches_dense_r_reference_including_cross_equation_covaria
       count += 1;
     }
   }
-  let test = &numbers(include_str!("fixtures/sureg/system_tests.csv"))[0];
+  let test = &numbers(tests)[0];
   let contrast = fit
     .lincom(&[0., 1., 0., 0., 0., 0., 0., -1.], 0., 95.)
     .unwrap();
@@ -134,8 +146,12 @@ fn three_equation_gls_matches_dense_r_reference_including_cross_equation_covaria
 #[test]
 fn score_each_equation_at_its_own_complete_current_predictors() {
   let fit = fit_sur(&equations(), &rows()).unwrap();
+  check_predictions(&fit, include_str!("fixtures/sureg/system_predictions.csv"));
+}
+
+fn check_predictions(fit: &SurResult, reference: &str) {
   let source = numbers(include_str!("fixtures/sureg/sample.csv"));
-  let reference = numbers(include_str!("fixtures/sureg/system_predictions.csv"));
+  let reference = numbers(reference);
   let mut count = 0;
   for (i, cols) in [vec![1, 2], vec![2], vec![3, 1]].iter().enumerate() {
     let score = fit.prediction(i, Some(95.)).unwrap();
@@ -245,4 +261,135 @@ fn reject_collisions_rank_failure_singular_error_covariance_and_over_budget_syst
       .collect::<Vec<_>>();
     assert!(fit_sur(&eq, &data).is_err());
   }
+}
+
+#[test]
+fn iterated_gls_matches_block_score_equations_and_joint_inference() {
+  let data = rows();
+  let fit = fit_iterated_sur(&equations(), &data).unwrap();
+  check_system(
+    &fit,
+    include_str!("fixtures/sureg/iterated_coef.csv"),
+    include_str!("fixtures/sureg/iterated_equations.csv"),
+    include_str!("fixtures/sureg/iterated_tests.csv"),
+  );
+  check_predictions(
+    &fit,
+    include_str!("fixtures/sureg/iterated_predictions.csv"),
+  );
+  let it = fit.iteration.as_ref().unwrap();
+  assert!((2..=100).contains(&it.iterations));
+  assert_eq!(it.tolerance, 1e-13);
+  assert!(it.max_relative_step <= it.tolerance && it.max_covariance_change <= it.tolerance);
+  let profile = numbers(include_str!("fixtures/sureg/iterated_profile.csv"));
+  check(it.initial_log_likelihood, profile[0][0]);
+  check(it.log_likelihood, profile[0][1]);
+  assert!(it.log_likelihood > it.initial_log_likelihood);
+  let mut count = 0;
+  for (matrix, reference) in [
+    (
+      &it.residual_covariance,
+      include_str!("fixtures/sureg/iterated_final_sigma.csv"),
+    ),
+    (
+      &it.residual_correlation,
+      include_str!("fixtures/sureg/iterated_final_correlation.csv"),
+    ),
+  ] {
+    for (v, w) in matrix
+      .iter()
+      .flatten()
+      .zip(numbers(reference).iter().flatten())
+    {
+      check(*v, *w);
+      count += 1;
+    }
+  }
+  assert_eq!(count, 18);
+  // Cross-products of the residuals at the returned coefficients must agree
+  // with the final covariance. The LM statistic keeps its initial OLS inputs.
+  let errors = data
+    .iter()
+    .map(|row| {
+      fit
+        .equations
+        .iter()
+        .map(|eq| {
+          let s = eq.parameter_start;
+          row[s]
+            - fit.coefficients[s].value
+            - (1..=eq.df)
+              .map(|j| row[s + j] * fit.coefficients[s + j].value)
+              .sum::<f64>()
+        })
+        .collect::<Vec<_>>()
+    })
+    .collect::<Vec<_>>();
+  for i in 0..3 {
+    for j in 0..3 {
+      let sigma = errors.iter().map(|r| r[i] * r[j]).sum::<f64>() / data.len() as f64;
+      check(it.residual_covariance[i][j], sigma);
+    }
+    check(fit.equations[i].rmse.powi(2), it.residual_covariance[i][i]);
+  }
+  let once = fit_sur(&equations(), &data).unwrap();
+  assert_eq!(fit.independence_chi2, once.independence_chi2);
+  assert_ne!(it.residual_covariance, fit.residual_covariance);
+}
+
+#[test]
+fn iteration_is_invariant_to_units_and_identical_regressors_stop_at_ols() {
+  let mut data = rows();
+  let fit = fit_iterated_sur(&equations(), &data).unwrap();
+  for row in &mut data {
+    row[0] *= 1e12;
+    row[1] *= 1e-12;
+    row[7] *= 1e-12;
+    row[3] *= 1e-10;
+  }
+  let scaled = fit_iterated_sur(&equations(), &data).unwrap();
+  let units = [1e12, 1e24, 1e12, 1e-10, 1e-10, 1., 1., 1e12];
+  for (i, &unit) in units.iter().enumerate() {
+    check(
+      scaled.coefficients[i].value / unit,
+      fit.coefficients[i].value,
+    );
+    for (j, &other) in units.iter().enumerate() {
+      check(
+        scaled.covariance_matrix[i][j] / unit / other,
+        fit.covariance_matrix[i][j],
+      );
+    }
+  }
+  check(
+    scaled.iteration.unwrap().log_likelihood,
+    fit.iteration.unwrap().log_likelihood - 45. * 100_f64.ln(),
+  );
+  let eq = [equation("y", &["x"]), equation("w", &["x"])];
+  let data = rows()
+    .iter()
+    .map(|r| vec![r[0], r[1], r[3], r[1]])
+    .collect::<Vec<_>>();
+  let once = fit_sur(&eq, &data).unwrap();
+  let same = fit_iterated_sur(&eq, &data).unwrap();
+  assert_eq!(same.iteration.as_ref().unwrap().iterations, 1);
+  for (a, b) in once.coefficients.iter().zip(&same.coefficients) {
+    check(a.value, b.value);
+  }
+}
+
+#[test]
+fn slow_system_has_a_valid_one_step_solution_but_cannot_be_reported_as_converged() {
+  // Independent block updates on this integer sample still change the raw
+  // coefficients by 1.68e-4 at update 100.
+  let eq = [equation("y", &["x"]), equation("w", &["z"])];
+  let mut data = numbers(include_str!("fixtures/sureg/slow.csv"));
+  assert!(fit_sur(&eq, &data).is_ok());
+  let error = fit_iterated_sur(&eq, &data).unwrap_err();
+  assert!(error.to_string().contains("did not converge"), "{error}");
+  for row in &mut data {
+    row[2] = 2. * row[0];
+    row[3] = row[1];
+  }
+  assert!(fit_iterated_sur(&eq, &data).is_err());
 }

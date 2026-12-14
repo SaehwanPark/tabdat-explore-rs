@@ -1,5 +1,5 @@
 use crate::*;
-use tabdat_stats::{EstimationSample, fit_sur};
+use tabdat_stats::{EstimationSample, fit_iterated_sur, fit_sur};
 
 fn failed(error: impl ToString) -> RuntimeError {
   RuntimeError::SuregFailed(error.to_string())
@@ -88,7 +88,12 @@ impl Session {
   ) -> Result<ExecutionResult, RuntimeError> {
     self.estimation = None;
     let (rows, sample) = self.sur_sample(&command)?;
-    let fit = fit_sur(&command.equations, &rows).map_err(failed)?;
+    let solve = if command.isure {
+      fit_iterated_sur
+    } else {
+      fit_sur
+    };
+    let fit = solve(&command.equations, &rows).map_err(failed)?;
     let result = Box::new(SuregResult {
       fit,
       sample,

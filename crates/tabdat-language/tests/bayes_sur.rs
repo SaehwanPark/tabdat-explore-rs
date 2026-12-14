@@ -41,6 +41,7 @@ fn joint_prefix_and_predictive_options_round_trip() {
 fn refuse_broader_design_and_classical_options_only_under_the_prefix() {
   for model in [
     "sureg (y a) (z b), corr",
+    "sureg (y a) (z b), isure",
     "sureg (y a) (z b) (p c)",
     "sureg (y a b)(z b)",
   ] {

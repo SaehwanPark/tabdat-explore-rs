@@ -1,8 +1,9 @@
 use super::*;
 
 pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
-  let syntax =
-    || ParseError::new("sureg expects (outcome predictors) (outcome predictors) [...] [, corr]");
+  let syntax = || {
+    ParseError::new("sureg expects (outcome predictors) (outcome predictors) [...] [, isure corr]")
+  };
   let tokens = tokenize(body)?;
   let mut ts = tokens.as_slice();
   let mut equations = Vec::new();
@@ -30,19 +31,27 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     });
     ts = &ts[end + 1..];
   }
-  let corr = match ts {
-    [] => false,
-    [comma, option]
-      if comma.kind == TokenKind::Symbol
-        && comma.text == ","
-        && matches!(option.kind, TokenKind::Identifier { quoted: false })
-        && option.text.eq_ignore_ascii_case("corr") =>
-    {
-      true
+  let (mut corr, mut isure) = (false, false);
+  if let [comma, options @ ..] = ts {
+    if comma.kind != TokenKind::Symbol || comma.text != "," || options.is_empty() {
+      return Err(syntax());
     }
-    _ => return Err(syntax()),
+    for token in options {
+      if !matches!(token.kind, TokenKind::Identifier { quoted: false }) {
+        return Err(syntax());
+      }
+      match token.text.to_ascii_lowercase().as_str() {
+        "corr" if !corr => corr = true,
+        "isure" if !isure => isure = true,
+        _ => return Err(syntax()),
+      }
+    }
+  }
+  let command = SuregCommand {
+    equations,
+    corr,
+    isure,
   };
-  let command = SuregCommand { equations, corr };
   command.validate(0).map_err(ParseError::new)?;
   Ok(Command::Sureg { command })
 }

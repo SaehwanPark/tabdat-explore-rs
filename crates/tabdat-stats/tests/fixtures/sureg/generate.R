@@ -16,3 +16,5 @@ d$b[47] <- NA
 write.table(d,"sample.csv",sep=",",quote=FALSE,row.names=FALSE,na="")
 sur_reference(read.csv("sample.csv"),list(y1~a+b,y2~b,y3~c3+a),
   "system",c(0,1,0,0,0,0,0,-1),c(2,5,8))
+sur_reference(read.csv("sample.csv"),list(y1~a+b,y2~b,y3~c3+a),
+  "iterated",c(0,1,0,0,0,0,0,-1),c(2,5,8),iterated=TRUE)

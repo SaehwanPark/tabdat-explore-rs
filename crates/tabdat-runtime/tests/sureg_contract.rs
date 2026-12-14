@@ -31,9 +31,34 @@ fn check(x: f64, y: f64) {
 
 #[test]
 fn common_sample_postestimation_and_prediction_follow_equation_names() {
+  verify_system(
+    SYSTEM,
+    include_str!("../../tabdat-stats/tests/fixtures/sureg/system_predictions.csv"),
+    [
+      1.3191683728180106,
+      0.292_523_062_570_659_5,
+      669.258_803_764_867_6,
+    ],
+  );
+}
+
+#[test]
+fn iterated_predictions_and_tests_use_the_converged_system() {
+  verify_system(
+    &format!("{SYSTEM} isure"),
+    include_str!("../../tabdat-stats/tests/fixtures/sureg/iterated_predictions.csv"),
+    [
+      1.318_851_062_614_495_8,
+      0.297_406_893_578_461_2,
+      768.954_530_605_497_6,
+    ],
+  );
+}
+
+fn verify_system(model: &str, reference: &str, expected: [f64; 3]) {
   let mut s = sample();
   run(&mut s, "label variable b \"shared regressor\"");
-  let ExecutionResult::Sureg(result) = run(&mut s, SYSTEM) else {
+  let ExecutionResult::Sureg(result) = run(&mut s, model) else {
     panic!()
   };
   assert_eq!(result.fit.observation_count, 45);
@@ -46,18 +71,19 @@ fn common_sample_postestimation_and_prediction_follow_equation_names() {
   );
   assert_eq!(result.sample.weights, None);
   assert!(result.corr);
+  assert_eq!(result.fit.iteration.is_some(), model.contains("isure"));
   let state = s.state();
   let ExecutionResult::Lincom(combination) = run(&mut s, "lincom y1__a - y3__a") else {
     panic!()
   };
   assert_eq!(combination.df_residual, None);
-  check(combination.estimate, 1.3191683728180106);
-  check(combination.standard_error, 0.292_523_062_570_659_5);
+  check(combination.estimate, expected[0]);
+  check(combination.standard_error, expected[1]);
   let ExecutionResult::Test(test) = run(&mut s, "test y1__a y2__b y3__a") else {
     panic!()
   };
   assert_eq!((test.is_chi2, test.df, test.df_residual), (true, 3, None));
-  check(test.statistic, 669.258_803_764_867_6);
+  check(test.statistic, expected[2]);
   let ExecutionResult::Test(equal) = run(&mut s, "test y1__a = y3__a") else {
     panic!()
   };
@@ -80,7 +106,6 @@ fn common_sample_postestimation_and_prediction_follow_equation_names() {
   let ExecutionResult::Head(head) = run(&mut s, "head 48") else {
     panic!()
   };
-  let reference = include_str!("../../tabdat-stats/tests/fixtures/sureg/system_predictions.csv");
   let mut fields = 0;
   let mut missing = 0;
   assert_eq!(head.rows.len(), 48);
@@ -157,6 +182,7 @@ fn no_partial_system_or_stale_estimate_on_bad_rank_and_sample() {
     "sureg (y1 a) (y2 missing_var)",
     "sureg (y1 a collinear) (y2 b)",
     "sureg (y1 a b) (duplicate a b)",
+    "sureg (y1 a b) (duplicate a b), isure",
   ] {
     run(&mut s, "regress y1 a");
     let signature = run(&mut s, "datasignature");
@@ -171,5 +197,49 @@ fn no_partial_system_or_stale_estimate_on_bad_rank_and_sample() {
   run(&mut s, SYSTEM);
   run(&mut s, "keep if id <= 3");
   assert!(s.execute(parse_command(SYSTEM).unwrap()).is_err());
+  assert!(s.state().estimation.is_none());
+}
+
+#[test]
+fn an_iteration_failure_clears_stale_state_without_publishing_the_first_step() {
+  let mut s = Session::new();
+  let file = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../tabdat-stats/tests/fixtures/sureg/slow.csv"
+  );
+  run(&mut s, &format!("use \"{file}\""));
+  run(&mut s, "label variable x \"predictor\"");
+  run(&mut s, "sureg (y x)(w z)");
+  let before = s.state();
+  let signature = run(&mut s, "datasignature");
+  let err = s
+    .execute(parse_command("sureg (y x)(w z), isure").unwrap())
+    .unwrap_err();
+  assert!(
+    matches!(err,RuntimeError::SuregFailed(ref text) if text.contains("100 covariance updates"))
+  );
+  assert!(s.state().estimation.is_none());
+  assert_eq!(before.labels, s.state().labels);
+  assert_eq!(signature, run(&mut s, "datasignature"));
+  fail(&mut s, "predict p, equation(y)");
+  run(&mut s, "sureg (y x)(w z)");
+  run(&mut s, "predict p, equation(y)");
+}
+
+#[test]
+fn classical_iteration_cannot_be_injected_under_the_bayesian_prefix() {
+  use tabdat_domain::Command;
+  let mut s = sample();
+  run(&mut s, SYSTEM);
+  let mut cmd = parse_command("bayes: sureg (y1 a)(y2 b)").unwrap();
+  let Command::BayesPrefix { command } = &mut cmd else {
+    panic!()
+  };
+  let Command::Sureg { command } = command.command.as_mut() else {
+    panic!()
+  };
+  command.isure = true;
+  let e = s.execute(cmd).unwrap_err();
+  assert!(e.to_string().contains("isure"), "{e}");
   assert!(s.state().estimation.is_none());
 }

@@ -1,11 +1,10 @@
-"""Compare exported sureg models with independent dense R fits and Stata example 2."""
+"""Compare exported SUR models with R. Check the one-step car fit against Stata."""
 
 import csv
 import hashlib
 import json
 import math
 from pathlib import Path
-import sys
 
 
 def rows(path):
@@ -57,17 +56,20 @@ def manual(fit):
 
 
 def compare(root, key, n, equations):
+  iterated = key.startswith("iter_")
+  dataset = key.removeprefix("iter_")
   with (root / f"{key}.json").open(encoding="utf-8") as stream:
     records = [json.loads(line) for line in stream]
   assert all(r["schema_version"] == 1 and "error" not in r for r in records)
   kinds = ["LoadResult", "SuregResult", "LincomResult", "TestResult"] + ["PredictionResult"] * 6
-  if key == "paired":
+  if dataset == "paired":
     kinds.insert(6, "DropResult")
   else:
     kinds.append("KeepResult")
   assert [r["result_type"] for r in records] == kinds + ["ExportResult"]
   fit, contrast, test = [r["data"] for r in records[1:4]]
-  assert fit["estimator"] == "one_step_feasible_gls" and fit["corr"]
+  assert fit["estimator"] == ("iterated_feasible_gls" if iterated else "one_step_feasible_gls")
+  assert fit["corr"] and (("iteration" in fit) == iterated)
   assert fit["ci_distribution"] == "standard_normal" and fit["ci_level"] == 95
   assert fit["observation_count"] == n == fit["covariance_divisor"]
   assert fit["sample"]["retained_indices"] == list(range(n))
@@ -104,6 +106,22 @@ def compare(root, key, n, equations):
       assert len(line) == len(equations)
       for j, value in enumerate(line):
         errors.append(close(value, ref[f"V{j+1}"]))
+  if iterated:
+    it = fit["iteration"]
+    assert 1 <= it["iterations"] <= 100 and it["tolerance"] == 1e-13
+    for field in ["max_covariance_change", "max_relative_step"]:
+      assert 0 <= it[field] <= it["tolerance"]
+    prof, = rows(f"{key}_profile.csv")
+    errors.append(close(it["initial_log_likelihood"], prof["start_ll"]))
+    errors.append(close(it["log_likelihood"], prof["ll"]))
+    assert it["log_likelihood"] >= it["initial_log_likelihood"]
+    for field, file in [("residual_covariance", "sigma"), ("residual_correlation", "correlation")]:
+      assert len(it[field]) == len(equations)
+      for line, ref in zip(it[field], rows(f"{key}_final_{file}.csv"), strict=True):
+        assert len(line) == len(equations)
+        for j, value in enumerate(line):
+          errors.append(close(value, ref[f"V{j+1}"]))
+    print(key, "updates", it["iterations"], "log likelihood", it["log_likelihood"])
   ref, = rows(f"{key}_tests.csv")
   assert int(ref["n"]) == n and fit["independence_df"] == int(ref["df"]) == 1
   assert test["df"] == 2 and test["is_chi2"] and test["df_residual"] is None
@@ -119,13 +137,19 @@ def compare(root, key, n, equations):
   count = 0
   for i, (line, ref) in enumerate(zip(predictions, rows(f"{key}_predictions.csv"), strict=True), 1):
     assert int(ref["row"]) == i
-    if key == "paired":
+    if dataset == "paired":
       assert int(line["row"]) == i
     for name, value in ref.items():
       if name != "row":
         errors.append(close(float(line[name]), value))
         count += 1
   assert count == n * 10
+  if iterated:
+    # Check the final error covariance from actual exported residuals.
+    for i, line in enumerate(it["residual_covariance"], 1):
+      for j, value in enumerate(line, 1):
+        cross = math.fsum(float(r[f"res{i}"])*float(r[f"res{j}"]) for r in predictions)
+        errors.append(close(value, cross/n))
   if key == "auto":
     manual(fit)
   print(f"{key}: {n} observations, {len(errors)} comparisons, including "
@@ -135,9 +159,15 @@ def compare(root, key, n, equations):
 if __name__ == "__main__":
   if not __debug__:
     raise RuntimeError("Run without -O so the reference assertions are active")
-  root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+  import argparse
+  ap = argparse.ArgumentParser()
+  ap.add_argument("root", nargs="?", type=Path, default=Path("."))
+  ap.add_argument("--iterated", action="store_true")
+  options = ap.parse_args()
+  root = options.root
+  prefix = "iter_" if options.iterated else ""
   signature = hashlib.sha256(Path("auto.dta").read_bytes()).hexdigest()
   assert signature == "32254db8bef87c718d787dc77e9450bc54d743dfc70da78e9f92df489aa86fd1"
-  compare(root, "auto", 74, [("price", ["foreign", "mpg", "displacement"]),
+  compare(root, prefix + "auto", 74, [("price", ["foreign", "mpg", "displacement"]),
                              ("weight", ["foreign", "length"])])
-  compare(root, "paired", 1000, [("y1", ["x1"]), ("y2", ["x2"])])
+  compare(root, prefix + "paired", 1000, [("y1", ["x1"]), ("y2", ["x2"])])

@@ -7346,11 +7346,12 @@ fn parse_bayes_prefix_command(command: &str, depth: usize) -> Result<Command, Pa
     Command::Regress { .. } | Command::Logit { .. } => {}
     Command::Sureg { command } => {
       if command.corr
+        || command.isure
         || command.equations.len() != 2
         || command.equations.iter().any(|eq| eq.predictors.len() != 1)
       {
         return Err(ParseError::new(
-          "bayes: sureg expects (y1 x1) (y2 x2) without corr",
+          "bayes: sureg expects (y1 x1) (y2 x2) without corr or isure",
         ));
       }
     }
