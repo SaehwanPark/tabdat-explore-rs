@@ -587,6 +587,7 @@ pub enum RuntimeError {
   FractionalFailed(String),
   EivLogitFailed(String),
   /// Invalid control function design, fit or current prediction.
+  IvProbitFailed(String),
   CfRegressFailed(String),
   /// The requested IV estimator is not executed by this runtime slice.
   IvRegressUnsupportedEstimator { estimator: String },
@@ -1364,6 +1365,7 @@ impl fmt::Display for RuntimeError {
       ),
       Self::FractionalFailed(message) => write!(formatter, "fracreg: {message}"),
       Self::EivLogitFailed(message)=>write!(formatter,"eivlogit: {message}"),
+      Self::IvProbitFailed(message) => write!(formatter, "ivprobit: {message}"),
       Self::CfRegressFailed(message) => write!(formatter,"cfregress: {message}"),
       Self::IvRegressUnsupportedEstimator { estimator } => write!(
         formatter,
@@ -1390,7 +1392,7 @@ impl fmt::Display for RuntimeError {
         formatter.write_str("estat requires a prior regress model")
       }
       Self::EstatVifFailed => formatter.write_str("estat vif failed for current model"),
-      Self::EstatFirstStageRequiresPriorIv => formatter.write_str("estat firststage requires a prior 2SLS fit or cfregress fit"),
+      Self::EstatFirstStageRequiresPriorIv => formatter.write_str("estat firststage requires a prior 2SLS fit, cfregress fit or ivprobit fit"),
       Self::EstatFirstStageFailed(message) => write!(formatter,"estat firststage: {message}"),
       Self::EstatArRequiresPriorIv => formatter.write_str("estat ar requires a prior 2SLS fit"),
       Self::BootstrapFailed(message) => write!(formatter,"bootstrap: {message}"),
@@ -1403,7 +1405,7 @@ impl fmt::Display for RuntimeError {
       }
       Self::EstatOveridFailed(message) => write!(formatter, "estat overid: {message}"),
       Self::EstatEndogenousRequiresPriorIv => {
-        formatter.write_str("estat endogenous requires a prior 2SLS fit or cfregress fit")
+        formatter.write_str("estat endogenous requires a prior 2SLS fit, cfregress fit or ivprobit fit")
       }
       Self::EstatEndogenousFailed(message) => write!(formatter, "estat endogenous: {message}"),
       Self::EstatHausmanFailed(message) => write!(formatter, "estat hausman: {message}"),

@@ -48,6 +48,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "histogram",
   "hurdle",
   "isid",
+  "ivprobit",
   "ivregress",
   "join",
   "keep",
@@ -319,6 +320,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "isid".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "ivprobit".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1266,6 +1271,22 @@ fn get_command_schema(
       }],
       syntax: "isid varlist [, missok]".to_string(),
     }),
+    "ivprobit" => Ok(CommandSchemaResult {
+      arguments: vec![
+        ArgumentDescriptor {name: "depvar".into(), required: true},
+        ArgumentDescriptor {name: "indepvars".into(), required: false},
+      ],
+      help_topic,
+      name: "ivprobit".into(),
+      options: vec![
+        OptionDescriptor { name: "endog".into(), required: true },
+        OptionDescriptor { name: "iv".into(), required: true },
+        OptionDescriptor { name: "robust".into(), required: false },
+        OptionDescriptor { name: "cluster".into(), required: false },
+        OptionDescriptor { name: "noconstant".into(), required: false },
+      ],
+      syntax: "ivprobit y [exog...], endog(x) iv(z) [robust|cluster(var)] [noconstant]".into(),
+    }),
     "ivregress" => Ok(CommandSchemaResult {
       arguments: vec![
         ArgumentDescriptor {
@@ -1711,6 +1732,8 @@ fn get_command_schema(
           required: false,
         },
         OptionDescriptor { name: "outcome".to_string(), required: false },
+        OptionDescriptor { name: "prcond".to_string(), required: false },
+        OptionDescriptor { name: "firststage".to_string(), required: false },
         OptionDescriptor { name: "mean".to_string(), required: false },
         OptionDescriptor { name: "median".to_string(), required: false },
         OptionDescriptor { name: "mills".to_string(), required: false },
@@ -1733,7 +1756,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

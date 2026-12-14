@@ -1336,6 +1336,7 @@ pub enum ExecutionResult {
   Fractional(Box<tabdat_stats::FractionalResult>),
   EivLogit(Box<tabdat_stats::EivLogitResult>),
   /// Linear two-stage control function estimates and joint covariance.
+  IvProbit(Box<tabdat_stats::IvProbitResult>),
   ControlFunction(Box<tabdat_stats::ControlFunctionResult>),
   /// Equal-unit between fit with source positions and keyed unit means.
   BetweenEffects(Box<crate::BetweenEffectsState>),

@@ -1,9 +1,13 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `ivprobit`, `xb` and `pr` use the structural equation. `prcond`
+  conditions on the endogenous regressor and first-stage residual.
+  Both probabilities allow `se` or `interval [level(95)]`. `firststage`
+  predicts the endogenous regressor from controls and the excluded instrument.
 - After `fracreg`, `mean` or `pr` gives the conditional share, `xb` the index,
   `pr se` the delta SE and `pr interval [level(95)]` pointwise confidence limits
   for the mean on current rows. Only the predictor columns are required.

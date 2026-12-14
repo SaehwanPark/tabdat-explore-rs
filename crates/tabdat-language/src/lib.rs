@@ -177,6 +177,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "cfregress",
       "eivlogit",
       "fracreg",
+      "ivprobit",
       "lincom",
       "test",
       "histogram",
@@ -322,6 +323,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "cfregress",
       "eivlogit",
       "fracreg",
+      "ivprobit",
       "lincom",
       "test",
       "histogram",
@@ -454,7 +456,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "drdid" => parse_drdid_command(body),
     "dml" => parse_dml_command(body),
     "eivlogit" => parse_eivlogit_command(body),
-    "cfregress" => parse_cfregress_command(body),
+    "cfregress" | "ivprobit" => parse_single_endogenous_command(&normalized_name, body),
     "lincom" => parse_lincom_command(body),
     "test" => parse_test_command(body),
     "histogram" => parse_histogram_command(body),
@@ -6725,6 +6727,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
           | "pearson"
           | "deviance"
           | "pr"
+          | "prcond"
+          | "firststage"
           | "class"
           | "n"
           | "mean"
@@ -6774,6 +6778,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "pearson"
         | "deviance"
         | "pr"
+        | "prcond"
+        | "firststage"
         | "class"
         | "n"
         | "mean"
@@ -6814,6 +6820,13 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       )));
     }
   }
+  for name in ["prcond", "firststage"] {
+    if options.iter().filter(|opt| opt.name == name).count() > 1 {
+      return Err(ParseError::new(format!(
+        "predict option {name} may only be supplied once"
+      )));
+    }
+  }
   let mut kinds_present = Vec::new();
   for opt in &options {
     if matches!(
@@ -6827,6 +6840,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "pearson"
         | "deviance"
         | "pr"
+        | "prcond"
+        | "firststage"
         | "class"
         | "n"
         | "mean"
@@ -6943,6 +6958,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       Some(PredictKind::CountCdf(count)) => PredictKind::CountCdfStandardError(count),
       Some(PredictKind::CountCdfVariable) => PredictKind::CountCdfVariableStandardError,
       _ if options.iter().any(|option| option.name == "pr") => PredictKind::PrStandardError,
+      _ if options.iter().any(|option| option.name == "prcond") => {
+        PredictKind::IvConditionalPrStandardError
+      }
       _ => return Err(ParseError::new("predict option se requires pmf() or cdf()")),
     });
   }
@@ -6962,6 +6980,10 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::PearsonResiduals
   } else if options.iter().any(|opt| opt.name == "deviance") {
     PredictKind::DevianceResiduals
+  } else if options.iter().any(|opt| opt.name == "prcond") {
+    PredictKind::IvConditionalPr
+  } else if options.iter().any(|opt| opt.name == "firststage") {
+    PredictKind::IvFirstStage
   } else if options.iter().any(|opt| opt.name == "pr") {
     PredictKind::Pr
   } else if options.iter().any(|opt| opt.name == "class") {
@@ -7103,7 +7125,10 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       | PredictKind::CountPmfVariableStandardError
       | PredictKind::CountCdfVariableStandardError
   );
-  let binary_probability_se = kind == PredictKind::PrStandardError;
+  let binary_probability_se = matches!(
+    kind,
+    PredictKind::PrStandardError | PredictKind::IvConditionalPrStandardError
+  );
   if interval && count_probability_se {
     return Err(ParseError::new(
       "predict count probability intervals cannot be combined with se",
@@ -7118,7 +7143,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     && kind != PredictKind::PosteriorPredictive
     && !count_probability_kind
     && !count_mean_kind
-    && kind != PredictKind::Pr
+    && !matches!(kind, PredictKind::Pr | PredictKind::IvConditionalPr)
   {
     return Err(ParseError::new(
       "predict interval options require posterior_predictive, n, pr, pmf() or cdf()",
@@ -8539,18 +8564,22 @@ fn parse_eivlogit_command(body: &str) -> Result<Command, ParseError> {
   })
 }
 
-fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
+fn parse_single_endogenous_command(name: &str, body: &str) -> Result<Command, ParseError> {
   let trimmed = body.trim_start();
   if trimmed.starts_with("==") {
     return Err(ParseError::new("unsupported token in command: =="));
   }
   if trimmed.starts_with('=') {
-    return Err(ParseError::new(
-      "cfregress assignment requires a target before =",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} assignment requires a target before ="
+    )));
   }
 
-  let syntax = "cfregress expects syntax: cfregress <y> [exog_vars], endog(<var>) iv(<vars>)";
+  let syntax = if name == "ivprobit" {
+    "ivprobit expects syntax: ivprobit <y> [exog_vars], endog(<var>) iv(<var>)"
+  } else {
+    "cfregress expects syntax: cfregress <y> [exog_vars], endog(<var>) iv(<vars>)"
+  };
   let (argument_body, option_body) = match first_unquoted_comma(body) {
     Some(index) => (&body[..index], Some(&body[index + 1..])),
     None => (body, None),
@@ -8565,10 +8594,15 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
     return Err(ParseError::new(syntax));
   }
 
-  let options = option_body
+  let mut options = option_body
     .map(parse_use_options)
     .transpose()?
     .unwrap_or_default();
+  if name == "ivprobit" {
+    for option in &mut options {
+      option.name.make_ascii_lowercase();
+    }
+  }
   let mut unsupported = options
     .iter()
     .filter(|option| {
@@ -8583,7 +8617,7 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
   unsupported.dedup();
   if !unsupported.is_empty() {
     return Err(ParseError::new(format!(
-      "cfregress unsupported option: {}",
+      "{name} unsupported option: {}",
       unsupported.join(", ")
     )));
   }
@@ -8593,45 +8627,45 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
-        "cfregress option {} does not accept a value",
+        "{name} option {} does not accept a value",
         option.name
       )));
     }
   }
 
-  let endog_values = parse_identifier_option("cfregress", &options, "endog")?;
+  let endog_values = parse_identifier_option(name, &options, "endog")?;
   let Some(endog_values) = endog_values.filter(|values| values.len() == 1) else {
-    return Err(ParseError::new(
-      "cfregress option endog expects one variable",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} option endog expects one variable"
+    )));
   };
   let endogenous = endog_values
     .into_iter()
     .next()
-    .expect("cfregress endog option arity checked before extracting the variable");
+    .expect("endog option arity checked before extracting the variable");
 
-  let instrument_values = parse_identifier_option("cfregress", &options, "iv")?;
+  let instrument_values = parse_identifier_option(name, &options, "iv")?;
   let Some(instruments) = instrument_values.filter(|values| !values.is_empty()) else {
-    return Err(ParseError::new(
-      "cfregress option iv expects at least one variable",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} option iv expects at least one variable"
+    )));
   };
 
-  let cluster_values = parse_identifier_option("cfregress", &options, "cluster")?;
+  let cluster_values = parse_identifier_option(name, &options, "cluster")?;
   if cluster_values
     .as_ref()
     .is_some_and(|values| values.len() != 1)
   {
-    return Err(ParseError::new(
-      "cfregress option cluster expects one variable",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} option cluster expects one variable"
+    )));
   }
   let cluster_variable = cluster_values.and_then(|mut values| values.pop());
   let robust = options.iter().any(|option| option.name == "robust");
   if robust && cluster_variable.is_some() {
-    return Err(ParseError::new(
-      "cfregress cannot combine robust and cluster",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} cannot combine robust and cluster"
+    )));
   }
 
   let outcome = parts.arguments[0].text.clone();
@@ -8640,21 +8674,38 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
     .map(|argument| argument.text.clone())
     .collect::<Vec<_>>();
   if exogenous.iter().any(|variable| variable == &endogenous) {
-    return Err(ParseError::new(
-      "cfregress endog variable must not appear in exogenous variables",
-    ));
+    return Err(ParseError::new(format!(
+      "{name} endog variable must not appear in exogenous variables"
+    )));
   }
 
-  Ok(Command::CfRegress {
-    command: CfRegressCommand {
-      outcome,
-      exogenous,
-      endogenous,
-      instruments,
-      robust,
-      cluster_variable,
-      include_intercept: !options.iter().any(|option| option.name == "noconstant"),
-    },
+  if name == "ivprobit" {
+    if instruments.len() != 1 {
+      return Err(ParseError::new(
+        "ivprobit requires exactly one excluded instrument",
+      ));
+    }
+    for flag in ["robust", "noconstant"] {
+      if options.iter().filter(|opt| opt.name == flag).count() > 1 {
+        return Err(ParseError::new(format!(
+          "ivprobit option {flag} may only be supplied once"
+        )));
+      }
+    }
+  }
+  let command = CfRegressCommand {
+    outcome,
+    exogenous,
+    endogenous,
+    instruments,
+    robust,
+    cluster_variable,
+    include_intercept: !options.iter().any(|option| option.name == "noconstant"),
+  };
+  Ok(if name == "ivprobit" {
+    Command::IvProbit { command }
+  } else {
+    Command::CfRegress { command }
   })
 }
 

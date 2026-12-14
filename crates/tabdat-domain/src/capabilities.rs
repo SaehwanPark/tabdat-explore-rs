@@ -91,6 +91,7 @@ impl Command {
       Command::Dml { .. } => "dml",
       Command::FracReg { .. } => "fracreg",
       Command::EivLogit { .. } => "eivlogit",
+      Command::IvProbit { .. } => "ivprobit",
       Command::CfRegress { .. } => "cfregress",
       Command::Lincom { .. } => "lincom",
       Command::Test { .. } => "test",
@@ -225,9 +226,10 @@ impl Command {
       Command::Did { .. } => &[CommandEffect::Read],
       Command::DrDid { .. } => &[CommandEffect::Read],
       Command::Dml { .. } => &[CommandEffect::Read],
-      Command::FracReg { .. } | Command::EivLogit { .. } | Command::CfRegress { .. } => {
-        &[CommandEffect::Read]
-      }
+      Command::IvProbit { .. }
+      | Command::FracReg { .. }
+      | Command::EivLogit { .. }
+      | Command::CfRegress { .. } => &[CommandEffect::Read],
       Command::Lincom { .. } => &[CommandEffect::Read],
       Command::Test { .. } => &[CommandEffect::Read],
       Command::Histogram { .. } => &[CommandEffect::Read, CommandEffect::Plot],

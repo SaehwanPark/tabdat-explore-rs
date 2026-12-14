@@ -148,6 +148,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"fracreg","effects":["read"]},
     {"name":"hettest","effects":["read"]},
     {"name":"hurdle","effects":["read"]},
+    {"name":"ivprobit","effects":["read"]},
     {"name":"line","effects":["read","plot"]},
     {"name":"maxscore","effects":["read"]},
     {"name":"mi","effects":["read","write"]},

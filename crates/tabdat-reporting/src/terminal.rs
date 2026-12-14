@@ -783,6 +783,54 @@ fn panel_logit_report(r: &tabdat_stats::PanelLogitResult) -> String {
   )
 }
 
+fn iv_probit_report(f: &tabdat_stats::IvProbitResult) -> String {
+  let mut out = format!(
+    "IV probit for {} (exactly identified joint Gaussian ML)\nN = {}, events = {}, dropped = {}, intercept = {}\nEndogenous = {}, excluded instrument = {}\nJoint log likelihood = {:.8}, conditional Brier score = {:.8}\nNormal inference, {}\nStructural equation\n{}",
+    f.outcome.escape_debug(),
+    f.observation_count,
+    f.event_count,
+    f.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    f.include_intercept,
+    f.endogenous.escape_debug(),
+    f.instrument.escape_debug(),
+    f.log_likelihood,
+    f.brier_score,
+    binary_covariance_note(
+      f.robust,
+      f.cluster.as_ref(),
+      "inverse joint observed information"
+    ),
+    logit_estimates(&f.coefficients)
+  );
+  writeln!(
+    out,
+    "\nFirst stage\n{}",
+    logit_estimates(&f.first_stage_coefficients)
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "sigma = {:.8}, rho = {:.8}\n{}",
+    f.sigma,
+    f.rho,
+    logit_estimates(&[f.log_sigma.clone(), f.atanh_rho.clone()])
+  )
+  .unwrap();
+  for (label, test) in [
+    ("Excluded instrument", &f.excluded_instrument_test),
+    ("Exogeneity", &f.exogeneity_test),
+  ] {
+    writeln!(
+      out,
+      "{label} Wald chi2(1) = {:.6}, p = {:.6e}",
+      test.statistic, test.p_value
+    )
+    .unwrap();
+  }
+  out.push_str("Weak instruments can invalidate this inference. Use pr for structural and prcond for conditional probabilities.");
+  out
+}
+
 fn fractional_report(f: &tabdat_stats::FractionalResult) -> String {
   let link = match f.model {
     tabdat_stats::BinaryModel::Logit => "logit",
@@ -5509,6 +5557,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
+    ExecutionResult::IvProbit(result) => iv_probit_report(result),
     ExecutionResult::Fractional(result) => fractional_report(result),
     ExecutionResult::EivLogit(result) => eiv_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
