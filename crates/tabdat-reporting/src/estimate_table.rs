@@ -685,6 +685,26 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     });
     output.push_str("Information criteria use the coefficient count. OLS excludes the profiled variance. Compare only like likelihoods on the same observations.\n");
   }
+  if models.iter().any(|m| m.linear_sums_of_squares.is_some()) {
+    row(&mut output, "Total SS", models, |m| {
+      number(m.linear_sums_of_squares.map(|s| s.total))
+    });
+    row(&mut output, "Residual SS", models, |m| {
+      number(m.linear_sums_of_squares.map(|s| s.residual))
+    });
+    row(&mut output, "Model SS", models, |m| {
+      number(m.linear_sums_of_squares.map(|s| s.model))
+    });
+    row(&mut output, "Linear root MSE", models, |m| {
+      number(m.linear_sums_of_squares.and(m.root_mse))
+    });
+    row(&mut output, "Linear residual df", models, |m| {
+      m.linear_sums_of_squares
+        .and(m.df_residual)
+        .map_or_else(|| "NA".into(), |v| v.to_string())
+    });
+    output.push_str("Linear SS use fit-time weights where supplied. A constant centers total SS. Model SS equals total minus residual SS and can be negative for 2SLS.\n");
+  }
   linear_panel_rows(&mut output, models);
   if models
     .iter()

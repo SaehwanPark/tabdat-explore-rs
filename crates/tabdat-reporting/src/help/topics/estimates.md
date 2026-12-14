@@ -12,6 +12,14 @@ probit, Tobit, joint ML or two-step Heckman, Poisson, NB2, explicit-formula NLS,
 FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
 
+Linear reports include total, residual and model sums of squares, root
+MSE and residual df. Total SS uses the fitted sample mean with a constant
+and zero without one. WLS uses analytic precision and diagonal GLS uses
+inverse variance. The 2SLS residuals come from the structural equation,
+so model SS (total minus residual) can be negative. A cluster fit uses
+N minus parameter count for residual df and G minus one for inference.
+Older reports without sums leave that block unavailable.
+
 After `tobit`, retain the censoring rule, counts and joint beta/log-sigma
 covariance. The scale row gives sigma, its delta SE and their descriptive
 ratio. There is no test of sigma equal to zero.

@@ -374,6 +374,28 @@ fn linear_snapshot(
       (format!("cluster({variable})"), df)
     }
   };
+  // Use the original objective and structural IV residuals. Model SS
+  // can be negative when the IV residual sum exceeds the outcome TSS.
+  let linear_sums_of_squares = match (
+    result.fit_statistics.total_sum_of_squares,
+    result.fit_statistics.residual_sum_of_squares,
+  ) {
+    (Some(total), Some(residual))
+      if total.is_finite() && total >= 0. && residual.is_finite() && residual >= 0. =>
+    {
+      Some(LinearSumsOfSquares {
+        total,
+        residual,
+        model: total - residual,
+      })
+    }
+    (None, None) => None,
+    _ => {
+      return Err(failure(
+        "linear total and residual sums of squares must be finite and nonnegative",
+      ));
+    }
+  };
   let likelihood = result
     .fit_statistics
     .log_likelihood
@@ -381,6 +403,7 @@ fn linear_snapshot(
   Ok(EstimateSnapshot {
     limited_outcome: None,
     linear_specification,
+    linear_sums_of_squares,
     panel_poisson: None,
     linear_panel_statistics: None,
     gaussian_log_gee: None,
@@ -480,6 +503,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: None,
@@ -581,6 +605,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: None,
@@ -739,6 +764,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: None,
@@ -856,6 +882,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: Some(linear_panel::within(result)?),
         gaussian_log_gee: None,
@@ -939,6 +966,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: linear_panel::random_effects(result)?,
         gaussian_log_gee: None,
@@ -1067,6 +1095,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: log.map(|fit| GaussianLogGeeDetails {
@@ -1183,6 +1212,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: None,
@@ -1241,6 +1271,7 @@ fn snapshot(
       EstimateSnapshot {
         limited_outcome: None,
         linear_specification: None,
+        linear_sums_of_squares: None,
         panel_poisson: None,
         linear_panel_statistics: None,
         gaussian_log_gee: None,
@@ -1571,7 +1602,7 @@ mod tests {
       result: tabdat_stats::fit_least_squares(&p).unwrap(),
     };
     linear_snapshot("valid", &original, None).unwrap();
-    for mode in 0..12 {
+    for mode in 0..15 {
       let mut state = original.clone();
       let sample = state.result.sample.as_mut().unwrap();
       match mode {
@@ -1588,7 +1619,10 @@ mod tests {
         8 => state.result.covariance.matrix[0][0] = -1.0,
         9 => state.result.covariance.parameter_names.swap(0, 1),
         10 => state.result.coefficients[0].name = "wrong".into(),
-        _ => state.predictors.swap(0, 1),
+        11 => state.predictors.swap(0, 1),
+        12 => state.result.fit_statistics.total_sum_of_squares = Some(f64::INFINITY),
+        13 => state.result.fit_statistics.residual_sum_of_squares = Some(-1.),
+        _ => state.result.fit_statistics.total_sum_of_squares = None,
       }
       let mut session = Session::new();
       session.estimation = Some(EstimationState::Linear(Box::new(state)));

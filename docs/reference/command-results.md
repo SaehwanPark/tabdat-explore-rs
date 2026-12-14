@@ -100,6 +100,16 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   `inference_degrees_of_freedom`, `log_likelihood`/`log_likelihood_convention`,
   linear `r_squared`/`root_mse`/`df_residual`, and binary `mcfadden_r_squared`.
   Inapplicable/undefined/nonfinite optional quantities are null, not zero.
+  OLS, WLS, diagonal GLS and 2SLS snapshots add `linear_sums_of_squares`
+  with finite `total`, `residual` and `model`. Other models and older
+  snapshots may omit the object. Total SS centers the outcome at its
+  sample mean with an intercept and uses zero without one. WLS and GLS
+  apply the effective weights to both sums and the mean. Model SS is
+  total minus residual and can be negative for structural 2SLS.
+  Comparisons show these sums, linear root MSE and residual df for
+  supported fits, with `NA` for unavailable entries. In clustered fits
+  the coefficient reference df can differ from residual df. See the
+  [Table 4.5 reproduction](../../examples/mma04p4ivweak/table_4_5.md).
   WLS/diagonal GLS include `linear_specification` with `kind` (`wls` or `gls`)
   and `variable` (the supplied weight or variance scale). `sample.weights` stores
   the effective weights, reciprocals for GLS. 2SLS uses `kind: "2sls"` with

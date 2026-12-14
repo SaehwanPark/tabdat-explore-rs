@@ -82,6 +82,7 @@ impl Fit<'_> {
       root_mse: None,
       linear_design_terms: Vec::new(),
       linear_specification: None,
+      linear_sums_of_squares: None,
       panel: None,
       linear_panel_statistics: None,
       panel_poisson: None,

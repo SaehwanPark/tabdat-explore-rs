@@ -1,12 +1,16 @@
 # Cameron–Trivedi §4.9.6: schooling returns by 2SLS
 
+For all four published columns, the variance test, exclusion tests and manual
+Shea calculation, use the [Table 4.5 reproduction](table_4_5.md). It emulates
+the author's float storage. The shorter examples below retain CSV precision.
+
 The author's `DATA66.dat` is a fixed-width file and is not redistributed here.
 After obtaining it from the [author's data page](https://cameron.econ.ucdavis.edu/mmabook/mmadata.html), run this from the repository root:
 
 ```sh
 awk -f examples/mma04p4ivweak/data66_to_csv.awk /path/to/DATA66.dat \
   > examples/mma04p4ivweak/DATA66.csv
-(cd examples/mma04p4ivweak && cargo run --manifest-path ../../Cargo.toml -- \\
+(cd examples/mma04p4ivweak && cargo run --manifest-path ../../Cargo.toml -- \
   --text -f schooling_iv.td)
 ```
 
