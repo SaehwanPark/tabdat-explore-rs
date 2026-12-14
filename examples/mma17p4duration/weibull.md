@@ -150,6 +150,6 @@ exp(beta_ui). Independent-spell/model/external-censoring assumptions apply;
 no latent-cause independence is asserted. No prediction/effect intervals.
 
 The separate [exponential fit](native_exponential.md) supports clustering.
-This Weibull example assumes independent spells. No weights/survey, delayed entry/left/interval censoring/truncation,
-frailty/Cox/Gompertz, generic stset/sts, margins/general tests/named-model storage,
-full hazard-ratio Table17.9 or whole-Chapter17/family/book completion claim.
+This Weibull example assumes independent spells and uses no survey weights,
+delayed entry or frailty. See [Table 17.9](hazard_ratios.md) for ratio
+inference on the same design.

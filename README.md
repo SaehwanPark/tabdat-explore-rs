@@ -92,6 +92,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
+- [Compare re-employment hazard ratios](examples/mma17p4duration/hazard_ratios.md)
+  with `streg` and `stcox`. Add `hr` for ratios, standard errors and
+  positive confidence limits.
 - [Fit the exponential re-employment model](examples/mma17p4duration/native_exponential.md)
   with `streg`, compare two UI scenarios and export current-row hazard and
   net survival predictions.

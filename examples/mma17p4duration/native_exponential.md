@@ -44,7 +44,8 @@ The equivalent explicit fit is `streg spell reprate ui, failure(censor1) dist(ex
 After declaration, `streg, dist(exponential)` estimates the common
 rate as events divided by total time at risk. The default includes an
 intercept. With `noconstant` supply at least one predictor. `nohr` requests
-the default log-hazard coefficients explicitly.
+the default log-hazard coefficients explicitly. Use [`hr`](hazard_ratios.md)
+to report hazard ratios with a predictor design.
 
 ## Read the full model
 

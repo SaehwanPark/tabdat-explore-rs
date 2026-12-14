@@ -2079,6 +2079,27 @@ and endpoints. There is no jump SE, adjusted-curve inference or simultaneous
 band. The [strike example](../../examples/mma17p1km/baseline.md) checks all
 three estimands on their distinct scales.
 
+## Hazard ratios
+
+On `streg` and `stcox` with predictors, `hr` displays hazard ratios.
+Omission or `nohr` keeps the existing coefficient report. These flags are
+exclusive and take no value. The parsed `hazard_ratios` flag is omitted
+when false. All four JSON result types keep `coefficients` and their
+original covariance. Only requested reports add two fields.
+
+- `hazard_ratios` lists the slopes in predictor order. Each row contains
+  `name`, `value` = exp(b), delta `standard_error`,
+  `statistic` and `p_value` for b = 0 and the exponentiated log-coefficient
+  limits `confidence_lower` and `confidence_upper`. Each unrepresentable
+  quantity becomes null independently. Intercepts, shape and frailty
+  parameters stay outside this list.
+- `hazard_ratio_scale` is `one_unit_at_fixed_other_predictors` or
+  `one_unit_at_fixed_other_predictors_and_frailty` for Weibull with
+  inverse-Gaussian frailty. Marginal predictions are unchanged.
+
+The ratio table belongs to the returned report. The session retains the
+same PH model for either display. See [four full-design checks](../../examples/mma17p4duration/hazard_ratios.md).
+
 ## Exponential proportional hazards
 
 `streg time [xvars], failure(event) dist(exponential)` returns

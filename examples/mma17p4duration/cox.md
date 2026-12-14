@@ -64,14 +64,13 @@ existing-target or numerical failure publishes nothing and preserves data,
 labels, order and owned fit. Genuine survival0 is allowed even if requested H
 would overflow. At most10000 current rows, typed DOUBLE/NULL, points only.
 
-No instantaneous hazard from baseline jumps, residual/count/mean/binary/margins
-meaning, uncertainty, weights/cluster/survey/strata, delayed entry, other
-censoring/truncation, frailty, PH-adequacy test, general stset/sts, named storage,
-full Table17.9 or whole chapter. Net cause-specific survival is NOT all-cause
+Breslow jumps do not identify instantaneous hazards. This workflow assumes
+independent spells with entry at zero. See [intervals and grouped
+inference](../heart-cox/README.md) for a separate example. Net cause-specific survival is NOT all-cause
 joblessness survival, competing-risk incidence or causal UI effects. Independent-
 spell/external-censoring and PH assumptions apply, not a latent-cause independence
 assertion. Failed executed fits clear stale inference only; parse failures do not
-execute or invalidate a fit. Gompertz/heterogeneity/multiple hazards remain required.
+execute or invalidate a fit.
 
 ## Reproduce
 
@@ -157,5 +156,5 @@ risk counts. toler.chol<eps avoids an exploratory R warning.
   nextest run. The interrupted run is not counted passing. CI is disabled;
   other platforms/release readiness are unverified.
 
-This validates the bounded coefficient-column/source-program workflow—not the
-entire survival family, Table17.9 hazard-ratio uncertainty or textbook coverage.
+This validates the author-program coefficient column. See [Table 17.9](hazard_ratios.md)
+for the slope ratios and confidence limits.

@@ -8,6 +8,9 @@ For [native exponential regression](native_exponential.md), use
 net survival. The offset example below provides a second check on
 the full model.
 
+Use [hazard ratios for Table 17.9](hazard_ratios.md) to check all
+four slope tables against the author log and independent R estimates.
+
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time
 point modes, full beta/lnshape inference, script and independent source audit.
