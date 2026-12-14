@@ -1,6 +1,7 @@
 # Artificial right-censoring: bounded survival workflow
 
-For a fitted model on the same input, follow the
+For the authors’ two risk tables and generated columns, see the
+[native `sts` workflow](sts.md). For a fitted model on the same input, follow the
 [`stset` and Cox replay](declared.md). The SQL workflow below reproduces
 the printed tables and step graphs.
 

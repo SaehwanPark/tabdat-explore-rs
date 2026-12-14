@@ -1912,6 +1912,32 @@ a declaration without `enter()`. With no event role the result adds
 fit with that flag always uses one for martingale residuals, including
 after changes to the declaration. See the [worked comparisons](../../examples/mma17p2kmextra/declared.md).
 
+## Nonparametric survival tables and columns
+
+`sts list [, survival | failure | na] [by(group) level(95)]` returns
+`StsListResult` with the current declaration, summary, selected curve,
+confidence level, group variable and one table per group. `cumhaz` is
+an alias for `na`. Each distinct exit has a row with time, number at
+risk, failures, censors, continuations, hazard increment, value, standard
+error, lower and upper bounds. Tables use the text ordering of exact keys
+and rows use increasing time. Without grouping the sole group key is null.
+Group keys must be complete on eligible rows and constant per subject.
+
+`sts generate name = statistic [, by(group) level(95)]` and its `gen`
+alias return `StsGenerateResult` including the measure, new dataset,
+summary, group count and nonmissing count. `s`, `f` and `na` estimate
+survival, failure probability and cumulative hazard. Wrap any in `se()`,
+`lb()` or `ub()` for pointwise uncertainty. `h` is the jump d/n at each
+exact exit. The column holds group estimates through each eligible exit
+in original order. Excluded rows are null. Existing targets fail.
+
+Both actions rebuild the risk sets without changing retained estimates.
+These are first-event curves. Where `id()` is declared, touching intervals
+are continuations, and observation after a failure is an error. A gap
+counts as an end of observation and later re-entry. All-censor samples
+yield constant curves. Survival of zero has null SE and limits, as does
+the corresponding failure probability. See the [MMA example and audit](../../examples/mma17p2kmextra/sts.md).
+
 ## Cox baseline predictions
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
