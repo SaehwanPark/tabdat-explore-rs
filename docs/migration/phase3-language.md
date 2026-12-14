@@ -1,5 +1,12 @@
 # Phase 3 language migration evidence
 
+For the current replay, see [MIG-0043](decisions.md). The captured 672
+inputs stay fixed. The Rust replay now asserts explicit syntax extensions,
+including `predict cost_hat, xb interval`, before comparing the remaining
+cases. An empty mismatch ledger means every captured difference has been
+addressed or tested as an intentional extension. The counts below refer
+to the historical migration steps.
+
 ## Slice 1: pinned parser corpus (complete; Phase 3 remains partial)
 
 ### Python contract
