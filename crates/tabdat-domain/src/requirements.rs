@@ -54,6 +54,15 @@ impl Command {
       Self::Histogram { .. } | Self::Line { .. } | Self::Scatter { .. } | Self::Bar { .. } => {
         required.extend([Data, Plotting, FileIo]);
       }
+      Self::Sts { command } => {
+        required.extend([Data, ClassicalStatistics]);
+        if let crate::StsAction::Graph { options } = &command.action {
+          required.insert(Plotting);
+          if options.saving.is_some() {
+            required.insert(FileIo);
+          }
+        }
+      }
       Self::QregPlot { .. } => {
         required.extend([Data, LinearStatistics, Plotting, FileIo]);
       }
@@ -122,7 +131,6 @@ impl Command {
       | Self::Streg { .. }
       | Self::DeclaredStcox { .. }
       | Self::DeclaredStreg { .. }
-      | Self::Sts { .. }
       | Self::Stsum { .. }
       | Self::Stdescribe
       | Self::Stcox { .. }

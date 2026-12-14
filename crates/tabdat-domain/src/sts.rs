@@ -63,6 +63,9 @@ impl StsStatistic {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum StsAction {
+  Graph {
+    options: StsGraphOptions,
+  },
   List {
     curve: StsCurve,
   },
@@ -135,4 +138,37 @@ pub struct StsGenerateResult {
   pub group_count: usize,
   pub nonmissing: usize,
   pub dataset: crate::DatasetInfo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StsGraphOptions {
+  pub curve: StsCurve,
+  pub confidence: bool,
+  pub saving: Option<String>,
+  pub title: Option<String>,
+  pub xtitle: Option<String>,
+  pub ytitle: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StsGraphGroup {
+  pub label: String,
+  pub origin: f64,
+  pub at_risk: Vec<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StsGraphResult {
+  pub path: Option<std::path::PathBuf>,
+  pub format: String,
+  pub width: u32,
+  pub height: u32,
+  pub title: String,
+  pub xtitle: String,
+  pub ytitle: String,
+  pub confidence: bool,
+  pub y_max: f64,
+  pub times: Vec<f64>,
+  pub groups: Vec<StsGraphGroup>,
+  pub estimates: StsListResult,
 }
