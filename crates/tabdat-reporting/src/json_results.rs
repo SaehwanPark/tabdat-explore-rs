@@ -631,10 +631,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::XtData(result) => {
       let mut dataset = dataset_info_data(&result.dataset);
       dataset["panel_metadata"] = json!(result.metadata);
-      (
-        json!({"message":format!("Applied xtdata {} transform",result.transform.suffix()),"dataset":dataset,"variables":result.variables,"transform":result.transform}),
-        "TransformResult",
-      )
+      let mut data = json!({"message":format!("Applied xtdata {} transform",result.transform),
+        "dataset":dataset,"variables":result.variables,"transform":result.transform.suffix()});
+      if let Some(k) = result.transform.periods() {
+        data["periods"] = json!(k);
+        data["targets"] = json!(
+          result
+            .variables
+            .iter()
+            .map(|v| format!("{v}_{}", result.transform.column_suffix()))
+            .collect::<Vec<_>>()
+        );
+      }
+      (data, "TransformResult")
     }
     ExecutionResult::Status(result) => (
       json!({

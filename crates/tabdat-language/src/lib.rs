@@ -2562,7 +2562,7 @@ fn parse_panel_command(body: &str) -> Result<Command, ParseError> {
 }
 
 fn parse_xtdata_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtdata expects syntax: xtdata <varlist>, within|between";
+  let syntax = "xtdata expects syntax: xtdata <varlist>, within|between|lag(k)|lead(k)|diff(k)";
   let (variable_body, option_body) = match first_unquoted_comma(body) {
     Some(index) => (&body[..index], Some(&body[index + 1..])),
     None => (body, None),
@@ -2583,7 +2583,12 @@ fn parse_xtdata_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let mut unsupported = options
     .iter()
-    .filter(|option| option.name != "within" && option.name != "between")
+    .filter(|option| {
+      !matches!(
+        option.name.as_str(),
+        "within" | "between" | "lag" | "lead" | "diff"
+      )
+    })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -2595,27 +2600,50 @@ fn parse_xtdata_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
+  let mut selected = None;
   for option in &options {
-    if option.value != UseOptionValue::Flag {
-      return Err(ParseError::new(format!(
-        "xtdata option {} does not accept a value",
-        option.name
-      )));
+    let name = option.name.as_str();
+    let choice = match name {
+      "within" | "between" => {
+        if option.value != UseOptionValue::Flag {
+          return Err(ParseError::new(format!(
+            "xtdata option {name} does not accept a value"
+          )));
+        }
+        if name == "within" {
+          XtDataTransform::Within
+        } else {
+          XtDataTransform::Between
+        }
+      }
+      "lag" | "lead" | "diff" => {
+        let UseOptionValue::Number(raw) = &option.value else {
+          return Err(ParseError::new(format!(
+            "xtdata option {name} expects a positive integer"
+          )));
+        };
+        let k = raw.parse::<u32>().ok().filter(|&k| k > 0).ok_or_else(|| {
+          ParseError::new(format!("xtdata option {name} expects a positive integer"))
+        })?;
+        match name {
+          "lag" => XtDataTransform::Lag(k),
+          "lead" => XtDataTransform::Lead(k),
+          _ => XtDataTransform::Difference(k),
+        }
+      }
+      _ => unreachable!("unknown options rejected earlier"),
+    };
+    // Repeated legacy flags remain idempotent.
+    if selected.is_some_and(|old| old != choice || choice.periods().is_some()) {
+      return Err(ParseError::new(
+        "xtdata requires exactly one of within, between, lag(k), lead(k) or diff(k)",
+      ));
     }
+    selected = Some(choice);
   }
-
-  let has_within = options.iter().any(|option| option.name == "within");
-  let has_between = options.iter().any(|option| option.name == "between");
-  if has_within == has_between {
-    return Err(ParseError::new(
-      "xtdata requires exactly one of within or between",
-    ));
-  }
-  let transform = if has_within {
-    XtDataTransform::Within
-  } else {
-    XtDataTransform::Between
-  };
+  let transform = selected.ok_or_else(|| {
+    ParseError::new("xtdata requires exactly one of within, between, lag(k), lead(k) or diff(k)")
+  })?;
 
   Ok(Command::XtData {
     command: XtDataCommand {
@@ -11377,6 +11405,13 @@ fn parse_use_parenthesized_value(
     return Ok(UseOptionValue::String(
       tokens.into_iter().map(|token| token.text).collect(),
     ));
+  }
+
+  if matches!(name, "lag" | "lead" | "diff")
+    && tokens.len() == 1
+    && tokens[0].kind == UseTokenKind::Number
+  {
+    return Ok(UseOptionValue::Number(tokens[0].text.clone()));
   }
 
   if matches!(name, "pmf" | "cdf")

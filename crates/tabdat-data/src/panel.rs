@@ -98,6 +98,54 @@ impl DuckDbBackend {
     Ok(dataset)
   }
 
+  /// Keep the time coordinate in DuckDB's exact integer domain, including
+  /// adjacent BIGINT and DECIMAL years above the contiguous range of f64.
+  fn check_shift_time(
+    &self,
+    dataset: &DatasetInfo,
+    keys: &PanelMetadata,
+  ) -> Result<(), RuntimeError> {
+    let column = dataset
+      .columns
+      .iter()
+      .find(|c| c.name == keys.time_variable())
+      .ok_or_else(|| RuntimeError::XtDataFailed("missing time variable".into()))?;
+    let kind = column.data_type.as_str();
+    let error = || {
+      RuntimeError::XtDataFailed(
+        "lag, lead and diff require integer-valued numeric time in the signed 64-bit range".into(),
+      )
+    };
+    if !is_numeric_data_type(kind) {
+      return Err(error());
+    }
+    let time = quote_identifier(keys.time_variable());
+    let mut bad = format!("TRY_CAST({time} AS BIGINT) IS NULL");
+    if !is_integer_data_type(kind) {
+      bad.push_str(&format!(" OR {time} != trunc({time})"));
+      let limit = match kind {
+        "FLOAT" | "FLOAT32" | "REAL" => Some(16_777_215_i64),
+        "DOUBLE" | "FLOAT64" => Some(9_007_199_254_740_991),
+        _ => None,
+      };
+      if let Some(limit) = limit {
+        bad.push_str(&format!(" OR abs({time}) > {limit}"));
+      }
+    }
+    if self
+      .connection
+      .query_row(
+        &format!("SELECT EXISTS (SELECT 1 FROM {ACTIVE_TABLE} WHERE {bad})"),
+        [],
+        |row| row.get::<_, bool>(0),
+      )
+      .map_err(|_| error())?
+    {
+      return Err(error());
+    }
+    Ok(())
+  }
+
   pub fn xtdata(
     &mut self,
     dataset: &DatasetInfo,
@@ -105,6 +153,11 @@ impl DuckDbBackend {
     variables: &[String],
     transform: XtDataTransform,
   ) -> Result<DatasetInfo, RuntimeError> {
+    if transform.periods() == Some(0) {
+      return Err(RuntimeError::XtDataFailed(
+        "period distance must be positive".into(),
+      ));
+    }
     let mut order = "__tabdat_xtdata_order".to_owned();
     let mut used: HashSet<_> = dataset
       .columns
@@ -125,17 +178,20 @@ impl DuckDbBackend {
           "numeric variable required: {variable}"
         )));
       }
-      let target = format!("{}_{}", variable, transform.suffix());
+      let target = format!("{}_{}", variable, transform.column_suffix());
       if !used.insert(target.to_ascii_lowercase()) {
         return Err(RuntimeError::XtDataFailed(format!(
           "target already exists: {target}"
         )));
       }
-      let value = format!("CAST({} AS DOUBLE)", quote_identifier(variable));
+      let name = quote_identifier(variable);
+      let value = format!("CAST(src.{name} AS DOUBLE)");
       let mean = format!("avg({value}) OVER (PARTITION BY {id})");
       let expr = match transform {
         XtDataTransform::Within => format!("{value} - {mean}"),
         XtDataTransform::Between => mean,
+        XtDataTransform::Lag(_) | XtDataTransform::Lead(_) => format!("neighbor.{name}"),
+        XtDataTransform::Difference(_) => panel_difference(&name, &column.data_type),
       };
       derived.push(format!("{expr} AS {}", quote_identifier(&target)));
       targets.push(target);
@@ -148,13 +204,29 @@ impl DuckDbBackend {
     while used.contains(&order) {
       order.push('_');
     }
-    // Window partitions may reorder the input. Capture the physical ordinal
-    // before partitioning and remove it after restoring the original order.
+    // Join on exact periods, never row offsets. Widen before addition so
+    // both ends of the i64 time range have a well-defined missing neighbor.
+    let join = if let Some(k) = transform.periods() {
+      self.check_shift_time(dataset, keys)?;
+      let time = quote_identifier(keys.time_variable());
+      let op = if matches!(transform, XtDataTransform::Lead(_)) {
+        "+"
+      } else {
+        "-"
+      };
+      format!(
+        "LEFT JOIN {ACTIVE_TABLE} AS neighbor ON src.{id}=neighbor.{id}
+        AND CAST(neighbor.{time} AS HUGEINT)=CAST(src.{time} AS HUGEINT) {op} {k}::HUGEINT"
+      )
+    } else {
+      String::new()
+    };
+    // Capture order before either a window partition or a keyed self-join.
     let sql = format!(
       "CREATE TEMP TABLE {STAGING_TABLE} AS
-      SELECT * EXCLUDE ({order}), {} FROM
+      SELECT src.* EXCLUDE ({order}), {} FROM
         (SELECT row_number() OVER () AS {order}, * FROM {ACTIVE_TABLE}) AS src
-      ORDER BY {order}",
+      {join} ORDER BY src.{order}",
       derived.join(", ")
     );
     self.drop_staging();
@@ -197,6 +269,27 @@ impl DuckDbBackend {
       }
     }
   }
+}
+
+/// Subtract close integers and decimals before conversion to DOUBLE. An
+/// opposite-sign difference cannot cancel, but can overflow the native type.
+fn panel_difference(name: &str, kind: &str) -> String {
+  let now = format!("src.{name}");
+  let prior = format!("neighbor.{name}");
+  let floating = format!("CAST({now} AS DOUBLE)-CAST({prior} AS DOUBLE)");
+  if !is_integer_data_type(kind) && !kind.starts_with("DECIMAL") {
+    return floating;
+  }
+  if kind.starts_with('U') {
+    return format!(
+      "CASE WHEN {now}>={prior} THEN CAST({now}-{prior} AS DOUBLE)
+      ELSE -CAST({prior}-{now} AS DOUBLE) END"
+    );
+  }
+  format!(
+    "CASE WHEN ({now}<0) <> ({prior}<0) THEN {floating}
+    ELSE CAST({now}-{prior} AS DOUBLE) END"
+  )
 }
 
 #[cfg(test)]
@@ -294,5 +387,86 @@ mod tests {
     assert_eq!(db.table_columns(ACTIVE_TABLE).unwrap(), info.columns);
     assert!(db.staged_columns().is_err());
     assert!(db.panel_summary(&info, &keys).is_ok());
+  }
+
+  #[test]
+  fn panel_exact_shifts_use_key_distance_and_physical_row_order() {
+    let (mut db, info, keys) = source();
+    let mut next = info.clone();
+    for op in [
+      XtDataTransform::Lag(1),
+      XtDataTransform::Lead(1),
+      XtDataTransform::Difference(1),
+      XtDataTransform::Lag(3),
+      XtDataTransform::Difference(3),
+    ] {
+      next = db.xtdata(&next, &keys, &["amount".into()], op).unwrap();
+    }
+    assert_eq!(next.columns[5].data_type, info.columns[3].data_type);
+    assert_eq!(next.columns[6].data_type, info.columns[3].data_type);
+    assert_eq!(next.columns[7].data_type, "DOUBLE");
+    let (_,rows)=db.run_sql("SELECT __tabdat_xtdata_order,amount_lag1,amount_lead1,amount_diff1,amount_lag3,amount_diff3 FROM active").unwrap();
+    use CellValue::{Float as F, Null as N, SignedInteger as Int};
+    assert_eq!(
+      rows,
+      vec![
+        vec![Int(1), Int(6), N, F(-4.), N, N],
+        vec![Int(2), N, N, N, Int(1), N],
+        vec![Int(3), N, Int(2), N, N, N],
+        vec![Int(4), N, N, N, N, N],
+      ]
+    );
+    for (name, op) in [
+      ("bad", XtDataTransform::Lag(1)),
+      ("amount", XtDataTransform::Lag(0)),
+    ] {
+      assert!(db.xtdata(&next, &keys, &[name.into()], op).is_err());
+      assert_eq!(db.table_columns(ACTIVE_TABLE).unwrap(), next.columns);
+      assert!(db.staged_columns().is_err());
+    }
+  }
+
+  #[test]
+  fn panel_shifts_do_not_round_adjacent_wide_periods_or_values() {
+    let mut db = DuckDbBackend::new().unwrap();
+    db.connection
+      .execute_batch(&format!(
+        "CREATE TEMP TABLE {ACTIVE_TABLE} AS
+        SELECT 1 AS id, CAST(t AS DECIMAL(38,2)) AS time,
+          CAST(t AS DECIMAL(38,2)) AS decimal_v, t AS signed_v, u AS unsigned_v
+        FROM (VALUES ('-9223372036854775808'::BIGINT,0::UBIGINT),
+          (9007199254740992::BIGINT,18446744073709551615::UBIGINT),
+          (9007199254740993::BIGINT,18446744073709551614::UBIGINT),
+          (9223372036854775807::BIGINT,1::UBIGINT)) AS v(t,u)"
+      ))
+      .unwrap();
+    let info = DatasetInfo {
+      source: "periods.csv".into(),
+      row_count: 4,
+      columns: db.table_columns(ACTIVE_TABLE).unwrap(),
+      execution_mode: ExecutionMode::Eager,
+      lazy_engine: None,
+    };
+    let keys = PanelMetadata::new("id", "time").unwrap();
+    let vars = ["decimal_v".into(), "signed_v".into(), "unsigned_v".into()];
+    let stage = db
+      .xtdata(&info, &keys, &vars, XtDataTransform::Lag(1))
+      .unwrap();
+    let next = db
+      .xtdata(&stage, &keys, &vars, XtDataTransform::Difference(1))
+      .unwrap();
+    db.xtdata(&next, &keys, &vars, XtDataTransform::Lead(1))
+      .unwrap();
+    let (_,rows)=db.run_sql("SELECT signed_v_lag1,signed_v_lead1,decimal_v_diff1,signed_v_diff1,unsigned_v_diff1 FROM active").unwrap();
+    use CellValue::{Float as F, Null as N, SignedInteger as Int};
+    assert_eq!(
+      rows,
+      vec![
+        vec![N, N, N, N, N],
+        vec![N, Int(9007199254740993), N, N, N],
+        vec![Int(9007199254740992), N, F(1.), F(1.), F(-1.)],
+        vec![N, N, N, N, N]
+      ]
+    );
   }
 }

@@ -113,3 +113,55 @@ fn panel_cli_discovery_exposes_typed_options_and_current_declaration_behavior() 
     }
   }
 }
+
+#[test]
+fn exact_shift_cli_reports_distance_targets_and_gaps_in_both_modes() {
+  let dir = TestDir::new();
+  fs::write(
+    dir.path().join("data.csv"),
+    "id,t,y\nb,3,9\na,2,4\nb,1,7\na,1,3\n",
+  )
+  .unwrap();
+  fs::write(dir.path().join("shifts.td"),"use data.csv\npanel id t\nxtdata y, lag(1)\nxtdata y, lead(2)\nxtdata y, diff(2)\nexport out.csv\n").unwrap();
+  for mode in ["--json", "--text"] {
+    let out = tabdat_bin()
+      .current_dir(dir.path())
+      .args([mode, "-f", "shifts.td"])
+      .output()
+      .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let body = String::from_utf8(out.stdout).unwrap();
+    if mode == "--json" {
+      let events = body
+        .lines()
+        .map(|s| serde_json::from_str::<Value>(s).unwrap())
+        .collect::<Vec<_>>();
+      assert_eq!(events.len(), 6);
+      for (e, (op, k)) in events[2..5]
+        .iter()
+        .zip([("lag", 1), ("lead", 2), ("diff", 2)])
+      {
+        assert_eq!(e["result_type"], "TransformResult");
+        let d = &e["data"];
+        assert_eq!(d["transform"], op);
+        assert_eq!(d["periods"], k);
+        assert_eq!(d["targets"][0], format!("y_{op}{k}"));
+        assert_eq!(d["dataset"]["panel_metadata"]["time_variable"], "t");
+      }
+    } else {
+      for token in ["lag(1)", "lead(2)", "diff(2)"] {
+        assert!(body.contains(token));
+      }
+    }
+    let path = dir.path().join("out.csv");
+    let contents = fs::read_to_string(&path).unwrap();
+    let rows = contents.lines().collect::<Vec<_>>();
+    assert_eq!(rows.len(), 5);
+    assert_eq!(rows[0], "id,t,y,y_lag1,y_lead2,y_diff2");
+    assert!(rows[1].starts_with("b,3,9,,,2"));
+    assert_eq!(rows[2], "a,2,4,3,,");
+    assert_eq!(rows[3], "b,1,7,,9,");
+    assert_eq!(rows[4], "a,1,3,,,");
+    fs::remove_file(path).unwrap();
+  }
+}

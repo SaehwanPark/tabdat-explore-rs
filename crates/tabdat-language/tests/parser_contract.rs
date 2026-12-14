@@ -383,19 +383,58 @@ fn xtdata_parses_bounded_transform_forms() {
 }
 
 #[test]
+fn xtdata_parses_exact_calendar_distances() {
+  for (token, transform) in [
+    ("lag(1)", XtDataTransform::Lag(1)),
+    ("lead(23)", XtDataTransform::Lead(23)),
+    ("diff(4)", XtDataTransform::Difference(4)),
+  ] {
+    let input = format!("xtdata wage exper, {token}");
+    assert_eq!(
+      parse_command(&input).unwrap(),
+      Command::XtData {
+        command: XtDataCommand {
+          variables: vec!["wage".into(), "exper".into()],
+          transform
+        }
+      }
+    );
+    assert_eq!(transform.to_string(), token);
+  }
+  for option in [
+    "lag",
+    "lead(0)",
+    "lead(-1)",
+    "lag(2.1)",
+    "lag(1.0000000000000000001)",
+    "diff(w)",
+    "diff(4294967296)",
+    "lag(1) lead(1)",
+    "within diff(1)",
+    "lag(1) lag(1)",
+    "diff(1) diff(2)",
+  ] {
+    assert!(
+      parse_command(&format!("xtdata a, {option}")).is_err(),
+      "{option}"
+    );
+  }
+}
+
+#[test]
 fn xtdata_preserves_bounded_parser_diagnostics() {
   let cases = [
     (
       "xtdata",
-      "xtdata expects syntax: xtdata <varlist>, within|between",
+      "xtdata expects syntax: xtdata <varlist>, within|between|lag(k)|lead(k)|diff(k)",
     ),
     (
       "xtdata wage",
-      "xtdata requires exactly one of within or between",
+      "xtdata requires exactly one of within, between, lag(k), lead(k) or diff(k)",
     ),
     (
       "xtdata wage, within between",
-      "xtdata requires exactly one of within or between",
+      "xtdata requires exactly one of within, between, lag(k), lead(k) or diff(k)",
     ),
     ("xtdata wage, detail", "xtdata unsupported option: detail"),
     (
@@ -404,7 +443,7 @@ fn xtdata_preserves_bounded_parser_diagnostics() {
     ),
     (
       "xtdata wage if year > 2020, within",
-      "xtdata expects syntax: xtdata <varlist>, within|between",
+      "xtdata expects syntax: xtdata <varlist>, within|between|lag(k)|lead(k)|diff(k)",
     ),
     ("xtdata wage, `within`", "option names must be identifiers"),
   ];

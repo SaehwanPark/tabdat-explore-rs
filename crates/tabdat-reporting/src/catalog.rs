@@ -2320,8 +2320,11 @@ fn get_command_schema(
           name: "between".to_string(),
           required: false,
         },
+        OptionDescriptor {name:"lag".to_string(),required:false},
+        OptionDescriptor {name:"lead".to_string(),required:false},
+        OptionDescriptor {name:"diff".to_string(),required:false},
       ],
-      syntax: "xtdata varlist, within|between".to_string(),
+      syntax: "xtdata varlist, within|between|lag(k)|lead(k)|diff(k)".to_string(),
     }),
     "psbalance" => Ok(CommandSchemaResult {
       name: name.to_owned(),

@@ -3233,7 +3233,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::XtData(result) => format!(
       "Applied xtdata {} transform: {} rows, {} columns\n",
-      result.transform.suffix(),
+      result.transform,
       result.dataset.row_count,
       result.dataset.columns.len()
     ),

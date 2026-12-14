@@ -626,6 +626,13 @@ pub enum XtDataTransform {
   Within,
   /// Append each variable's entity-level mean on all rows of the entity.
   Between,
+  /// Value at the same unit's time minus k.
+  Lag(u32),
+  /// Value at the same unit's time plus k.
+  Lead(u32),
+  /// Current value minus the value at time minus k.
+  #[serde(rename = "diff")]
+  Difference(u32),
 }
 
 impl XtDataTransform {
@@ -633,16 +640,43 @@ impl XtDataTransform {
     match self {
       Self::Within => "within",
       Self::Between => "between",
+      Self::Lag(_) => "lag",
+      Self::Lead(_) => "lead",
+      Self::Difference(_) => "diff",
+    }
+  }
+
+  pub fn periods(self) -> Option<u32> {
+    match self {
+      Self::Lag(k) | Self::Lead(k) | Self::Difference(k) => Some(k),
+      Self::Within | Self::Between => None,
+    }
+  }
+
+  pub fn column_suffix(self) -> String {
+    match self.periods() {
+      Some(k) => format!("{}{k}", self.suffix()),
+      None => self.suffix().into(),
     }
   }
 }
 
-/// Append entity-centered variables or entity means.
+impl std::fmt::Display for XtDataTransform {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.write_str(self.suffix())?;
+    if let Some(k) = self.periods() {
+      write!(f, "({k})")?;
+    }
+    Ok(())
+  }
+}
+
+/// Append entity transforms or exact-period shifts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XtDataCommand {
   /// Ordered variables selected for transformation.
   pub variables: Vec<String>,
-  /// The requested within- or between-entity transform.
+  /// The requested entity or exact-period transform.
   pub transform: XtDataTransform,
 }
 
