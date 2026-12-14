@@ -9,6 +9,10 @@ two main assignment models. Keep the program's additional DW02 variant
 with squared 1975 earnings separate. It enters the historical nearest,
 radius and kernel rows only.
 
+[Reconstruct all twelve printed rows](printed.md) to see which score
+and weighting convention each one uses. Selecting the treated range
+before building the five-block grid recovers both printed stratifications.
+
 The [authors' corrections for pp. 895–896](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
 affect the design and interpretation separately. The DW99 logit in
 footnote b omits the `RE74 × RE75` product and retains `RE75²` and

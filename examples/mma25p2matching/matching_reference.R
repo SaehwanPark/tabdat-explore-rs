@@ -97,13 +97,7 @@ check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5) {
   result
 }
 
-if (sys.nframe()==0) {
-  file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
-  source(file.path(dirname(normalizePath(file)),"score_reference.R"))
-  args <- commandArgs(TRUE)
-  if (length(args)!=2) stop("usage: Rscript matching_reference.R nswpsid.da1 new-reference-directory")
-  d <- score_design(args[1])
-  out <- args[2]
+matching_reference <- function(d,out) {
   stopifnot(!file.exists(out),dir.create(out))
   save_table <- function(x,file) write.csv(x,file.path(out,paste0(file,".csv")),row.names=FALSE,na="")
   terms_by_model$p02extra <- c(terms_by_model$p02,"re75_s2")
@@ -121,4 +115,13 @@ if (sys.nframe()==0) {
   }
   save_table(d,"rows")
   save_table(do.call(rbind,results),"contrasts")
+  invisible(d)
+}
+
+if (sys.nframe()==0) {
+  file <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE)[1])
+  source(file.path(dirname(normalizePath(file)),"score_reference.R"))
+  args <- commandArgs(TRUE)
+  if (length(args)!=2) stop("usage: Rscript matching_reference.R nswpsid.da1 new-reference-directory")
+  matching_reference(score_design(args[1]),args[2])
 }

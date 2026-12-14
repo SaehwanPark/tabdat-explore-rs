@@ -128,7 +128,10 @@ def check_log(lines, b, prefix, reference, gaps):
 def main(source,log,result,output,ref):
   check_rows(source,output,ref,MODELS)
   lines = read_pinned(log,LOG)
-  data = records(result)
+  check_records(records(result),lines,ref)
+
+
+def check_records(data,lines,ref):
   assert [r["result_type"] for r in data] == [
     "LoadResult","IsidResult","TableResult","SqlCreateResult",
     *(["BinaryLogitResult","EstimateStoreResult","PredictionResult"]*3),
