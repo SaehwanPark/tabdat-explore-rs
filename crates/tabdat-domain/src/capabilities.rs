@@ -45,6 +45,8 @@ impl Command {
       Command::Exit => "exit",
       Command::Describe => "describe",
       Command::Doctor => "doctor",
+      Command::HetTest { .. } => "hettest",
+      Command::SkTest { .. } => "sktest",
       Command::Condition { .. } => "condition",
       Command::Correlate { .. } => "correlate",
       Command::Summarize { .. } | Command::SummarizeQuery { .. } => "summarize",
@@ -174,7 +176,9 @@ impl Command {
       Command::Exit => &[CommandEffect::Control],
       Command::Describe => &[CommandEffect::Read],
       Command::Doctor => &[CommandEffect::Read],
-      Command::Condition { .. }
+      Command::HetTest { .. }
+      | Command::SkTest { .. }
+      | Command::Condition { .. }
       | Command::Correlate { .. }
       | Command::Summarize { .. }
       | Command::SummarizeQuery { .. } => &[CommandEffect::Read],

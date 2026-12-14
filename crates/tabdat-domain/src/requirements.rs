@@ -125,7 +125,9 @@ impl Command {
       Self::Predict { .. } | Self::Estat { .. } => {
         required.insert(Data);
       }
-      Self::Condition { .. }
+      Self::HetTest { .. }
+      | Self::SkTest { .. }
+      | Self::Condition { .. }
       | Self::Correlate { .. }
       | Self::Summarize { .. }
       | Self::SummarizeQuery { .. }

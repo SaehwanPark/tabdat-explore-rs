@@ -89,6 +89,7 @@ pub mod correlation;
 mod gompertz;
 mod heckman;
 mod heckman_ml;
+pub mod hettest;
 pub mod iv;
 mod iv_confidence;
 mod iv_endogenous;
@@ -104,6 +105,7 @@ mod nb2;
 mod nested_logit;
 mod nls;
 mod normal_poisson;
+pub mod sktest;
 pub use normal_poisson::{NormalPoissonOptions, NormalPoissonResult, fit_normal_poisson};
 mod normal_poisson_bootstrap;
 pub use normal_poisson_bootstrap::{

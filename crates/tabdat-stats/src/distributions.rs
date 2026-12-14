@@ -26,6 +26,26 @@ pub fn normal_cdf(x: f64) -> f64 {
   }
 }
 
+/// Difference between phi(z)/Phi(-z) and z for z > 8. This is the
+/// continued fraction in the Gaussian upper-tail Mills expansion.
+pub(crate) fn upper_mills_spacing(z: f64) -> f64 {
+  let mut fraction = 0.;
+  for i in (1..=120).rev() {
+    fraction = i as f64 / (z + fraction);
+  }
+  fraction
+}
+
+/// Log of the standard normal upper tail, retaining information even
+/// when the ordinary probability underflows.
+pub(crate) fn log_normal_upper(z: f64) -> f64 {
+  if z > 8.0 {
+    -0.5 * z * z - 0.9189385332046727 - (z + upper_mills_spacing(z)).ln()
+  } else {
+    normal_cdf(-z).ln()
+  }
+}
+
 /// Standard normal density, phi(x). Underflow to exactly zero at |x| past the
 /// representable exponent range, like any double-precision evaluation.
 // The constant keeps its written 1/sqrt(2*pi) provenance digits as data.

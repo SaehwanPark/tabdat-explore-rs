@@ -32,6 +32,7 @@ use row_conversion::*;
 mod condition;
 mod correlate;
 mod count;
+mod distribution_tests;
 mod heckman;
 mod histogram;
 mod inspection;
@@ -99,6 +100,12 @@ impl Session {
       Command::Describe => self.execute_describe(),
       Command::Count => self.execute_count(),
       Command::CountQuery { condition } => self.execute_count_query(condition),
+      Command::HetTest { rhs, method } => self.execute_hettest(rhs, method),
+      Command::SkTest {
+        variables,
+        condition,
+        adjust,
+      } => self.execute_sktest(variables, condition, adjust),
       Command::Condition {
         variables,
         condition,

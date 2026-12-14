@@ -42,6 +42,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "head",
   "heckman",
   "help",
+  "hettest",
   "histogram",
   "isid",
   "ivregress",
@@ -82,6 +83,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "scatter",
   "select",
   "set",
+  "sktest",
   "sort",
   "spregress",
   "sql",
@@ -292,6 +294,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
       name: "help".to_string(),
     },
     CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "hettest".into(),
+    },
+    CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Plot],
       name: "histogram".to_string(),
     },
@@ -459,6 +465,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Control],
       name: "set".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "sktest".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
@@ -1059,8 +1069,11 @@ fn get_command_schema(
           name: "nb1".to_string(),
           required: false,
         },
+        OptionDescriptor{name:"rhs".into(),required:false},
+        OptionDescriptor{name:"iid".into(),required:false},
+        OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat vif | estat condition | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof, group(10)".to_string(),
+      syntax: "estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -1167,6 +1180,11 @@ fn get_command_schema(
       name: "help".to_string(),
       options: vec![],
       syntax: "help [topic]".to_string(),
+    }),
+    "hettest"=>Ok(CommandSchemaResult{
+      arguments:vec![],help_topic,name:name.to_owned(),
+      options:["rhs","iid","fstat"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"hettest [, rhs iid|fstat]".into(),
     }),
     "histogram" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1985,6 +2003,11 @@ fn get_command_schema(
       name: "set".to_string(),
       options: vec![],
       syntax: "set name value".to_string(),
+    }),
+    "sktest"=>Ok(CommandSchemaResult{
+      arguments:vec![ArgumentDescriptor{name:"variables".into(),required:true}],help_topic,name:name.to_owned(),
+      options:vec![OptionDescriptor{name:"noadjust".into(),required:false}],
+      syntax:"sktest varlist [if expr] [, noadjust]".into(),
     }),
     "sort" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

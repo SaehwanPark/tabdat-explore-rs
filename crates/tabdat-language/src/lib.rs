@@ -396,8 +396,22 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
         ))
       }
     }
-    "condition" => parse_matrix_command(body, MatrixCommand::Condition),
-    "corr" | "correlate" => parse_matrix_command(body, MatrixCommand::Correlate),
+    "sktest" => parse_numeric_list_command(body, NumericListCommand::SkTest),
+    "hettest" => {
+      let parts = parse_simple_body(body, false)?;
+      if !parts.arguments.is_empty()
+        || parts.has_condition
+        || parts.has_assignment
+        || parts.assignment_target_missing
+        || parts.missing_condition_expression
+      {
+        return Err(ParseError::new("hettest expects [, rhs iid|fstat]"));
+      }
+      let (rhs, method) = parse_hettest_options(body)?;
+      Ok(Command::HetTest { rhs, method })
+    }
+    "condition" => parse_numeric_list_command(body, NumericListCommand::Condition),
+    "corr" | "correlate" => parse_numeric_list_command(body, NumericListCommand::Correlate),
     "summarize" => parse_summarize_command(body),
     "datasignature" => parse_datasignature_command(body),
     "assert" => parse_assert_command(body),
@@ -1387,21 +1401,28 @@ fn assert_comparison_operator(token: &UseToken) -> Option<AssertBinaryOperator> 
   }
 }
 
-enum MatrixCommand {
+enum NumericListCommand {
+  SkTest,
   Correlate,
   Condition,
 }
 
-fn parse_matrix_command(body: &str, kind: MatrixCommand) -> Result<Command, ParseError> {
+fn parse_numeric_list_command(body: &str, kind: NumericListCommand) -> Result<Command, ParseError> {
   let parts = parse_simple_body(body, false)?;
   let (command, flag, minimum, syntax) = match kind {
-    MatrixCommand::Correlate => (
+    NumericListCommand::SkTest => (
+      "sktest",
+      "noadjust",
+      1,
+      "sktest expects 1 to 64 variables [if expr] [, noadjust]",
+    ),
+    NumericListCommand::Correlate => (
       "correlate",
       "covariance",
       2,
       "correlate expects 2 to 64 variables [if expr] [, covariance]",
     ),
-    MatrixCommand::Condition => (
+    NumericListCommand::Condition => (
       "condition",
       "noconstant",
       1,
@@ -1446,12 +1467,17 @@ fn parse_matrix_command(body: &str, kind: MatrixCommand) -> Result<Command, Pars
     .then(|| parse_row_condition(body))
     .transpose()?;
   match kind {
-    MatrixCommand::Correlate => Ok(Command::Correlate {
+    NumericListCommand::SkTest => Ok(Command::SkTest {
+      variables,
+      condition,
+      adjust: !selected,
+    }),
+    NumericListCommand::Correlate => Ok(Command::Correlate {
       variables,
       condition,
       covariance: selected,
     }),
-    MatrixCommand::Condition => {
+    NumericListCommand::Condition => {
       let include_intercept = !selected;
       if !(2..=64).contains(&(variables.len() + usize::from(include_intercept))) {
         return Err(ParseError::new(
@@ -8448,8 +8474,35 @@ fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
   })
 }
 
+fn parse_hettest_options(body: &str) -> Result<(bool, HetMethod), ParseError> {
+  let mut rhs = false;
+  let mut method = HetMethod::Normal;
+  if let Some(index) = first_top_level_comma(body) {
+    let options = parse_use_options(&body[index + 1..])?;
+    if options.is_empty() {
+      return Err(ParseError::new("hettest expects an option after the comma"));
+    }
+    for option in options {
+      if option.value != UseOptionValue::Flag {
+        return Err(ParseError::new("hettest accepts only bare flags"));
+      }
+      match option.name.as_str() {
+        "rhs" if !rhs => rhs = true,
+        "iid" if method == HetMethod::Normal => method = HetMethod::Iid,
+        "fstat" if method == HetMethod::Normal => method = HetMethod::Fstat,
+        _ => {
+          return Err(ParseError::new(
+            "hettest accepts rhs and at most one of iid or fstat, each once",
+          ));
+        }
+      }
+    }
+  }
+  Ok((rhs, method))
+}
+
 fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "estat expects syntax: estat <residuals|ovtest|vif|condition|ar|firststage|overid|hausman|endogenous|margins|overdispersion|classification|countprob|countgof|gof|did|drdid|dml|bayes|spatial|report>";
+  let syntax = "estat expects syntax: estat <residuals|ovtest|vif|condition|hettest|ar|firststage|overid|hausman|endogenous|margins|overdispersion|classification|countprob|countgof|gof|did|drdid|dml|bayes|spatial|report>";
   let parts = parse_simple_body(body, false)?;
   if parts.missing_condition_expression {
     return Err(ParseError::new("missing expression after if"));
@@ -8470,6 +8523,14 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
 
   let argument = &parts.arguments[0];
   let normalized_subcommand = argument.text.to_ascii_lowercase();
+  if !argument.backtick_quoted && normalized_subcommand == "hettest" {
+    let (rhs, method) = parse_hettest_options(body)?;
+    return Ok(Command::Estat {
+      command: EstatCommand {
+        subcommand: EstatSubcommand::HetTest { rhs, method },
+      },
+    });
+  }
   if !argument.backtick_quoted && normalized_subcommand == "classification" {
     let cutoff = match first_unquoted_comma(body) {
       None => "0.5".to_owned(),
@@ -8860,7 +8921,7 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     ("hausman", false) => EstatSubcommand::Hausman,
     _ => {
       return Err(ParseError::new(
-        "estat subcommand must be residuals, ovtest, vif, condition, ar, firststage, overid, hausman, endogenous, margins, overdispersion, classification, countprob, countgof, gof, did, drdid, dml, bayes, spatial, or report",
+        "estat subcommand must be residuals, ovtest, vif, condition, hettest, ar, firststage, overid, hausman, endogenous, margins, overdispersion, classification, countprob, countgof, gof, did, drdid, dml, bayes, spatial, or report",
       ));
     }
   };

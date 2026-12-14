@@ -41,6 +41,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "gsort",
   "head",
   "heckman",
+  "hettest",
   "histogram",
   "isid",
   "ivregress",
@@ -81,6 +82,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "scatter",
   "select",
   "set",
+  "sktest",
   "sort",
   "spregress",
   "sql",
@@ -152,6 +154,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "gsort" => Some(include_str!("help/topics/gsort.md")),
     "head" => Some(include_str!("help/topics/head.md")),
     "heckman" => Some(include_str!("help/topics/heckman.md")),
+    "hettest" => Some(include_str!("help/topics/hettest.md")),
     "histogram" => Some(include_str!("help/topics/histogram.md")),
     "isid" => Some(include_str!("help/topics/isid.md")),
     "ivregress" => Some(include_str!("help/topics/ivregress.md")),
@@ -194,6 +197,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "scatter" => Some(include_str!("help/topics/scatter.md")),
     "select" => Some(include_str!("help/topics/select.md")),
     "set" => Some(include_str!("help/topics/set.md")),
+    "sktest" => Some(include_str!("help/topics/sktest.md")),
     "sort" => Some(include_str!("help/topics/sort.md")),
     "spregress" => Some(include_str!("help/topics/spregress.md")),
     "sql" => Some(include_str!("help/topics/sql.md")),
@@ -229,7 +233,7 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 106);
+    assert_eq!(available_help_topics().len(), 108);
     assert_eq!(
       load_help_topic_text("corr"),
       load_help_topic_text("correlate")
