@@ -124,7 +124,7 @@ intervals, exhaust a risk set before new entries and test cluster rank.
 To check a failure, set `replace start = stop` before fitting. The fit
 rejects the first retained zero-length interval and clears stale estimates.
 Invalid intervals during prediction fail before any column is written.
-This example has no strata, weights, Efron ties or simultaneous bands.
+The initial fit has no strata, weights, Efron ties or simultaneous bands.
 
 ## Check proportional hazards
 
@@ -145,3 +145,30 @@ Log time, exit midranks and the Kaplan–Meier transform give p = 0.7145,
 on the chosen scales. Other time dependence may still be present.
 All 20 global and per-slope tests agree with R survival and direct
 risk-set calculations to the [documented tolerances](../mma17p4duration/ph.md).
+
+## Strata that change within a subject
+
+[This extension](strata.td) uses separate baseline hazards before and
+after transplantation. It drops the transplant slope. Age, year and
+prior surgery have common slopes. Among the 103 patients, 69 change
+strata. The first stratum has 103 intervals with 30 events at 23 times.
+The second has 69 intervals with 45 events at 41 times. The two partial
+log likelihoods sum to −254.999835 at the shared estimates. At each event
+the risk interval is open at entry and closed at exit. Pool each patient's
+score across both strata for the clustered sandwich.
+
+Using the `observations.csv` from the initial preparation, run
+
+```sh
+ref="$ex/../mma17p4duration"
+"$bin" --json -f "$ex/strata.td" > strata.json
+Rscript "$ref/strata_reference.R" observations.csv heart_reference
+python3 -B "$ref/check_strata.py" observations.csv strata.json stratified.csv heart_reference
+```
+
+The first fit uses model-based covariance. Its global analysis-time
+score test gives χ²(3) = 3.357473, p = 0.3397. The second fit clusters on
+patient ID and adds hazard ratios and conditional predictions. All
+1,667 comparisons passed the [same checks](../mma17p4duration/strata.md)
+as the re-employment application. This is an observational example of
+changing risk sets. It does not identify a transplant effect.

@@ -92,6 +92,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
+- [Fit separate UI baselines with `stcox ..., strata(ui)`](examples/mma17p4duration/strata.md).
+  Compare rate changes within each group and check which time patterns remain.
 - [Check proportional hazards with `estat phtest`](examples/mma17p4duration/ph.md).
   Test all slopes together or add `detail` to inspect each time interaction.
 - [Compare UI receipt at fixed replacement and disregard rates](examples/mma17p4duration/ui_contrasts.md).
