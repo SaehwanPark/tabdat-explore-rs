@@ -52,7 +52,7 @@ pub struct LinearCombinationInferenceResult {
   pub ci_upper: f64,
   /// Confidence level in percent.
   pub confidence_level: f64,
-  /// Residual degrees of freedom used for inference.
+  /// Reference degrees of freedom used for inference.
   pub degrees_of_freedom: usize,
 }
 
@@ -78,13 +78,13 @@ pub struct NormalLinearCombinationInferenceResult {
 /// Result of testing a joint linear hypothesis R * beta = r.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WaldTestResult {
-  /// Wald F-statistic (W / q).
+  /// Wald F-statistic, adjusted for design degrees of freedom after survey fits.
   pub f_statistic: f64,
   /// Chi-squared statistic W.
   pub chi2_statistic: f64,
   /// Numerator degrees of freedom (number of restrictions q).
   pub df_num: usize,
-  /// Denominator degrees of freedom (residual df).
+  /// Denominator degrees of freedom for the F reference distribution.
   pub df_denom: usize,
 }
 

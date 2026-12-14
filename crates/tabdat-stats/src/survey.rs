@@ -1,5 +1,8 @@
 //! One-stage, with-replacement Taylor linearization for stratified PSUs.
 //! IDs are opaque. The same PSU name in different strata identifies different units.
+mod regression;
+pub use regression::SurveyRegression;
+
 use crate::{
   StatsError,
   matrix::{add_compensated, student_t_quantile},
@@ -181,15 +184,7 @@ impl SurveyDesign {
     Ok(covariance)
   }
 
-  /// The caller supplies the listwise analysis design. Rows outside the
-  /// domain contribute zero, retaining their PSU and stratum in inference.
-  pub fn estimate(
-    &self,
-    mode: SurveyStatistic,
-    columns: &[Vec<f64>],
-    domain: &[bool],
-  ) -> Result<SurveyEstimates, StatsError> {
-    self.validate_columns(columns)?;
+  fn domain_summary(&self, domain: &[bool]) -> Result<(usize, f64, usize), StatsError> {
     if domain.len() != self.weights.len() || !domain.iter().any(|x| *x) {
       return Err(invalid(
         "the survey domain must be aligned and include at least one row",
@@ -209,6 +204,19 @@ impl SurveyDesign {
         .enumerate()
         .filter_map(|(i, w)| domain[i].then_some(*w)),
     ))?;
+    Ok((domain_count, domain_size, domain_psus))
+  }
+
+  /// The caller supplies the listwise analysis design. Rows outside the
+  /// domain contribute zero, retaining their PSU and stratum in inference.
+  pub fn estimate(
+    &self,
+    mode: SurveyStatistic,
+    columns: &[Vec<f64>],
+    domain: &[bool],
+  ) -> Result<SurveyEstimates, StatsError> {
+    self.validate_columns(columns)?;
+    let (domain_count, domain_size, domain_psus) = self.domain_summary(domain)?;
     let mut estimates = Vec::with_capacity(columns.len());
     let mut influence = Vec::with_capacity(columns.len());
     for col in columns {
