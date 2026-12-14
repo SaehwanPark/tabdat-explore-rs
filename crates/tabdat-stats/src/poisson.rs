@@ -424,7 +424,11 @@ fn failed(message: &str) -> StatsError {
   StatsError::EstimationFailed(format!("poisson: {message}"))
 }
 
-fn inference(name: String, value: f64, variance: f64) -> Result<PoissonEstimate, StatsError> {
+pub(crate) fn inference(
+  name: String,
+  value: f64,
+  variance: f64,
+) -> Result<PoissonEstimate, StatsError> {
   if !value.is_finite() || !variance.is_finite() || variance < 0.0 {
     return Err(failed(
       "coefficient/effect or variance is non-finite or negative",
