@@ -5,7 +5,7 @@
 Fit two to nineteen conditional quantiles with common bootstrap draws
 and retain the equations for inference. Use increasing values in .05
 through .95, an explicit unsigned seed and 2 to 5,000 replications.
-Unweighted numeric predictors only. A new failed fit clears previous
+Use plain names for unweighted numeric predictors. A new failed fit clears previous
 estimation. See `help bootstrap` for sample, RNG, rank and work limits.
 
 ```text
@@ -38,6 +38,7 @@ for clusters. These are approximate references. Use many independent
 sampling units and enough replications for the intended inference.
 There is no simultaneous coverage or guarantee for few clusters.
 
+Contrasts with variation at or below arithmetic roundoff fail.
 Singular restrictions and tests with at least B restrictions or at least
 G in clustered fits fail. A failed or nonisolated refit aborts without
 redrawing. `bootstrap ..., quantiles(...)` remains a separate report that

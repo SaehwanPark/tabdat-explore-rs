@@ -115,24 +115,41 @@ impl JointQuantileFit {
     }
     let mut estimates = Vec::with_capacity(q);
     let mut columns = Vec::with_capacity(q);
+    let mut noise_floors = Vec::with_capacity(q);
     for weights in rows {
       let project = |draw: Option<usize>| {
-        let (mut value, mut correction) = (0., 0.);
+        let (mut value, mut correction, mut magnitude) = (0., 0., 0.);
         for (i, &w) in weights.iter().enumerate() {
           let x = draw.map_or(fit.coefficients[i].estimate, |j| self.draws[i][j]);
-          add_compensated(&mut value, &mut correction, w * x);
+          let term = w * x;
+          magnitude += term.abs();
+          add_compensated(&mut value, &mut correction, term);
         }
-        value
+        (value, magnitude)
       };
-      estimates.push(project(None));
-      let column = (0..b).map(|j| project(Some(j))).collect::<Vec<_>>();
-      if column.iter().all(|v| *v == column[0]) {
-        return Err(invalid("restriction has no bootstrap variation"));
+      estimates.push(project(None).0);
+      let mut noise = 0.0_f64;
+      let mut column = Vec::with_capacity(b);
+      for j in 0..b {
+        let (value, magnitude) = project(Some(j));
+        column.push(value);
+        // Product rounding and compensated summation are O(eps * sum |w*b|).
+        // Bound their effect on the sample SD using the draw-wise L2 norm.
+        // This scales with the contrast, even for very small units.
+        noise = noise.hypot(8.0 * f64::EPSILON * magnitude);
       }
+      noise_floors.push(noise / ((b - 1) as f64).sqrt());
       columns.push(column);
     }
     let labels = (1..=q).map(|i| i.to_string()).collect::<Vec<_>>();
-    let (_, covariance) = summarize_pairs(&labels, &estimates, columns)?;
+    let (summaries, covariance) = summarize_pairs(&labels, &estimates, columns)?;
+    if summaries
+      .iter()
+      .zip(noise_floors)
+      .any(|(c, floor)| c.standard_error <= floor)
+    {
+      return Err(invalid("restriction has no resolvable bootstrap variation"));
+    }
     Ok((estimates, covariance))
   }
 

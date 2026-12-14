@@ -19,6 +19,9 @@ fn joint_quantiles_are_typed_and_separate_from_bootstrap_reports() {
     Some("g")
   );
   assert!(!command.bootstrap.regression.include_intercept);
+  assert!(parse_command("predict nope, equation(q50) pr").is_err());
+  assert!(parse_command("sqreg y x i.group, quantiles(.25 .75) seed(7)").is_err());
+  assert!(parse_command("sqreg y x \"i.group\", quantiles(.25 .75) seed(7)").is_err());
   let bytes = serde_json::to_vec(&parsed).unwrap();
   assert_eq!(serde_json::from_slice::<Command>(&bytes).unwrap(), parsed);
   for line in [

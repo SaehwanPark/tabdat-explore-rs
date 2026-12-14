@@ -1,5 +1,10 @@
 # lincom
 
+After `sqreg`, `lincom q75__x - q25__x` uses paired draws to compare
+slopes. A difference of fitted profiles can also include constants such
+as `q75__intercept`. Approximate t inference uses N−K df per equation
+or G−1 under cluster resampling. See `help sqreg`.
+
 After `qreg`, `lincom farm + hhsize` estimates the difference between
 two profiles that differ by one in each regressor. It uses the fitted
 quantile's full covariance and normal 95% limits. Use `intercept` or an

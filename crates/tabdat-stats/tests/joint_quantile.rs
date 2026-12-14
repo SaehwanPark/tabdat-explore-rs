@@ -60,3 +60,30 @@ fn reject_invalid_grids_names_and_insufficient_draw_rank() {
   problem.predictor_names[0] = "intercept".into();
   assert!(fit_joint_quantiles(&problem, &[0.25, 0.75], 2, 7, None).is_err());
 }
+
+#[test]
+fn compensated_projections_distinguish_cancellation_from_small_units() {
+  let mut problem = input::problem();
+  problem.sample.as_mut().unwrap().cluster_groups = None;
+  let fit = fit_joint_quantiles(&problem, &[0.25, 0.75], 8, 7, None).unwrap();
+  let w = [0., -1., 0., 0., 1., 0.];
+  let base = fit.lincom(&w, 0., 95.).unwrap();
+  let tiny = fit.lincom(&w.map(|x| x * 1e-80), 0., 95.).unwrap();
+  assert!((base.statistic.unwrap() - tiny.statistic.unwrap()).abs() < 1e-12);
+
+  // Pair identical slopes except for one ULP in a single draw. A nonzero
+  // sample variance here carries no usable information for a test.
+  let mut state = serde_json::to_value(fit).unwrap();
+  state["draws"][4] = state["draws"][1].clone();
+  let x = state["draws"][4][0].as_f64().unwrap();
+  state["draws"][4][0] = x.next_up().into();
+  let aliased: tabdat_stats::JointQuantileFit = serde_json::from_value(state).unwrap();
+  assert!(
+    aliased
+      .lincom(&w, 0., 95.)
+      .unwrap_err()
+      .to_string()
+      .contains("resolvable")
+  );
+  assert!(aliased.test(&[w.to_vec()], &[0.]).is_err());
+}

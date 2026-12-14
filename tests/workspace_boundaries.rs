@@ -162,6 +162,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"qregplot","effects":["read","plot"]},
     {"name":"reg3","effects":["read"]},
     {"name":"sktest","effects":["read"]},
+    {"name":"sqreg","effects":["read"]},
     {"name":"stcif","effects":["read"]},
     {"name":"stcox","effects":["read"]},
     {"name":"stdes","effects":["read"]},

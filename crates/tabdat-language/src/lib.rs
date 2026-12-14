@@ -3158,6 +3158,17 @@ fn parse_sqreg_command(body: &str) -> Result<Command, ParseError> {
       "sqreg requires 2..19 quantiles and no contrast() or coefdraws()",
     ));
   }
+  if command
+    .bootstrap
+    .regression
+    .predictors
+    .iter()
+    .any(|x| !is_plain_identifier(x))
+  {
+    return Err(ParseError::new(
+      "sqreg requires plain predictor names for equation contrasts",
+    ));
+  }
   Ok(Command::Sqreg {
     command: SqregCommand {
       bootstrap: command.bootstrap,

@@ -98,6 +98,11 @@ impl Session {
     let problem = self
       .prepare_regression_problem(r, None, cluster.is_some())
       .map_err(|e| RuntimeError::SqregFailed(e.to_string()))?;
+    if problem.predictor_names != r.predictors {
+      return Err(RuntimeError::SqregFailed(
+        "use plain numeric predictors".into(),
+      ));
+    }
     let fit =
       tabdat_stats::fit_joint_quantiles(&problem, &grid, boot.replications, boot.seed, cluster)
         .map_err(|e| RuntimeError::SqregFailed(e.to_string()))?;

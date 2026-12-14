@@ -399,6 +399,12 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["equations"] = json!(result.equations);
       data["inference_df"] = json!(result.inference_df);
       data["restriction_reference"] = json!("student_t_and_wald_f");
+      data["approximate_inference"] = json!(true);
+      data["inference_df_rule"] = if result.bootstrap.cluster_count.is_some() {
+        json!("clusters_minus_one")
+      } else {
+        json!("observations_minus_parameters_per_equation")
+      };
       (data, "JointQuantileResult")
     }
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_json(result),

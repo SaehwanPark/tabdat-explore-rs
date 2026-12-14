@@ -2266,19 +2266,19 @@ fn get_command_schema(
     }),
     "sqreg" => Ok(CommandSchemaResult {
       arguments: vec![
-        ArgumentDescriptor { name:"depvar".into(), required:true },
-        ArgumentDescriptor { name:"indepvars".into(), required:true },
+        ArgumentDescriptor { name: "depvar".to_string(), required: true },
+        ArgumentDescriptor { name: "indepvars".to_string(), required: true },
       ],
       help_topic,
-      name:"sqreg".into(),
+      name: "sqreg".to_string(),
       options: vec![
-        OptionDescriptor {name:"quantiles".into(), required:true},
-        OptionDescriptor {name:"seed".into(), required:true},
-        OptionDescriptor {name:"reps".into(), required:false},
-        OptionDescriptor {name:"cluster".into(), required:false},
-        OptionDescriptor {name:"noconstant".into(), required:false},
+        OptionDescriptor { name: "quantiles".to_string(), required: true },
+        OptionDescriptor { name: "seed".to_string(), required: true },
+        OptionDescriptor { name: "reps".to_string(), required: false },
+        OptionDescriptor { name: "cluster".to_string(), required: false },
+        OptionDescriptor { name: "noconstant".to_string(), required: false },
       ],
-      syntax: "sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]".into(),
+      syntax: "sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]".to_string(),
     }),
     "status" => Ok(CommandSchemaResult {
       arguments: vec![],
