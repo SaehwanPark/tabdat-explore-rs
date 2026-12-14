@@ -123,6 +123,8 @@ impl Command {
       | Self::DeclaredStcox { .. }
       | Self::DeclaredStreg { .. }
       | Self::Sts { .. }
+      | Self::Stsum { .. }
+      | Self::Stdescribe
       | Self::Stcox { .. }
       | Self::Stcif { .. }
       | Self::Lasso { .. }

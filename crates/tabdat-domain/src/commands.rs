@@ -371,6 +371,10 @@ pub enum Command {
   Stset { command: crate::StsetCommand },
   /// List or generate nonparametric estimates at observed exits.
   Sts { command: crate::StsCommand },
+  /// Person-time rates and first-crossing survival quantiles.
+  Stsum { by: Option<String> },
+  /// Summarize records, risk time, gaps and failures by subject.
+  Stdescribe,
   /// Report entry-zero Aalen–Johansen competing incidence.
   Stcif {
     time_variable: String,

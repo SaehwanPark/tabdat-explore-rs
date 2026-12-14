@@ -25,6 +25,9 @@ With `id()`, supply a nonmissing key on each complete row. Intervals of
 one subject can touch or have gaps, but cannot overlap. Recurrent events
 count separately. Without `id()`, each row represents a separate subject.
 
+Use `stdescribe` for records and gaps per subject. `stsum` reports
+incidence rates and estimated survival quartiles.
+
 Use `sts list` for the Kaplan-Meier table or `sts list, na` for the
 Nelson-Aalen cumulative hazard. `sts gen surv = s` appends the survival
 estimate at each eligible exit. See `help sts` for groups and limits.

@@ -76,3 +76,28 @@ pub struct DeclaredStregCommand {
   pub cluster_variable: Option<String>,
   pub include_intercept: bool,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StsumRow {
+  pub group: Option<String>,
+  pub subjects: usize,
+  pub intervals: usize,
+  #[serde(flatten)]
+  pub statistics: tabdat_stats::SurvivalTimeSummary,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StsumResult {
+  pub declaration: SurvivalDeclaration,
+  pub summary: SurvivalSummary,
+  pub by: Option<String>,
+  pub total: StsumRow,
+  pub groups: Vec<StsumRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StdescribeResult {
+  pub declaration: SurvivalDeclaration,
+  pub summary: SurvivalSummary,
+  pub per_subject: tabdat_stats::SurvivalDescription,
+}

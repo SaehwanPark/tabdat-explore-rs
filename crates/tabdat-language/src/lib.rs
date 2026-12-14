@@ -205,6 +205,33 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .unwrap_or("")
     .to_ascii_lowercase();
 
+  if matches!(first_word.as_str(), "stdes" | "stdescribe") {
+    if command[first_word.len()..].trim().is_empty() {
+      return Ok(Command::Stdescribe);
+    }
+    return Err(ParseError::new("stdescribe expects no arguments"));
+  }
+  if first_word == "stsum" || first_word.starts_with("stsum,") {
+    let rest = command[5..].trim();
+    if rest.is_empty() {
+      return Ok(Command::Stsum { by: None });
+    }
+    let syntax = || ParseError::new("stsum expects stsum [, by(group)]");
+    let options = parse_use_options(rest.strip_prefix(',').ok_or_else(syntax)?)?;
+    let [option] = options.as_slice() else {
+      return Err(syntax());
+    };
+    if option.name.eq_ignore_ascii_case("by")
+      && let UseOptionValue::Identifiers(names) = &option.value
+      && let [name] = names.as_slice()
+      && !name.trim().is_empty()
+    {
+      return Ok(Command::Stsum {
+        by: Some(name.clone()),
+      });
+    }
+    return Err(syntax());
+  }
   if first_word == "sts" {
     return sts::parse(&command[3..]);
   }

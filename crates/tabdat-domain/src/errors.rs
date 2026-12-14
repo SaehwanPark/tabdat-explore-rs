@@ -563,6 +563,8 @@ pub enum RuntimeError {
   StcoxFailed(String),
   StsetFailed(String),
   StsFailed(String),
+  StsumFailed(String),
+  StdescribeFailed(String),
   /// Invalid time or cause data for the competing-incidence report.
   StcifFailed(String),
   /// Invalid explicit-formula NLS request, numeric failure or unsupported prediction.
@@ -1357,6 +1359,8 @@ impl fmt::Display for RuntimeError {
       ),
       Self::TobitFailed(message) => write!(formatter, "tobit: {message}"),
       Self::StregFailed(message) => write!(formatter, "streg: {message}"),
+      Self::StsumFailed(message)=>write!(formatter,"stsum: {message}"),
+      Self::StdescribeFailed(message)=>write!(formatter,"stdescribe: {message}"),
       Self::StsFailed(message) => write!(formatter,"sts: {message}"),
       Self::StsetFailed(message) => write!(formatter,"stset: {message}"),
       Self::StcoxFailed(message) => write!(formatter, "stcox: {message}"),

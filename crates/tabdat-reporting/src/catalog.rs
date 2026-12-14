@@ -97,9 +97,12 @@ pub const COMMAND_NAMES: &[&str] = &[
   "status",
   "stcif",
   "stcox",
+  "stdes",
+  "stdescribe",
   "streg",
   "sts",
   "stset",
+  "stsum",
   "summarize",
   "sureg",
   "svy",
@@ -536,6 +539,14 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
+      name: "stdes".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "stdescribe".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
       name: "streg".to_string(),
     },
     CommandEffectEntry {
@@ -545,6 +556,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Control],
       name: "stset".into(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "stsum".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2260,6 +2275,10 @@ fn get_command_schema(
       options: ["failure","enter","robust","cluster","kp"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
       syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp] | stcox [vars] [, robust | cluster(group)] [kp] (after stset)".to_string(),
     }),
+    "stdescribe"|"stdes" =>Ok(CommandSchemaResult{arguments:vec![],help_topic,name:name.to_owned(),options:vec![],syntax:name.to_owned()}),
+    "stsum"=>Ok(CommandSchemaResult{arguments:vec![],help_topic,name:name.to_owned(),
+       options:vec![OptionDescriptor{name:"by".into(),required:false}],
+       syntax:"stsum [, by(group)]".into()}),
     "streg" => Ok(CommandSchemaResult {
       arguments: vec![
         ArgumentDescriptor {
