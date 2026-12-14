@@ -72,8 +72,8 @@ float32 comparison to the author's `70`–`79` scale.
 - Preserve existing five-year conversion, preparation exports and downstream
   panel workflows.
 
-Source hashes and unresolved DTA/label boundaries remain in the Chapter 23
-inventory and evidence notes.
+The [source archive](patent_archive.md) also checks all 21 rows after saving
+and reloading a labelled release 118 file with the original two-digit years.
 
 ## Reproduce the source audit
 

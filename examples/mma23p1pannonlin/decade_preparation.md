@@ -25,12 +25,11 @@ Acceptance cases:
 The separate [declared panel replay](../mma21p1panel/calendar.md#chapter-23-patent-history)
 checks the same lag history with `xtdata logr, lag(k)` at each distance.
 
-No estimator/refit or production R/Python dependency, general panel declaration,
-wide-schema summaries, historical float32/DTA/label restoration, named
-comparison or chapter completion is claimed. The separate bounded
-[P-XTSUM workflow](xtsum.md) consumes the full-decade export; it does not add a
-general `xtsum` command. Those inventory portions remain required. Full
-years1970..1979 deliberately replace source two-digit70..79;
+The separate [P-XTSUM workflow](xtsum.md) runs the reusable `xtsum`
+command on this full-decade export. The [patent archive](patent_archive.md)
+checks the original wide summaries, two-digit years, float storage and
+labels with a release 118 save and reload. This analysis export uses
+four-digit years from 1970 through 1979.
 LPAT uses LN(0.5) only at zero PAT; RANDD uses DOUBLE EXP(LOGR); lagging requires
 complete unique ten-year keys so calendar and row offsets coincide.
 
@@ -95,5 +94,4 @@ Scoped `cargo fmt -p tabdat-explore-rs -- --check`,
 `cargo clippy --locked -p tabdat-explore-rs --test mma23_decade_preparation_workflow -- -D warnings`,
 `git diff --check` and the final author review pass. SPEC, roadmap, coverage
 ledger and the Chapter23 inventory link this bounded evidence and the separate
-source-specific `xtsum` audit without claiming historical DTA/labels, named
-reports or chapter completion.
+source-specific `xtsum` audit.

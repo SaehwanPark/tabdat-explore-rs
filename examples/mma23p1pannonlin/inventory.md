@@ -60,7 +60,8 @@ long values; ten firms have missing nonmodel metadata. The default
 needed for1975–79, using source-record ordinal ID, not CUSIP, and full years
 1975..1979. The separate [full-decade preparation](decade_preparation.md) now
 validates all3460 long records/21 derived fields and the1730-row selection after
-lag construction; it does not reproduce the historical wide describe/DTA.
+lag construction. The [patent archive](patent_archive.md) separately checks
+the original wide and long layouts, float storage and labels on DTA reload.
 The separate [P-XTSUM audit](xtsum.md) runs the reusable `xtsum` command on all21
 long-data variables with source-specific variable-level missingness and N/n/T
 checks; unbalanced variable-specific behavior is covered by its general contract.
@@ -93,17 +94,17 @@ are not automatically named immutable model comparisons.
 
 | ID / program lines | Data/preparation, inference or output need | Status / executable and independent evidence |
 | --- | --- | --- |
-| P-READ / 93–104 | Free-format25-field source read; ordinal ID; wide describe/summarize | Partial: [full-decade preparation](decade_preparation.md)/[prepare.sh](prepare.sh) reads all25 fields and exports/summarizes21 long fields for full and selected cohorts; the default nine-field1975–79 projection is unchanged. Historical wide describe/DTA output remains open. |
-| P-RESHAPE / 108–110 | Ten-year PAT/LOGR long reshape, describe/summarize | Validated bounded [full-decade preparation](decade_preparation.md): all3460 keyed1970–79 records from346 firms and42 variable-wise full/selected summary rows independently checked; not a historical wide-schema output. |
+| P-READ / 93–104 | Free-format25-field source read; ordinal ID; wide describe/summarize | Validated bounded [patent archive](patent_archive.md). The `--wide` converter retains the original 25 fields and adds the record number. All 346 records, names, types and 26 variable summaries are checked. |
+| P-RESHAPE / 108–110 | Ten-year PAT/LOGR long reshape, describe/summarize | Validated bounded [source layout](patent_archive.md) and [full-decade preparation](decade_preparation.md). Paired annual columns reshape into 3,460 keyed records. The archive preserves byte years 70–79 and the analysis export uses 1970–1979. |
 | P-LPAT / 113–117 | Substitute0.5 only for zero PAT, then natural log and labels | Validated bounded [full-decade preparation](decade_preparation.md): all3460 values including zero-PAT LN(0.5), labels and both exports; the selected model rows are separately checked by the [linear workflow](linear_panel.md). |
 | P-DPAT / 119–121 | PAT>0 indicator and label, generated but not modeled here | Validated bounded [full-decade preparation](decade_preparation.md): all3460 PAT>0 indicators exported/summarized. This is not an executed logit/probit fit. |
 | P-RANDD / 123–125 | EXP(LOGR) levels and labels, generated but not modeled here | Validated bounded [full-decade preparation](decade_preparation.md): all3460 DOUBLE EXP(LOGR) values under the finite LOGR bound. It is not a fitted model. |
 | P-LAGS / 127–137 | Declare ID/year; five LOGR lags, before dropping1970–74 | Validated bounded [full-decade preparation](decade_preparation.md): complete unique ten-year keys, lag j missing exactly its first j years, and all five lags formed before the1975 restriction. [Declared panel shifts](../mma21p1panel/calendar.md#chapter-23-patent-history) verify the same lag columns. No lag enters the empty-xextra fits. |
 | P-YEAR / 139–146 | Indicators for source years76..79, generated but unused in fits | Validated bounded [full-decade preparation](decade_preparation.md): all four indicators exported/summarized and kept out of the single-LOGR fitted design. |
-| P-SAVE / 149–153 | Describe/summarize full derived long data, drop NEWPAT, save DTA, resummarize | Partial: [full-decade preparation](decade_preparation.md) exports both cohorts with native labels and variable-wise summaries, and other guides validate canonical CSV ownership; no historical DTA byte/float32/label restoration or wide describe report. |
-| P-XTSUM / 154 | Overall/between/within summaries of all long-source variables | Validated bounded: [source-specific `xtsum` workflow](xtsum.md)/[script](xtsum.td), now routed through the reusable `xtsum` command; raw-token Base R reference/checker reproduce all21 full-decade rows and variable-specific N/n/T, and the separate float32 author-year scale matches rounded log values. Broader unbalanced data are covered by the general command; DTA and label parity remain open. |
+| P-SAVE / 149–153 | Describe/summarize full derived long data, drop NEWPAT, save DTA, resummarize | Validated bounded [release 118 archive](patent_archive.md), [script](patent_archive.td) and [independent reader](check_patent_archive.R). Check 22 columns before dropping NEWPAT, all 21 retained columns and 11 labels after reloading, including 100 missing industry codes. Historical Stata file bytes and declarations remain outside the comparison. |
+| P-XTSUM / 154 | Overall/between/within summaries of all long-source variables | Validated bounded [panel summaries](xtsum.md) and [reloaded archive](patent_archive.md). Raw-token R and the historical log check all 21 rows with variable-specific N, n and T. General controls cover unbalanced histories. |
 | P-SPEC / 160–165 | B500 and empty additional-regressor global | Validated bounded designs/B500 in linked fit/bootstrap guides below. No omitted year/lag/static covariate is silently added; historical seed/usable-count ambiguity remains. |
-| P-SAMPLE / 178–179, 211–212 | Reload saved data and select years75..79 before linear/count models | Validated bounded: [full-decade preparation](decade_preparation.md) proves lags use pre-restriction history, and linked raw-source/R audits enforce1730 canonical rows/346 firms; FE's additional zero-total exclusion is explicit. Native full-year keys differ representationally, not in selected periods. |
+| P-SAMPLE / 178–179, 211–212 | Reload saved data and select years75..79 before linear/count models | Validated bounded [reloaded file](patent_archive.md) and [analysis export](decade_preparation.md). All 1,730 rows for 346 firms have five prior log R&D values. Conditional FE separately excludes zero-total firms. |
 
 ## Graph and fits:16 blocks
 
@@ -201,7 +202,8 @@ bounded P-RESHAPE/P-LPAT/P-DPAT/P-RANDD/P-LAGS/P-YEAR gaps with all3460/1730
 records, pre-restriction lags, variable-wise summaries, independent R/raw checks
 and hostile-artifact controls; the separate [P-XTSUM audit](xtsum.md) now
 validates all21 overall/between/within rows and source-log display values.
-P-READ/P-SAVE remain partial for historical wide describe/DTA output. Reassess missing graduate methods
+[P-READ and P-SAVE](patent_archive.md) cover source-scale preparation and
+reopening a labelled Stata 118 file. Reassess missing graduate methods
 and source priorities before another slice; no inventory ordering is a mandatory
 phase gate. All four named comparisons are available. The [four bootstrap matrices](bootstrap_matrices.md) are available in source order. Unavailable
 historical core/RNG evidence is a blocker to literal parity, not a reason to widen
