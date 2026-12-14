@@ -117,5 +117,6 @@ release or platform claim follows.
 
 The author acknowledges a printed-book LNHHEXP difference and absent MEDEXP.
 See the [distribution report](individual_distributions.md) for I-DETAIL and
-the companion I-FREQ output. Printed-book reconciliation, historical ML SEs
-and other open [inventory entries](../mma24p1olscluster/inventory.md) remain.
+[the printed counts](visits.md) for I-FREQ. [Compare Table 24.3](../mma24p1olscluster/summary.md)
+on the full sample and the 27,733 people before the empty row. Historical ML
+SEs and other open [inventory entries](../mma24p1olscluster/inventory.md) remain.
