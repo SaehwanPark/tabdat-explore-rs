@@ -148,6 +148,58 @@ their original sample and covariance through later declaration changes.
   limited to 100 million rows times squared parameter count. See the
   [NHANES II regression](../../examples/nhanes-survey/regression.md).
 
+## Seemingly unrelated regression
+
+`sureg (outcome predictors) (outcome predictors) [...] [, corr]` estimates
+two to eight linear equations with automatic intercepts and at least one
+numeric predictor each. Each outcome must be distinct. Predictors may be
+shared across equations. Identifiers with spaces use backticks. Duplicate
+terms and ambiguous parameter names fail. The limits are 100,000 current
+rows, 32 coefficients total, and 2,000,000 input rows × equations ×
+coefficients. Use independent rows and common, positive-definite within-row
+error covariance. The system assumes exogenous regressors. It supports
+one-step feasible GLS without weights, instruments or iterations.
+
+`SuregResult` in CLI JSON v1 reports the following fields.
+
+- `sample` records the common complete finite cases in current order as
+  zero-based `retained_indices`, the total and the count dropped.
+  `observation_count` and `covariance_divisor` are the number N of
+  retained rows. `estimator` is `one_step_feasible_gls`.
+- `residual_source` is `initial_ols`. `residual_covariance` is the first
+  OLS residual cross-product matrix divided by N. `residual_correlation`
+  uses the same residuals. For m equations, `independence_chi2` sums
+  N times squared correlations over all unordered pairs, `independence_df`
+  is m(m−1)/2 and `independence_p_value` is the upper tail. `corr` requests
+  terminal display of these correlations and the Breusch–Pagan test.
+- `equations` follows the supplied order. Each entry gives `outcome`,
+  `predictors`, zero-based `parameter_start`, `rmse` using divisor N,
+  centered descriptive `r_squared` (possibly negative) for the final GLS
+  residuals, and the joint slope Wald `chi2`, `df` and `p_value`.
+- `parameter_names` lists the intercept then slopes within each equation
+  as `outcome__intercept` and `outcome__predictor`. `coefficients` gives
+  name, estimate (`value`), standard error, z statistic and two-sided
+  p-value. `lower` and `upper` align with this order. `ci_distribution`
+  is `standard_normal` and `ci_level` is 95. `covariance_matrix` contains
+  the full model-based covariance including cross-equation blocks.
+
+`lincom` uses joint normal inference. `test` uses joint chi-square
+inference. Both accept terms from different equations and return null
+residual df. No named-model storage or automatic effect estimates apply.
+
+`predict` defaults to the first equation. `equation(outcome)` chooses
+a specific equation by name. `xb`, `stdp` (alias `xb se`), `xb interval`
+with optional `level()` and `residuals` use only that equation's current
+predictors and, for residuals, its current outcome. Intervals are pointwise
+normal confidence limits for the fitted mean. Missing or nonfinite inputs
+produce nulls for that row. The prediction limit is 100,000,000 current
+rows × squared equation width including the intercept.
+
+Too few common rows, rank loss or singular residual covariance fail the
+fit and clear the previous estimate. An invalid equation, target collision
+or prediction failure preserves data and the retained model. See the
+[paired and car examples](../../examples/mma13p2bayesgibbs/sureg/README.md).
+
 ## Panel declarations and transforms
 
 `panel id time`, `panel` and `panel clear` return `PanelResult`. Its
