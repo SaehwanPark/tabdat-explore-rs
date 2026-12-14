@@ -9223,10 +9223,34 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     }
   }
   if !argument.backtick_quoted && normalized_subcommand == "ar" {
-    let options = first_unquoted_comma(body)
+    let mut options = first_unquoted_comma(body)
       .map(|index| parse_use_options(&body[index + 1..]))
       .transpose()?
       .unwrap_or_default();
+    let subset = if let Some(index) = options.iter().position(|o| o.name == "subset") {
+      let UseOptionValue::Identifiers(names) = options.remove(index).value else {
+        return Err(ParseError::new(
+          "estat ar subset() expects endogenous variable names",
+        ));
+      };
+      if names.is_empty()
+        || names
+          .iter()
+          .collect::<std::collections::BTreeSet<_>>()
+          .len()
+          != names.len()
+        || options
+          .iter()
+          .any(|o| matches!(o.name.as_str(), "subset" | "coefficient"))
+      {
+        return Err(ParseError::new(
+          "estat ar accepts one subset() of distinct variables without coefficient()",
+        ));
+      }
+      Some(names)
+    } else {
+      None
+    };
     if options.iter().any(|option| option.name == "ci") {
       if options.iter().filter(|option| option.name == "ci").count() != 1
         || options
@@ -9272,6 +9296,21 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
           ));
         }
       };
+      if let Some(names) = subset {
+        let [coefficient] = names.as_slice() else {
+          return Err(ParseError::new(
+            "estat ar subset() ci expects exactly one tested coefficient",
+          ));
+        };
+        return Ok(Command::Estat {
+          command: EstatCommand {
+            subcommand: EstatSubcommand::SubsetAndersonRubinConfidenceSet {
+              coefficient: coefficient.clone(),
+              level,
+            },
+          },
+        });
+      }
       let coefficient = match options
         .iter()
         .find(|option| option.name == "coefficient")
@@ -9324,7 +9363,19 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::Estat {
       command: EstatCommand {
-        subcommand: EstatSubcommand::AndersonRubin { null_values },
+        subcommand: if let Some(coefficients) = subset {
+          if coefficients.len() != null_values.len() {
+            return Err(ParseError::new(
+              "estat ar needs one null value per subset coefficient",
+            ));
+          }
+          EstatSubcommand::SubsetAndersonRubin {
+            coefficients,
+            null_values,
+          }
+        } else {
+          EstatSubcommand::AndersonRubin { null_values }
+        },
       },
     });
   }

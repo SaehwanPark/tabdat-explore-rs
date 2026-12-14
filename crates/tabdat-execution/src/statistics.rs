@@ -1625,11 +1625,47 @@ impl Session {
       EstatSubcommand::AndersonRubin { .. }
         | EstatSubcommand::AndersonRubinConfidenceSet { .. }
         | EstatSubcommand::AndersonRubinProjectedConfidenceSet { .. }
+        | EstatSubcommand::SubsetAndersonRubin { .. }
+        | EstatSubcommand::SubsetAndersonRubinConfidenceSet { .. }
     ) {
       let Some(EstimationState::InstrumentalVariables(state)) = &self.estimation else {
         return Err(RuntimeError::EstatArRequiresPriorIv);
       };
+      if matches!(
+        &command.subcommand,
+        EstatSubcommand::SubsetAndersonRubin { .. }
+          | EstatSubcommand::SubsetAndersonRubinConfidenceSet { .. }
+      ) && state.linear.result.covariance.covariance_type
+        != tabdat_stats::CovarianceType::NonRobust
+      {
+        return Err(RuntimeError::EstatArFailed(
+          "subset AR requires a homoskedastic 2SLS fit".into(),
+        ));
+      }
       return match &command.subcommand {
+        EstatSubcommand::SubsetAndersonRubin {
+          coefficients,
+          null_values,
+        } => {
+          let nulls = null_values
+            .iter()
+            .map(|s| s.parse::<f64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| {
+              RuntimeError::EstatArFailed("null values must be finite numbers".into())
+            })?;
+          tabdat_stats::subset_anderson_rubin_test(&state.problem, coefficients, &nulls)
+            .map(ExecutionResult::SubsetAndersonRubin)
+            .map_err(|e| RuntimeError::EstatArFailed(e.to_string()))
+        }
+        EstatSubcommand::SubsetAndersonRubinConfidenceSet { coefficient, level } => {
+          let level = level
+            .parse::<f64>()
+            .map_err(|_| RuntimeError::EstatArFailed("confidence level must be numeric".into()))?;
+          tabdat_stats::subset_anderson_rubin_confidence_set(&state.problem, coefficient, level)
+            .map(ExecutionResult::SubsetAndersonRubinConfidenceSet)
+            .map_err(|e| RuntimeError::EstatArFailed(e.to_string()))
+        }
         EstatSubcommand::AndersonRubin { null_values } => {
           let null_values = null_values
             .iter()

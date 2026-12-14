@@ -2154,6 +2154,16 @@ pub enum EstatSubcommand {
     coefficient: String,
     level: String,
   },
+  /// Homoskedastic subset AR test, matching values in user-supplied name order.
+  SubsetAndersonRubin {
+    coefficients: Vec<String>,
+    null_values: Vec<String>,
+  },
+  /// Scalar inversion with reduced chi-square degrees of freedom.
+  SubsetAndersonRubinConfidenceSet {
+    coefficient: String,
+    level: String,
+  },
   /// Joint homoskedastic Anderson-Rubin null, in endogenous fit order.
   AndersonRubin {
     null_values: Vec<String>,

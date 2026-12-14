@@ -1218,7 +1218,10 @@ fn polynomial_degree(polynomial: &[f64]) -> usize {
     .unwrap_or(0)
 }
 
-fn chi_square_critical_value(alpha: f64, degrees_of_freedom: usize) -> Result<f64, StatsError> {
+pub(super) fn chi_square_critical_value(
+  alpha: f64,
+  degrees_of_freedom: usize,
+) -> Result<f64, StatsError> {
   if degrees_of_freedom == 2 {
     return Ok(-2.0 * alpha.ln());
   }

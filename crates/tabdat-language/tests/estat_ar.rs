@@ -107,3 +107,58 @@ fn ar_requires_one_numeric_null_and_rejects_unimplemented_options() {
     assert!(parse_command(input).is_err(), "accepted {input}");
   }
 }
+
+#[test]
+fn subset_ar_pairs_named_coefficients_and_null_values_and_inverts_one_name() {
+  let expected = Command::Estat {
+    command: EstatCommand {
+      subcommand: EstatSubcommand::SubsetAndersonRubin {
+        coefficients: vec!["x2".into(), "x1".into()],
+        null_values: vec!["1".into(), "-0.25".into()],
+      },
+    },
+  };
+  assert_eq!(
+    parse_command("estat ar, subset(x2 x1) null(1 -0.25)").unwrap(),
+    expected
+  );
+  assert_eq!(
+    parse_command("estat ar, null(1 -0.25) subset(x2 x1)").unwrap(),
+    expected
+  );
+  for (text, level) in [
+    ("estat ar, subset(x1) ci", "95"),
+    ("estat ar, ci level(90) subset(x1)", "90"),
+  ] {
+    assert_eq!(
+      parse_command(text).unwrap(),
+      Command::Estat {
+        command: EstatCommand {
+          subcommand: EstatSubcommand::SubsetAndersonRubinConfidenceSet {
+            coefficient: "x1".into(),
+            level: level.into()
+          }
+        }
+      }
+    );
+  }
+  for options in [
+    "subset(x1)",
+    "subset() null(1)",
+    "subset(x1) null(0 1)",
+    "subset(x2 x1) null(0)",
+    "subset(x1 x2) ci",
+    "subset(x1) ci coefficient(x2)",
+    "subset(x1) null(0) ci",
+    "subset(x1) null(1e999)",
+    "subset(x1 x1) null(0 1)",
+    "subset(x1) ci level(100)",
+    "ci subset(x1) subset(x2)",
+    "subset(x1) null(0) robust",
+  ] {
+    assert!(
+      parse_command(&format!("estat ar, {options}")).is_err(),
+      "{options}"
+    );
+  }
+}

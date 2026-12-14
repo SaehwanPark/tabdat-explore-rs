@@ -63,6 +63,13 @@ independently of the analytic-weight and cluster conventions. A survey GLM
 retains its link and fit diagnostics. Logistic odds ratios are a display
 transform. Hypotheses and covariance remain on the index scale.
 
+Subset Anderson–Rubin inference borrows the retained 2SLS problem and
+checks the original covariance mode in execution. The statistics crate
+uses the same partial QR and minimum singular value as first-stage
+diagnostics. Analytic inversion shares the quadratic interval solver
+with joint projections. Dedicated result variants keep the asymptotic
+subset reference and the joint F projection distinguishable.
+
 Linear IV GMM retains the ordered regressor and instrument roles, complete
 sample, two-step estimates and both covariance conventions in `LinearGmmFit`.
 The original Chapter 22 command keeps its `ClusterGmm` variant and wire shape.

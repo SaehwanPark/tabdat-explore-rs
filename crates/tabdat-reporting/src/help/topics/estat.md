@@ -19,6 +19,8 @@ How to invoke:
 `estat ar, null(b1 b2 ...)`
 `estat ar, ci [level(95)]`
 `estat ar, ci coefficient(name) [level(95)]`
+`estat ar, subset(names) null(values)`
+`estat ar, subset(name) ci [level(95)]`
 `estat overid`
 `estat abond` (after `xtabond`)
 `estat hausman` (after bounded balanced nonclustered RE-GLS)
@@ -634,7 +636,7 @@ ivregress 2sls y w, endog(x1 x2) iv(z1 z2)
 estat ar, null(1.7 -0.6)
 ```
 
-`null()` must specify a finite numeric value for **every** endogenous coefficient,
+With no `subset()`, `null()` must specify a finite value for **every** endogenous coefficient,
 in the parent's `endog()` order. Decimal and scientific notation are accepted;
 whitespace separates coefficients, with no whitespace inside a signed number.
 Included exogenous coefficients (including the intercept when fitted) remain
@@ -803,6 +805,39 @@ instruments, reports two through twenty-five degrees of freedom and follows the 
 null-infinity convention. More than twenty-five excluded instruments, multiple endogenous
 regressors outside the robust projected two-by-two slice, robust projection
 outside that slice, and HAC/survey covariance remain unsupported.
+
+## Subset Anderson–Rubin tests and confidence sets
+
+After homoskedastic 2SLS with several endogenous variables, select the slopes
+to test in any order. Supply one finite null value per name in that order.
+Leave at least one endogenous slope unrestricted. For a joint null on all
+slopes, omit `subset()` and follow the original `endog()` order.
+
+```text
+ivregress 2sls wage w, endog(grade76 exp76 expsq76) iv(col4 age76 agesq76)
+estat ar, subset(grade76 exp76) null(0.1 0.04)
+estat ar, subset(grade76) ci level(95)
+```
+
+The statistic minimizes the homoskedastic AR ratio over all other endogenous
+slopes, with the included controls and any constant partialled out. For q
+excluded instruments and r unrestricted endogenous slopes, multiply the
+minimum ratio by the residual df from regression on all instruments. The
+chi-square(q − r) tail provides an asymptotic upper bound under weak or strong
+identification (Guggenberger, Kleibergen, Mavroeidis and Chen, 2012).
+
+Assume independent identically distributed observations, a valid linear IV
+model, finite moments and jointly conditionally homoskedastic structural and
+nuisance reduced-form errors. The retained instrument design and nuisance
+innovations must have full rank and the adjusted response must have positive
+residual variance. Robust, clustered and GMM fits are unsupported here.
+
+`ci` inverts this test for one name. Read all returned components, including
+any rays. With sufficiently weak nuisance directions the set can cover the
+entire line. Numerically ambiguous nuisance curvature is reported separately
+by `all_real_conservative_fallback`. For the projection using the joint F
+critical value, use `coefficient()` below. Both forms reuse the retained
+sample and preserve the fit. See `examples/mma04p4ivweak/ar_subset.md`.
 
 ## Projected Anderson–Rubin confidence sets
 

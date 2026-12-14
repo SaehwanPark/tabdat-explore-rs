@@ -1620,6 +1620,32 @@ fn dataset_outcome(action: &str, dataset: &DatasetInfo) -> String {
   )
 }
 
+fn write_ar_intervals(output: &mut String, intervals: &[tabdat_stats::ArConfidenceInterval]) {
+  if intervals.is_empty() {
+    output.push_str("Empty set\n");
+  }
+  for (index, interval) in intervals.iter().enumerate() {
+    if index > 0 {
+      output.push_str(" union ");
+    }
+    write!(
+      output,
+      "{}{}, {}{}",
+      if interval.lower.is_some() { "[" } else { "(" },
+      interval
+        .lower
+        .map(inference_number)
+        .unwrap_or_else(|| "-inf".into()),
+      interval
+        .upper
+        .map(inference_number)
+        .unwrap_or_else(|| "+inf".into()),
+      if interval.upper.is_some() { "]" } else { ")" }
+    )
+    .unwrap();
+  }
+}
+
 fn inference_number(value: f64) -> String {
   if value.is_nan() {
     "NA".to_owned()
@@ -3928,6 +3954,44 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output.push_str("\nAssumes valid instruments and a correctly specified linear model; HC1 requires independent rows, while CR1 requires independent groups and many-group asymptotics. No finite-sample or few-cluster guarantee.\nIncluded exogenous coefficients are unrestricted nuisance parameters. Exactly one endogenous regressor and two through twenty-five excluded instruments are supported.\n");
       output
     }
+    ExecutionResult::SubsetAndersonRubin(result) => {
+      let d = &result.design;
+      let null = d
+        .tested_endogenous
+        .iter()
+        .zip(&result.null_values)
+        .map(|(name, value)| format!("{} = {}", name.escape_debug(), inference_number(*value)))
+        .collect::<Vec<_>>()
+        .join(", ");
+      format!(
+        "Subset Anderson-Rubin test\nH0 {null}\nN = {}, unrestricted {:?}, auxiliary residual df = {}\nChi-square({}) = {}, p = {} (asymptotic upper bound)\nAssumes independent observations, valid instruments and joint conditional homoskedasticity.\n",
+        d.observation_count,
+        d.nuisance_endogenous,
+        d.auxiliary_residual_df,
+        d.degrees_of_freedom,
+        inference_number(result.statistic),
+        inference_number(result.p_value)
+      )
+    }
+    ExecutionResult::SubsetAndersonRubinConfidenceSet(result) => {
+      let d = &result.design;
+      let mut output = format!(
+        "Subset Anderson-Rubin confidence set\n{} at {}%, N = {}, unrestricted {:?}\nAsymptotic chi-square({}) critical value = {}, auxiliary residual df = {}\n",
+        d.tested_endogenous[0].escape_debug(),
+        inference_number(result.confidence_level),
+        d.observation_count,
+        d.nuisance_endogenous,
+        d.degrees_of_freedom,
+        inference_number(result.critical_chi_square),
+        d.auxiliary_residual_df
+      );
+      write_ar_intervals(&mut output, &result.intervals);
+      output.push_str("\nAssumes independent observations, valid instruments and joint conditional homoskedasticity. Coverage can be conservative with weak instruments.\n");
+      if result.all_real_conservative_fallback {
+        output.push_str("Nuisance curvature was numerically ambiguous. Reporting all real values conservatively.\n");
+      }
+      output
+    }
     ExecutionResult::ProjectedAndersonRubinConfidenceSet(result) => {
       let mut output = format!(
         "Projected Anderson-Rubin confidence set (homoskedastic, weak-IV-robust, at least nominal coverage)\n{}; level = {}%; N = {}; critical F({}, {}) = {}\nNuisance endogenous coefficients left unrestricted: {:?}\n",
@@ -3939,29 +4003,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         inference_number(result.critical_f),
         result.nuisance_endogenous
       );
-      if result.intervals.is_empty() {
-        output.push_str("Empty set\n");
-      }
-      for (index, interval) in result.intervals.iter().enumerate() {
-        if index > 0 {
-          output.push_str(" union ");
-        }
-        write!(
-          output,
-          "{}{}, {}{}",
-          if interval.lower.is_some() { "[" } else { "(" },
-          interval
-            .lower
-            .map(inference_number)
-            .unwrap_or_else(|| "-inf".into()),
-          interval
-            .upper
-            .map(inference_number)
-            .unwrap_or_else(|| "+inf".into()),
-          if interval.upper.is_some() { "]" } else { ")" }
-        )
-        .unwrap();
-      }
+      write_ar_intervals(&mut output, &result.intervals);
       output.push_str("\nAssumes valid instruments and homoskedastic errors; exact F requires conditional normality. The scalar set projects the joint region over every other endogenous coefficient and therefore has at-least-nominal coverage.\n");
       if result.all_real_conservative_fallback {
         output.push_str("The nuisance profile was not safely positive definite, so the conservative all-real set is reported.\n");

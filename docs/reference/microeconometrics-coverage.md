@@ -116,7 +116,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-WLS | §4.5.3 pp.84–85, Table 4.3, `mma04p1wls.asc` | Validated for the saved 100-row sample | [Six named columns plus transformed regression](../../examples/mma04linear/README.md#table-43) with independent R working/HC1 covariance, t(98), fitted means and all 36 printed cells. Zero x fails. The saved signed-x mean differs from the generation command. The authors correct the GLS intercept HC1 SE to 0.008. |
 | MMA-IV-PROBIT | §4.8.8 pp.102–103, `mma04p3iv.asc` thresholded at y > 0 | Validated exactly identified Gaussian IV probit extension | [Binary exercise](../../examples/mma04linear/iv_probit.md) retains all 10,000 observations and 7,437 events. Independent R structural optimization checks ordinary probit, two joint fits, covariance, Wald tests, 200,000 projections and 1,448 SVG coordinates. Separate synthetic checks cover clusters, negative instrument coefficients, no intercept and failed identification. This is an extension of the linear simulation with no printed binary result. Multiple instruments, discrete endogenous treatment and weak-instrument-robust inference remain open. |
 | MMA-IV-SIM | §4.8.8 pp.102–103, Table 4.4, `mma04p3iv.asc` | Validated for the saved 10000-row sample | [Four named columns and auxiliary regressions](../../examples/mma04linear/README.md#table-44) with R moment inversion, full covariance, t(9998), structural and first-stage predictions, 24 printed cells, 15 moment pairs and ten SVG panels. Missing z fails. The manual xhat regression has different residuals. The [two-step GMM extension](../../examples/mma04linear/gmm.md) compares the named pilot and GMM estimates with z and z³ on the same sample. No RNG or original matrix-layout claim. |
-| MMA-IV | pp. 110–112, schooling/weak instruments; `DATA66.dat` + dictionary | In progress — [Table 4.5 and author diagnostics](../../examples/mma04p4ivweak/table_4_5.md) and `grade76` weak-IV-robust scalar projection validated | Coefficients, classical/HC1 SEs, N, conventional first-stage F and Shea partial R² match the author output. The DATA66 `grade76` AR projection leaves `exp76` and `expsq76` unrestricted and matches independent R profiling on the retained sample; see the detailed evidence below. [First-stage extension](../../examples/mma04p4ivweak/first_stage.md) identifies singular disturbances and validates the two-equation reparameterization. Poskitt–Skeels, robust projection beyond the bounded two-endogenous/two-instrument method, and less-conservative endogenous-subvector inference remain open. Separate scalar and joint robust AR method evidence is also recorded below |
+| MMA-IV | pp. 110–112, schooling/weak instruments; `DATA66.dat` + dictionary | In progress — [Table 4.5 and author diagnostics](../../examples/mma04p4ivweak/table_4_5.md) and `grade76` weak-IV-robust scalar projection validated | Coefficients, classical/HC1 SEs, N, conventional first-stage F and Shea partial R² match the author output. The DATA66 `grade76` AR projection leaves `exp76` and `expsq76` unrestricted and matches independent R profiling on the retained sample; see the detailed evidence below. [First-stage extension](../../examples/mma04p4ivweak/first_stage.md) identifies singular disturbances and validates the two-equation reparameterization. [Homoskedastic subset AR](../../examples/mma04p4ivweak/ar_subset.md) adds selected joint tests and single-target inversion. Poskitt–Skeels, broader robust projection, robust subset tests and conditional critical values remain open. Separate scalar and joint robust AR method evidence is also recorded below |
 | MMA-IV-NL2SLS | §6.5.4 pp.198–199, Table 6.4, `mma06p1nl2sls.lim/.asc/.out` and `mma06p2twostage.do/.txt` | Validated the through-origin squared-regressor illustration | The [workflow](../../examples/mma06p1nl2sls/README.md) preserves all 200 original rows and compares OLS, structurally evaluated IV and both generated-regressor calculations. The R and historical audits distinguish covariance, fitted values and R² conventions. |
 | MMA-QREG | §4.6.4 pp. 88–90, Vietnam living standards; author `mma04p2qreg.do`, original `qreg0902.asc` and `qreg0902.dta` | Partial: native .1/.5/.9 conditional quantiles with IID-location inference and prediction, plus [seven-quantile HC0 and CR0 comparisons](../../examples/mma04p2qreg/sandwich.md) on the Chapter 24 file, [within-quantile restrictions and profile limits](../../examples/mma04p2qreg/inference.md), joint IID and whole-cluster pairs-bootstrap covariance/marginal percentile intervals and [retained cross-quantile slope and profile tests](../../examples/mma04p2qreg/joint.md), native Figure4.1 pointwise slope-band SVG and [finite-grid simultaneous extension](../../examples/mma04p2qreg/bands.md) | Original 5,999 rows / 5,006 finite cases; R quantreg validation, source identity and prediction audit in [workflow](../../examples/mma04p2qreg/README.md). Figure4.1 independently checks all19 slope estimates, B−1 SEs, fixed-1.96 endpoints, same-sample OLS slope, sample counts and SVG geometry. Figure4.2 SVG validates all observed/line coordinates and geometry. [Original DTA replay](../../examples/mma04p2qreg/original_dta.md) checks 7,600 paired coefficients and both figures. Three historical joint coefficients, SEs and the slope test differ. [Joint bootstrap method](../../examples/mma04p2qreg/bootstrap.md) documents the .25/.75 author slope comparison; synthetic clustered-method evidence is separate; the original plotted bands and marginal percentile intervals are pointwise |
 | MMA-NONPARAM | pp. 295–297, 300, PSID; `psidf3050.dat` / `mma09p1np.do` | Partial — density and native LOWESS source adaptation validated separately | Historical tied-curve mapping remains open. The additional rank-window and kernel regressions have independent numerical evidence under the documented source-row convention. The synthetic Figures 9.5–9.7 workflow uses a separate source |
@@ -1987,8 +1987,8 @@ panel likelihood is supplied.
   state, scripts and reporting. This is **method evidence**, not a newly validated
   book illustration or an empirical scalar schooling confidence set with experience
   effects left as endogenous nuisance parameters. Robust/cluster AR confidence
-  sets for one endogenous coefficient are separately bounded below; the
-  less-conservative endogenous-subvector AR test remains required work.
+  sets for one endogenous coefficient and homoskedastic subset tests have
+  separate evidence below.
 - **Bounded scalar AR confidence-set method:** after a nonrobust fit with exactly
   one endogenous regressor, `estat ar, ci [level(95)]` analytically inverts the
   homoskedastic AR test, leaving exogenous coefficients unrestricted. Independent
@@ -2388,7 +2388,19 @@ panel likelihood is supplied.
   bounded two-endogenous/two-instrument slice below. This advances the weak-IV
   inference method for Table 4.5 but does not validate the entire illustration.
   Robust/cluster projection outside the bounded two-endogenous/two-instrument
-  slice and the less-conservative subvector AR test remain open.
+  slice remains open.
+- **[Subset AR extension](../../examples/mma04p4ivweak/ar_subset.md).**
+  On the 3,010 CSV-precision DATA66 complete cases, the 2012 homoskedastic
+  subset AR bound gives [0.040127, 0.281158] for schooling at 95%. Both
+  experience coefficients remain unrestricted. The joint F projection
+  above includes zero. Base R generalized eigenvalues and root searches
+  verify 22 values for five nulls and four confidence sets. All source
+  positions and retained indices were checked. Leaving both schooling
+  and experience unrestricted fails the innovation rank check due to
+  the age identity. The guide records agreement with ivmodels on DATA66
+  and a separate synthetic case where its inverse conflicts with direct
+  testing. These tests use an asymptotic chi-square bound. Conditional
+  critical values and robust or clustered subset inference remain open.
 - **Bounded HC1/CR1 projected AR method evidence (not a textbook replication):**
   [`projected_ci.td`](../../examples/robust-ar/projected_ci.td) and
   [`projected_ci_clustered.td`](../../examples/robust-ar/projected_ci_clustered.td)
@@ -3506,7 +3518,7 @@ source identities, N/K/G, corrections, statistics and tails are tested; unit/ord
 invariance, unchanged state and rank-limited failures are covered. The 12-group
 fixture establishes arithmetic only, not few-cluster reliability. This is method
 evidence advancing required IV inference, not a new textbook illustration,
-robust confidence sets, endogenous-subvector inference, HAC or survey support.
+robust confidence sets, robust endogenous-subvector inference, HAC or survey support.
 
 ### MMA-PANEL interior full joint unit-score ML method evidence
 
