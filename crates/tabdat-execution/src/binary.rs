@@ -83,8 +83,6 @@ fn cluster_identity_is_exact_and_only_finite_values_are_retained() {
   assert_ne!(binary_cluster_key(&a), binary_cluster_key(&b));
 }
 
-type ProbabilityOutput = (Option<f64>, Option<f64>, Option<f64>);
-
 impl Session {
   pub(crate) fn execute_fractional(
     &mut self,
@@ -853,45 +851,7 @@ impl Session {
         },
         error,
       )?;
-    self.publish_probability_prediction(command, dataset, values)
-  }
-
-  /// All row computations must succeed before publishing any column.
-  /// The first cell holds the estimate, or the SE for standalone pr se.
-  pub(crate) fn publish_probability_prediction(
-    &mut self,
-    command: &PredictCommand,
-    dataset: DatasetInfo,
-    values: Vec<ProbabilityOutput>,
-  ) -> Result<ExecutionResult, RuntimeError> {
-    if u64::try_from(values.len()).ok() != Some(dataset.row_count) {
-      return Err(RuntimeError::PredictFailed);
-    }
-    let backend = self.backend.as_mut().ok_or(RuntimeError::PredictFailed)?;
-    let added = if command.interval {
-      let lower_target = format!("{}_lower", command.target_variable);
-      let upper_target = format!("{}_upper", command.target_variable);
-      let estimates = values.iter().map(|row| row.0).collect::<Vec<_>>();
-      let lower = values.iter().map(|row| row.1).collect::<Vec<_>>();
-      let upper = values.iter().map(|row| row.2).collect::<Vec<_>>();
-      backend.add_numeric_prediction_interval_columns(
-        &dataset,
-        [
-          command.target_variable.as_str(),
-          lower_target.as_str(),
-          upper_target.as_str(),
-        ],
-        [&estimates, &lower, &upper],
-      )
-    } else {
-      let output = values.iter().map(|row| row.0).collect::<Vec<_>>();
-      backend.add_numeric_prediction_column(&dataset, &command.target_variable, &output)
-    }
-    .map_err(|_| RuntimeError::PredictFailed)?;
-    let next = self.sync_active_dataset(added)?;
-    Ok(ExecutionResult::Prediction(PredictionResult {
-      dataset: next,
-    }))
+    self.publish_prediction_columns(command, dataset, values)
   }
 
   fn execute_binary_design_prediction(

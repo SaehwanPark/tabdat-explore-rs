@@ -6739,6 +6739,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
           | "expcond"
           | "expall"
           | "sigma"
+          | "hazjump"
           | "hazard"
           | "cumhaz"
           | "survival"
@@ -6790,6 +6791,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "expcond"
         | "expall"
         | "sigma"
+        | "hazjump"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6820,7 +6822,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       )));
     }
   }
-  for name in ["prcond", "firststage"] {
+  for name in ["prcond", "firststage", "hazjump"] {
     if options.iter().filter(|opt| opt.name == name).count() > 1 {
       return Err(ParseError::new(format!(
         "predict option {name} may only be supplied once"
@@ -6852,6 +6854,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "expcond"
         | "expall"
         | "sigma"
+        | "hazjump"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6866,37 +6869,37 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     }
   }
   if kinds_present.len() > 1 {
-    return Err(ParseError::new(
-      if kinds_present
-        .iter()
-        .any(|k| matches!(*k, "hazard" | "cumhaz" | "survival" | "kpsurvival"))
-      {
-        "predict hazard, cumhaz, survival and kpsurvival cannot be combined with another prediction kind"
-      } else if kinds_present.contains(&"theta") || kinds_present.contains(&"e") {
-        "predict cannot combine theta or e with another prediction kind"
-      } else if kinds_present.contains(&"xbu") || kinds_present.contains(&"u") {
-        "predict cannot combine xbu or u with another prediction kind"
-      } else if kinds_present.contains(&"pmf") || kinds_present.contains(&"cdf") {
-        "predict pmf()/cdf() cannot be combined with another prediction kind"
-      } else if kinds_present.iter().any(|k| {
-        matches!(
-          *k,
-          "mills" | "ycond" | "yexpected" | "expcond" | "expall" | "sigma"
-        )
-      }) {
-        "predict mills, ycond, yexpected, expcond, expall and sigma cannot be combined with another prediction kind"
-      } else if kinds_present.contains(&"median") {
-        "predict option median cannot be combined with another prediction kind"
-      } else if kinds_present.contains(&"mean") {
-        "predict option mean cannot be combined with another prediction kind"
-      } else if kinds_present.contains(&"n") {
-        "predict option n cannot be combined with another prediction kind"
-      } else if kinds_present.contains(&"pearson") || kinds_present.contains(&"deviance") {
-        "predict count residual options cannot be combined with another prediction kind"
-      } else {
-        "predict options xb, residuals, pr, spatial_lag, and posterior_predictive cannot be combined"
-      },
-    ));
+    return Err(ParseError::new(if kinds_present.contains(&"hazjump") {
+      "predict hazjump cannot be combined with another prediction kind"
+    } else if kinds_present
+      .iter()
+      .any(|k| matches!(*k, "hazard" | "cumhaz" | "survival" | "kpsurvival"))
+    {
+      "predict hazard, cumhaz, survival and kpsurvival cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"theta") || kinds_present.contains(&"e") {
+      "predict cannot combine theta or e with another prediction kind"
+    } else if kinds_present.contains(&"xbu") || kinds_present.contains(&"u") {
+      "predict cannot combine xbu or u with another prediction kind"
+    } else if kinds_present.contains(&"pmf") || kinds_present.contains(&"cdf") {
+      "predict pmf()/cdf() cannot be combined with another prediction kind"
+    } else if kinds_present.iter().any(|k| {
+      matches!(
+        *k,
+        "mills" | "ycond" | "yexpected" | "expcond" | "expall" | "sigma"
+      )
+    }) {
+      "predict mills, ycond, yexpected, expcond, expall and sigma cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"median") {
+      "predict option median cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"mean") {
+      "predict option mean cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"n") {
+      "predict option n cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"pearson") || kinds_present.contains(&"deviance") {
+      "predict count residual options cannot be combined with another prediction kind"
+    } else {
+      "predict options xb, residuals, pr, spatial_lag, and posterior_predictive cannot be combined"
+    }));
   }
 
   let probability_options: Vec<_> = options
@@ -6961,6 +6964,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       _ if options.iter().any(|option| option.name == "prcond") => {
         PredictKind::IvConditionalPrStandardError
       }
+      _ if kinds_present.contains(&"cumhaz") => PredictKind::CoxCumulativeHazardStandardError,
+      _ if kinds_present.contains(&"survival") => PredictKind::CoxSurvivalStandardError,
+      _ if kinds_present.contains(&"kpsurvival") => PredictKind::CoxKpSurvivalStandardError,
       _ => return Err(ParseError::new("predict option se requires pmf() or cdf()")),
     });
   }
@@ -6990,6 +6996,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::MaximumScoreClass
   } else if options.iter().any(|opt| opt.name == "hazard") {
     PredictKind::Hazard
+  } else if options.iter().any(|opt| opt.name == "hazjump") {
+    PredictKind::CoxHazardJump
   } else if options.iter().any(|opt| opt.name == "cumhaz") {
     PredictKind::CumulativeHazard
   } else if options.iter().any(|opt| opt.name == "survival") {
@@ -7047,6 +7055,18 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     }
   }
   let interval = options.iter().any(|opt| opt.name == "interval");
+  if (interval || !se_options.is_empty())
+    && kinds_present
+      .iter()
+      .any(|k| matches!(*k, "cumhaz" | "survival" | "kpsurvival"))
+    && ["cumhaz", "survival", "kpsurvival", "interval"]
+      .iter()
+      .any(|name| options.iter().filter(|o| o.name == *name).count() > 1)
+  {
+    return Err(ParseError::new(
+      "predict baseline options may only be supplied once",
+    ));
+  }
 
   let level_options = options
     .iter()
@@ -7129,6 +7149,18 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     kind,
     PredictKind::PrStandardError | PredictKind::IvConditionalPrStandardError
   );
+  if interval
+    && matches!(
+      kind,
+      PredictKind::CoxCumulativeHazardStandardError
+        | PredictKind::CoxSurvivalStandardError
+        | PredictKind::CoxKpSurvivalStandardError
+    )
+  {
+    return Err(ParseError::new(
+      "predict baseline intervals cannot be combined with se",
+    ));
+  }
   if interval && count_probability_se {
     return Err(ParseError::new(
       "predict count probability intervals cannot be combined with se",
@@ -7143,7 +7175,14 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     && kind != PredictKind::PosteriorPredictive
     && !count_probability_kind
     && !count_mean_kind
-    && !matches!(kind, PredictKind::Pr | PredictKind::IvConditionalPr)
+    && !matches!(
+      kind,
+      PredictKind::Pr
+        | PredictKind::IvConditionalPr
+        | PredictKind::CumulativeHazard
+        | PredictKind::Survival
+        | PredictKind::KpSurvival
+    )
   {
     return Err(ParseError::new(
       "predict interval options require posterior_predictive, n, pr, pmf() or cdf()",

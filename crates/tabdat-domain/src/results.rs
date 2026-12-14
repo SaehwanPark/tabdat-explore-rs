@@ -1373,7 +1373,7 @@ pub enum ExecutionResult {
   Weibull(Box<tabdat_stats::WeibullResult>),
   /// Entry-zero Gompertz PH fit with full beta/natural-gamma joint inference.
   Gompertz(Box<tabdat_stats::GompertzResult>),
-  /// Cox/Breslow fit and reference-vector baseline, without baseline uncertainty.
+  /// Cox/Breslow fit with retained failure knots for current-time prediction.
   Cox(Box<tabdat_stats::CoxResult>),
   CompetingIncidence(Box<CompetingIncidenceReport>),
   ClusterGmm(Box<ClusterGmmFit>),

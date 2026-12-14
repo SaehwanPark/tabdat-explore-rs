@@ -5104,7 +5104,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         }
       }
       format!(
-        "Cox proportional hazards (Breslow ties; entry-zero, single spell; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}{}Baseline uncertainty unavailable. NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\nxb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation.\nBreslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
+        "Cox proportional hazards (Breslow ties; entry-zero, single spell; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\nxb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation.\nhazjump returns the Breslow increment at an exact failure time and zero elsewhere. Breslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
         r.time_variable.escape_debug(),
         r.failure_variable.escape_debug(),
         r.observation_count,
@@ -5139,7 +5139,14 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         },
         r.covariance_correction,
         table,
-        baseline
+        baseline,
+        if r.robust || !r.predictor_names.is_empty() {
+          "Baseline uncertainty unavailable."
+        } else if r.kp_baseline.is_some() {
+          "Pointwise baseline inference via predict se or interval (Aalen log H and Greenwood log-log survival)."
+        } else {
+          "Pointwise baseline inference via predict se or interval (Aalen log H)."
+        }
       )
     }
     ExecutionResult::Gompertz(r) => {

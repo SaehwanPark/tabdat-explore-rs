@@ -52,7 +52,8 @@ Baseline failure knots retain risk/tied-event counts, log increments/log H,
 nullable unrepresentable natural values and exp(-H). Reference is ALL retained
 predictor means, including dummy means, in predictor order—not silently R's
 dummy-zero reference. Finite log baseline can still yield finite fitted H when
-its natural reference value cannot be represented. Baseline uncertainty is absent.
+its natural reference value cannot be represented. Adjusted baseline uncertainty is absent.
+For predictor-free inference see the [strike comparison](../mma17p1km/baseline.md).
 
 Bare/default xb is raw current X beta and requires no time/event. Current
 cumhaz/survival require X/time, NEVER event; use the right-continuous retained

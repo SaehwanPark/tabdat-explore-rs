@@ -1691,7 +1691,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         json!(result.omnibus_wald.p_value.map(|_| "asymptotic_chi_square"));
       data["baseline_reference"] =
         json!("all_retained_predictor_means_in_predictor_order_including_dummy_means");
-      data["baseline_uncertainty"] = json!("unavailable");
+      data["baseline_uncertainty"] =
+        json!(if !result.robust && result.predictor_names.is_empty() {
+          if result.kp_baseline.is_some() {
+            "pointwise_via_predict_aalen_log_and_greenwood_log_log"
+          } else {
+            "pointwise_via_predict_aalen_log"
+          }
+        } else {
+          "unavailable"
+        });
       data["prediction_time_convention"] =
         json!("right_continuous_step_including_ties_zero_before_first_hold_after_last");
       data["survival_interpretation"] =

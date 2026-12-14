@@ -294,6 +294,11 @@ fn weibull_prediction_failures_are_atomic_and_probability_overflow_is_not_count_
   };
   for command in [
     "predict reprate, hazard",
+    "predict wrong, hazjump",
+    "predict wrong, cumhaz interval",
+    "predict wrong, survival interval",
+    "predict wrong, cumhaz se",
+    "predict wrong, survival se",
     "predict wrong, pr",
     "predict wrong, mean",
     "predict wrong, n",

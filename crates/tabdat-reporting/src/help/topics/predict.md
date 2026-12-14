@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
 - After `ivprobit`, `xb` and `pr` use the structural equation. `prcond`
@@ -156,8 +156,11 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   validated tail extrapolation. A terminal all-at-risk KP step has survival 0.
   Negative finite time/schema/numerical failures publish nothing; required
   missing/nonfinite inputs yield NULL. Baseline reference is all retained
-  predictor means, including dummy means. No baseline/prediction uncertainty,
-  count/binary/mean/residual meanings or auxiliaries. See help stcox.
+  predictor means, including dummy means. `hazjump` gives the Breslow increment
+  at an exact failure time and zero elsewhere. After a predictor-free fit
+  without `robust`, `cumhaz`, `survival` and optional `kpsurvival` accept `se`
+  or `interval [level(95)]`. Intervals add _lower and _upper atomically.
+  At zero product-limit survival the SE and limits are NULL. See help stcox.
 - Poisson and NB2: n (conditional mean exp(xb)), xb (log conditional mean),
   residuals (current outcome minus the current conditional mean), pearson
   (unscaled Pearson residual), or deviance (signed square root of the family

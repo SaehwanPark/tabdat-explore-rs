@@ -41,7 +41,22 @@ fn weibull_prediction_flags_are_explicit_exclusive_and_not_probabilities() {
         "{flag} {other}"
       );
     }
-    for option in ["interval", "level(90)", "std", "saving(file)", "outcome(1)"] {
+    // cumhaz and survival share syntax with Cox. The retained fit decides
+    // whether a baseline interval is available. hazard is parametric only.
+    for option in ["se", "interval"] {
+      assert_eq!(
+        parse_command(&format!("predict p, {flag} {option}")).is_ok(),
+        flag != "hazard",
+        "{flag} {option}"
+      );
+    }
+    for option in [
+      "interval se",
+      "level(90)",
+      "std",
+      "saving(file)",
+      "outcome(1)",
+    ] {
       assert!(
         parse_command(&format!("predict p, {flag} {option}")).is_err(),
         "{flag} {option}"

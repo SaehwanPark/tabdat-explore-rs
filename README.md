@@ -63,6 +63,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles.
+- [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
+  Check the Cox baseline against direct failure counts, export both survivor
+  estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
 - [Charter versus pier fishing](examples/mma14p1binary/bayes.md)
   compares ordinary and Bayesian logit on the Chapter 14 sample. Draw
   the probability curve, check its pointwise credible limits and simulate

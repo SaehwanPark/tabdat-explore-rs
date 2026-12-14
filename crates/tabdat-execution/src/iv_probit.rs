@@ -138,7 +138,7 @@ impl Session {
         Ok(())
       },
     )?;
-    self.publish_probability_prediction(command, dataset, output)
+    self.publish_prediction_columns(command, dataset, output)
   }
 }
 

@@ -929,7 +929,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]"
+    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]"
   );
   assert_eq!(
     envelope["data"]["options"],
@@ -952,6 +952,11 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
       {"name": "expcond", "required": false},
       {"name": "expall", "required": false},
       {"name": "sigma", "required": false},
+      {"name": "hazard", "required": false},
+      {"name": "hazjump", "required": false},
+      {"name": "cumhaz", "required": false},
+      {"name": "survival", "required": false},
+      {"name": "kpsurvival", "required": false},
       {"name": "n", "required": false},
       {"name": "positive", "required": false},
       {"name": "pmf", "required": false},
