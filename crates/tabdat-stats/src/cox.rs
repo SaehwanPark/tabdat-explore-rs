@@ -15,6 +15,8 @@ pub const MAX_COX_PARAMETERS: usize = 64;
 pub const MAX_COX_WORK: usize = 20_000_000;
 const NORMAL_95: f64 = 1.959963984540054;
 
+mod ph;
+pub use ph::{CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxTimeScale};
 mod interval;
 mod kp;
 pub use interval::{CoxSampling, cox_predict_interval};
@@ -63,6 +65,9 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  /// Time-interaction score summaries. Held in session state only.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub ph_diagnostics: Option<CoxPhDiagnostics>,
   /// Optional slope display, omitted from retained fits and ordinary reports.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub hazard_ratios: Option<Vec<crate::HazardRatio>>,
@@ -194,6 +199,31 @@ fn evaluate(
   retain: bool,
   entry: Option<&[f64]>,
 ) -> Result<(Evaluation, Vec<RiskStep>), StatsError> {
+  evaluate_collect(
+    z,
+    time,
+    events,
+    order,
+    theta,
+    Collection { retain, ph: None },
+    entry,
+  )
+}
+
+struct Collection<'a> {
+  retain: bool,
+  ph: Option<&'a mut ph::Accumulator>,
+}
+
+fn evaluate_collect(
+  z: &[Vec<f64>],
+  time: &[f64],
+  events: &[f64],
+  order: &[usize],
+  theta: &[f64],
+  mut out: Collection<'_>,
+  entry: Option<&[f64]>,
+) -> Result<(Evaluation, Vec<RiskStep>), StatsError> {
   let k = theta.len();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, theta)).collect();
   if theta.iter().chain(&eta).any(|v| !v.is_finite()) {
@@ -271,6 +301,9 @@ fn evaluate(
       risk_count += 1;
     }
     if d > 0 {
+      if let Some(ph) = &mut out.ph {
+        ph.begin();
+      }
       let log_sum = maximum + s0.ln();
       let mean: Vec<f64> = s1.iter().map(|v| v / s0).collect();
       // Subtract the shared risk maximum before summing event likelihoods.
@@ -279,20 +312,24 @@ fn evaluate(
         if events[i] == 1.0 {
           add_compensated(&mut ll, &mut llc, eta[i] - maximum);
           for j in 0..k {
-            add_compensated(&mut score[j], &mut sc[j], z[i][j] - mean[j]);
+            let residual = z[i][j] - mean[j];
+            add_compensated(&mut score[j], &mut sc[j], residual);
+            if let Some(ph) = &mut out.ph {
+              ph.score(j, residual);
+            }
           }
         }
       }
       for j in 0..k {
         for l in 0..=j {
-          add_compensated(
-            &mut information[j][l],
-            &mut ic[j][l],
-            d as f64 * (s2[j][l] / s0 - mean[j] * mean[l]),
-          );
+          let contribution = d as f64 * (s2[j][l] / s0 - mean[j] * mean[l]);
+          add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
+          if let Some(ph) = &mut out.ph {
+            ph.information(j, l, contribution);
+          }
         }
       }
-      if retain {
+      if out.retain {
         steps.push(RiskStep {
           time: t,
           risk_count,
@@ -570,15 +607,21 @@ pub fn fit_cox_intervals(
       .map(|v| v.0)
     })?
   };
-  let (_, risk_steps) = evaluate(
+  let mut diagnostics =
+    (k > 0 && !use_sandwich).then(|| ph::Accumulator::new(problem, &order, entry));
+  let (_, risk_steps) = evaluate_collect(
     &z,
     &problem.time,
     &problem.events,
     &order,
     &solution.theta,
-    true,
+    Collection {
+      retain: true,
+      ph: diagnostics.as_mut(),
+    },
     entry,
   )?;
+  let ph_diagnostics = diagnostics.map(|a| a.finish(&solution.evaluation.information, problem));
   let (reported, scoring) = baseline(risk_steps)?;
   let beta: Vec<f64> = solution
     .theta
@@ -659,6 +702,7 @@ pub fn fit_cox_intervals(
   exits.sort_by(f64::total_cmp);
   exits.dedup();
   Ok(CoxResult {
+    ph_diagnostics,
     all_failures: false,
     hazard_ratios: None,
     time_variable: problem.time_variable.clone(),

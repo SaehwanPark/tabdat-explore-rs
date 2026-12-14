@@ -414,3 +414,97 @@ fn row_permutation_and_cluster_relabeling_preserve_joint_inference() {
     check(*l, *r);
   }
 }
+
+#[test]
+fn time_interaction_scores_match_cox_zph_and_keep_rank_ties_and_delayed_entry() {
+  use tabdat_stats::CoxTimeScale::*;
+  for (scale, reversed) in [(1., false), (1e80, true), (1e-80, false)] {
+    let (mut p, mut start) = example(false);
+    for x in start.iter_mut().chain(&mut p.time) {
+      *x *= scale;
+    }
+    if reversed {
+      p.time.reverse();
+      p.events.reverse();
+      p.design_matrix.reverse();
+      start.reverse();
+      p.sample.as_mut().unwrap().retained_indices.reverse();
+    }
+    let fit = fit_cox_intervals(
+      &p,
+      &CoxOptions::default(),
+      true,
+      CoxSampling {
+        entry: Some(("start", &start)),
+        cluster_variable: None,
+      },
+    )
+    .unwrap();
+    let mut lines = csv!("ph").lines().skip(1);
+    for (transform, label) in [
+      (Identity, "identity"),
+      (Log, "log"),
+      (Rank, "rank"),
+      (Km, "km"),
+    ] {
+      let test = fit.ph_test(transform, true).unwrap();
+      assert_eq!(
+        (
+          test.observation_count,
+          test.failure_count,
+          test.distinct_failure_times
+        ),
+        (72, 30, 12)
+      );
+      assert_eq!(test.degrees_of_freedom, 2);
+      assert_eq!(test.terms.len(), 2);
+      let mut compare = |name: &str, stat: f64, df: usize, tail: f64| {
+        let cells: Vec<_> = lines.next().unwrap().split(',').collect();
+        assert_eq!(&cells[..2], &[label, name]);
+        check(stat, cells[2].parse().unwrap());
+        assert_eq!(df, cells[3].parse::<usize>().unwrap());
+        check(tail, cells[4].parse().unwrap());
+      };
+      for term in &test.terms {
+        compare(&term.name, term.statistic, 1, term.p_value);
+      }
+      compare("GLOBAL", test.statistic, 2, test.p_value);
+      let concise = fit.ph_test(transform, false).unwrap();
+      assert!(concise.terms.is_empty());
+      assert_eq!(test.statistic, concise.statistic);
+    }
+    assert!(lines.next().is_none());
+  }
+}
+
+#[test]
+fn unidentifiable_time_terms_do_not_discard_an_otherwise_usable_fit() {
+  use tabdat_stats::{CoxTimeScale::*, fit_cox};
+  let (mut p, _) = example(false);
+  p.time.fill(1.);
+  let fit = fit_cox(&p, &CoxOptions::default()).unwrap();
+  assert!(fit.ph_test(Identity, true).is_err());
+  assert_eq!(fit.baseline.len(), 1);
+  assert_eq!(fit.fitted_survival.len(), 72);
+  // Only one covariate value is at risk after the first knot.
+  p.predictor_names.truncate(1);
+  for i in 0..72 {
+    p.time[i] = if i < 48 { 1. } else { 2. };
+    p.design_matrix[i] = vec![if i < 48 { (i % 3) as f64 } else { 1. }];
+  }
+  let fit = fit_cox(&p, &CoxOptions::default()).unwrap();
+  assert_eq!(fit.baseline.len(), 2);
+  for t in [Identity, Log, Rank, Km] {
+    assert!(fit.ph_test(t, false).is_err());
+  }
+  let robust = fit_cox(
+    &p,
+    &CoxOptions {
+      robust: true,
+      ..Default::default()
+    },
+  )
+  .unwrap();
+  assert!(robust.ph_diagnostics.is_none());
+  assert!(robust.ph_test(Identity, false).is_err());
+}
