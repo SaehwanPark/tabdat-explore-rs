@@ -4,6 +4,10 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `xtlogit`, `xb` (default) gives the slope index without a unit intercept.
+  `pr` conditions on the current complete unit's event count and `residuals`
+  gives current y minus that probability. Both require the fitted panel
+  declaration and complete y and x. Constant units give exact 0 or 1.
 - After `cfregress`, `xb` (default) includes the first-stage residual
   recomputed from current regressors and instruments. `residuals` subtracts
   this augmented fit from the current outcome. No cluster key is required.

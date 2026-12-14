@@ -2386,7 +2386,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -2394,18 +2394,14 @@ fn get_command_schema(
       options: vec![
         OptionDescriptor {
           name: "fe".to_string(),
-          required: false,
+          required: true,
         },
         OptionDescriptor {
           name: "robust".to_string(),
           required: false,
         },
-        OptionDescriptor {
-          name: "cluster".to_string(),
-          required: false,
-        },
       ],
-      syntax: "xtlogit y x [, fe]".to_string(),
+      syntax: "xtlogit y xvars, fe [robust]".to_string(),
     }),
     "xtreg" => Ok(CommandSchemaResult {
       arguments: vec![

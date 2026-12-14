@@ -122,6 +122,8 @@ data through text/CLI-v1/scripts. POLS/FD compare three immutable named reports;
 FE reports classical and unit-cluster results with a new `FixedEffectsResult`,
 not `ols`. Between compares classical and HC1 named reports on person means. [Declared keys and
 native transforms](declared.md) add a manual comparison on the same people.
+The [conditional logit extension](panel_logit.md) studies disability
+status on this panel and checks every current-row probability.
 Whole-table coverage remains open. Interior ML is documented below.
 The separate [Figure21.2 between-person source-data adaptation](between_figure.md)
 uses exact-source-scale means, native LOWESS and an independently audited SVG;

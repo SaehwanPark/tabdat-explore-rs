@@ -184,6 +184,7 @@ pub enum RuntimeError {
   PsMatchFailed { message: String },
   PanelFailed(String),
   XtDataFailed(String),
+  XtLogitFailed(String),
   /// The panel summary names an identifier absent from the active schema.
   XtSumUnknownPanelVariable { variable: String },
   /// The panel identifier is not numeric or string data.
@@ -824,6 +825,7 @@ impl fmt::Display for RuntimeError {
       Self::PsMatchFailed { message } => write!(formatter, "psmatch {message}"),
       Self::PsBalanceFailed { message } => write!(formatter, "psbalance {message}"),
       Self::PanelFailed(message) => write!(formatter,"panel: {message}"),
+      Self::XtLogitFailed(message) => write!(formatter,"xtlogit: {message}"),
       Self::XtDataFailed(message) => write!(formatter,"xtdata: {message}"),
       Self::XtSumUnknownPanelVariable { variable } => {
         write!(formatter, "xtsum unknown panel variable: {variable}")

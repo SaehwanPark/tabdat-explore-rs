@@ -42,6 +42,7 @@ mod lowess;
 mod nb2;
 mod nls;
 mod panel;
+mod panel_logit;
 mod plotting;
 mod poisson;
 mod propensity;
@@ -191,6 +192,7 @@ impl Session {
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),
+      Command::XtLogit { command } => self.execute_xtlogit(&command),
       Command::XtData { command } => self.execute_xtdata(command),
       Command::XtAbond { mut command } => {
         self.resolve_panel(&mut command.id_variable, &mut command.time_variable);

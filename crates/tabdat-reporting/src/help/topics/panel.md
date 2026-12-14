@@ -17,7 +17,7 @@ changes a retained model. Estimators apply their own type and period checks.
 - `panel clear` removes the declaration on the current table only.
 
 `xtreg` and `xtabond` use the declaration when both key options are absent.
-An explicit pair overrides it for one command. `xtdata` requires a declaration.
+An explicit pair overrides it for one command. `xtdata` and `xtlogit` require a declaration.
 Read-only `xtdes` and `xtsum` still take their own explicit keys.
 
 Filters, sorts, appended columns and key renames preserve the declaration.
