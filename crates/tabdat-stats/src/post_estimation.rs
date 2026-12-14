@@ -307,6 +307,24 @@ pub(crate) fn wald_chi_square_test(
       }
     }
   }
+  // A sandwich and R V R' can round the two triangles differently. A
+  // one-triangle factorization would then depend on restriction order.
+  // Compare correlations in dimensionless units before taking the symmetric
+  // part. Large discrepancies and nonpositive pivots remain errors.
+  for i in 1..q {
+    let (earlier, rest) = correlation.split_at_mut(i);
+    for (lower, row) in rest[0][..i].iter_mut().zip(earlier) {
+      let upper = &mut row[i];
+      if (*lower - *upper).abs() > f64::EPSILON.sqrt() {
+        return Err(StatsError::SingularMatrix(
+          "restriction covariance is not numerically symmetric".into(),
+        ));
+      }
+      let value = lower.midpoint(*upper);
+      *lower = value;
+      *upper = value;
+    }
+  }
   let lower = scaled_cholesky(&correlation, "restriction correlation")
     .map_err(|_| StatsError::SingularMatrix("degenerate restriction covariance".into()))?;
   // If D is the diagonal of standard errors and C = L L', the Wald

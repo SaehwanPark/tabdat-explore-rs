@@ -216,6 +216,11 @@ fn cli_json_lists_command_effects() {
     estimates["effects"],
     serde_json::json!(["read", "write", "control"])
   );
+  let estat = commands.iter().find(|c| c["name"] == "estat").unwrap();
+  assert_eq!(
+    estat["effects"],
+    serde_json::json!(["read", "write", "plot"])
+  );
   let line = commands.iter().find(|c| c["name"] == "line").unwrap();
   assert_eq!(line["effects"], serde_json::json!(["read", "plot"]));
   let qregplot = commands.iter().find(|c| c["name"] == "qregplot").unwrap();
@@ -745,7 +750,14 @@ fn ivregress_discovery_describes_executable_2sls_and_linear_gmm_limits() {
   let text = help["data"]["text"].as_str().unwrap();
   assert!(text.contains("not weak-instrument-robust inference"));
   assert!(text.contains("independent rows or `cluster(id)`"));
-  assert!(text.contains("Postestimation always\nuses the fixed weight"));
+  assert!(text.contains("estat gmmcompare"));
+  assert!(
+    text
+      .split_whitespace()
+      .collect::<Vec<_>>()
+      .join(" ")
+      .contains("Tests, contrasts and predictions use the fixed weight")
+  );
   assert!(text.contains("minimized Hansen J"));
   assert!(text.contains("L−K asymptotic chi-square df"));
   assert!(text.contains("`xb interval`"));
@@ -759,6 +771,14 @@ fn ivregress_discovery_describes_executable_2sls_and_linear_gmm_limits() {
   assert!(output.status.success());
   let help: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
   let text = help["data"]["text"].as_str().unwrap();
+  assert!(text.contains("estat gmmcompare, into(paired)"));
+  assert!(
+    text
+      .split_whitespace()
+      .collect::<Vec<_>>()
+      .join(" ")
+      .contains("Only the pilot-weight objective is minimized")
+  );
   assert!(text.contains("With two through twenty-five excluded instruments"));
   assert!(text.contains("More than twenty-five excluded instruments"));
 }

@@ -1448,9 +1448,12 @@ impl Session {
     })
   }
   pub(crate) fn execute_estat(
-    &self,
+    &mut self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if let EstatSubcommand::GmmCompare { table_name } = &command.subcommand {
+      return self.gmm_comparison(table_name.as_deref());
+    }
     if command.subcommand == EstatSubcommand::Bayes {
       return self.execute_estat_bayes();
     }

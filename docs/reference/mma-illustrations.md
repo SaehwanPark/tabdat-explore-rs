@@ -198,7 +198,7 @@ without changing any locator.
 | Table 21.6 | 724 | Context | Equicorrelation variance identities. The program header uses this number for the comparison on page 725. |
 | Table 21.7 | 725 | Validated | Compare four working structures using explicit pooled pivots. Check 15 printed matches and four differences. Diagnose 69 failed refits separately from the missing fourth SE. [Evidence](../../examples/mma21p1panel/pooled_gls.md) |
 | Table 22.1 | 752 | Context | Instruments implied by different timing assumptions. |
-| Table 22.2 | 755 | In progress | Check differenced OLS, IV and two-step GMM. Keep the discrepancy in the stacked first stage visible. [Evidence](../../examples/mma22p1panel/README.md) |
+| Table 22.2 | 755 | Validated | [Five differenced hours columns](../../examples/mma22p1panel/hours.md) agree with independent calculations. Two printed cells differ. The separate historical first-stage F discrepancies remain open. |
 | Figure 23.1 | 793 | Validated | Check the pooled patent curve on 1,730 observations. Measure sensitivity to R&D ties and compare 593 smoother endpoints. [Evidence](../../examples/lowess-ties/README.md) |
 | Table 23.1 | 794 | In progress | Inspect the 37-block patent audit including historical resampling failures and variance estimates. [Evidence](../../examples/mma23p1pannonlin/inventory.md) |
 | Table 24.1 | 823 | Context | Designs for drawing samples within strata. |

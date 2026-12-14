@@ -202,4 +202,19 @@ fn test_robust_hc1_and_clustered_covariance() {
   assert!((res_wls_clu.coefficients[1].value - 1.982073509616).abs() < 1e-9);
   assert!((res_wls_clu.coefficients[0].standard_error.unwrap() - 0.141853022976).abs() < 1e-9);
   assert!((res_wls_clu.coefficients[1].standard_error.unwrap() - 0.050368672401).abs() < 1e-9);
+
+  // Accumulating all entries of a sandwich can leave small numerical skew.
+  // Both orders must encode the same uncertainty for a joint Wald test.
+  for result in [&res_hc1, &res_clu, &res_wls_hc1, &res_wls_clu] {
+    let mut fit = tabdat_stats::PostEstimationModel::from_least_squares(result);
+    let r = [vec![1., 0.], vec![0., 1.]];
+    let v = &fit.covariance.matrix;
+    let (a, b) = (v[0][1], v[1][0]);
+    assert!((a - b).abs() < 1e-12 * (v[0][0] * v[1][1]).sqrt());
+    let before = fit.test_linear_hypothesis(&r, &[0., 0.]).unwrap();
+    fit.covariance.matrix[0][1] = b;
+    fit.covariance.matrix[1][0] = a;
+    let after = fit.test_linear_hypothesis(&r, &[0., 0.]).unwrap();
+    assert_eq!(before.f_statistic, after.f_statistic);
+  }
 }

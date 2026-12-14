@@ -90,6 +90,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   with fit-time samples, uncertainty and prediction exports.
   [Compare named 2SLS and two-step GMM reports](examples/mma04linear/gmm.md)
   and examine price elasticity, Hansen J and uncertainty by state.
+  [Compare five labor supply estimates](examples/mma22p1panel/hours.md)
+  and use `estat gmmcompare` to examine both GMM weight conventions.
   [Compare 2SLS and linear control functions](examples/mma04linear/control_function.md)
   and see how first-stage estimation affects standard errors.
   [Compare returns to schooling](examples/mma04p4ivweak/table_4_5.md)

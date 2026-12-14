@@ -88,8 +88,10 @@ chi-square inference. `estat overid` reports the minimized Hansen J with
 L−K asymptotic chi-square df for L instruments and K structural parameters.
 An exactly identified fit has no J test. A clustered model with neither
 constant nor included controls also reports the Chapter 22 updated-residual
-inverse-information SEs and objective separately. Postestimation always
-uses the fixed weight. Valid moments and strong identification are assumed.
+inverse-information SEs and objective separately. `estat gmmcompare`
+pairs the two conventions and structural RMSE. Add `, into(paired)` to
+save an inactive table. Tests, contrasts and predictions use the fixed
+weight. Valid moments and strong identification are assumed.
 
 Use `predict ..., xb`, `residuals`, `stdp`, `xb se` or `xb interval` for
 the structural equation. `estimates store` and `estimates table` compare
