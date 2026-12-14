@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 mod first_stage;
 pub use first_stage::{FirstStageReport, FirstStageRow, first_stage_report};
+pub(crate) use first_stage::{minimum_ratio, partial_ratio_columns};
 
 use crate::error::StatsError;
 use crate::estimates::{

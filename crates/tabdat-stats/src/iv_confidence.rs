@@ -76,6 +76,11 @@ pub struct RobustAndersonRubinConfidenceSet {
   pub intervals: Vec<ArConfidenceInterval>,
 }
 
+mod subset;
+pub use subset::{
+  SubsetAndersonRubinConfidenceSet, SubsetAndersonRubinResult, SubsetArDesign,
+  subset_anderson_rubin_confidence_set, subset_anderson_rubin_test,
+};
 mod determinant;
 mod robust_multi;
 pub use robust_multi::{

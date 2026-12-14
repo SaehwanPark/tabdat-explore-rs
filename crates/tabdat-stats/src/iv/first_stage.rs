@@ -91,8 +91,23 @@ fn cragg_donald(p: &InstrumentalVariablesProblem, df: usize) -> Result<f64, &'st
   let r = qr_decompose_with_response(&augmented, &vec![0.; p.response.len()])
     .map_err(|_| "singular_first_stage_residuals")?
     .r;
+  let smallest = minimum_ratio(partial_ratio_columns(&r, k, q)?)?;
+  let f = smallest * (df as f64 / q as f64);
+  f.is_finite()
+    .then_some(f)
+    .ok_or("nonfinite_minimum_eigenvalue")
+}
+
+// Given QR of [controls, excluded Z, W], remove the control block
+// and return the columns of R_ZW (R_WW)^(-1) by triangular solves.
+// k counts the constant, controls and q excluded instruments.
+pub(crate) fn partial_ratio_columns(
+  r: &[Vec<f64>],
+  k: usize,
+  q: usize,
+) -> Result<Vec<Vec<f64>>, &'static str> {
+  let m = r.len() - k;
   let mut columns = vec![vec![0.; q]; m];
-  let mut scale: f64 = 0.;
   for (i, row) in r[k - q..k].iter().enumerate() {
     for j in 0..m {
       let rhs = row[k + j] - (0..j).map(|l| columns[l][i] * r[k + l][k + j]).sum::<f64>();
@@ -101,9 +116,13 @@ fn cragg_donald(p: &InstrumentalVariablesProblem, df: usize) -> Result<f64, &'st
         return Err("nonfinite_minimum_eigenvalue");
       }
       columns[j][i] = x;
-      scale = scale.max(x.abs());
     }
   }
+  Ok(columns)
+}
+
+pub(crate) fn minimum_ratio(mut columns: Vec<Vec<f64>>) -> Result<f64, &'static str> {
+  let scale = columns.iter().flatten().fold(0_f64, |s, x| s.max(x.abs()));
   if scale == 0. {
     return Ok(0.);
   }
@@ -113,9 +132,10 @@ fn cragg_donald(p: &InstrumentalVariablesProblem, df: usize) -> Result<f64, &'st
   }
   let (values, _) = jacobi_svd(columns, 60).map_err(|_| "singular_values_did_not_converge")?;
   let smallest = scale * values.into_iter().fold(f64::INFINITY, f64::min);
-  let f = smallest * smallest * (df as f64 / q as f64);
-  f.is_finite()
-    .then_some(f)
+  let ratio = smallest * smallest;
+  ratio
+    .is_finite()
+    .then_some(ratio)
     .ok_or("nonfinite_minimum_eigenvalue")
 }
 
