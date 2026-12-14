@@ -822,7 +822,14 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
       Some(tabdat_domain::LinearPanelStatistics::GaussianMarginalMl { .. })
     )
   }) {
-    output.push_str("ML sigma_u and sigma_e are unit and residual SDs. SD / SE is descriptive only. Unit SD has no regular SE at zero. Use the fitted variance-component test for inference.\n");
+    if models
+      .iter()
+      .any(|m| m.covariance == "unit_cluster_joint_ml_scores_observed_bread")
+    {
+      output.push_str("ML sigma_u and sigma_e are unit and residual SDs. SD / SE is descriptive only. The unit-cluster model withholds the variance-component LR test.\n");
+    } else {
+      output.push_str("ML sigma_u and sigma_e are unit and residual SDs. SD / SE is descriptive only. Unit SD has no regular SE at zero. Use the fitted variance-component test for inference.\n");
+    }
   }
   if models.iter().any(|m| m.estimator == "between_effects") {
     output.push_str("Between N counts retained source rows. Regression, Gaussian likelihood and Student t(G-p-1) inference use G equally weighted unit means and p slopes.\n");
@@ -844,10 +851,17 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     }
     if has_adjustment {
       output.push_str("Adjusted Gaussian identity-link GEE multiplies the unit sandwich by G/(G-1). Normal inference still assumes many independent groups. ");
-    } else {
+    } else if !has_linear_cluster
+      || models.iter().any(|m| {
+        m.estimator.ends_with("_gee") && m.panel_poisson.is_none() && m.gaussian_log_gee.is_none()
+      })
+    {
       output.push_str("Gaussian identity-link GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. ");
     }
-    output.push_str("Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
+    if !has_linear_cluster || models.iter().any(|m| m.estimator.ends_with("_gee")) {
+      output.push_str("Working GEE relies on its specified covariance.\n");
+    }
+    output.push_str("Panel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
   }
   output
 }

@@ -79,6 +79,12 @@ reports preserve those choices, retain the fixed objective when identified
 with excess instruments, and copy the original sample. The author-updated
 quantities are separate reporting fields for Chapter 22.
 
+Linear panel snapshots use the axes of the retained covariance.
+`panel.linear_cluster` records the actual multiplier on the unit sandwich.
+The normalized FE intercept is a separate point when only slopes have
+cluster uncertainty. Gaussian RE ML reports use the joint sandwich
+for standard deviations and its coefficient block for the mean equation.
+
 Each GEE result owns both covariance blocks. An optional `GeeCovariance`
 records which one the user selected for postestimation. Execution borrows
 the selected coefficients and full matrix from the current fit and calls

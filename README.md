@@ -26,6 +26,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
   [Choose a GEE covariance for tests and mean intervals](examples/mma21p1panel/gee_intervals.md)
   on hours and patent counts with `xtgee`, `lincom`, `test` and `predict`.
+  [Compare unit-clustered FE, RE GLS and Gaussian RE ML](examples/mma21p1panel/clustered_reports.md)
+  with named reports and predictions of log hours.
   [Declare a panel and compare within and between slopes](examples/mma21p1panel/declared.md)
   with `panel`, `xtdata` and `xtreg` on the 5,320 original person-years.
   [Match exact lags, leads and changes](examples/mma21p1panel/calendar.md)

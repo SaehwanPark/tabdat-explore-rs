@@ -81,6 +81,9 @@ fn clustered_linear_comparisons_keep_only_available_intercept_inference() {
     }
   }
   let text = run("--text");
+  assert!(text.contains("withholds the variance-component LR test"));
+  assert!(!text.contains("Use the fitted variance-component test"));
+  assert!(!text.contains("Gaussian identity-link GEE unit-sandwich"));
   for part in [
     "Linear cluster multiplier",
     "FE common intercept (no SE)",

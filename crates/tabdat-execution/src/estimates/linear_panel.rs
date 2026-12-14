@@ -266,10 +266,10 @@ fn unit_cluster(
     } else if fe_intercept.is_none() || c.statistic.is_some() || c.p_value.is_some() {
       return Err(invalid());
     }
-    for j in 0..i {
-      let scale = se * matrix[j][j].sqrt();
+    for (j, row) in matrix.iter().enumerate().take(i) {
+      let scale = se * row[j].sqrt();
       if !scale.is_finite()
-        || (matrix[i][j] - matrix[j][i]).abs() > 1e-10 * scale
+        || (matrix[i][j] - row[i]).abs() > 1e-10 * scale
         || matrix[i][j].abs() > (1. + 1e-10) * scale
       {
         return Err(invalid());
