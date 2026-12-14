@@ -2794,6 +2794,45 @@ Columns remain fixed after edits to x. To score new rows, rebuild them with
 the same knots and names. [The PSID example](../../examples/mma09p1np/spline.md)
 tests the nonlinear columns jointly and exports pointwise limits.
 
+## Local polynomial regression
+
+`lpoly y x, bwidth(h) kernel(epan2) generate(name) [degree(0|1) at(grid) se(name) slope(name) slopese(name) neighbors(name)]`
+returns `LpolyResult` after appending DOUBLE columns. `gen` is an alias for
+`generate`. This read/write transformation keeps row order, labels, panel
+keys and the previous fit. It has no separate prediction state.
+
+- `dataset`, `outcome`, `predictor`, `at`, `degree`, `bandwidth`, `kernel`,
+  `support` and `generated` describe the result. The ordered outputs are
+  `target_variable`, `se`, `slope`, `slopese` and `neighbors`, omitting
+  unrequested columns. Unrequested role names are JSON null. Slopes require
+  degree 1 and `slopese` requires `slope`.
+- `sample` retains the positions of all jointly finite x and y pairs and
+  `observation_count` gives their number. `evaluation_rows` includes every
+  finite grid value, defaulting to x, even when that row has no usable pair.
+  Missing or nonfinite grid values produce NULL in every output.
+- The compact Epanechnikov kernel weights each row by `1-((x-t)/h)^2`
+  inside the open window `abs(x-t) < h`. Degree 0 gives the weighted mean.
+  Degree 1 gives a weighted line centered at t. Its slope uses original x
+  units. Equal locations reuse the same fit. Training rows sort by x then y
+  for deterministic accumulation.
+- `min_neighbors` and `max_neighbors` count positive weights. `fitted_rows`,
+  `empty_windows` and `singular_windows` partition finite locations, counting
+  repeated values separately. A deficient design gives NULL estimates and
+  SEs, retaining the neighbor count. For degree 1 the weighted variance of
+  horizontal distances divided by their maximum absolute distance must
+  exceed 64 times binary64 machine epsilon.
+- `se_rows` counts fits with positive residual degrees of freedom. With
+  `covariance=local_hc1`, use WLS bread, squared weighted residuals in the
+  sandwich and local N/(N−degree−1). This conditional uncertainty assumes
+  independent rows and fixed design and bandwidth. `bias_correction=false`
+  and `estimation_state=unchanged`. There is no simultaneous coverage claim.
+
+Requires a nonempty sample, finite evaluation locations and finite positive
+bandwidth. More than 50,000 current rows, more than 25 million training
+row and distinct location pairs, invalid types, collisions or unrepresentable
+results stop before publication. The [PSID example](../../examples/mma09p1np/local.md)
+compares native estimates with the original SQL composition and R weighted QR.
+
 ## Ordered-row LOWESS smoothing
 
 `lowess y x, gen(newvar) [bandwidth=span]` returns additive `LowessResult` with

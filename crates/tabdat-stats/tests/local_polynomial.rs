@@ -22,7 +22,7 @@ fn fit_and_hc1_slope_and_level_match_independent_weighted_qr_on_tied_grids() {
   assert_eq!(data.len(), 54);
   assert_eq!(expected.len(), 60);
   let mut checks = 0;
-  for window in expected.chunks_exact(20) {
+  for window in expected.as_chunks::<20>().0 {
     let grid = window.iter().map(|r| r[0]).collect::<Vec<_>>();
     for degree in 0..=1 {
       let results = local_polynomial(&data, &grid, window[0][1], degree).unwrap();

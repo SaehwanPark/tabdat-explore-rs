@@ -32,6 +32,6 @@ label variable upper "Upper 95%"
 label variable neighbors "Local observations"
 label variable slope "Log wage slope"
 line linear constant grade, title("Local regressions of log hourly wage on schooling") saving("local_compare.svg") noopen
-line linear lower upper grade, title("Local linear fit with pointwise HC1 limits") saving("local_limits.svg") noopen
+line linear lower upper grade, title("Local linear log hourly wage with pointwise 95% HC1 limits") saving("local_limits.svg") noopen
 line slope grade, title("Local change in log hourly wage per school year") saving("local_slope.svg") noopen
 line neighbors grade, title("Observations with positive kernel weight") saving("local_n.svg") noopen

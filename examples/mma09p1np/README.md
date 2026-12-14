@@ -3,6 +3,8 @@
 The [linear reference curve](linear.md) adds pointwise confidence limits
 to the same schooling and log-wage sample. [Test for curvature](spline.md)
 with a restricted cubic spline and inspect the fitted profile by marital status.
+[Local regression](local.md) compares fixed-bandwidth local means and lines
+with pointwise HC1 uncertainty at observed and new schooling values.
 
 ## Bounded outcome and source
 
