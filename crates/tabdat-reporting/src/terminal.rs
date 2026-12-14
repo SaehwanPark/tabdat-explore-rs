@@ -3900,6 +3900,14 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ),
     ExecutionResult::Plot(result) => plot_artifact(result),
     ExecutionResult::LinePlot(result) => line_plot(result),
+    ExecutionResult::BarPlot(result) => format!(
+      "Saved bar chart of {} to {} ({} categories, {} plotted, {} omitted)\n",
+      result.variable.escape_debug(),
+      result.path.to_string_lossy().escape_debug(),
+      result.categories.len(),
+      result.plotted_rows,
+      result.omitted_rows
+    ),
     ExecutionResult::BayesPlot(result) => {
       let mut out = format!(
         "Saved Bayesian {} diagnostics to {} ({} parameters, chains = {}, draws per chain = {})\n",

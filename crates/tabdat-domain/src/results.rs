@@ -713,6 +713,30 @@ pub struct PlotArtifactResult {
   pub coordinate_precision: String,
 }
 
+/// A DuckDB category rendered as VARCHAR after grouping by its native value.
+/// Only a SQL NULL category has no value. Labels are unique in display order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BarCategory {
+  pub value: Option<String>,
+  pub label: String,
+  pub count: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BarPlotResult {
+  pub path: PathBuf,
+  pub format: String,
+  pub width: u32,
+  pub height: u32,
+  pub variable: String,
+  pub variable_label: String,
+  pub include_missing: bool,
+  pub candidate_rows: u64,
+  pub plotted_rows: u64,
+  pub omitted_rows: u64,
+  pub categories: Vec<BarCategory>,
+}
+
 /// Published chain diagnostics. Each panel uses one fitted parameter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BayesPlotResult {
@@ -1274,6 +1298,7 @@ pub enum ExecutionResult {
   LinePlot(LinePlotResult),
   Histogram(HistogramArtifactResult),
   BayesPlot(BayesPlotResult),
+  BarPlot(BarPlotResult),
   /// Fits and publishes pointwise quantile-slope bands without changing state.
   QuantileSlopePlot(Box<QuantileSlopePlotResult>),
   /// Projects an explicit ordered set of columns in the active dataset.

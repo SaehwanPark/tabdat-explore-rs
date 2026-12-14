@@ -632,8 +632,12 @@ fn get_command_schema(
       }],
       help_topic,
       name: "bar".to_string(),
-      options: vec![],
-      syntax: "bar varname".to_string(),
+      options: vec![
+        OptionDescriptor {name:"missing".into(),required:false},
+        OptionDescriptor {name:"saving".into(),required:true},
+        OptionDescriptor {name:"noopen".into(),required:true},
+      ],
+      syntax: "bar varname, [missing] saving(path.svg) noopen".into(),
     }),
     "bayes" => Ok(CommandSchemaResult {
       arguments: vec![

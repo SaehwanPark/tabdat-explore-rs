@@ -12,6 +12,7 @@ use tabdat_language::script::{
   ControlFlowDirective, ScriptBlockState, ScriptContext, ScriptDirective, expand_script_macros,
   parse_control_flow_directive, parse_script_directive, read_script,
 };
+mod bar;
 mod bayes_mcmc;
 mod bayes_plot;
 mod bayesian_linear;
@@ -181,6 +182,7 @@ impl Session {
       Command::Save { path, replace } => self.execute_save(path, replace),
       Command::Export { path, replace } => self.execute_export(path, replace),
       Command::Line { command } => self.execute_line(&command),
+      Command::Bar { command } => self.execute_bar(&command),
       Command::BayesPlot { command } => self.execute_bayesplot(&command),
       Command::Scatter { command } => self.execute_scatter(&command),
       Command::Histogram { command } => self.execute_histogram(&command),

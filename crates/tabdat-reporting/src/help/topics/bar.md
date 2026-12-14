@@ -1,16 +1,28 @@
 # bar
 
-How to invoke:
-`bar varname [, missing saving(path) noopen]`
+`bar varname, [missing] saving(path.svg) noopen`
 
-What it does:
-Save a bar chart for a categorical variable.
+Compare category frequencies in the active data. Bars use descending count
+and break ties by the original category value. For example, numeric 2
+precedes 10. A variable label supplies the subtitle. Attached value labels
+do not replace raw categories. Use `decode` to create a text column first
+if you want the label text as the grouping variable.
 
-What problem it answers:
-How are category counts distributed?
+```text
+bar region, saving("regions.svg") noopen
+bar region, missing saving("with missing.svg") noopen
+```
 
-Nonmissing bars are ordered by descending count; ties use the category's native order and the missing category is always last when `missing` is requested. Numeric labels use numeric order rather than rendered text, and missing displays as `<missing>`.
-If a literal category label is `<missing>`, it is disambiguated from the missing category in the chart.
+- By default, exclude SQL NULL. With `missing`, the missing category is
+  always last and missing displays as `<missing>`. A literal `<missing>`
+  and the missing category get distinct labels in the chart. Blank text,
+  NaN and infinities remain ordinary categories.
+- Counts refer to all rows in the current dataset. Shares divide each
+  count by the plotted total. There is no weighting or subset option.
+- Use a new local `.svg` path and `noopen`. No viewer starts. Existing
+  files are preserved. Publication requires hard links. At most 60
+  categories and 80 characters per category or subtitle are supported.
+  Empty selections and invalid XML labels fail. The plot leaves the
+  dataset, attached labels and fits intact.
 
-Examples:
-- `bar sex`
+Use `tabulate` for a table and `histogram` for numeric intervals.
