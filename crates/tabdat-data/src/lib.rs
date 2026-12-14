@@ -64,6 +64,7 @@ pub use imputation::{ImputationSummaryRow, ImputationTrace, ImputationTraceRow};
 mod labels;
 mod loading;
 mod panel;
+mod posterior_draws;
 mod prediction_values;
 mod relations;
 mod transforms;

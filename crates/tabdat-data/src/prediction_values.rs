@@ -11,64 +11,7 @@ impl DuckDbBackend {
     target: &str,
     values: &[Option<f64>],
   ) -> Result<DatasetInfo, DataError> {
-    if u64::try_from(values.len()).ok() != Some(dataset.row_count)
-      || values.iter().flatten().any(|value| !value.is_finite())
-      || dataset.columns.iter().any(|column| column.name == target)
-      || self.table_row_count(ACTIVE_TABLE)? != dataset.row_count
-    {
-      return Err(DataError);
-    }
-    self.drop_staging();
-    let result = (|| {
-      self.connection.execute_batch(&format!("DROP TABLE IF EXISTS {PREDICTIONS_TABLE}; CREATE TEMP TABLE {PREDICTIONS_TABLE}(value DOUBLE)"))
-        .map_err(|_|DataError)?;
-      {
-        let mut appender = self
-          .connection
-          .appender(PREDICTIONS_TABLE)
-          .map_err(|_| DataError)?;
-        for value in values {
-          appender.append_row(params![value]).map_err(|_| DataError)?;
-        }
-        appender.flush().map_err(|_| DataError)?;
-      }
-      // DuckDB's positional join preserves both input orders. The connection
-      // enables preserve_insertion_order, including the preceding visit_rows scan.
-      self.connection.execute_batch(&format!("CREATE TEMP TABLE {STAGING_TABLE} AS SELECT source.*, predictions.value AS {} FROM {ACTIVE_TABLE} AS source POSITIONAL JOIN {PREDICTIONS_TABLE} AS predictions",quote_identifier(target)))
-        .map_err(|_|DataError)?;
-      let columns = self.staged_columns()?;
-      if columns.iter().map(|column| column.name.as_str()).ne(
-        dataset
-          .columns
-          .iter()
-          .map(|column| column.name.as_str())
-          .chain(std::iter::once(target)),
-      ) || columns
-        .last()
-        .is_none_or(|column| column.data_type != "DOUBLE")
-      {
-        return Err(DataError);
-      }
-      let row_count = self.staged_row_count()?;
-      if row_count != dataset.row_count {
-        return Err(DataError);
-      }
-      self.publish_staging()?;
-      Ok(DatasetInfo {
-        source: dataset.source.clone(),
-        row_count,
-        columns,
-        execution_mode: dataset.execution_mode,
-        lazy_engine: dataset.lazy_engine,
-      })
-    })();
-    let _ = self
-      .connection
-      .execute_batch(&format!("DROP TABLE IF EXISTS {PREDICTIONS_TABLE}"));
-    if result.is_err() {
-      self.drop_staging();
-    }
-    result
+    self.add_numeric_prediction_columns(dataset, &[target], &[values])
   }
 
   /// Append an estimate and its two interval bounds in one staged publication.
@@ -78,35 +21,53 @@ impl DuckDbBackend {
     targets: [&str; 3],
     values: [&[Option<f64>]; 3],
   ) -> Result<DatasetInfo, DataError> {
-    let [target, lower_target, upper_target] = targets;
-    let [estimates, lower, upper] = values;
-    if targets.iter().enumerate().any(|(i, name)| {
-      targets[..i]
+    self.add_numeric_prediction_columns(dataset, &targets, &values)
+  }
+
+  /// Append one to four summaries in one publication. A collision or
+  /// invalid value in any column must leave all original data untouched.
+  pub fn add_numeric_prediction_columns(
+    &mut self,
+    dataset: &DatasetInfo,
+    targets: &[&str],
+    values: &[&[Option<f64>]],
+  ) -> Result<DatasetInfo, DataError> {
+    let rows = usize::try_from(dataset.row_count).map_err(|_| DataError)?;
+    if !(1..=4).contains(&targets.len())
+      || targets.len() != values.len()
+      || targets.iter().enumerate().any(|(i, name)| {
+        name.is_empty()
+          || targets[..i]
+            .iter()
+            .any(|prior| name.eq_ignore_ascii_case(prior))
+          || dataset
+            .columns
+            .iter()
+            .any(|col| name.eq_ignore_ascii_case(&col.name))
+      })
+      || values
         .iter()
-        .any(|prior| name.eq_ignore_ascii_case(prior))
-    }) || dataset.columns.iter().any(|column| {
-      targets
-        .iter()
-        .any(|name| column.name.eq_ignore_ascii_case(name))
-    }) || estimates.len() != usize::try_from(dataset.row_count).unwrap_or(usize::MAX)
-      || lower.len() != estimates.len()
-      || upper.len() != estimates.len()
-      || estimates
-        .iter()
-        .chain(lower)
-        .chain(upper)
-        .flatten()
-        .any(|value| !value.is_finite())
+        .any(|col| col.len() != rows || col.iter().flatten().any(|v| !v.is_finite()))
       || self.table_row_count(ACTIVE_TABLE)? != dataset.row_count
     {
       return Err(DataError);
     }
+    let ddl = (0..targets.len())
+      .map(|i| format!("v{i} DOUBLE"))
+      .collect::<Vec<_>>()
+      .join(", ");
+    let projection = targets
+      .iter()
+      .enumerate()
+      .map(|(i, name)| format!("predictions.v{i} AS {}", quote_identifier(name)))
+      .collect::<Vec<_>>()
+      .join(", ");
     self.drop_staging();
     let result = (|| {
       self
         .connection
         .execute_batch(&format!(
-          "DROP TABLE IF EXISTS {PREDICTIONS_TABLE}; CREATE TEMP TABLE {PREDICTIONS_TABLE}(estimate DOUBLE, lower_bound DOUBLE, upper_bound DOUBLE)"
+          "DROP TABLE IF EXISTS {PREDICTIONS_TABLE}; CREATE TEMP TABLE {PREDICTIONS_TABLE}({ddl})"
         ))
         .map_err(|_| DataError)?;
       {
@@ -114,9 +75,11 @@ impl DuckDbBackend {
           .connection
           .appender(PREDICTIONS_TABLE)
           .map_err(|_| DataError)?;
-        for row in 0..estimates.len() {
+        for row in 0..rows {
           appender
-            .append_row(params![&estimates[row], &lower[row], &upper[row]])
+            .append_row(duckdb::appender_params_from_iter(
+              values.iter().map(|col| col[row]),
+            ))
             .map_err(|_| DataError)?;
         }
         appender.flush().map_err(|_| DataError)?;
@@ -124,10 +87,7 @@ impl DuckDbBackend {
       self
         .connection
         .execute_batch(&format!(
-          "CREATE TEMP TABLE {STAGING_TABLE} AS SELECT source.*, predictions.estimate AS {}, predictions.lower_bound AS {}, predictions.upper_bound AS {} FROM {ACTIVE_TABLE} AS source POSITIONAL JOIN {PREDICTIONS_TABLE} AS predictions",
-          quote_identifier(target),
-          quote_identifier(lower_target),
-          quote_identifier(upper_target),
+          "CREATE TEMP TABLE {STAGING_TABLE} AS SELECT source.*, {projection} FROM {ACTIVE_TABLE} AS source POSITIONAL JOIN {PREDICTIONS_TABLE} AS predictions"
         ))
         .map_err(|_| DataError)?;
       let columns = self.staged_columns()?;
@@ -140,8 +100,8 @@ impl DuckDbBackend {
         .iter()
         .map(|column| column.name.as_str())
         .ne(expected_names)
-        || columns.len() < 3
-        || columns[columns.len() - 3..]
+        || columns.len() < targets.len()
+        || columns[columns.len() - targets.len()..]
           .iter()
           .any(|column| column.data_type != "DOUBLE")
       {
@@ -192,7 +152,7 @@ mod tests {
       .unwrap();
     for (target, values) in [
       ("x", vec![Some(1.0); 3]),
-      // A case-insensitive DuckDB collision reaches staging, then must roll back.
+      // A case-insensitive DuckDB collision must fail before publication.
       ("X", vec![Some(1.0); 3]),
       ("bad", vec![Some(1.0)]),
       ("bad", vec![Some(f64::INFINITY); 3]),
@@ -261,6 +221,50 @@ mod tests {
       .unwrap();
     assert_eq!(next.row_count, 0);
     assert_eq!(next.columns.last().unwrap().data_type, "DOUBLE");
+  }
+
+  #[test]
+  fn simultaneous_summaries_validate_all_columns_before_publication() {
+    let mut db = DuckDbBackend::new().unwrap();
+    db.connection
+      .execute_batch(&format!(
+        "CREATE TEMP TABLE {ACTIVE_TABLE} AS SELECT 11 AS id"
+      ))
+      .unwrap();
+    let data = metadata(&db);
+    let x: &[Option<f64>] = &[Some(1.)];
+    let y: &[Option<f64>] = &[None];
+    let z: &[Option<f64>] = &[Some(2.)];
+    let names = ["p", "lo", "hi", "p std"];
+    for (targets, values) in [
+      (vec![], vec![]),
+      (names.to_vec(), vec![x, x, y]),
+      (vec!["p", "lo", "hi", "ID"], vec![x, y, z, z]),
+      (names.to_vec(), vec![x, y, z, &[Some(f64::NAN)]]),
+      (vec!["p", "lo", "hi", "std", "v"], vec![x, x, x, x, x]),
+    ] {
+      assert!(
+        db.add_numeric_prediction_columns(&data, &targets, &values)
+          .is_err()
+      );
+      assert_eq!(metadata(&db), data);
+    }
+    let next = db
+      .add_numeric_prediction_columns(&data, &names, &[x, y, z, x])
+      .unwrap();
+    assert_eq!(next.columns.len(), 5);
+    assert_eq!(
+      db.run_sql(&format!("SELECT * FROM {ACTIVE_TABLE}"))
+        .unwrap()
+        .1,
+      vec![vec![
+        CellValue::SignedInteger(11),
+        CellValue::Float(1.),
+        CellValue::Null,
+        CellValue::Float(2.),
+        CellValue::Float(1.),
+      ]]
+    );
   }
 
   #[test]
