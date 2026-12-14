@@ -48,6 +48,7 @@ enum NormalTarget<'a> {
   Quantile(&'a tabdat_stats::QuantileResult),
   Re(&'a tabdat_stats::RandomEffectsResult),
   Binary(&'a tabdat_stats::BinaryMleResult),
+  PanelPoisson(tabdat_stats::PanelPoissonInference<'a>),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
   Sur(&'a tabdat_stats::LinearSystemFit),
@@ -56,6 +57,7 @@ enum NormalTarget<'a> {
 impl NormalTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::PanelPoisson(model) => model.parameter_names(),
       Self::Gmm(fit) => fit.result.parameter_names.clone(),
       Self::Gee(result) => result.parameter_names(),
       Self::Ph(result) => result.parameter_names(),
@@ -90,6 +92,7 @@ impl NormalTarget<'_> {
       Self::Binary(result) => {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
+      Self::PanelPoisson(model) => model.lincom(weights, offset, confidence_level),
       Self::Gmm(fit) => fit.result.lincom(weights, offset, confidence_level),
       Self::Gee(result) => result.lincom(weights, offset, confidence_level),
       Self::Ph(result) => result.lincom(weights, offset, confidence_level),
@@ -110,6 +113,7 @@ impl NormalTarget<'_> {
     r_vector: &[f64],
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
+      Self::PanelPoisson(model) => model.test(r_matrix, r_vector),
       Self::Gmm(fit) => fit.result.test(r_matrix, r_vector),
       Self::Gee(result) => result.test(r_matrix, r_vector),
       Self::Ph(result) => result.test(r_matrix, r_vector),
@@ -914,8 +918,17 @@ impl Session {
   }
 
   fn normal_target(&self) -> Result<Option<NormalTarget<'_>>, &'static str> {
-    use tabdat_stats::PhInference;
+    use tabdat_stats::{PanelPoissonInference, PhInference};
     Ok(match &self.estimation {
+      Some(EstimationState::ConditionalPoisson(state)) => Some(NormalTarget::PanelPoisson(
+        PanelPoissonInference::Conditional(&state.result),
+      )),
+      Some(EstimationState::GammaPoisson(fit)) => Some(NormalTarget::PanelPoisson(
+        PanelPoissonInference::Gamma(fit),
+      )),
+      Some(EstimationState::NormalPoisson(fit)) => Some(NormalTarget::PanelPoisson(
+        PanelPoissonInference::Normal(fit),
+      )),
       Some(EstimationState::LinearGmm(fit) | EstimationState::ClusterGmm(fit)) => {
         Some(NormalTarget::Gmm(fit))
       }

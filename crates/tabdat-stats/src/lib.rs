@@ -213,6 +213,8 @@ pub use poisson_vuong::{
 };
 mod inverse_gaussian;
 mod joint_quantile;
+mod panel_poisson_inference;
+pub use panel_poisson_inference::PanelPoissonInference;
 pub mod post_estimation;
 pub mod problem;
 pub mod propensity;
