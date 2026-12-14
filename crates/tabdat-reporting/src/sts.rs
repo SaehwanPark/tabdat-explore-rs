@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use tabdat_domain::{StsCurve, StsListResult};
 
-fn show(x: Option<f64>) -> String {
+pub(super) fn show(x: Option<f64>) -> String {
   match x {
     None => "NA".into(),
     Some(n) if n != 0. && !(1e-4..1e4).contains(&n.abs()) => format!("{n:.4e}"),

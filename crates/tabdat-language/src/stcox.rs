@@ -19,7 +19,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     option.name.make_ascii_lowercase();
     if !matches!(
       option.name.as_str(),
-      "failure" | "robust" | "kp" | "enter" | "cluster"
+      "failure" | "robust" | "kp" | "enter" | "cluster" | "nohr"
     ) {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
@@ -31,6 +31,9 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
         "stcox option robust does not accept a value",
       ));
     }
+    if option.name == "nohr" && option.value != UseOptionValue::Flag {
+      return Err(ParseError::new("stcox option nohr does not accept a value"));
+    }
     if option.name == "kp" && option.value != UseOptionValue::Flag {
       return Err(ParseError::new("stcox option kp does not accept a value"));
     }
@@ -38,6 +41,11 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   if options.iter().filter(|o| o.name == "robust").count() > 1 {
     return Err(ParseError::new(
       "stcox option robust may only be supplied once",
+    ));
+  }
+  if options.iter().filter(|o| o.name == "nohr").count() > 1 {
+    return Err(ParseError::new(
+      "stcox option nohr may only be supplied once",
     ));
   }
   if options.iter().filter(|o| o.name == "kp").count() > 1 {

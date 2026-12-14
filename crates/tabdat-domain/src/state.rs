@@ -426,6 +426,8 @@ pub enum EstimationState {
   /// Owned Gaussian fit/sample and retained-X effect-gradient summaries.
   TobitFit(Box<tabdat_stats::TobitResult>),
   TruncatedGaussianFit(Box<tabdat_stats::TruncatedGaussianResult>),
+  /// Constant-hazard duration fit with time and event roles.
+  ExponentialFit(Box<tabdat_stats::ExponentialResult>),
   /// Owned entry-zero Weibull PH fit with full joint shape inference.
   WeibullFit(Box<tabdat_stats::WeibullResult>),
   /// Owned Gompertz PH fit with unrestricted natural gamma and joint inference.
@@ -588,9 +590,11 @@ impl EstimationState {
       },
       Self::ZeroInflatedPoisson(..) => EstimationFamily::ZeroInflatedPoisson,
       Self::ZeroInflatedNegativeBinomial(..) => EstimationFamily::ZeroInflatedNegativeBinomial,
-      Self::Survival(..) | Self::WeibullFit(..) | Self::GompertzFit(..) | Self::CoxFit(..) => {
-        EstimationFamily::Survival
-      }
+      Self::Survival(..)
+      | Self::ExponentialFit(..)
+      | Self::WeibullFit(..)
+      | Self::GompertzFit(..)
+      | Self::CoxFit(..) => EstimationFamily::Survival,
       Self::InstrumentalVariables(..) | Self::ClusterGmm(..) => {
         EstimationFamily::InstrumentalVariables
       }

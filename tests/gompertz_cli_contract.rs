@@ -250,11 +250,19 @@ fn gompertz_cli_negative_gamma_is_reported_naturally_and_help_bounds_are_discove
   success(&schema);
   let envelope: Value = serde_json::from_slice(&schema.stdout).unwrap();
   let args = envelope["data"]["arguments"].as_array().unwrap();
-  assert!(
-    args.iter().find(|a| a["name"] == "variables").unwrap()["required"]
-      .as_bool()
-      .unwrap()
+  // The shared descriptor permits rate-only exponential fits. Gompertz
+  // still requires an explicit predictor.
+  assert_eq!(
+    args.iter().find(|a| a["name"] == "variables").unwrap()["required"],
+    false
   );
+  assert!(
+    envelope["data"]["syntax"]
+      .as_str()
+      .unwrap()
+      .contains("dist(exponential)")
+  );
+  assert!(tabdat_language::parse_command("streg, dist(gompertz)").is_err());
 }
 
 #[test]

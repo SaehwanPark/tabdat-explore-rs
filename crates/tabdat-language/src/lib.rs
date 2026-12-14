@@ -5632,19 +5632,24 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     None => (body, None),
   };
 
-  let options = option_body
+  let mut options = option_body
     .map(parse_use_options)
     .transpose()?
     .unwrap_or_default();
 
+  for option in &mut options {
+    option.name.make_ascii_lowercase();
+  }
   let declared =
     !options.iter().any(|o| o.name == "failure") && options.iter().any(|o| o.name == "dist");
   let parts = parse_simple_body(argument_body, false)?;
+  let time_arguments = usize::from(!declared);
   if parts.has_condition
     || parts.has_options
     || parts.has_assignment
     || parts.missing_condition_expression
-    || parts.arguments.len() < if declared { 1 } else { 2 }
+    || parts.arguments.len() < time_arguments
+    || (parts.arguments.len() == time_arguments && !options.iter().any(|o| o.name == "dist"))
   {
     return Err(ParseError::new(syntax));
   }
@@ -5654,7 +5659,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "failure" | "dist" | "robust" | "cluster" | "noconstant" | "frailty"
+        "failure" | "dist" | "robust" | "cluster" | "noconstant" | "frailty" | "nohr"
       )
     })
     .map(|option| option.name.as_str())
@@ -5668,8 +5673,13 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
+  if options.iter().filter(|o| o.name == "nohr").count() > 1 {
+    return Err(ParseError::new(
+      "streg option nohr may only be supplied once",
+    ));
+  }
   for option in &options {
-    if matches!(option.name.as_str(), "robust" | "noconstant")
+    if matches!(option.name.as_str(), "robust" | "noconstant" | "nohr")
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -5801,6 +5811,13 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
   }
 
   let include_intercept = !options.iter().any(|option| option.name == "noconstant");
+  if parts.arguments.len() == time_arguments
+    && (distribution != StregDistribution::Exponential || !include_intercept)
+  {
+    return Err(ParseError::new(
+      "streg needs a predictor unless fitting an exponential model with an intercept",
+    ));
+  }
   let Some(failure_variable) = failure_variable else {
     return Ok(Command::DeclaredStreg {
       command: DeclaredStregCommand {

@@ -5515,6 +5515,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         }
       )
     }
+    ExecutionResult::Exponential(r) => crate::parametric::exponential(r),
     ExecutionResult::Gompertz(r) => {
       let mut coefficients = String::from(
         "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",

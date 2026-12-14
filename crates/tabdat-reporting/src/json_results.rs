@@ -1869,6 +1869,62 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["convergence_tolerance"] = json!(1e-10);
       (data, "CoxResult")
     }
+    ExecutionResult::Exponential(result) => {
+      let mut data = json!(result);
+      let obj = data.as_object_mut().expect("exponential result object");
+      for key in [
+        "fitted_xb",
+        "fitted_hazard",
+        "fitted_cumulative_hazard",
+        "fitted_survival",
+        "predictor_names",
+      ] {
+        obj.remove(key);
+      }
+      data["estimator"] = json!("streg_exponential");
+      data["distribution"] = json!("exponential_proportional_hazards_entry_zero_single_spell");
+      data["predictors"] = json!(result.predictor_names);
+      data["support"] = json!("joint_finite_sample_then_positive_time_exact_binary_event_or_error");
+      data["covariance"] = json!(if result.cluster.is_some() {
+        "clustered_score_sandwich"
+      } else if result.robust {
+        "robust_score_sandwich"
+      } else {
+        "model_based_observed_information"
+      });
+      data["covariance_parameter_names"] = json!(
+        result
+          .coefficients
+          .iter()
+          .map(|c| c.name.as_str())
+          .collect::<Vec<_>>()
+      );
+      data["covariance_parameter_order"] = json!("ph_coefficients");
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["confidence_level"] = json!(95.);
+      data["log_likelihood_convention"] =
+        json!("event_log_exponential_density_and_nonevent_log_survival");
+      data["normalized_log_likelihood_convention"] =
+        json!("duration_density_plus_fixed_sum_event_log_time");
+      data["null_model"] = json!(if result.include_intercept {
+        "intercept_refitted_same_sample"
+      } else {
+        "zero_ph_index_same_sample"
+      });
+      data["likelihood_ratio_reference_distribution"] = json!(
+        result
+          .likelihood_ratio_p_value
+          .map(|_| "asymptotic_chi_square")
+      );
+      data["omnibus_wald_reference_distribution"] =
+        json!(result.omnibus_wald.p_value.map(|_| "asymptotic_chi_square"));
+      data["survival_interpretation"] =
+        json!("net_cause_specific_not_all_cause_survival_or_competing_risk_cumulative_incidence");
+      data["converged"] = json!(true);
+      data["convergence_coordinate_system"] = json!("unit_norm_scaled_design");
+      data["convergence_tolerance"] = json!(1e-10);
+      (data, "ExponentialResult")
+    }
     ExecutionResult::Gompertz(result) => {
       let mut data = serde_json::to_value(result).expect("finite Gompertz result");
       let object = data.as_object_mut().expect("Gompertz result object");

@@ -2,6 +2,8 @@
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
 
+The `nohr` flag explicitly selects the default PH coefficient display.
+
 After `stset`, use `stcox [xvars] [, robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.
 Request `cluster()` explicitly for covariance grouped by subject.

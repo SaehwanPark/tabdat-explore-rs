@@ -1,0 +1,117 @@
+//! Duration regression reports keep the exact coefficients in structured
+//! results, with compact numeric columns and nonzero tails in the terminal.
+use crate::sts::show;
+use std::fmt::Write;
+use tabdat_stats::ExponentialResult;
+
+pub(super) fn exponential(r: &ExponentialResult) -> String {
+  let mut out =
+    String::from("Exponential proportional hazards   Entry at zero, one spell per row\n");
+  let event = if r.all_failures {
+    String::from("all exits")
+  } else {
+    r.failure_variable.escape_debug().to_string()
+  };
+  writeln!(
+    out,
+    "Time {}   Event {}   Newton iterations = {}",
+    r.time_variable.escape_debug(),
+    event,
+    r.iterations
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "N = {}   Failures = {}   Censored = {}   Excluded = {}",
+    r.observation_count,
+    r.failure_count,
+    r.censored_count,
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations)
+  )
+  .unwrap();
+  for (name, full, null) in [
+    (
+      "Density log likelihood",
+      r.log_likelihood,
+      r.null_log_likelihood,
+    ),
+    (
+      "Stata-normalized log likelihood",
+      r.normalized_log_likelihood,
+      r.null_normalized_log_likelihood,
+    ),
+  ] {
+    writeln!(
+      out,
+      "{name:<31} = {:>13}   Null = {:>13}",
+      show(Some(full)),
+      show(Some(null))
+    )
+    .unwrap();
+  }
+  let cov = match &r.cluster {
+    Some(c) => format!(
+      "Cluster score sandwich G/(G-1)   {} groups by {}",
+      c.group_count,
+      c.variable.escape_debug()
+    ),
+    None if r.robust => "Independent-spell score sandwich N/(N-1)".into(),
+    None => "Inverse observed information".into(),
+  };
+  writeln!(
+    out,
+    "{cov}   Multiplier = {}",
+    show(Some(r.covariance_correction))
+  )
+  .unwrap();
+  if r.likelihood_ratio_df > 0 {
+    let note = if r.robust {
+      " (robust LR reference withheld)"
+    } else {
+      ""
+    };
+    writeln!(
+      out,
+      "Slope LR chi2({}) = {}   p = {}{note}",
+      r.likelihood_ratio_df,
+      show(Some(r.likelihood_ratio)),
+      show(r.likelihood_ratio_p_value)
+    )
+    .unwrap();
+    let w = &r.omnibus_wald;
+    writeln!(
+      out,
+      "Slope Wald chi2({}) = {}   p = {}",
+      w.degrees_of_freedom,
+      show(w.statistic),
+      show(w.p_value)
+    )
+    .unwrap();
+    if let Some(reason) = &w.unavailable_reason {
+      writeln!(out, "Wald unavailable ({reason})").unwrap();
+    }
+  }
+  out.push_str("\nPH coefficients   Normal inference and 95% confidence limits\n");
+  writeln!(
+    out,
+    "{:<13} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
+    "Variable", "Estimate", "Std. err.", "z", "P>|z|", "Lower", "Upper"
+  )
+  .unwrap();
+  for c in &r.coefficients {
+    let name = c.name.escape_debug().to_string();
+    writeln!(
+      out,
+      "{name:<13} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
+      show(Some(c.value)),
+      show(Some(c.standard_error)),
+      show(c.statistic),
+      show(c.p_value),
+      show(c.confidence_lower),
+      show(c.confidence_upper)
+    )
+    .unwrap();
+  }
+  out.push_str("NA indicates unavailable inference. Hazard is constant over time at fixed X.\n");
+  out
+}
