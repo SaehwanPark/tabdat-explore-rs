@@ -16,6 +16,9 @@ summary fields affected by ASCII rounding.
 [Return to dollars after selection](levels.md) using the model-implied
 means and the original author program's approximation side by side.
 
+[Inspect the inverse Mills ratio](diagnostics.md) using the original
+auxiliary regressions, condition indices and manual second stages.
+
 ## Pinned source and preparation
 
 The three public author files are pinned by SHA-256 so a changed upstream file

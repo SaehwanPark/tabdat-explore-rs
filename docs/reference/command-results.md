@@ -2655,6 +2655,47 @@ errors. Native state/file/concurrency tests and the exact
 cover this subset; PNG/other plot families and broad platform/font parity remain
 uninstalled/unverified.
 
+## Design condition indices
+
+`condition varlist [if expr] [, noconstant]` and `estat condition` return
+CLI-v1 **ConditionResult**. Both are read-only. The former reads distinct
+numeric columns and complete finite values after conversion to double.
+The latter takes the expanded, unprojected X of a retained OLS, WLS,
+diagonal GLS or 2SLS fit. Neither robust covariance nor clustering changes
+the definition. For IV this diagnoses the structural columns. Use
+`estat firststage` for instrument diagnostics.
+
+- `source` is `current` or `retained`. `estimator` and `weight_variable`
+  are null on current data. On a retained fit these identify the estimator
+  and any supplied WLS precision or GLS variance variable.
+- `total_observations` and zero-based `retained_indices` refer to the
+  indicated source. `eligible_rows` counts true filter rows on current
+  data and is null for retained fits. `observation_count` is the design N.
+- `parameter_names` orders rows of `variance_proportions`. A true
+  `include_intercept` puts the constant first. With an intercept the
+  current command reserves the name `intercept`.
+- Multiply by square roots of effective precisions, then normalize columns
+  to unit Euclidean length without centering. The direct one-sided Jacobi
+  SVD returns descending `singular_values`. Their squares are `eigenvalues`
+  of the scaled cross-product. `condition_indices` divide the largest
+  singular value by each in turn. `condition_number` is the last index.
+- `rank` counts values above `rank_tolerance` equal to N times binary64
+  epsilon times the largest singular value. Indices at or below this
+  singular-value threshold are null, including the condition number when
+  rank is deficient.
+- For each parameter j, normalize the squared right singular vector
+  entries `V[j,i]^2 / eigenvalues[i]` to sum to one across components i.
+  Text lists shares of at least one half. The full matrix is null when
+  deficient or when a singular-value gap is at most the rank tolerance.
+  These shares describe the design geometry, independent of the fitted
+  covariance estimator.
+
+Require 2 to 64 columns including the optional constant, N at least the
+column count and at most 100,000. A zero column, absent fit provenance or
+failure to converge within 60 sweeps and 200 million row and column-pair
+visits fails without changing data, labels or fits. See the
+[RAND design comparison](../../examples/mma16p3selection/diagnostics.md).
+
 ## VIF
 
 `estat vif` returns an additive `TableResult` envelope with `data.headers`
