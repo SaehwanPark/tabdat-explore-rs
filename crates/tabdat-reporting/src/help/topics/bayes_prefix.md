@@ -84,6 +84,11 @@ draw and current row order. A table with no complete rows produces an
 empty file with the same schema. Existing files are refused. Publication
 requires hard links on the destination filesystem.
 
+Use `help bayesplot` to inspect the retained draws in a local SVG.
+For example, `bayesplot trace, saving("trace.svg") noopen` shows
+one line per chain for every parameter. Density and autocorrelation
+views use the same retained draws. A trace file includes all samples.
+
 ## Limits
 
 - At most 100000 source rows. N > P, P <= 24 counting the intercept and

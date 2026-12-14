@@ -113,11 +113,12 @@ impl Axes {
     };
     let ticks = |axis: Domain, integer: bool| -> Result<Vec<(f64, String)>, String> {
       let mut out = Vec::new();
-      for i in 0..=4 {
-        let v = if i == 4 {
+      let divisions = if integer && axis.high == 30. { 6 } else { 4 };
+      for i in 0..=divisions {
+        let v = if i == divisions {
           axis.high
         } else {
-          axis.low + (axis.high - axis.low) * (i as f64 / 4.)
+          axis.low + (axis.high - axis.low) * (i as f64 / divisions as f64)
         };
         let value = if integer { v.round() } else { v };
         out.push((value, number(value)));
@@ -144,7 +145,7 @@ impl Axes {
       let x = self.px(v);
       let anchor = if i == 0 {
         "start"
-      } else if i == 4 {
+      } else if v == self.x.high {
         "end"
       } else {
         "middle"
@@ -214,7 +215,7 @@ fn summary(
   constant: bool,
 ) -> Result<(), String> {
   let name = label(&e.name)?;
-  write!(svg,r##"<text x="38" y="{}" font-size="18" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,16)?).unwrap();
+  write!(svg,r##"<text x="38" y="{}" font-size="18" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,12)?).unwrap();
   for (i, (caption, val)) in [
     ("Mean", Some(e.mean)),
     ("SD", Some(e.sd)),
@@ -269,7 +270,7 @@ fn header(
   <text x="38" y="73" class="caption">{model} &#183; {}</text>
   <text x="1060" y="43" text-anchor="end" font-size="15" font-weight="600" fill="#153448">Chains {} &#183; Retained per chain {}</text>
   <text x="1060" y="68" text-anchor="end" class="caption">Burn-in {} &#183; Thin {} &#183; Seed {}</text>"##,
-  kind.as_str(),fit.chains,fit.draws,fit.thin,fit.seed,short(&fit.outcome,44)?,fit.chains,fit.draws,fit.burnin,fit.thin,fit.seed).unwrap();
+  kind.as_str(),fit.chains,fit.draws,fit.thin,fit.seed,short(&fit.outcome,32)?,fit.chains,fit.draws,fit.burnin,fit.thin,fit.seed).unwrap();
   if kind == BayesPlotKind::Density {
     svg.push_str(r#"<text x="38" y="103" class="axis">Pooled draws &#183; Bar area represents posterior mass</text>"#);
   } else {
@@ -388,4 +389,109 @@ pub fn render_bayes_svg(
     max_lag,
     constant_chain_count,
   })
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use tabdat_stats::{BayesMcmcOptions, EstimationProblem, fit_bayes_gaussian};
+
+  fn small_fit() -> BayesMcmcResult {
+    let data = EstimationProblem::new(
+      "y",
+      vec!["x".into()],
+      vec![1., 4., 2., 4.],
+      vec![vec![1.], vec![2.], vec![3.], vec![4.]],
+    )
+    .unwrap();
+    fit_bayes_gaussian(
+      &data,
+      &BayesMcmcOptions {
+        draws: 12,
+        chains: 1,
+        burnin: 2,
+        ..Default::default()
+      },
+    )
+    .unwrap()
+  }
+
+  #[test]
+  fn histogram_pools_chains_uses_left_edges_and_includes_the_maximum() {
+    let bars = histogram(&[vec![-1., 0., 1.], vec![1., 2., 3.]], 4).unwrap();
+    assert_eq!(
+      bars.iter().map(|b| b.count).collect::<Vec<_>>(),
+      [1, 1, 2, 2]
+    );
+    let area = bars
+      .iter()
+      .map(|b| b.density * (b.upper - b.lower))
+      .sum::<f64>();
+    assert!((area - 1.).abs() < 1e-15);
+    let constant = histogram(&[vec![5.; 12]], 6).unwrap();
+    assert_eq!(
+      (constant[0].lower, constant[5].upper, constant[3].count),
+      (4.5, 5.5, 12)
+    );
+    assert!(histogram(&[vec![-f64::MAX, f64::MAX]], 6).is_err());
+    assert!(histogram(&[vec![1., 1. + f64::EPSILON]], 6).is_err());
+  }
+
+  #[test]
+  fn constant_chains_are_marked_even_for_nonbinary_decimals() {
+    let mut fit = small_fit();
+    for row in &mut fit.samples[0] {
+      row[1] = 0.1;
+    }
+    for kind in [
+      BayesPlotKind::Trace,
+      BayesPlotKind::Density,
+      BayesPlotKind::Autocorrelation,
+    ] {
+      let p = render_bayes_svg(&fit, kind).unwrap();
+      assert_eq!(p.constant_chain_count, 1);
+      assert_eq!(p.svg.matches("Constant chain detected").count(), 1);
+      if kind == BayesPlotKind::Autocorrelation {
+        assert!(p.svg.contains(r#"data-values="1,0,0,0,0,0,0,0,0,0,0,0""#));
+      }
+    }
+  }
+
+  #[test]
+  fn rendering_rejects_inconsistent_samples_unreadable_labels_and_unrepresentable_ticks() {
+    let mut fit = small_fit();
+    let rejected =
+      |fit: &BayesMcmcResult| assert!(render_bayes_svg(fit, BayesPlotKind::Trace).is_err());
+    fit.samples[0][0][0] = f64::NAN;
+    rejected(&fit);
+    fit.samples[0][0][0] = 1.;
+    fit.estimates[0].name = "bad\u{b}".into();
+    rejected(&fit);
+    fit.estimates[0].name = "x".repeat(81);
+    rejected(&fit);
+    fit.estimates[0].name = "Intercept".into();
+    for (i, row) in fit.samples[0].iter_mut().enumerate() {
+      row[1] = 1. + 1e-12 * i as f64;
+    }
+    rejected(&fit);
+    fit.samples[0][0].pop();
+    rejected(&fit);
+    fit.samples[0].pop();
+    rejected(&fit);
+  }
+
+  #[test]
+  fn large_traces_fail_before_rendering_but_pooled_histograms_stay_available() {
+    let mut fit = small_fit();
+    fit.chains = 8;
+    fit.draws = 4000;
+    fit.estimates.resize(8, fit.estimates[0].clone());
+    fit.diagnostics.resize(8, fit.diagnostics[0].clone());
+    fit.samples = vec![vec![vec![0.; 8]; fit.draws]; fit.chains];
+    let error = render_bayes_svg(&fit, BayesPlotKind::Trace).err().unwrap();
+    assert!(error.contains("250000"));
+    let density = render_bayes_svg(&fit, BayesPlotKind::Density).unwrap();
+    assert_eq!(density.constant_chain_count, 64);
+    assert_eq!(density.bins, Some(30));
+  }
 }

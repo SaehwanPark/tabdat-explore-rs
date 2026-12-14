@@ -53,6 +53,9 @@ and a joint Gaussian update for the two coefficients.
 | 2 slope | 1.03258 | 0.03197 | 0.96929 to 1.09526 | 1.03327 |
 | 2 residual SD | 1.01229 | 0.02271 | 0.96935 to 1.05840 | 1.01229 |
 
+See [diagnostic figures](diagnostics.md) for traces, posterior densities
+and within-chain correlations for the first equation.
+
 Both slope intervals include the generating value of 1. The corresponding
 joint SUR slope SDs are 0.02639 and 0.02753. The two single-equation SDs
 are about 19% and 16% larger, respectively. Joint estimation can use

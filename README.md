@@ -70,7 +70,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Gaussian posterior simulation](examples/mma13p2bayesgibbs/separate.md)
   fits each Chapter 13 equation with `bayes: regress`, checks mixing
   with `estat bayes` and predicts individual responses. Compare the
-  resulting slope uncertainty with joint SUR estimation.
+  resulting slope uncertainty with joint SUR estimation. Use
+  [`bayesplot`](examples/mma13p2bayesgibbs/diagnostics.md) to inspect
+  trace, density and autocorrelation panels from either prefix fit.
 - [Shrinkage and measurement units in the RAND spending equation](examples/mma16p3selection/bayes.md)
   compares empirical Bayes ridge posteriors and predictions with age
   measured in years and decades.
