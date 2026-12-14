@@ -27,6 +27,7 @@ const CORE_COMMANDS: &[&str] = &[
   "gsort",
   "head",
   "help",
+  "hettest",
   "isid",
   "join",
   "keep",
@@ -48,6 +49,7 @@ const CORE_COMMANDS: &[&str] = &[
   "run",
   "save",
   "select",
+  "sktest",
   "sort",
   "sql",
   "status",
@@ -311,6 +313,7 @@ impl Completer for ShellHelper {
         "keep",
         "drop",
         "select",
+        "sktest",
         "sort",
       ]
       .iter()
@@ -631,6 +634,7 @@ mod tests {
       "keep",
       "drop",
       "select",
+      "sktest",
       "sort",
     ] {
       let line = format!("{command} ");
@@ -819,6 +823,7 @@ mod tests {
       "keep",
       "drop",
       "select",
+      "sktest",
       "sort",
     ] {
       let line = format!("  {command} `annual i");

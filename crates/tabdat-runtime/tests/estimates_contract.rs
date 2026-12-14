@@ -726,3 +726,74 @@ fn retained_condition_failures_leave_ineligible_fits_untouched() {
   }
   run(&mut s, "predict probability, pr");
 }
+
+#[test]
+fn hettest_uses_fit_time_fitted_values_and_expanded_interactions() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "regress y i.z##c.x if x != 0");
+  run(&mut s, "estimates store stored");
+  let before = s.state();
+  let commands = [
+    ("", 0.1159812752469384, 0.7334346677846907),
+    (", iid", 0.5964664802647647, 0.439929408728776),
+    (", fstat", 0.496846398249971, 0.503660103694729),
+    (", rhs", 0.3708147446299158, 0.9462032506183718),
+    (", iid rhs", 1.9070196037141958, 0.5919275581996539),
+    (", rhs fstat", 0.4481002101535002, 0.7295267755813037),
+  ];
+  let mut saved = Vec::new();
+  for (opts, expected, p) in commands {
+    let result = run(&mut s, &format!("hettest{opts}"));
+    assert_eq!(result, run(&mut s, &format!("estat hettest{opts}")));
+    let ExecutionResult::HetTest(ref r) = result else {
+      panic!()
+    };
+    let q = if opts.contains("rhs") { 3 } else { 1 };
+    assert_eq!(r.rhs, opts.contains("rhs"));
+    assert_eq!(r.directions.len(), q);
+    assert_eq!(r.test.observation_count, 9);
+    assert_eq!(r.test.df_numerator, q);
+    assert_eq!(
+      r.test.df_denominator,
+      opts.contains("fstat").then_some(8 - q)
+    );
+    assert!((r.test.statistic - expected).abs() < 1e-13, "{r:?}");
+    assert!((r.test.p_value - p).abs() < 2e-13);
+    assert_eq!(r.sample.retained_indices, [0, 1, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(s.state(), before);
+    saved.push(result);
+  }
+  run(&mut s, "replace y = 0");
+  run(&mut s, "replace x = 1");
+  let edited = s.state();
+  for ((opts, _, _), expected) in commands.into_iter().zip(saved) {
+    assert_eq!(run(&mut s, &format!("hettest{opts}")), expected);
+  }
+  assert_eq!(s.state(), edited);
+  run(&mut s, "estimates table stored");
+}
+
+#[test]
+fn hettest_fails_atomically_outside_its_fit_contract() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  for fit in [
+    "describe",
+    "regress y x, robust",
+    "regress y x, cluster(g)",
+    "regress y x, wls(w)",
+    "regress y x, gls(w)",
+    "regress y x, noconstant",
+    "ivregress 2sls y w, endog(x) iv(z)",
+    "logit y x",
+  ] {
+    run(&mut s, fit);
+    let state = s.state();
+    for text in ["hettest", "estat hettest, rhs iid"] {
+      assert!(error(&mut s, text).contains("OLS"), "{fit}");
+      assert_eq!(s.state(), state);
+    }
+  }
+  run(&mut s, "predict probability, pr");
+}

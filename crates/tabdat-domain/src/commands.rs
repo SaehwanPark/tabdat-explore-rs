@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub use tabdat_stats::hettest::HetMethod;
 
 mod endogenous_variables_wire {
   use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -46,6 +47,14 @@ pub enum Command {
   Describe,
   /// Inspect environment and capability health (execution is deferred).
   Doctor,
+  /// Test constant variance after unweighted OLS.
+  HetTest { rhs: bool, method: HetMethod },
+  /// Separate marginal skewness and kurtosis tests.
+  SkTest {
+    variables: Vec<String>,
+    condition: Option<GenerateExpression>,
+    adjust: bool,
+  },
   /// Uncentered condition indices of the column-normalized design.
   Condition {
     variables: Vec<String>,
@@ -1793,6 +1802,10 @@ pub fn summarize_detail_requested(options: &[SyntaxOption]) -> bool {
 pub enum EstatSubcommand {
   Residuals,
   Ovtest,
+  HetTest {
+    rhs: bool,
+    method: HetMethod,
+  },
   Margins,
   MarginsAtMeans,
   MultinomialIia {

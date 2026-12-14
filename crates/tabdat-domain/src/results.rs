@@ -203,6 +203,33 @@ pub struct ConditionResult {
   pub diagnostics: tabdat_stats::condition::ConditionDiagnostics,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HetTestResult {
+  pub outcome: String,
+  pub rhs: bool,
+  pub directions: Vec<String>,
+  pub sample: tabdat_stats::EstimationSample,
+  #[serde(flatten)]
+  pub test: tabdat_stats::hettest::HetTestStatistics,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkTestRow {
+  pub variable: String,
+  pub excluded_incomplete: u64,
+  #[serde(flatten)]
+  pub test: tabdat_stats::sktest::SkTestStatistics,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkTestResult {
+  pub total_rows: u64,
+  pub eligible_rows: u64,
+  pub adjusted: bool,
+  pub degrees_of_freedom: usize,
+  pub rows: Vec<SkTestRow>,
+}
+
 /// One complete sample for the entire symmetric matrix.
 /// A constant variable makes the corresponding correlations undefined.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1133,6 +1160,8 @@ pub enum ExecutionResult {
   /// Metadata-only current data and retained linear-fit inspection.
   Status(StatusResult),
   /// Descriptive statistics for selected numeric columns.
+  HetTest(HetTestResult),
+  SkTest(SkTestResult),
   Condition(ConditionResult),
   Correlate(CorrelateResult),
   Summarize(SummarizeResult),

@@ -453,6 +453,74 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   output
 }
 
+fn render_hettest(result: &tabdat_domain::HetTestResult) -> String {
+  use tabdat_domain::HetMethod;
+  let t = &result.test;
+  let method = match t.method {
+    HetMethod::Normal => "Breusch-Pagan / Cook-Weisberg (normal errors)",
+    HetMethod::Iid => "Koenker N*R^2 (IID errors)",
+    HetMethod::Fstat => "Auxiliary F (IID errors)",
+  };
+  let target = if result.rhs {
+    result
+      .directions
+      .iter()
+      .map(|v| v.escape_debug().to_string())
+      .collect::<Vec<_>>()
+      .join(", ")
+  } else {
+    format!("fitted values of {}", result.outcome.escape_debug())
+  };
+  let label = if let Some(denom) = t.df_denominator {
+    format!("F({}, {denom})", t.df_numerator)
+  } else {
+    format!("chi2({})", t.df_numerator)
+  };
+  format!(
+    "Test of constant variance  {method}\nRetained OLS  N = {}  directions = {target}\n{label} = {:.6}  p = {:.6e}\n",
+    t.observation_count, t.statistic, t.p_value
+  )
+}
+
+fn render_sktest(result: &tabdat_domain::SkTestResult) -> String {
+  let method = if result.adjusted {
+    "Royston adjusted"
+  } else {
+    "unadjusted"
+  };
+  let mut out = format!(
+    "Skewness and kurtosis tests for normality  {method}\nEligible = {} of {}  finite observations per variable\n",
+    result.eligible_rows, result.total_rows
+  );
+  let width = result
+    .rows
+    .iter()
+    .map(|r| r.variable.escape_debug().count())
+    .max()
+    .unwrap_or(0)
+    .max(8);
+  writeln!(
+    out,
+    "{:width$}  {:>7}  {:>11}  {:>11}  {:>12}  {:>11}",
+    "Variable", "N", "p(skew)", "p(kurt)", "chi2(2)", "p(joint)"
+  )
+  .unwrap();
+  for r in &result.rows {
+    let t = &r.test;
+    let name = r.variable.escape_debug().to_string();
+    writeln!(
+      out,
+      "{name:width$}  {:>7}  {:>11.4e}  {:>11.4e}  {:>12.5}  {:>11.4e}",
+      t.observation_count, t.skewness_p, t.kurtosis_p, t.chi_squared, t.p_value
+    )
+    .unwrap();
+    if t.p_value == 0. {
+      writeln!(out, "  log p(joint) = {:.8e}", t.log_p_value).unwrap();
+    }
+  }
+  out
+}
+
 fn render_condition(result: &tabdat_domain::ConditionResult) -> String {
   use tabdat_domain::ConditionSource;
   let d = &result.diagnostics;
@@ -2957,6 +3025,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::Count(count) => format!("{} rows\n", count.row_count),
+    ExecutionResult::HetTest(result) => render_hettest(result),
+    ExecutionResult::SkTest(result) => render_sktest(result),
     ExecutionResult::Condition(result) => render_condition(result),
     ExecutionResult::Correlate(result) => render_correlate(result),
     ExecutionResult::Summarize(summary) => render_summary_rows(&summary.rows),

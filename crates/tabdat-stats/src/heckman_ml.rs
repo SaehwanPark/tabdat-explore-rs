@@ -155,10 +155,7 @@ fn probit_terms(a: f64) -> Result<ProbitTerms, StatsError> {
   let log_pdf = -0.5 * a * a - LOG_SQRT_2PI;
   let (log_probability, mills, spacing) = if a < -8.0 {
     let z = -a;
-    let mut fraction = 0.0;
-    for i in (1..=120).rev() {
-      fraction = i as f64 / (z + fraction);
-    }
+    let fraction = crate::distributions::upper_mills_spacing(z);
     let mills = z + fraction;
     (log_pdf - mills.ln(), mills, fraction)
   } else {

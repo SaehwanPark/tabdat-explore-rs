@@ -29,6 +29,7 @@ fn session() -> (Data, Session) {
   db.execute(
     r#"COPY (
     SELECT id, x, y, keepme, 4 AS fixed, 'text' AS tag,
+        CASE WHEN id=2 THEN NULL WHEN id=4 THEN 'NaN'::DOUBLE ELSE id END AS partial,
         (9223372036854775807-id)::BIGINT AS "exact id",
         (18446744073709551615::HUGEINT-id)::UBIGINT AS unsigned_id,
         ('123456789012345678901234567890123456.0'||id)::DECIMAL(38,2) AS cents
@@ -165,4 +166,69 @@ fn condition_keeps_complete_positions_and_fails_without_altering_active_data_or_
   }
   run(&mut s, "predict fitted, xb");
   run(&mut s, "estimates table before");
+}
+
+#[test]
+fn sktest_uses_per_column_samples_and_exact_offsets_without_changing_estimates() {
+  let (_file, mut s) = session();
+  run(&mut s, "label variable id \"Sample ID\"");
+  run(&mut s, "regress y id");
+  run(&mut s, "estimates store saved");
+  let before = s.state();
+  let ExecutionResult::SkTest(result) =
+    run(&mut s, "sktest id partial `exact id` cents unsigned_id")
+  else {
+    panic!()
+  };
+  assert_eq!(
+    (
+      result.total_rows,
+      result.eligible_rows,
+      result.degrees_of_freedom
+    ),
+    (10, 10, 2)
+  );
+  assert!(result.adjusted);
+  let r = &result.rows;
+  assert_eq!(r.len(), 5);
+  assert_eq!(
+    (r[0].test.observation_count, r[0].excluded_incomplete),
+    (10, 0)
+  );
+  assert_eq!(
+    (r[1].test.observation_count, r[1].excluded_incomplete),
+    (8, 2)
+  );
+  assert!((r[1].test.p_value - 0.5526323784926309).abs() < 2e-13);
+  for x in &r[2..] {
+    assert!((x.test.chi_squared - r[0].test.chi_squared).abs() < 2e-13);
+  }
+  let ExecutionResult::SkTest(filtered) = run(&mut s, "sktest id if keepme, noadjust") else {
+    panic!()
+  };
+  assert!(!filtered.adjusted);
+  assert_eq!((filtered.total_rows, filtered.eligible_rows), (10, 8));
+  let raw = &filtered.rows[0].test;
+  assert!((raw.chi_squared - 0.6786792214509989).abs() < 1e-13);
+  assert_eq!(raw.chi_squared, raw.raw_chi_squared);
+  assert_eq!(s.state(), before);
+  for cmd in [
+    "sktest id fixed",
+    "sktest id x",
+    "sktest y if id",
+    "sktest tag",
+    "sktest missingvar",
+    "sktest y if id == 1",
+  ] {
+    assert!(
+      matches!(
+        s.execute(parse_command(cmd).unwrap()),
+        Err(RuntimeError::SkTestFailed { .. })
+      ),
+      "{cmd}"
+    );
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "predict predicted, xb");
+  run(&mut s, "estimates table saved");
 }

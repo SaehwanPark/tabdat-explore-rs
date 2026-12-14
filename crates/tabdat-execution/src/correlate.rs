@@ -9,7 +9,7 @@ fn error(message: impl ToString) -> RuntimeError {
 
 // Form integer and fixed-point differences before the float conversion.
 // Adjacent large integers must not collapse into a constant column.
-fn offset(cell: &CellValue, first: &CellValue) -> Result<f64, RuntimeError> {
+pub(super) fn offset(cell: &CellValue, first: &CellValue) -> Result<f64, &'static str> {
   let signed = |x: i128, y: i128| {
     if x < y {
       -(x.abs_diff(y) as f64)
@@ -34,7 +34,7 @@ fn offset(cell: &CellValue, first: &CellValue) -> Result<f64, RuntimeError> {
     ) if scale == t => Ok(signed(*x, *y) / 10f64.powi(i32::from(*scale))),
     // The kernel handles float offsets including opposite sign extrema.
     (CellValue::Float(x), CellValue::Float(_)) => Ok(*x),
-    _ => Err(error("expected a stable numeric column type")),
+    _ => Err("expected a stable numeric column type"),
   }
 }
 
@@ -136,7 +136,7 @@ impl Session {
           }
         }
         for j in 0..k {
-          values[j] = offset(read(j)?, &origin[j])?;
+          values[j] = offset(read(j)?, &origin[j]).map_err(error)?;
         }
         scatter.push(&values).map_err(error)
       },

@@ -1302,6 +1302,9 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if let EstatSubcommand::HetTest { rhs, method } = command.subcommand {
+      return self.execute_hettest(rhs, method);
+    }
     if command.subcommand == EstatSubcommand::Condition {
       return self.execute_retained_condition();
     }

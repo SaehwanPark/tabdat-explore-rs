@@ -2,6 +2,7 @@
 
 How to invoke:
 `estat vif`
+`estat hettest [, rhs iid|fstat]` (see `help hettest` for OLS assumptions)
 `estat condition` (see `help condition` for the retained linear design and scaling)
 `estat ar, null(b1 b2 ...)`
 `estat ar, ci [level(95)]`
