@@ -1,5 +1,10 @@
 # lincom
 
+After `qreg`, `lincom farm + hhsize` estimates the difference between
+two profiles that differ by one in each regressor. It uses the fitted
+quantile's full covariance and normal 95% limits. Use `intercept` or an
+unclaimed `_cons` for the constant. Zero sampling variance fails.
+
 After `streg` or `stcox`, use `lincom expression` for an affine
 combination of PH coefficients with normal inference. Include `intercept`
 for a fitted constant. Additional covariance coordinates are `lnshape`

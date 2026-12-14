@@ -78,7 +78,11 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   X, not a latent linear index; residuals additionally require current y. Missing
   required inputs give NULL, arithmetic failure is atomic. Parameter-only means
   need no X. No auxiliaries or uncertainty; see help nl.
-- Quantile regression: xb (fitted conditional quantile) or residuals.
+- After `qreg`, xb is the fitted conditional quantile. Residuals use the
+  current outcome. `stdp` or `xb se` reports the pointwise SE. `xb interval`
+  with optional `level(95)` gives normal confidence limits for the fitted
+  quantile at current X. Missing or nonfinite predictors yield NULL for
+  uncertainty requests. The limits exclude future outcome variation.
 - Maximum score: `class` writes 0/1 values from the retained threshold rule;
   missing/nonfinite current predictors write NULL. This is sign classification,
   not a probability prediction or inferential interval.
