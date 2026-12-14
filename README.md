@@ -42,6 +42,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   how the comparisons vary with new samples.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
+  [Compare returns to schooling](examples/mma04p4ivweak/table_4_5.md)
+  and inspect the three first stages and structural sums of squares.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
