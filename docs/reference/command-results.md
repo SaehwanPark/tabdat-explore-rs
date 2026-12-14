@@ -386,7 +386,7 @@ See the [calendar examples](../../examples/mma21p1panel/calendar.md).
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
-session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, lower Gaussian Tobit, joint ML and corrected two-step Heckman, Poisson, NB2,
+session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, two-step IV GMM, logit, probit, lower Gaussian Tobit, joint ML and corrected two-step Heckman, Poisson, NB2,
 ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
 or Poisson GEE inference. `estimates table NAME [NAME ...] [, criteria]`
@@ -427,8 +427,15 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   WLS/diagonal GLS include `linear_specification` with `kind` (`wls` or `gls`)
   and `variable` (the supplied weight or variance scale). `sample.weights` stores
   the effective weights, reciprocals for GLS. 2SLS uses `kind: "2sls"` with
-  ordered `exogenous`, `endogenous` and excluded `instruments` arrays. Other
-  reports omit this block. The comparison separates weighted, structural IV and
+  ordered `exogenous`, `endogenous` and excluded `instruments` arrays.
+  `two_step_linear_gmm` uses `kind: "two_step_gmm"` with the same roles and
+  `hansen_j` containing the [fixed-weight test](#two-step-linear-iv-gmm) or
+  null under exact identification. The saved covariance label is
+  `fixed_weight_sandwich_hc0` or `fixed_weight_sandwich_cr0`. The report
+  uses `asymptotic_standard_normal`, with null inference and residual df,
+  R², root MSE and likelihood. It omits sums of squares. Information
+  criteria requests fail. The table gives J, df and p-value only where
+  defined. Other estimators omit `linear_specification`. The comparison separates weighted, structural IV and
   ordinary OLS R². Weighted fit measures depend on the weights. Structural
   residuals use observed endogenous regressors. WLS, diagonal GLS and 2SLS
   have null likelihood and convention. See the [source and R checks](../../examples/mma04linear/README.md).

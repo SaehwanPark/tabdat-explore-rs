@@ -67,8 +67,10 @@ Linear IV GMM retains the ordered regressor and instrument roles, complete
 sample, two-step estimates and both covariance conventions in `LinearGmmFit`.
 The original Chapter 22 command keeps its `ClusterGmm` variant and wire shape.
 Both paths use the same QR score factors in `tabdat-stats`. Linear inference,
-Hansen J and current-row profile limits use the fixed pilot weight. The
-author-updated quantities are separate reporting fields for Chapter 22.
+Hansen J and current-row profile limits use the fixed pilot weight. Named GMM
+reports preserve those choices, retain the fixed objective when identified
+with excess instruments, and copy the original sample. The author-updated
+quantities are separate reporting fields for Chapter 22.
 
 Each GEE result owns both covariance blocks. An optional `GeeCovariance`
 records which one the user selected for postestimation. Execution borrows

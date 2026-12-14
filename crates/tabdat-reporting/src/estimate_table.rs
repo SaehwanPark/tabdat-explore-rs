@@ -338,11 +338,19 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
       match &m.linear_specification {
         Some(LinearReportSpecification::Wls { variable }) => format!("weight = {variable}"),
         Some(LinearReportSpecification::Gls { variable }) => format!("weight = 1/{variable}"),
-        Some(LinearReportSpecification::TwoStageLeastSquares {
-          exogenous,
-          endogenous,
-          instruments,
-        }) => {
+        Some(
+          LinearReportSpecification::TwoStageLeastSquares {
+            exogenous,
+            endogenous,
+            instruments,
+          }
+          | LinearReportSpecification::TwoStepGmm {
+            exogenous,
+            endogenous,
+            instruments,
+            ..
+          },
+        ) => {
           format!(
             "exogenous({}) endog({}) iv({})",
             exogenous.join(" "),
@@ -717,6 +725,29 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
       )
     });
     output.push_str("WLS and diagonal GLS use effective analytic weights and Student t inference (clustered df G-1). Weighted fit measures depend on the weights.\n");
+  }
+  if models.iter().any(|m| {
+    matches!(
+      m.linear_specification,
+      Some(LinearReportSpecification::TwoStepGmm { .. })
+    )
+  }) {
+    fn test(model: &EstimateSnapshot) -> Option<&tabdat_domain::HansenJResult> {
+      match &model.linear_specification {
+        Some(LinearReportSpecification::TwoStepGmm { hansen_j, .. }) => hansen_j.as_ref(),
+        _ => None,
+      }
+    }
+    row(&mut output, "Hansen J", models, |m| {
+      number(test(m).map(|r| r.statistic))
+    });
+    row(&mut output, "Hansen J df", models, |m| {
+      test(m).map_or_else(|| "NA".into(), |r| r.degrees_of_freedom.to_string())
+    });
+    row(&mut output, "Hansen J p-value", models, |m| {
+      number(test(m).map(|r| r.p_value))
+    });
+    output.push_str("GMM uses the fixed 2SLS pilot weight, uncorrected row or group scores and normal z. Hansen J uses chi-square with L-K df. Exactly identified models have no J test. Strong identification is assumed.\n");
   }
   if models.iter().any(|m| m.estimator == "2sls") {
     row(&mut output, "2SLS structural R-squared", models, |m| {

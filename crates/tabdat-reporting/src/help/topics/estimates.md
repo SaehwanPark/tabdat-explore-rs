@@ -7,18 +7,39 @@ Installed syntax:
 - `estimates drop NAME [NAME ...]`
 
 Keep immutable reporting snapshots of successful current OLS, WLS,
-diagonal GLS, 2SLS, logit,
+diagonal GLS, 2SLS, two-step linear IV GMM, logit,
 probit, Tobit, joint ML or two-step Heckman, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
 FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
 
-Linear reports include total, residual and model sums of squares, root
+OLS, WLS, diagonal GLS and 2SLS include total, residual and model sums of squares, root
 MSE and residual df. Total SS uses the fitted sample mean with a constant
 and zero without one. WLS uses analytic precision and diagonal GLS uses
 inverse variance. The 2SLS residuals come from the structural equation,
 so model SS (total minus residual) can be negative. A cluster fit uses
 N minus parameter count for residual df and G minus one for inference.
 Older reports without sums leave that block unavailable.
+
+For a structural comparison, fit both models on the same input and select
+the same constant, controls, instruments and grouping. For example,
+
+```
+ivregress 2sls lpacks lrincome, endog(lrprice) iv(tdiff rtax) robust
+estimates store pilot
+ivregress gmm lpacks lrincome, endog(lrprice) iv(tdiff rtax) robust
+estimates store twostep
+estimates table pilot twostep
+```
+
+The GMM column uses normal z and the fixed-weight sandwich with row HC0
+or cluster CR0 scores. It retains instrument roles, fit-time sample and
+the minimized Hansen J, its df and p-value. J is NA for exactly identified
+models and other estimators. The Chapter 22 author-updated objective and
+SEs stay on the original fit. GMM leaves sums of squares, R², RMSE, residual
+df, likelihood and information criteria unavailable. A table is descriptive.
+Both IV estimators require valid instruments and conventional strong
+identification for the coefficient inference shown.
+
 
 After `tobit`, retain the censoring rule, counts and joint beta/log-sigma
 covariance. The scale row gives sigma, its delta SE and their descriptive

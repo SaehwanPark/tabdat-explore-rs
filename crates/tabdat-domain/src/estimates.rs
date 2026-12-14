@@ -173,7 +173,7 @@ pub struct Nb2EstimateDetails {
 
 /// Fit-time source roles that cannot be recovered from coefficient labels.
 /// The sample contains the effective weights (reciprocals for diagonal GLS).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum LinearReportSpecification {
   Wls {
@@ -187,6 +187,13 @@ pub enum LinearReportSpecification {
     exogenous: Vec<String>,
     endogenous: Vec<String>,
     instruments: Vec<String>,
+  },
+  /// The optional test stores the minimized objective at the 2SLS pilot weight.
+  TwoStepGmm {
+    exogenous: Vec<String>,
+    endogenous: Vec<String>,
+    instruments: Vec<String>,
+    hansen_j: Option<crate::HansenJResult>,
   },
 }
 

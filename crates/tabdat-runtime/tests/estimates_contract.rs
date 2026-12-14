@@ -868,3 +868,101 @@ fn saved_linear_sums_use_fit_time_weights_centering_and_structural_iv_residuals(
   run(&mut s, "replace w = 0");
   assert_eq!(table(&mut s, names), before);
 }
+
+#[test]
+fn gmm_reports_keep_the_fixed_weight_roles_and_original_units_across_mutations() {
+  use tabdat_domain::LinearReportSpecification::TwoStepGmm;
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("data.csv"),
+    include_str!("../../tabdat-stats/tests/fixtures/cluster_gmm/data.csv"),
+  )
+  .unwrap();
+  let mut s = f.load();
+  run(&mut s, "generate w = z2 * z2");
+  run(&mut s, "ivregress 2sls y w, endog(x) iv(z1 z2) robust");
+  run(&mut s, "estimates store pilot");
+  let ExecutionResult::LinearGmm(row) = run(&mut s, "ivregress gmm y w, endog(x) iv(z1 z2) robust")
+  else {
+    panic!()
+  };
+  run(&mut s, "estimates store rowgmm");
+  let ExecutionResult::ClusterGmm(book) = run(
+    &mut s,
+    "ivregress gmm y, endog(x) iv(z1 z2) noconstant cluster(id)",
+  ) else {
+    panic!()
+  };
+  run(&mut s, "estimates store book");
+  let ExecutionResult::LinearGmm(exact) =
+    run(&mut s, "ivregress gmm y w, endog(x) iv(z1) cluster(id)")
+  else {
+    panic!()
+  };
+  let current = s.state().estimation;
+  run(&mut s, "estimates store exactgmm");
+  assert_eq!(s.state().estimation, current);
+  let want = table(&mut s, "book exactgmm pilot rowgmm");
+  assert_eq!(want.parameter_names, ["x", "intercept", "w"]);
+  for (i, fit, cov) in [
+    (0, &book, "fixed_weight_sandwich_cr0"),
+    (1, &exact, "fixed_weight_sandwich_cr0"),
+    (3, &row, "fixed_weight_sandwich_hc0"),
+  ] {
+    let saved = &want.models[i];
+    assert_eq!(saved.estimator, "two_step_linear_gmm");
+    assert_eq!(&saved.sample, &fit.sample);
+    assert_eq!(saved.covariance, cov);
+    assert_eq!(saved.covariance_matrix, fit.result.fixed_covariance);
+    assert_eq!(saved.reference_distribution, "asymptotic_standard_normal");
+    assert_eq!(saved.inference_degrees_of_freedom, None);
+    assert_eq!(saved.cluster_variable, fit.cluster_variable);
+    assert_eq!(
+      saved.cluster_count,
+      fit.cluster_variable.as_ref().map(|_| 16)
+    );
+    assert_eq!(
+      saved.linear_specification,
+      Some(TwoStepGmm {
+        exogenous: fit.exogenous.clone(),
+        endogenous: vec!["x".into()],
+        instruments: fit.instruments.clone(),
+        hansen_j: fit.hansen_j()
+      })
+    );
+    assert!(
+      saved.linear_sums_of_squares.is_none()
+        && saved.log_likelihood.is_none()
+        && saved.root_mse.is_none()
+        && saved.r_squared.is_none()
+        && saved.df_residual.is_none()
+    );
+    for (a, b) in saved.coefficients.iter().zip(fit.result.estimates()) {
+      assert_eq!(a.name, b.name);
+      assert_eq!(a.value, b.value);
+      assert_eq!(a.standard_error, Some(b.standard_error));
+      assert_eq!(a.statistic, Some(b.statistic));
+      assert_eq!(a.p_value, Some(b.p_value));
+    }
+  }
+  assert_eq!(want.models[2].reference_distribution, "student_t");
+  assert_ne!(
+    want.models[0].covariance_matrix,
+    book.result.updated_covariance
+  );
+  assert!(exact.hansen_j().is_none());
+  run(&mut s, "drop z1 z2 id");
+  run(&mut s, "replace y = 42");
+  let before = s.state();
+  for cmd in [
+    "estimates store book",
+    "estimates table pilot rowgmm, criteria",
+    "estimates store wrong, covariance(working)",
+  ] {
+    error(&mut s, cmd);
+    assert_eq!(s.state(), before);
+  }
+  error(&mut s, "ivregress gmm y, endog(x) iv(z1) robust");
+  assert!(s.state().estimation.is_none());
+  assert_eq!(table(&mut s, "book exactgmm pilot rowgmm"), want);
+}

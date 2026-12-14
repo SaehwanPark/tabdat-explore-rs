@@ -28,6 +28,16 @@ def check(i, key, q):
 
   model = get("ClusterGmmResult")
   j, z, w = get("HansenJResult"), get("LincomResult"), get("TestResult")
+  table, = [v["data"] for v in out if v["result_type"] == "EstimateTableResult"]
+  assert [m["name"] for m in table["models"]] == ["base", "stacked"]
+  saved = table["models"][i]
+  assert saved["covariance"] == "fixed_weight_sandwich_cr0"
+  assert saved["sample"] == model["sample"]
+  assert saved["covariance_matrix"] == model["fixed_weight_sandwich_covariance"]
+  assert saved["linear_specification"]["hansen_j"] == j
+  assert saved["linear_specification"]["instruments"] == model["instruments"]
+  for copy, original in zip(saved["coefficients"], model["coefficients"], strict=True):
+    assert copy == {k: original[k] for k in ("name","value","standard_error","statistic","p_value")}
   ref, = read(f"gmm-inference/{key}-tests.csv")
   assert j["cluster_count"] == 532 and j["degrees_of_freedom"] == q
   assert j["statistic"] == model["fixed_weight_j"] != model["author_updated_j"]
