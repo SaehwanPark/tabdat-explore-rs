@@ -167,6 +167,8 @@ pub struct XtDataResult {
 pub struct StatusResult {
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel_metadata: Option<crate::PanelMetadata>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub survey_metadata: Option<crate::SurveySpecification>,
   pub data_initialized: bool,
   pub dataset: Option<DatasetInfo>,
   pub active_table_name: Option<String>,
@@ -1265,6 +1267,8 @@ pub enum ExecutionResult {
   /// Overall, between-panel, and within-panel descriptive statistics.
   XtSum(XtSumResult),
   Panel(PanelResult),
+  Svyset(Box<crate::SvysetResult>),
+  Svy(Box<crate::SvyResult>),
   XtData(XtDataResult),
   BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
   Regularized(Box<tabdat_stats::RegularizedResult>),

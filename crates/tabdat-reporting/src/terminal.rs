@@ -1113,6 +1113,95 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   output
 }
 
+fn survey_roles(design: &tabdat_domain::SurveySpecification) -> String {
+  let strata = design
+    .strata
+    .as_ref()
+    .map_or_else(|| "one stratum".to_owned(), |s| format!("strata {s:?}"));
+  format!(
+    "Survey design — PSU {:?}, probability weight {:?}, {strata}",
+    design.psu, design.weight
+  )
+}
+
+// Keep the survey table readable in a narrow terminal, including tiny
+// nonzero standard errors and population totals with many integer digits.
+fn survey_number(value: f64) -> String {
+  let magnitude = value.abs();
+  if value != 0. && !(1e-5..1e11).contains(&magnitude) {
+    format!("{value:.7e}")
+  } else if magnitude >= 1e5 {
+    format!("{value:.2}")
+  } else {
+    format!("{value:.8}")
+  }
+}
+
+fn survey_summary(summary: &tabdat_stats::SurveySummary) -> String {
+  format!(
+    "{} observations, sum of weights {}, {} strata, {} PSUs, design df {}",
+    summary.observation_count,
+    summary.population_size,
+    summary.strata,
+    summary.psus,
+    summary.design_df
+  )
+}
+
+fn survey_report(result: &tabdat_domain::SvyResult) -> String {
+  let fit = &result.estimates;
+  let stat = match fit.statistic {
+    tabdat_domain::SurveyStatistic::Mean => "Mean",
+    tabdat_domain::SurveyStatistic::Total => "Total",
+  };
+  let mut output = format!(
+    "{}\n{}\n{} rows excluded. Taylor linearization with replacement.\n",
+    survey_roles(&result.design),
+    survey_summary(&fit.summary),
+    result.sample.dropped_observations
+  );
+  if let Some(subpop) = &result.subpopulation {
+    writeln!(
+      output,
+      "Subpopulation {subpop:?} = 1, {} observations in {} PSUs, sum of weights {}",
+      fit.domain_count, fit.domain_psus, fit.domain_size
+    )
+    .unwrap();
+  }
+  let names = result
+    .variables
+    .iter()
+    .map(|v| v.escape_debug().to_string())
+    .collect::<Vec<_>>();
+  let width = names
+    .iter()
+    .map(|v| v.chars().count())
+    .max()
+    .unwrap_or(0)
+    .max(8);
+  writeln!(
+    output,
+    "{:<width$} {stat:>15} {:>15} {:>15} {:>15}",
+    "Variable", "SE", "Lower 95%", "Upper 95%"
+  )
+  .unwrap();
+  for (i, name) in names.iter().enumerate() {
+    writeln!(
+      output,
+      "{:<width$} {:>15} {:>15} {:>15} {:>15}",
+      name,
+      survey_number(fit.estimates[i]),
+      survey_number(fit.standard_errors[i]),
+      survey_number(fit.lower[i]),
+      survey_number(fit.upper[i])
+    )
+    .unwrap();
+  }
+  output
+    .push_str("Pointwise t intervals use PSUs minus strata. The retained model is unchanged.\n");
+  output
+}
+
 fn render_hettest(result: &tabdat_domain::HetTestResult) -> String {
   use tabdat_domain::HetMethod;
   let t = &result.test;
@@ -3736,6 +3825,13 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output.push_str("Assumes valid instruments and homoskedastic errors; exact F requires conditional normality.\nIncluded exogenous coefficients are unrestricted nuisance parameters. No confidence set or subvector inference is included in this joint-test result.\n");
       output
     }
+    ExecutionResult::Svyset(result) => match (&result.design, &result.summary) {
+      (Some(design), Some(summary)) => {
+        format!("{}\n{}\n", survey_roles(design), survey_summary(summary))
+      }
+      _ => "No survey design declared for this table.\n".to_owned(),
+    },
+    ExecutionResult::Svy(result) => survey_report(result),
     ExecutionResult::Panel(result) => {
       let Some(keys) = &result.metadata else {
         return if matches!(result.action, tabdat_domain::PanelAction::Clear) {
@@ -3781,6 +3877,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           dataset.columns.len()
         )
         .unwrap();
+        if let Some(design) = &status.survey_metadata {
+          writeln!(output, "{}", survey_roles(design)).unwrap();
+        }
         if let Some(keys) = &status.panel_metadata {
           writeln!(
             output,

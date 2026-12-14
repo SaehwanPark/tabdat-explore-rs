@@ -1,6 +1,7 @@
 # status
 
-The active panel declaration, when present, is shown without scanning the rows.
+Active panel and survey declarations, when present, are shown without
+scanning the rows. `svyset` rechecks the current table's survey design.
 
 How to invoke:
 `status`

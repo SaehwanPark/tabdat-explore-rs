@@ -1,0 +1,78 @@
+use tabdat_language::{Command, CommandEffect, SurveyStatistic, SvysetCommand, parse_command};
+
+#[test]
+fn declarations_prefix_options_and_quoted_identifiers_round_trip() {
+  let set = parse_command("SVYSET `PSU[id]` [pweight=`sample weight`], strata(Group)").unwrap();
+  assert_eq!(set.name(), "svyset");
+  assert_eq!(
+    set.effects(),
+    &[CommandEffect::Read, CommandEffect::Control]
+  );
+  let Command::Svyset {
+    command: SvysetCommand::Set { design },
+  } = &set
+  else {
+    panic!()
+  };
+  assert_eq!(
+    design.columns().collect::<Vec<_>>(),
+    ["PSU[id]", "sample weight", "Group"]
+  );
+  let query = parse_command("SVY, SUBPOP(`member:group`): MEAN age `Body weight`").unwrap();
+  assert_eq!(query.name(), "svy");
+  assert_eq!(query.effects(), &[CommandEffect::Read]);
+  let Command::Svy { command } = &query else {
+    panic!()
+  };
+  assert_eq!(command.statistic, SurveyStatistic::Mean);
+  assert_eq!(command.subpopulation.as_deref(), Some("member:group"));
+  assert_eq!(command.variables, ["age", "Body weight"]);
+  for cmd in [
+    set,
+    query,
+    parse_command("svy: total y").unwrap(),
+    parse_command("svyset cluster [pweight=w]").unwrap(),
+    parse_command("svyset").unwrap(),
+    parse_command("svyset, clear").unwrap(),
+  ] {
+    let v = serde_json::to_value(&cmd).unwrap();
+    assert_eq!(v["kind"], cmd.name());
+    assert_eq!(serde_json::from_value::<Command>(v).unwrap(), cmd);
+  }
+}
+
+#[test]
+fn reject_conflicting_roles_unknown_estimators_non_domains_and_partial_designs() {
+  for cmd in [
+    "svyset psu",
+    "svyset [pweight=w]",
+    "svyset psu [aweight=w]",
+    "svyset psu [pweight=3]",
+    "svyset psu [pweight=w",
+    "svyset psu [pweight=w] , strata(w)",
+    "svyset u [pweight=U]",
+    "svyset u [pweight=w], strata(h) strata(i)",
+    "svyset u [pweight=w], fpc(n)",
+    "svyset u [pweight=w], clear",
+    "svyset, singleunit(centered)",
+    "svyset, clear strata(x)",
+    "svy",
+    "svy:",
+    "svy: total",
+    "svy: mean x X",
+    "svy: mean y if x==1",
+    "svy,subpop(1): mean x",
+    "svy,subpop(a) subpop(b): total y",
+    "svy: mean y, robust",
+    "svy: mean y, level(80)",
+    "svy: sd y",
+    "svy: proportion y",
+  ] {
+    assert!(parse_command(cmd).is_err(), "{cmd}");
+  }
+  let variables = (0..33)
+    .map(|i| format!("x{i}"))
+    .collect::<Vec<_>>()
+    .join(" ");
+  assert!(parse_command(&format!("svy: mean {variables}")).is_err());
+}

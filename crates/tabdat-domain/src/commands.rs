@@ -167,6 +167,10 @@ pub enum Command {
   Reshape { command: ReshapeCommand },
   /// Report, declare or clear the panel keys for the active dataset.
   Panel { command: PanelCommand },
+  /// Declare, inspect or clear the current table's probability-sample design.
+  Svyset { command: crate::SvysetCommand },
+  /// Read-only Taylor-linearized survey summaries.
+  Svy { command: crate::SvyCommand },
   /// Append within or between variables in current row order.
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.

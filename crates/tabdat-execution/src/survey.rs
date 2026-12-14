@@ -1,0 +1,253 @@
+use crate::*;
+use tabdat_stats::{EstimationSample, MAX_SURVEY_CELLS, MAX_SURVEY_ROWS, SurveyDesign};
+
+fn failed(reason: impl ToString) -> RuntimeError {
+  RuntimeError::SurveyFailed(reason.to_string())
+}
+
+struct Analysis {
+  design: SurveyDesign,
+  sample: EstimationSample,
+  columns: Vec<Vec<f64>>,
+  members: Vec<bool>,
+}
+
+fn field(row: &DataRow, i: usize) -> Result<&CellValue, RuntimeError> {
+  row
+    .cell(i)
+    .map_err(|_| failed("could not read a survey field"))
+}
+
+fn identifier(row: &DataRow, i: usize) -> Result<String, RuntimeError> {
+  cluster_key(field(row, i)?)
+    .map_err(failed)?
+    .filter(|s| !s.is_empty())
+    .ok_or_else(|| failed("PSU and stratum identifiers must be present and finite"))
+}
+
+impl Session {
+  pub(crate) fn active_survey(&self) -> Option<&SurveySpecification> {
+    self.surveys.get(&self.active_table_name)
+  }
+  pub(crate) fn clear_active_survey(&mut self) {
+    self.surveys.remove(&self.active_table_name);
+  }
+  pub(crate) fn retain_survey(&mut self, data: &DatasetInfo) {
+    if self.active_survey().is_some_and(|d| {
+      d.columns()
+        .any(|name| !data.columns.iter().any(|c| c.name == name))
+    }) {
+      self.clear_active_survey();
+    }
+  }
+  pub(crate) fn rename_survey_column(&mut self, old: &str, new: &str) {
+    if let Some(d) = self.surveys.get_mut(&self.active_table_name) {
+      for name in [&mut d.psu, &mut d.weight]
+        .into_iter()
+        .chain(d.strata.iter_mut())
+      {
+        if name == old {
+          *name = new.to_string();
+        }
+      }
+    }
+  }
+
+  pub(crate) fn execute_svyset(
+    &mut self,
+    command: SvysetCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    if self.active_dataset.is_none() {
+      return Err(RuntimeError::NoActiveDataset { command: "svyset" });
+    }
+    let design = match command {
+      SvysetCommand::Show => self.active_survey().cloned(),
+      SvysetCommand::Clear => None,
+      SvysetCommand::Set { design } => Some(design),
+    };
+    // Validate against current data before installing a replacement.
+    let summary = if let Some(spec) = &design {
+      let data = self.survey_data(spec, &[], None)?;
+      self
+        .surveys
+        .insert(self.active_table_name.clone(), spec.clone());
+      Some(data.design.summary().clone())
+    } else {
+      self.clear_active_survey();
+      None
+    };
+    Ok(ExecutionResult::Svyset(Box::new(SvysetResult {
+      design,
+      summary,
+    })))
+  }
+
+  fn survey_data(
+    &self,
+    spec: &SurveySpecification,
+    variables: &[String],
+    subpop: Option<&str>,
+  ) -> Result<Analysis, RuntimeError> {
+    let data = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command: "svy" })?;
+    if !spec.valid() {
+      return Err(failed("survey roles require distinct nonempty identifiers"));
+    }
+    if data.row_count > MAX_SURVEY_ROWS as u64
+      || variables.len() > MAX_SURVEY_COLUMNS
+      || (data.row_count as usize) * variables.len() > MAX_SURVEY_CELLS
+    {
+      return Err(failed(format!(
+        "at most {MAX_SURVEY_ROWS} rows, {MAX_SURVEY_COLUMNS} analysis columns and {MAX_SURVEY_CELLS} analysis cells"
+      )));
+    }
+    let mut names = spec.columns().collect::<Vec<_>>();
+    let indicator = subpop.map(|key| {
+      names.push(key);
+      names.len() - 1
+    });
+    let start = names.len();
+    names.extend(variables.iter().map(String::as_str));
+    for (i, name) in names.iter().enumerate() {
+      let col = data
+        .columns
+        .iter()
+        .find(|col| col.name == *name)
+        .ok_or_else(|| failed(format!("unknown survey column: {name}")))?;
+      if (i == 1 || Some(i) == indicator || i >= start) && !is_numeric_data_type(&col.data_type) {
+        return Err(failed(format!("numeric survey column required: {name}")));
+      }
+    }
+    let projection = names
+      .iter()
+      .map(|name| quote_identifier(name))
+      .collect::<Vec<_>>()
+      .join(", ");
+    let mut psus = Vec::new();
+    let mut strata = spec.strata.as_ref().map(|_| Vec::new());
+    let (mut weights, mut members, mut retained) = (Vec::new(), Vec::new(), Vec::new());
+    let mut columns = vec![Vec::new(); variables.len()];
+    let mut values = vec![0.; variables.len()];
+    let mut total = 0;
+    self
+      .backend
+      .as_ref()
+      .ok_or_else(|| failed("data backend unavailable"))?
+      .visit_rows(
+        &format!("SELECT {projection} FROM {ACTIVE_TABLE}"),
+        |row| {
+          let index = total;
+          total += 1;
+          if total > MAX_SURVEY_ROWS || total * variables.len() > MAX_SURVEY_CELLS {
+            return Err(failed("survey sample exceeds the work limit"));
+          }
+          let psu = identifier(row, 0)?;
+          let weight = cell_to_f64(field(row, 1)?)
+            .filter(|w| w.is_finite() && *w > 0.)
+            .ok_or_else(|| {
+              failed("a finite positive probability weight is required on every row")
+            })?;
+          let stratum = spec
+            .strata
+            .as_ref()
+            .map(|_| identifier(row, 2))
+            .transpose()?;
+          let member = if let Some(i) = indicator {
+            match cell_to_f64(field(row, i)?) {
+              Some(0.) => false,
+              Some(1.) => true,
+              _ => {
+                return Err(failed(
+                  "subpop requires an observed 0/1 indicator on every row",
+                ));
+              }
+            }
+          } else {
+            true
+          };
+          // In-domain incomplete cases leave the analysis design. Nonmembers
+          // remain with zero influence even if their measurements are missing.
+          if member {
+            for (j, v) in values.iter_mut().enumerate() {
+              let Some(x) = cell_to_f64(field(row, start + j)?).filter(|x| x.is_finite()) else {
+                return Ok(());
+              };
+              *v = x;
+            }
+          }
+          for (column, value) in columns.iter_mut().zip(&values) {
+            column.push(if member { *value } else { 0. });
+          }
+          psus.push(psu);
+          if let (Some(keys), Some(id)) = (&mut strata, stratum) {
+            keys.push(id);
+          }
+          weights.push(weight);
+          members.push(member);
+          retained.push(index);
+          Ok(())
+        },
+        failed,
+      )?;
+    let design = SurveyDesign::new(weights, &psus, strata.as_deref()).map_err(failed)?;
+    let omitted = total - retained.len();
+    let sample = EstimationSample::new(
+      retained,
+      total,
+      omitted,
+      Some(design.weights().to_vec()),
+      None,
+    )
+    .map_err(failed)?;
+    Ok(Analysis {
+      design,
+      sample,
+      columns,
+      members,
+    })
+  }
+
+  pub(crate) fn execute_svy(&self, command: SvyCommand) -> Result<ExecutionResult, RuntimeError> {
+    if self.active_dataset.is_none() {
+      return Err(RuntimeError::NoActiveDataset { command: "svy" });
+    }
+    let spec = self
+      .active_survey()
+      .ok_or_else(|| failed("declare the survey design for this table with svyset"))?;
+    if command.variables.is_empty()
+      || command.variables.len() > MAX_SURVEY_COLUMNS
+      || command.variables.iter().enumerate().any(|(i, v)| {
+        v.is_empty()
+          || command.variables[..i]
+            .iter()
+            .any(|u| v.eq_ignore_ascii_case(u))
+      })
+    {
+      return Err(failed("specify distinct survey analysis columns"));
+    }
+    let analysis = self.survey_data(spec, &command.variables, command.subpopulation.as_deref())?;
+    let estimates = analysis
+      .design
+      .estimate(command.statistic, &analysis.columns, &analysis.members)
+      .map_err(failed)?;
+    let domain_indices = command.subpopulation.as_ref().map(|_| {
+      analysis
+        .sample
+        .retained_indices
+        .iter()
+        .zip(&analysis.members)
+        .filter_map(|(&i, &member)| member.then_some(i))
+        .collect()
+    });
+    Ok(ExecutionResult::Svy(Box::new(SvyResult {
+      design: spec.clone(),
+      variables: command.variables,
+      subpopulation: command.subpopulation,
+      sample: analysis.sample,
+      domain_indices,
+      estimates,
+    })))
+  }
+}

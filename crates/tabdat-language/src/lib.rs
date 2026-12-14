@@ -3,6 +3,7 @@
 mod lpoly;
 pub mod script;
 mod stcox;
+mod survey;
 mod tabulate;
 pub use script::{
   ControlFlowDirective, ElseDirective, EndDirective, IfDirective, LetDirective, ScriptBlockState,
@@ -200,6 +201,13 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .next()
     .unwrap_or("")
     .to_ascii_lowercase();
+
+  if first_word == "svy:" || first_word.starts_with("svy,") || first_word == "svy" {
+    return survey::parse_svy(&command[3..]);
+  }
+  if first_word.starts_with("svyset,") || first_word == "svyset" {
+    return survey::parse_svyset(&command[6..]);
+  }
 
   if first_word == "bayes:"
     || first_word.starts_with("bayes,")
