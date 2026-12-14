@@ -800,6 +800,37 @@ each retained period. A failed fit clears stale estimation.
   declaration. It omits absorbed effects. Failed predictions preserve data
   and estimation. See the [independent comparison](../../examples/mma25p1treatment/did.md).
 
+## Direct Bayesian ridge
+
+`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]` returns
+`BayesRegressionResult` with `estimator="bayesian_ridge"`.
+
+- `outcome`, ordered `predictors`, `include_intercept`, `observation_count`
+  and `sample` describe complete finite numeric rows. `sample` contains
+  `total_observations` and `dropped_observations`. Each `coefficients`
+  entry gives a point `name` and `value`. The plug-in intercept comes
+  first if present. Frequentist `standard_error`, `statistic` and `p_value`
+  are null. `r_squared` uses centered total variation with or without the
+  intercept. For constant y it is one for a perfect fit and zero otherwise.
+- `alpha` is noise precision and `lambda_` is common slope precision.
+  `precision_update="mackay"` uses `prior_shape_rate=1e-6` for all four
+  adjustment parameters. `n_iter`, `max_iterations`, `tolerance`,
+  `last_slope_change` (null on the first step) and `converged` describe
+  the L1 stopping rule. Reaching the cap first returns `converged=false`
+  and a terminal warning. `effective_slope_parameters` and
+  `residual_sum_of_squares` use the final precision pair.
+- `posterior_method="conditional_gaussian_slopes"` gives the conditional
+  distribution at those precisions. `posterior_parameter_names` orders
+  both axes of `posterior_covariance` and the `posterior` array of `name`,
+  `mean`, `sd`, `lower` and `upper`. Bounds are equal-tail intervals with
+  `credible_level=95`. `intercept_treatment` is `unpenalized_plugin` or
+  `excluded`. Neither includes the intercept in the slope posterior.
+- Current `predict` supports `xb` (default) and `residuals`. Only the latter
+  needs y. Missing or nonfinite inputs and nonfinite results yield NULL.
+  A prediction failure preserves the model and data. A fit failure clears
+  active inference. For limits and validation see the
+  [RAND analysis](../../examples/mma16p3selection/bayes.md).
+
 ## Partial-linear treatment adjustment
 
 `dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]`

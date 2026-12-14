@@ -13,6 +13,10 @@ reports, the full joint covariance and coefficient-count AIC and BIC.
 from the original `randdata.dta`. That example also checks the five
 summary fields affected by ASCII rounding.
 
+[Compare empirical Bayes ridge fits](bayes.md) on the positive-spending
+sample, with predictions for all 5,574 year-two designs and a sensitivity
+check for the units of age.
+
 [Return to dollars after selection](levels.md) using the model-implied
 means and the original author program's approximation side by side.
 
