@@ -931,8 +931,11 @@ pub struct QregCommand {
   pub predictors: Vec<String>,
   /// The requested quantile value, retained as string spelling.
   pub quantile: String,
-  /// Parsed robust request; the installed IID-only runtime rejects it.
+  /// Request a heteroskedasticity-robust sandwich.
   pub robust: bool,
+  /// Alternative covariance based on independent clusters.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cluster_variable: Option<String>,
   /// Whether to include an intercept.
   pub include_intercept: bool,
 }

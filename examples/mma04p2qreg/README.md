@@ -3,6 +3,8 @@
 For the original binary precision, both figures and all 7,600 paired
 coefficient draws, use the [Stata-file workflow](original_dta.md). The
 ASCII version below retains its published text-file precision.
+[Compare three covariance methods](sandwich.md) for the same slopes
+using the Chapter 24 source file with commune keys.
 
 This native workflow covers the .1/.5/.9 fits from Cameron–Trivedi (2005)
 §4.6.4 pp. 88–90, author [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do)
@@ -44,7 +46,7 @@ missing/raw-zero expenditure observation. Current-row fitted quantiles and
 median residuals are exported with original identifiers and design values to
 `quantile_predictions.csv`; an existing destination is never replaced.
 Neither the runtime nor the native workflow requires Python or R after CSV
-preparation. Runtime DTA ingestion remains unavailable.
+preparation. The linked original-file examples can open DTA directly.
 
 Inference assumes independent observations and a common location-error density
 independent of X. Hall–Sheather residual-spacing sparsity covariance follows

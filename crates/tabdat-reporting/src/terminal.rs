@@ -2415,7 +2415,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::Clad(result) => clad_report(result),
     ExecutionResult::Quantile(result) => {
       let mut text = format!(
-        "Conditional quantile regression: {} at tau={}\nN = {}; check loss = {}; pseudo R2 = {}\nIID location errors assumed; Hall-Sheather residual-spacing covariance, asymptotic normal 95% intervals.\n",
+        "Conditional quantile regression: {} at tau={}\nN = {}; check loss = {}; pseudo R2 = {}\n",
         result.outcome.escape_debug(),
         result.quantile,
         result.observation_count,
@@ -2425,6 +2425,33 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           .map(inference_number)
           .unwrap_or_else(|| "unavailable".into())
       );
+      if let Some(s) = &result.sandwich {
+        if let (Some(key), Some(g), Some(min), Some(max)) = (
+          &s.cluster_variable,
+          s.cluster_count,
+          s.min_cluster_size,
+          s.max_cluster_size,
+        ) {
+          writeln!(text,"Cluster-robust CR0 sandwich by {}. G = {g}, cluster sizes {min} to {max}. Assumes many independent clusters.",key.escape_debug()).unwrap();
+        } else {
+          writeln!(
+            text,
+            "Heteroskedasticity-robust HC0 sandwich. Assumes independent observations."
+          )
+          .unwrap();
+        }
+        writeln!(text, "Uniform kernel, Hall-Sheather bandwidth, asymptotic normal 95% intervals. No finite-sample correction.").unwrap();
+        if let Some(sample) = &result.sample {
+          writeln!(
+            text,
+            "Candidate rows = {}, dropped = {}",
+            sample.total_observations, sample.dropped_observations
+          )
+          .unwrap();
+        }
+      } else {
+        writeln!(text,"IID location errors assumed; Hall-Sheather residual-spacing covariance, asymptotic normal 95% intervals.").unwrap();
+      }
       for b in &result.coefficients {
         writeln!(
           text,
@@ -2439,7 +2466,19 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         )
         .unwrap();
       }
-      writeln!(text,"Sparsity = {}; local residuals = {}; bandwidth probability = {}. No heteroskedastic-robust, cluster-robust, survey, or cross-quantile qreg inference.",inference_number(result.sparsity),result.sparsity_observation_count,inference_number(result.bandwidth_probability)).unwrap();
+      if let Some(s) = &result.sandwich {
+        writeln!(text,"Raw MAD = {}, residual bandwidth = {}, local residuals = {}, bandwidth probability = {}.",
+          inference_number(s.median_absolute_deviation), inference_number(s.residual_bandwidth),
+          result.sparsity_observation_count, inference_number(result.bandwidth_probability)).unwrap();
+        writeln!(
+          text,
+          "Zero residuals = {} at tolerance {:.6e}. No survey or cross-quantile adjustment.",
+          s.zero_residual_count, s.zero_residual_tolerance
+        )
+        .unwrap();
+      } else {
+        writeln!(text,"Sparsity = {}; local residuals = {}; bandwidth probability = {}. No heteroskedastic-robust, cluster-robust, survey, or cross-quantile qreg inference.",inference_number(result.sparsity),result.sparsity_observation_count,inference_number(result.bandwidth_probability)).unwrap();
+      }
       text
     }
     ExecutionResult::MaximumScore(fit) => {

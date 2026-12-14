@@ -308,7 +308,11 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::Quantile(result) => {
       let mut data = serde_json::to_value(result).expect("finite quantile result");
       data["estimator"] = json!("linear_conditional_quantile");
-      data["covariance"] = json!("iid_location_hall_sheather_residual_spacing");
+      data["covariance"] = json!(match &result.sandwich {
+        None => "iid_location_hall_sheather_residual_spacing",
+        Some(s) if s.cluster_variable.is_some() => "cluster_cr0_hall_sheather_uniform_kernel",
+        Some(_) => "robust_hc0_hall_sheather_uniform_kernel",
+      });
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95);
       data["solver"] = json!("clarabel_0.11.1_rust_qdldl_dual_lp_qr_polish");

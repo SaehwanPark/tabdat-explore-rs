@@ -336,3 +336,108 @@ fn joint_quantile_slope_plot_json_and_text_match_r_reference_and_publish_svg() {
   assert!(help.status.success());
   assert!(String::from_utf8_lossy(&help.stdout).contains("pointwise"));
 }
+
+#[test]
+fn quantile_sandwich_cli_discloses_sample_kernel_and_inference_mode() {
+  let d = TestDir::new();
+  fs::write(
+    d.path().join("clusters.csv"),
+    include_str!("../crates/tabdat-stats/tests/fixtures/cluster-quantile-bootstrap/inputs.csv"),
+  )
+  .unwrap();
+  fs::write(d.path().join("sandwich.td"),
+    "use clusters.csv\nqreg y x z\nqreg y x z, robust\nqreg y x z, cluster(group)\npredict fitted\n").unwrap();
+  let run = |mode| {
+    let out = tabdat_bin()
+      .current_dir(d.path())
+      .args([mode, "-f", "sandwich.td"])
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "{}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+  };
+  let json = run("--json");
+  let events: Vec<Value> = json
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  assert_eq!(events.len(), 5);
+  assert!(events.iter().all(|e| e.get("error").is_none()));
+  for event in &events[1..4] {
+    assert_eq!(event["result_type"], "QuantileRegressionResult");
+    assert_eq!(
+      event["data"]["reference_distribution"],
+      "asymptotic_standard_normal"
+    );
+    assert_eq!(event["data"]["confidence_level"], 95);
+  }
+  let iid = &events[1]["data"];
+  let robust = &events[2]["data"];
+  let cluster = &events[3]["data"];
+  assert!(iid.get("sandwich").is_none());
+  assert_eq!(
+    iid["covariance"],
+    "iid_location_hall_sheather_residual_spacing"
+  );
+  assert_eq!(
+    robust["covariance"],
+    "robust_hc0_hall_sheather_uniform_kernel"
+  );
+  assert_eq!(robust["observation_count"], 101);
+  assert_eq!(
+    robust["coefficients"][1]["value"],
+    iid["coefficients"][1]["value"]
+  );
+  assert!(robust["sandwich"]["cluster_count"].is_null());
+  assert_eq!(
+    cluster["covariance"],
+    "cluster_cr0_hall_sheather_uniform_kernel"
+  );
+  assert_eq!(
+    cluster["sample"],
+    serde_json::json!({"total_observations":103,"dropped_observations":3})
+  );
+  assert_eq!(cluster["sandwich"]["cluster_variable"], "group");
+  assert_eq!(cluster["sandwich"]["cluster_count"], 20);
+  assert_eq!(cluster["sandwich"]["zero_residual_count"], 3);
+  assert!(
+    (cluster["coefficients"][1]["standard_error"]
+      .as_f64()
+      .unwrap()
+      - 0.12981506486025424)
+      .abs()
+      < 1e-10
+  );
+  let text = run("--text");
+  assert_eq!(text.matches("IID location errors assumed").count(), 1);
+  assert_eq!(text.matches("Raw MAD =").count(), 2);
+  assert!(text.contains("Heteroskedasticity-robust HC0 sandwich"));
+  assert!(text.contains("Cluster-robust CR0 sandwich by group. G = 20, cluster sizes 4 to 6"));
+  assert!(text.contains("Candidate rows = 103, dropped = 3"));
+  assert!(text.contains("No finite-sample correction"));
+}
+
+#[test]
+fn quantile_sandwich_discovery_matches_the_available_alternatives() {
+  let get = |flag| {
+    let out = tabdat_bin()
+      .args(["--json", flag, "qreg"])
+      .output()
+      .unwrap();
+    assert!(out.status.success());
+    serde_json::from_slice::<Value>(&out.stdout).unwrap()["data"].clone()
+  };
+  let schema = get("--describe-command");
+  assert_eq!(schema["arguments"][1]["required"], true);
+  let syntax = schema["syntax"].as_str().unwrap();
+  assert!(syntax.contains("robust | cluster(unit)"));
+  let help = get("--help-topic");
+  let text = help["text"].as_str().unwrap();
+  assert!(text.contains(syntax));
+  assert!(text.contains("raw residual MAD"));
+  assert!(text.contains("many independent clusters"));
+}

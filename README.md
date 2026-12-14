@@ -48,6 +48,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with `estat firststage` and see why a joint statistic may be unavailable.
 - [Household spending by conditional quantile](examples/mma04p2qreg/original_dta.md)
   with two SVG figures and paired bootstrap draws for comparing slopes.
+  [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
+  across seven conditional quantiles.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)

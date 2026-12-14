@@ -2,35 +2,14 @@ use rand_xoshiro::{
   Xoshiro256PlusPlus,
   rand_core::{RngCore, SeedableRng},
 };
-use tabdat_stats::{EstimationProblem, EstimationSample, bootstrap_quantiles_clustered};
+use tabdat_stats::bootstrap_quantiles_clustered;
+#[path = "fixtures/cluster-quantile-bootstrap/problem.rs"]
+mod input;
+use input::problem;
 
 const REPS: usize = 80;
 const SEED: u64 = 918_273;
 const QUANTILES: &[f64] = &[0.25, 0.5, 0.75];
-
-fn problem() -> EstimationProblem {
-  let mut retained = Vec::new();
-  let mut response = Vec::new();
-  let mut design = Vec::new();
-  let mut groups = Vec::new();
-  for line in include_str!("fixtures/cluster-quantile-bootstrap/inputs.csv")
-    .lines()
-    .skip(1)
-  {
-    let fields = line.split(',').collect::<Vec<_>>();
-    if fields[1..].contains(&"") {
-      continue;
-    }
-    retained.push(fields[0].parse::<usize>().unwrap() - 1);
-    response.push(fields[1].parse().unwrap());
-    design.push(vec![fields[2].parse().unwrap(), fields[3].parse().unwrap()]);
-    groups.push(fields[4].to_owned());
-  }
-  let n = response.len();
-  EstimationProblem::new("y", vec!["x".into(), "z".into()], response, design)
-    .unwrap()
-    .with_sample(EstimationSample::new(retained, n + 3, 3, None, Some(groups)).unwrap())
-}
 
 fn draw_index(rng: &mut impl RngCore, bound: usize) -> usize {
   let bound = bound as u64;

@@ -349,7 +349,10 @@ pub use ttest::{
   TtestSampleStatistics, TtestStatistics, independent_ttest, one_sample_ttest, paired_ttest,
 };
 
-pub use quantile::{QuantileCoefficient, QuantileResult, fit_quantile_iid};
+pub use quantile::{
+  QuantileCoefficient, QuantileCovariance, QuantileResult, QuantileSandwichDetails, fit_quantile,
+  fit_quantile_iid,
+};
 pub use quantile_bootstrap::{
   QuantileBootstrapContrast, QuantileBootstrapResult, bootstrap_quantiles,
   bootstrap_quantiles_clustered, bootstrap_quantiles_clustered_with_contrast,

@@ -102,7 +102,7 @@ fn failed_new_fit_clears_inference_but_preserves_data_and_labels() {
   let f = Fixture::new(false);
   let mut s = f.load();
   for command in [
-    "qreg y x z, robust",
+    "qreg y x z, cluster(absent)",
     "qreg y x z, quantile(0.01)",
     "qreg y missing",
     "qreg y x x",
@@ -186,4 +186,105 @@ fn qregplot_reports_pointwise_bands_and_preserves_fit_data_and_no_clobber() {
   assert!(!rank_path.exists());
   assert_eq!(s.state(), rank_deficient_state);
   fs::remove_file(path).unwrap();
+}
+
+fn clustered_session() -> Session {
+  let mut s = Session::new();
+  let input = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../tabdat-stats/tests/fixtures/cluster-quantile-bootstrap/inputs.csv"
+  );
+  execute(&mut s, &format!("use \"{input}\""));
+  s
+}
+
+#[test]
+fn quantile_sandwich_uses_joint_keys_and_predicts_after_dropping_the_key() {
+  let mut s = clustered_session();
+  execute(&mut s, "regress y x z");
+  execute(&mut s, "estimates store original");
+  execute(&mut s, "label variable x \"predictor label\"");
+  let ExecutionResult::Quantile(fit) = execute(&mut s, "qreg y x z, robust") else {
+    panic!("robust fit")
+  };
+  // The final row lacks a cluster key only.
+  assert_eq!(fit.observation_count, 101);
+  assert_eq!(fit.sample.unwrap().retained_indices.last(), Some(&102));
+  let mut before = s.state();
+  let ExecutionResult::Quantile(fit) = execute(&mut s, "qreg y x z, cluster(group)") else {
+    panic!("cluster fit")
+  };
+  let sample = fit.sample.as_ref().unwrap();
+  assert_eq!(sample.retained_indices, (0..100).collect::<Vec<_>>());
+  assert_eq!(
+    (sample.total_observations, sample.dropped_observations),
+    (103, 3)
+  );
+  assert_eq!(fit.sandwich.as_ref().unwrap().cluster_count, Some(20));
+  assert!((fit.coefficients[1].standard_error - 0.12981506486025424).abs() < 1e-10);
+  before.estimation = Some(EstimationState::QuantileFit(fit.clone()));
+  assert_eq!(s.state(), before);
+  assert!(fail(&mut s, "predict x").to_string().contains("exists"));
+  assert_eq!(s.state(), before);
+  execute(&mut s, "drop group");
+  execute(&mut s, "predict fitted");
+  execute(&mut s, "predict residual, residuals");
+  let ExecutionResult::Head(table) = execute(&mut s, "head 200") else {
+    panic!("predictions")
+  };
+  assert_eq!(table.rows.len(), 103);
+  assert_eq!(table.rows[100][5], CellValue::Null);
+  assert_eq!(table.rows[101][4], CellValue::Null);
+  let CellValue::Float(last) = table.rows[102][4] else {
+    panic!("fitted")
+  };
+  let CellValue::Float(residual) = table.rows[102][5] else {
+    panic!("residual")
+  };
+  assert!((last - fit.coefficients[0].value).abs() < 1e-12);
+  assert!((residual - (1.0 - last)).abs() < 1e-12);
+  assert_eq!(s.state().estimation, before.estimation);
+}
+
+#[test]
+fn quantile_sandwich_preserves_exact_disjoint_groups_and_clears_failed_fits() {
+  let mut s = clustered_session();
+  execute(
+    &mut s,
+    r#"sql """SELECT y,x,z,"group" AS g,
+    CAST('9007199254740993.' || lpad("group"::VARCHAR,2,'0') AS DECIMAL(38,2)) AS exact_key,
+    'key ' || "group"::VARCHAR AS text_key,
+    CASE WHEN "group" IS NULL THEN CAST('NaN' AS DOUBLE) ELSE "group" END AS double_key,
+    "group" < 11 AS bool_key, 1 AS single_key, DATE '2020-01-01' AS invalid_key
+    FROM active ORDER BY x""" into keys"#,
+  );
+  let ExecutionResult::Quantile(base) = execute(&mut s, "qreg y x z, cluster(g)") else {
+    panic!("base")
+  };
+  for key in ["exact_key", "text_key", "double_key"] {
+    let ExecutionResult::Quantile(check) = execute(&mut s, &format!("qreg y x z, cluster({key})"))
+    else {
+      panic!("key {key}")
+    };
+    assert_eq!(check.sandwich.as_ref().unwrap().cluster_count, Some(20));
+    assert_eq!(check.covariance_matrix, base.covariance_matrix);
+  }
+  let ExecutionResult::Quantile(binary) = execute(&mut s, "qreg y x z, cluster(bool_key)") else {
+    panic!("binary")
+  };
+  assert_eq!(binary.sandwich.unwrap().cluster_count, Some(2));
+  for (key, expected) in [
+    ("single_key", "two retained clusters"),
+    ("invalid_key", "numeric, text or boolean"),
+  ] {
+    execute(&mut s, "qreg y x z, robust");
+    let mut before = s.state();
+    let message = fail(&mut s, &format!("qreg y x z, cluster({key})")).to_string();
+    assert!(
+      message.contains(expected) && !message.contains("bootstrap"),
+      "{message}"
+    );
+    before.estimation = None;
+    assert_eq!(s.state(), before);
+  }
 }

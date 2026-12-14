@@ -3519,7 +3519,7 @@ See the [three GEE matrices](../../examples/mma21p1panel/gee_bootstrap_matrices.
 
 ## Conditional quantile regression
 
-`qreg y xvars [, quantile(value) noconstant]` adds CLI-v1
+`qreg y xvars [, quantile(value) robust | cluster(unit) noconstant]` returns CLI-v1
 `QuantileRegressionResult`. Its `data` contains outcome, ordered predictors,
 include_intercept, quantile, observation_count, ordered coefficients (intercept
 first when present), covariance_matrix/covariance_parameter_names, check_loss,
@@ -3530,10 +3530,29 @@ Coefficient fields are name, value, standard_error, statistic, p_value, ci_lower
 and ci_upper. No retained design or individual sample mapping is serialized.
 
 Convention fields are `estimator: "linear_conditional_quantile"`,
-`covariance: "iid_location_hall_sheather_residual_spacing"`,
+default `covariance: "iid_location_hall_sheather_residual_spacing"`,
 `reference_distribution: "asymptotic_standard_normal"`, confidence_level 95 and
 `solver: "clarabel_0.11.1_rust_qdldl_dual_lp_qr_polish"`. Covariance has no
-finite-sample multiplier; the local spacing design uses ranks divided by N-K.
+finite-sample multiplier. The default local spacing design uses ranks divided by N-K.
+
+The mutually exclusive `robust` and `cluster(unit)` options select
+`robust_hc0_hall_sheather_uniform_kernel` or
+`cluster_cr0_hall_sheather_uniform_kernel` in `covariance`.
+For either option, `sandwich` contains `median_absolute_deviation` (raw),
+`residual_bandwidth` (half-width), `zero_residual_tolerance` and
+`zero_residual_count`. Within that tolerance a residual contributes score
+factor `tau`. The fields `cluster_variable`, `cluster_count`, `min_cluster_size`
+and `max_cluster_size` are null for independent observations. Cluster sizes
+use the retained rows after dropping missing or nonfinite keys.
+`sparsity_observation_count` counts residuals within the half-width inclusive.
+`sparsity` reports the marginal reciprocal density, `2*half_width*N/count`.
+Covariance uses the full local design cross-product. The default result
+omits `sandwich`. Typed `QregCommand` accepts an optional `cluster_variable`
+which is omitted when absent. The existing `robust` field now requests
+independent-score inference. A missing or invalid key, fewer than two
+retained clusters, invalid bandwidth or a deficient local design fails the
+requested fit. See the [commune example](../../examples/mma04p2qreg/sandwich.md).
+
 Loss is `sum(r*(tau-I[r<0]))`; the intercept null uses an empirical type-1
 quantile. Null loss/pseudo R² are absent without an intercept (or pseudo R²
 without a positive null loss). These are not likelihood fields.
@@ -3548,7 +3567,7 @@ fit APIs and existing serialized command fields are unchanged. Status reports
 family quantile, with no invented linear regression metadata. Bare/current-row
 `predict` uses xb; only xb/residuals are installed, following linear NULL/NaN/
 infinity arithmetic. A failed new fit clears old inference, while prediction
-errors preserve fit/data. Robust/cluster/weighted inference, cross-quantile
+errors preserve fit/data. Weighted and survey inference, retained cross-quantile
 tests, margins, named quantile reports and prediction intervals are unsupported.
 See `help qreg` and the [household workflow](../../examples/mma04p2qreg/README.md)
 for numerical bounds, assumptions and independent evidence.
