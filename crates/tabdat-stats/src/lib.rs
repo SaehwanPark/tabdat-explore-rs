@@ -442,5 +442,6 @@ pub use quantile_bootstrap::{
   bootstrap_quantiles_with_contrast, bootstrap_quantiles_with_draws,
 };
 pub use quantile_slope_plot::{
-  QuantileSlopeBandPoint, QuantileSlopeBandResult, quantile_slope_bands,
+  GRID_SUP_T_METHOD, POINTWISE_NORMAL_METHOD, QuantileSlopeBandPoint, QuantileSlopeBandResult,
+  quantile_slope_bands, quantile_slope_bands_with_options,
 };

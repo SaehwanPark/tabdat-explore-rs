@@ -284,3 +284,40 @@ fn quantile_coefdraws_is_an_explicit_write_and_plain_wire_is_unchanged() {
     }
   }
 }
+
+#[test]
+fn qregplot_retains_legacy_shape_and_accepts_explicit_paired_band_options() {
+  let prefix = "qregplot y x, coefficient(x) quantiles(.25 .75) seed(7) saving(\"x.svg\") noopen";
+  let parsed = parse_command(prefix).unwrap();
+  let bytes = serde_json::to_string(&parsed).unwrap();
+  assert!(!bytes.contains("simultaneous"));
+  assert_eq!(serde_json::from_str::<Command>(&bytes).unwrap(), parsed);
+  for suffix in ["simultaneous", "cluster(id)", "cluster(id) simultaneous"] {
+    let cmd = parse_command(&format!("{prefix} {suffix}")).unwrap();
+    let bytes = serde_json::to_string(&cmd).unwrap();
+    assert_eq!(serde_json::from_str::<Command>(&bytes).unwrap(), cmd);
+    let Command::QregPlot { command } = cmd else {
+      panic!()
+    };
+    assert_eq!(command.simultaneous, suffix.contains("simultaneous"));
+    let key = suffix.contains("cluster").then_some("id");
+    assert_eq!(
+      command.bootstrap.regression.cluster_variable.as_deref(),
+      key
+    );
+  }
+  for suffix in [
+    "simultaneous(1)",
+    "simultaneous simultaneous",
+    "cluster()",
+    "cluster(a b)",
+    "cluster(g) cluster(h)",
+    "cluster",
+    "robust",
+  ] {
+    assert!(
+      parse_command(&format!("{prefix} {suffix}")).is_err(),
+      "{suffix}"
+    );
+  }
+}

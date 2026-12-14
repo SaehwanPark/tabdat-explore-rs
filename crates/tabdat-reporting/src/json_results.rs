@@ -866,7 +866,17 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::Histogram(result) => (json!(result), "HistogramArtifactResult"),
     ExecutionResult::QuantileSlopePlot(result) => {
       let mut data = serde_json::to_value(result).expect("finite quantile slope plot result");
-      data["analysis"]["estimator"] = json!("iid_pairs_bootstrap_quantile_slope_bands");
+      data["analysis"]["estimator"] = if result.analysis.cluster_count.is_some() {
+        json!("whole_cluster_pairs_bootstrap_quantile_slope_bands")
+      } else {
+        json!("iid_pairs_bootstrap_quantile_slope_bands")
+      };
+      if result.analysis.simultaneous_coverage {
+        let b = result.analysis.replications;
+        data["analysis"]["coverage_scope"] = json!("one_slope_on_requested_grid");
+        data["analysis"]["critical_value_rank"] = json!(b - b / 20);
+        data["analysis"]["approximate_inference"] = json!(true);
+      }
       data["analysis"]["seed"] = json!(result.analysis.seed.to_string());
       data["analysis"]["sample"] = result.analysis.sample.as_ref().map_or(Value::Null, |sample| {
         json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations})
