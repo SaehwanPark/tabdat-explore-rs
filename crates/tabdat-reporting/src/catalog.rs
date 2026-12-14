@@ -31,6 +31,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "drdid",
   "drop",
   "duplicates",
+  "eivlogit",
   "elasticnet",
   "encode",
   "estat",
@@ -249,6 +250,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "duplicates".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "eivlogit".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -971,6 +976,20 @@ fn get_command_schema(
       name: "duplicates".to_string(),
       options: vec![],
       syntax: "duplicates [report] [varlist]".to_string(),
+    }),
+    "eivlogit" => Ok(CommandSchemaResult{
+      arguments:vec![
+        ArgumentDescriptor{name:"depvar".into(),required:true},
+        ArgumentDescriptor{name:"proxy".into(),required:true},
+      ],
+      help_topic,
+      name:"eivlogit".into(),
+      options:vec![
+        OptionDescriptor{name:"uniform01".into(),required:true},
+        OptionDescriptor{name:"ratio".into(),required:true},
+        OptionDescriptor{name:"robust".into(),required:false},
+      ],
+      syntax:"eivlogit y w, uniform01 ratio(r) [robust]".into(),
     }),
     "elasticnet" => Ok(CommandSchemaResult {
       arguments: vec![

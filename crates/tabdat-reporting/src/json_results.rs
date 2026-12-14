@@ -172,6 +172,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Hurdle { .. }
     | Command::Zip { .. }
     | Command::Zinb { .. }
+    | Command::EivLogit { .. }
     | Command::CfRegress { .. }
     | Command::Clad { .. }
     | Command::Qreg { .. }
@@ -2309,6 +2310,23 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["assumptions"] =
         json!("independent_units_strictly_exogenous_predictors_conditional_logit_given_unit_total");
       (data, "XtLogitRegressionResult")
+    }
+    ExecutionResult::EivLogit(fit) => {
+      let mut data = serde_json::to_value(fit).expect("finite measurement-error result");
+      if let Some(sample) = &fit.sample {
+        data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
+      }
+      data["estimator"] = json!("eivlogit");
+      data["latent_distribution"] = json!("uniform01");
+      data["measurement_error"] = json!("independent_normal");
+      data["covariance_type"] = json!(if fit.robust {
+        "robust"
+      } else {
+        "observed_information"
+      });
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["confidence_level"] = json!(95);
+      (data, "EivLogitResult")
     }
     ExecutionResult::ControlFunction(result) => {
       let (label, method) = if let Some(c) = &result.cluster {

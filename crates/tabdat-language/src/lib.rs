@@ -175,6 +175,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "drdid",
       "dml",
       "cfregress",
+      "eivlogit",
       "lincom",
       "test",
       "histogram",
@@ -318,6 +319,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "drdid",
       "dml",
       "cfregress",
+      "eivlogit",
       "lincom",
       "test",
       "histogram",
@@ -449,6 +451,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "did" => parse_did_command(body),
     "drdid" => parse_drdid_command(body),
     "dml" => parse_dml_command(body),
+    "eivlogit" => parse_eivlogit_command(body),
     "cfregress" => parse_cfregress_command(body),
     "lincom" => parse_lincom_command(body),
     "test" => parse_test_command(body),
@@ -8441,6 +8444,62 @@ fn parse_dml_command(body: &str) -> Result<Command, ParseError> {
   })
 }
 
+fn parse_eivlogit_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "eivlogit expects syntax: eivlogit y w, uniform01 ratio(r) [robust]";
+  let Some(comma) = first_top_level_comma(body) else {
+    return Err(ParseError::new(syntax));
+  };
+  let parts = parse_simple_body(&body[..comma], false)?;
+  let [y, w] = parts.arguments.as_slice() else {
+    return Err(ParseError::new(syntax));
+  };
+  if parts.has_condition
+    || parts.has_options
+    || parts.has_assignment
+    || parts.missing_condition_expression
+    || y.text.is_empty()
+    || w.text.is_empty()
+    || y.text == w.text
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let mut uniform = false;
+  let mut robust = false;
+  let mut ratio = None;
+  // Options contain only flags and a number. Preserve variable case.
+  for option in parse_use_options(&body[comma + 1..].to_ascii_lowercase())? {
+    match (option.name.as_str(), option.value) {
+      ("uniform01", UseOptionValue::Flag) if !uniform => uniform = true,
+      ("robust", UseOptionValue::Flag) if !robust => robust = true,
+      ("ratio", UseOptionValue::Number(value)) if ratio.is_none() => {
+        if EivLogitCommand::parse_ratio(&value).is_none() {
+          return Err(ParseError::new(
+            "eivlogit ratio must be zero or in [0.000001,100]",
+          ));
+        }
+        ratio = Some(value);
+      }
+      _ => {
+        return Err(ParseError::new(format!(
+          "eivlogit invalid or repeated option: {}",
+          option.name
+        )));
+      }
+    }
+  }
+  let (true, Some(ratio)) = (uniform, ratio) else {
+    return Err(ParseError::new(syntax));
+  };
+  Ok(Command::EivLogit {
+    command: EivLogitCommand {
+      outcome: y.text.clone(),
+      proxy: w.text.clone(),
+      ratio,
+      robust,
+    },
+  })
+}
+
 fn parse_cfregress_command(body: &str) -> Result<Command, ParseError> {
   let trimmed = body.trim_start();
   if trimmed.starts_with("==") {
@@ -11482,6 +11541,7 @@ fn parse_use_parenthesized_value(
       | "instlag"
       | "maxlag"
       | "n_iter"
+      | "ratio"
       | "tol"
       | "knn"
       | "cv"

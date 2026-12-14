@@ -61,6 +61,8 @@ fn cluster_identity_is_exact_and_only_finite_values_are_retained() {
   assert_ne!(binary_cluster_key(&a), binary_cluster_key(&b));
 }
 
+type ProbabilityOutput = (Option<f64>, Option<f64>, Option<f64>);
+
 impl Session {
   pub(crate) fn execute_logit(
     &mut self,
@@ -758,6 +760,17 @@ impl Session {
         },
         error,
       )?;
+    self.publish_probability_prediction(command, dataset, values)
+  }
+
+  /// All row computations must succeed before publishing any column.
+  /// The first cell holds the estimate, or the SE for standalone pr se.
+  pub(crate) fn publish_probability_prediction(
+    &mut self,
+    command: &PredictCommand,
+    dataset: DatasetInfo,
+    values: Vec<ProbabilityOutput>,
+  ) -> Result<ExecutionResult, RuntimeError> {
     if u64::try_from(values.len()).ok() != Some(dataset.row_count) {
       return Err(RuntimeError::PredictFailed);
     }
@@ -778,8 +791,8 @@ impl Session {
         [&estimates, &lower, &upper],
       )
     } else {
-      let standard_errors = values.iter().map(|row| row.0).collect::<Vec<_>>();
-      backend.add_numeric_prediction_column(&dataset, &command.target_variable, &standard_errors)
+      let output = values.iter().map(|row| row.0).collect::<Vec<_>>();
+      backend.add_numeric_prediction_column(&dataset, &command.target_variable, &output)
     }
     .map_err(|_| RuntimeError::PredictFailed)?;
     let next = self.sync_active_dataset(added)?;

@@ -2330,6 +2330,50 @@ Base R 4.6.2 independently checks both links at cutoffs 0.5 and 0.35; runtime
 checks cover current-data edits, boundary cutoffs, zero denominators and no-fit
 failure. See the [fixture and reference](../../examples/binary-classification/README.md).
 
+## Known measurement error in one logit predictor
+
+`eivlogit y w, uniform01 ratio(r) [robust]` returns `EivLogitResult`.
+The [first Table 26.1 replication](../../examples/mma26p1melogit/correction.md)
+illustrates the assumed law and its limits.
+
+- X is uniform on [0,1], W = X + U and the independent, mean-zero Gaussian
+  U has SD sqrt(r/12). The binary response given X has log odds a + bX.
+  `latent_distribution`, `measurement_error`, `ratio` and `measurement_sd`
+  record this choice. Supply zero for error-free W, or 0.000001 ≤ r ≤ 100.
+  Decimal underflow cannot request the error-free case.
+- `outcome`, `proxy`, `observation_count`, `event_count` and `sample` give
+  the complete finite cohort and exclusions. Up to 100,000 source rows and
+  3 to 20,000 retained rows, both response codes, a varying proxy and an
+  intercept are required. No weights or clustering. A finite W more than
+  12 measurement SDs outside [0,1] fails, including any W outside [0,1]
+  when r is zero.
+- `log_likelihood` conditions on observed W. For r > 0 it integrates
+  logistic probabilities against the normalized Gaussian kernel truncated
+  to [0,1]. The proxy density is parameter-free. The integrator clips the
+  kernel at a log-density drop of 80. `quadrature_nodes` and `check_nodes`
+  are 64 and 128 for Gauss–Legendre integration, zero for direct evaluation.
+  Probability tails, gradients and second derivatives are checked against
+  the finer rule.
+- `null_log_likelihood` uses the sample event fraction. `brier_score`
+  averages the squared probability errors. `threshold_log_likelihood` is
+  the best infinite-slope threshold limit over both orientations when
+  r > 0, otherwise null. Require an improvement exceeding 1e−8 over that
+  limit. `iterations` and `max_mean_score` summarize damped Newton steps
+  with Fisher scoring fallback. Endpoint logits are bounded by 32 in
+  magnitude. A numerically identified local maximum is required. No
+  global optimality guarantee.
+- `coefficients` are intercept and `latent(w)` in that order. `covariance`
+  is the full 2 × 2 matrix. `covariance_type` names inverse observed
+  information or the `robust` row-score sandwich with N/(N−1) correction.
+  `reference_distribution` is asymptotic standard normal with 95%
+  `confidence_level`. Inference conditions on the known measurement law.
+- `predict p, pr` integrates over X conditional on the current W and
+  `predict s, pr se` propagates coefficient uncertainty by the delta
+  method. `predict p, pr interval [level(95)]` gives the probability and
+  logit-Wald `p_lower` and `p_upper` atomically. Only W is needed, up to
+  100,000 rows. Nonfinite or missing W gives NULL. A failed prediction
+  preserves model and data. Failed fits clear active estimation.
+
 ## Current-row binary probability uncertainty
 
 After a retained logit or probit fit, `predict target, pr se` appends a DOUBLE

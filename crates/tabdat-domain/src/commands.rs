@@ -217,6 +217,8 @@ pub enum Command {
   DrDid { command: DrDidCommand },
   /// Fit a partial-linear treatment model with cross-fitted Lasso nuisances.
   Dml { command: DmlCommand },
+  /// Fit a logit for one noisy measurement of a uniform latent covariate.
+  EivLogit { command: EivLogitCommand },
   /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
   /// Compute a linear combination of fitted model parameters.
@@ -1679,6 +1681,28 @@ pub struct DmlCommand {
   pub seed: Option<i64>,
   /// Include unpenalized intercepts in the nuisance regressions.
   pub include_intercept: bool,
+}
+
+/// The required uniform01 option is part of this command's fixed model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EivLogitCommand {
+  pub outcome: String,
+  pub proxy: String,
+  pub ratio: String,
+  pub robust: bool,
+}
+
+impl EivLogitCommand {
+  /// Only a literal zero may select the error-free likelihood. A positive
+  /// decimal with an extreme exponent can round to floating-point zero.
+  pub fn parse_ratio(raw: &str) -> Option<f64> {
+    let value = raw.parse::<f64>().ok()?;
+    if value == 0. {
+      let mantissa = raw.split(['e', 'E']).next()?;
+      return (!mantissa.bytes().any(|b| matches!(b, b'1'..=b'9'))).then_some(0.);
+    }
+    (1e-6..=100.).contains(&value).then_some(value)
+  }
 }
 
 /// Linear residual inclusion with one endogenous regressor.

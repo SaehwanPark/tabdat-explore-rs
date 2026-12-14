@@ -44,6 +44,11 @@ size or seed, append `ROWS REPLICATIONS SEED`. The supported range is
 replications. The example estimates all fits before creating the report
 directory. An existing directory preserves its contents.
 
+`first_replicate.csv` records the row number, event and measured predictors
+at all six noise ratios from the first replication. The [conditional
+likelihood comparison](correction.md) uses this file to fit `eivlogit`
+and compare predictions. Producing it consumes no additional random draws.
+
 To replay the fits, download the companion `.do` and `.txt` into one
 directory and run the verifier with Python 3 and R.
 
