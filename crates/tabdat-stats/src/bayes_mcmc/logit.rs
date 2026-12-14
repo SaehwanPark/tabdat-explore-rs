@@ -174,6 +174,48 @@ mod tests {
   use super::*;
 
   #[test]
+  fn capped_brackets_preserve_uniform_mass_and_detailed_balance() {
+    // A flat conditional 4 times as wide as the largest bracket forces
+    // capped stepping out. Each trial starts independently at stationarity.
+    // Equal-width bins have equal mass and each ordered pair of bins has
+    // equal forward and reverse transition probability (Neal 2003, Fig. 3).
+    let mut rng = Variates::new(987);
+    let mut remaining = 10_000_000;
+    let mut conditional = Conditional {
+      prior: BayesPrior::Uniform {
+        lower: 0.,
+        upper: 256.,
+      },
+      rows: &[(0., 0.)],
+      remaining: &mut remaining,
+    };
+    let mut transitions = [[0_u32; 16]; 16];
+    let mut mass = [0_u32; 16];
+    for _ in 0..65_536 {
+      let old = 256. * rng.uniform();
+      let new = conditional.draw(old, 1., &mut rng).unwrap();
+      assert!((0.0..256.).contains(&new) && (old - new).abs() <= 64.);
+      let i = (old / 16.) as usize;
+      let j = (new / 16.) as usize;
+      transitions[i][j] += 1;
+      mass[j] += 1;
+    }
+    for (i, &count) in mass.iter().enumerate() {
+      let se = (4096_f64 * 15. / 16.).sqrt();
+      assert!((f64::from(count) - 4096.).abs() < 6. * se, "bin {i}");
+      for (j, row) in transitions.iter().enumerate().take(i) {
+        let a = transitions[i][j];
+        let b = row[i];
+        // Conditional on the pair total, direction is a fair coin.
+        assert!(
+          f64::from(a.abs_diff(b)) <= 6. * f64::from(a + b).sqrt(),
+          "{i} {j}"
+        );
+      }
+    }
+  }
+
+  #[test]
   fn slice_log_density_preserves_both_tails_support_and_work_limits() {
     let mut work = 3;
     let pairs = [(-1000., -1.), (1000., 1.), (0., 1.)];

@@ -876,6 +876,32 @@ See [command help](../../crates/tabdat-reporting/src/help/topics/bayes_prefix.md
 for work limits and [Chapter 13](../../examples/mma13p2bayesgibbs/separate.md)
 for interpretation and checks.
 
+## Bernoulli posterior simulation
+
+`bayes [, options]: logit y xvars [, noconstant]` uses the same prefix
+options, sample counts, diagnostics, storage and interval conventions as
+[Gaussian posterior simulation](#gaussian-posterior-simulation). It returns
+`BayesMcmcResult` with `command_name="logit"`,
+`sampler="bernoulli_logit_slice"` and null `sigma_prior`. The optional
+zero-predictor intercept and ordered slopes are the only parameters.
+`estat bayes` has a null divergence count. The likelihood requires
+exact zero or one on every complete finite row, including exact decimal
+inputs before conversion to float64.
+
+- `predict p, pr [interval level(95)]` returns `PredictionResult` and
+  computes the pooled mean of the conditional success probabilities at
+  current predictor values. `p_lower` and `p_upper` give pointwise type-7
+  equal-tail credible limits when requested. The fitted probabilities
+  have no `se`, `std` or `saving` form.
+- `posterior_predictive` simulates a Bernoulli response for each iteration
+  and current predictor row. Its mean estimates the fraction of ones, its
+  SD uses the pooled population convention, and its limits interpolate
+  empirical quantiles. Raw Parquet values are DOUBLE zero or one.
+- Both forms omit the current outcome from the prediction requirements.
+  A missing or nonfinite predictor gives NULL in each requested column
+  and excludes that observation from a raw file. See the
+  [fishing workflow](../../examples/mma14p1binary/bayes.md).
+
 ## Partial-linear treatment adjustment
 
 `dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]`

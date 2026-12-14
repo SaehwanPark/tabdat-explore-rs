@@ -63,6 +63,10 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles.
+- [Charter versus pier fishing](examples/mma14p1binary/bayes.md)
+  compares ordinary and Bayesian logit on the Chapter 14 sample. Draw
+  the probability curve, check its pointwise credible limits and simulate
+  binary choices at each observed relative price.
 - [Gaussian posterior simulation](examples/mma13p2bayesgibbs/separate.md)
   fits each Chapter 13 equation with `bayes: regress`, checks mixing
   with `estat bayes` and predicts individual responses. Compare the
