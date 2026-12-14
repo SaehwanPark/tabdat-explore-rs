@@ -86,6 +86,42 @@ pub(super) fn score(
   stop: f64,
   event: f64,
   steps: &[ScoreStep],
+) -> Result<(Vec<f64>, f64, f64), StatsError> {
+  if event == 1. {
+    let end = steps.partition_point(|s| s.time <= stop);
+    if end > 0
+      && steps[end - 1].time == stop
+      && let Some(f) = &steps[end - 1].failure
+    {
+      // A tied failure leaves gradually. Add its final exposure directly
+      // to the earlier compensator to avoid subtracting two large jumps.
+      let (mut score, before) = ordinary_score(row, eta, start, stop, 0., &steps[..end - 1])?;
+      let exposure = finite_exp(eta + f.log_increment)
+        .ok_or_else(|| failed("unrepresentable tied failure exposure"))?;
+      let jump = finite_exp(eta + steps[end - 1].log_increment)
+        .ok_or_else(|| failed("unrepresentable tied hazard"))?;
+      for j in 0..row.len() {
+        score[j] += row[j] - f.observed_mean[j] - exposure * (row[j] - f.exposure_mean[j]);
+      }
+      if !((before + jump).is_finite() && (before + exposure).is_finite())
+        || score.iter().any(|x| !x.is_finite())
+      {
+        return Err(failed("unrepresentable tied score"));
+      }
+      return Ok((score, before + jump, 1. - (before + exposure)));
+    }
+  }
+  let (score, h) = ordinary_score(row, eta, start, stop, event, steps)?;
+  Ok((score, h, event - h))
+}
+
+fn ordinary_score(
+  row: &[f64],
+  eta: f64,
+  start: f64,
+  stop: f64,
+  event: f64,
+  steps: &[ScoreStep],
 ) -> Result<(Vec<f64>, f64), StatsError> {
   if start == 0. {
     return efficient_score(row, eta, stop, event, steps);

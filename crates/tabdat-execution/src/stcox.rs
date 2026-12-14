@@ -193,7 +193,7 @@ impl Session {
         .map(|name| (name, start.as_slice())),
       cluster_variable: command.cluster_variable.as_deref(),
     };
-    let mut result = tabdat_stats::fit_cox_stratified(
+    let mut result = tabdat_stats::fit_cox_with_ties(
       &problem,
       &options,
       command.kp,
@@ -202,6 +202,11 @@ impl Session {
         .strata_variable
         .as_deref()
         .map(|name| (name, strata.as_slice())),
+      if command.efron {
+        tabdat_stats::CoxTies::Efron
+      } else {
+        tabdat_stats::CoxTies::Breslow
+      },
     )
     .map_err(|e| cox_error(e.to_string()))?;
     if let Some(groups) = &mut result.strata {
@@ -232,7 +237,7 @@ impl Session {
       CoxSurvivalStandardError => (Kind::Survival,true),
       KpSurvival => (Kind::KpSurvival,false),
       CoxKpSurvivalStandardError => (Kind::KpSurvival,true),
-      _ => return Err(cox_error("Cox prediction supports xb, hazjump, martingale, cumhaz, survival or kpsurvival. Breslow jumps do not identify an instantaneous hazard".into())),
+      _ => return Err(cox_error("Cox prediction supports xb, hazjump, martingale, cumhaz, survival or kpsurvival. Baseline jumps do not identify an instantaneous hazard".into())),
     };
     let level = command
       .level
@@ -439,18 +444,22 @@ impl Session {
               let baseline = state
                 .baseline_for(key.as_deref())
                 .map_err(|e| cox_error(e.to_string()))?;
-              match start {
-                Some(a) => baseline.predict_interval(
-                  &values,
-                  a,
-                  time.ok_or(RuntimeError::PredictFailed)?,
-                  kind,
-                ),
-                None => baseline.predict_row(&values, time, kind),
+              if let Some(d) = event {
+                baseline.martingale(&values, start, time.ok_or(RuntimeError::PredictFailed)?, d)
+              } else {
+                match start {
+                  Some(a) => baseline.predict_interval(
+                    &values,
+                    a,
+                    time.ok_or(RuntimeError::PredictFailed)?,
+                    kind,
+                  ),
+                  None => baseline.predict_row(&values, time, kind),
+                }
               }
             }
             .map_err(|e| cox_error(e.to_string()))?;
-            (Some(event.map_or(point, |d| d - point)), None, None)
+            (Some(point), None, None)
           };
           output.push(prediction);
           Ok(())

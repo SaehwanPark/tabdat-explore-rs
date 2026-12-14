@@ -1,5 +1,5 @@
 //! Grambsch–Therneau tests for one time interaction per Cox covariate.
-//! Reuse the final Breslow sweep. Only compact test summaries are retained,
+//! Reuse the final partial-likelihood sweep. Only compact test summaries are retained,
 //! without a second fit or a matrix of observations by failure times.
 use super::*;
 use crate::matrix::scaled_cholesky;
@@ -29,6 +29,8 @@ pub struct CoxPhTerm {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxPhTest {
+  #[serde(default, skip_serializing_if = "CoxTies::is_breslow")]
+  pub ties: CoxTies,
   pub time_scale: CoxTimeScale,
   pub observation_count: usize,
   pub failure_count: usize,
@@ -112,6 +114,7 @@ impl Moments {
     p: &CoxProblem,
     scale: CoxTimeScale,
     knots: usize,
+    ties: CoxTies,
   ) -> Result<CoxPhTest, StatsError> {
     let k = self.score.len();
     let mut a = vec![vec![0.; 2 * k]; 2 * k];
@@ -164,6 +167,7 @@ impl Moments {
       return Err(failed("unrepresentable global PH score test"));
     }
     Ok(CoxPhTest {
+      ties,
       time_scale: scale,
       observation_count: p.time.len(),
       failure_count: p.events.iter().filter(|&&d| d == 1.).count(),
@@ -279,14 +283,14 @@ impl Accumulator {
     }
   }
 
-  pub(super) fn finish(self, info: &[Vec<f64>], p: &CoxProblem) -> CoxPhDiagnostics {
+  pub(super) fn finish(self, info: &[Vec<f64>], p: &CoxProblem, ties: CoxTies) -> CoxPhDiagnostics {
     let reports = SCALES
       .into_iter()
       .zip(self.moments)
       .map(|(scale, m)| {
         (
           scale,
-          m.report(info, p, scale, self.weights.len())
+          m.report(info, p, scale, self.weights.len(), ties)
             .map_err(|e| e.to_string()),
         )
       })

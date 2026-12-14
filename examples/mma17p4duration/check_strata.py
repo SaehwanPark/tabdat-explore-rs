@@ -1,4 +1,4 @@
-"""Audit stratified Cox membership, inference, PH diagnostics and current predictions."""
+"""Audit Cox ties, strata, membership, inference, PH diagnostics and current predictions."""
 import csv
 import json
 import math
@@ -11,7 +11,10 @@ def rows(path):
     return list(csv.DictReader(f))
 
 
-def audit(source, log, output, reference):
+def audit(source, log, output, reference, ties="breslow"):
+  assert ties in ("breslow", "efron")
+  efron = ties == "efron"
+
   def ref(name):
     return rows(Path(reference) / f"{name}.csv")
 
@@ -31,6 +34,9 @@ def audit(source, log, output, reference):
   n = len(data)
   event_count, k, knot_count = {3343: (1073, 39, 45), 400: (120, 39, 50), 172: (75, 3, 64)}[n]
   key = "transplant" if n == 172 else "ui"
+  pooled = efron and key == "ui"
+  if pooled:
+    k, knot_count = 40, (24 if n == 3343 else 28)
   second = "cluster" if n == 172 else "robust"
   events = [json.loads(line) for line in Path(log).read_text().splitlines()]
   assert all(e.get("error") is None for e in events)
@@ -43,13 +49,21 @@ def audit(source, log, output, reference):
     summary, = ref(method+"_summary")
     expected = ref(method)
     assert fit["predictors"] == [row["term"] for row in expected]
-    assert len(expected) == k and key not in fit["predictors"]
+    assert len(expected) == k and (key in fit["predictors"]) == pooled
     assert fit["observation_count"] == n and fit["failure_count"] == event_count
     assert fit["sample"]["retained_indices"] == list(range(n))
-    assert fit["ties"] == "breslow" and fit["robust"] == (method != "model")
-    assert fit["strata"]["variable"] == key and fit["strata"]["key_type"]
-    assert not ({"baseline", "kp_baseline", "baseline_reference_values", "ph_diagnostics"} & fit.keys())
-    assert fit["baseline_reference"].startswith("within_stratum")
+    assert fit["ties"] == ties and fit["robust"] == (method != "model")
+    assert fit["estimator"] == "stcox_"+ties and "ph_diagnostics" not in fit
+    if pooled:
+      assert "strata" not in fit and fit["baseline_reference"].startswith("all_retained")
+      levels = [dict(fit, key="0", retained_indices=fit["sample"]["retained_indices"])]
+    else:
+      assert fit["strata"]["variable"] == key and fit["strata"]["key_type"]
+      assert not ({"baseline", "kp_baseline", "baseline_reference_values"} & fit.keys())
+      assert fit["baseline_reference"].startswith("within_stratum")
+      levels = fit["strata"]["levels"]
+    if efron:
+      assert fit["martingale_exposure"] == "fractional_at_current_tied_failure_full_otherwise"
     units = int(summary["G"])
     if method == "cluster":
       assert fit["cluster_count"] == units == 103
@@ -74,16 +88,16 @@ def audit(source, log, output, reference):
         check(v, r[f"X{j+1}"])
       if method != "model":
         ratio = fit["hazard_ratios"][i]
-        assert fit["hazard_ratio_scale"].startswith("one_unit_within_stratum")
+        assert fit["hazard_ratio_scale"].startswith("one_unit_at" if pooled else "one_unit_within_stratum")
         for name, field in (("value", "b"), ("confidence_lower", "lo"), ("confidence_upper", "hi")):
           check(ratio[name], math.exp(float(r[field])))
         check(ratio["standard_error"], math.exp(float(r["b"]))*float(r["se"]))
-    assert [v["key"] for v in fit["strata"]["levels"]] == ["0", "1"]
+    assert [v["key"] for v in levels] == (["0"] if pooled else ["0", "1"])
     knots = ref("knots")
     assert len(knots) == knot_count
-    for level in fit["strata"]["levels"]:
+    for level in levels:
       g = level["key"]
-      members = [i for i, r in enumerate(data) if int(float(r[key])) == int(g)]
+      members = [i for i, r in enumerate(data) if pooled or int(float(r[key])) == int(g)]
       assert level["retained_indices"] == members and level["observation_count"] == len(members)
       means = [r for r in ref("means") if r["g"] == g]
       assert [r["term"] for r in means] == fit["predictors"]
@@ -97,9 +111,14 @@ def audit(source, log, output, reference):
         for name, field in (("increment", "delta"), ("cumulative_hazard", "base"), ("survival", "S")):
           check(knot[name], r[field])
         check(kp["survival"], r["kp"])
+        if efron and int(r["D"]) > 1:
+          check(math.exp(knot["log_failure_increment"]), r["exposure"])
+        else:
+          assert "log_failure_increment" not in knot
   ph = ref("ph")
   assert len(ph) == 4*(k+1)
   for report, scale in zip(results("CoxPhTestResult"), ("identity", "log", "rank", "km"), strict=True):
+    assert report["method"] == ties+"_time_interaction_score"
     assert report["time_scale"] == scale and report["degrees_of_freedom"] == k
     assert report["distinct_failure_times"] == len({r["t"] for r in knots})
     for term in report["terms"]+[report]:
@@ -110,26 +129,25 @@ def audit(source, log, output, reference):
   assert not ph
   if key == "ui":
     b = ref("robust")
-    for i, result in enumerate(results("HazardContrastResult")):
-      assert i < 2
-      idx = (0, 2) if i else (0,)
-      beta = .1*sum(float(b[j]["b"]) for j in idx)
-      se = .1*math.sqrt(sum(float(b[j][f"X{l+1}"]) for j in idx for l in idx))
+    weights = [{2: 1, 3: .5, 4: .1}] if pooled else [{0: .1}, {0: .1, 2: .1}]
+    for w, result in zip(weights, results("HazardContrastResult"), strict=True):
+      beta = sum(w[j]*float(b[j]["b"]) for j in w)
+      se = math.sqrt(sum(w[j]*w[l]*float(b[j][f"X{l+1}"]) for j in w for l in w))
       h = result["hazard_ratio"]
       check(h["value"], math.exp(beta))
       check(h["standard_error"], se*math.exp(beta))
       check(h["confidence_lower"], math.exp(beta-1.959963984540054*se))
       check(h["confidence_upper"], math.exp(beta+1.959963984540054*se))
-    assert len(results("HazardContrastResult")) == 2
     joint, = results("TestResult")
-    a, c, d = (float(b[i][j]) for i, j in ((2, "X3"), (2, "X4"), (3, "X4")))
-    x, y = float(b[2]["b"]), float(b[3]["b"])
+    u = 3 if pooled else 2
+    a, c, d = (float(b[i][f"X{j+1}"]) for i, j in ((u, u), (u, u+1), (u+1, u+1)))
+    x, y = float(b[u]["b"]), float(b[u+1]["b"])
     wald = (x*x*d - 2*x*y*c + y*y*a)/(a*d-c*c)
     assert joint["df"] == 2
     check(joint["statistic"], wald)
     check(joint["p_value"], math.exp(-wald/2), True)
   for i, (raw, native, point) in enumerate(zip(data, rows(output), ref("points"), strict=True)):
-    assert int(point["row"]) == i+1 and float(raw[key]) == float(point["g"])
+    assert int(point["row"]) == i+1 and (0 if pooled else float(raw[key])) == float(point["g"])
     for name, value in raw.items():
       assert math.isclose(float(native[name]), float(value), rel_tol=1e-14, abs_tol=1e-15)
     if key == "ui":
@@ -137,7 +155,7 @@ def audit(source, log, output, reference):
         check(float(native[name]), float(raw[rate])*float(raw["ui"]))
     for name in ("xb", "H", "S", "kp", "jump", "martingale"):
       check(float(native[name]), point[name])
-  print(n, "rows", knot_count, "stratum knots", len(errors), "values checked")
+  print(n, "rows", knot_count, "pooled knots" if pooled else "stratum knots", len(errors), "values checked")
   print("Maximum scaled error", max(errors), "relative tail error", max(tails))
 
 

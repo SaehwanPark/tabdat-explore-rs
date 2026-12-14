@@ -165,11 +165,13 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   With `streg ..., dist(weibull) frailty(invgauss)`, hazard/cumhaz/survival are
   marginal population predictions rather than posterior frailty-effect values.
   Net survival is not all-cause survival or competing-risk incidence. See help streg.
-- Native Cox stcox: xb (raw PH X beta), cumhaz (Breslow cumulative hazard),
+- Native Cox stcox: xb (raw PH X beta), cumhaz (Breslow or Efron cumulative hazard),
   survival (net exp(-H)), and kpsurvival (Kalbfleisch–Prentice product-limit
   survival, only after `stcox ..., kp`); no instantaneous hazard from baseline
   jumps. `xb` needs only current X. `martingale` subtracts the current
-  integrated hazard from the current binary event. A model fitted with
+  integrated hazard from the current binary event. With Efron ties a
+  failing row receives fractional exposure at a tied exit. `cumhaz`,
+  `survival` and `hazjump` use full steps. A model fitted with
   all exits as failures always uses 1 for this event. Other modes do not
   need the event. With `enter(start)`, use current entry and exit for
   cumulative hazards, both survival modes and martingales. Include failure
@@ -181,7 +183,7 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   validated tail extrapolation. A terminal all-at-risk KP step has survival 0.
   Negative finite time/schema/numerical failures publish nothing; required
   missing/nonfinite inputs yield NULL. The reference includes all retained
-  predictor means in the relevant stratum, including dummy means. `hazjump` gives the Breslow increment
+  predictor means in the relevant stratum, including dummy means. `hazjump` gives the fitted increment
   at an exact failure time and zero elsewhere. After a predictor-free fit
   without `robust` or `cluster()`, `cumhaz`, `survival` and optional `kpsurvival` accept `se`
   or `interval [level(95)]`. Intervals add _lower and _upper atomically.

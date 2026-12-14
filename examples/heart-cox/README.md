@@ -172,3 +172,22 @@ patient ID and adds hazard ratios and conditional predictions. All
 1,667 comparisons passed the [same checks](../mma17p4duration/strata.md)
 as the re-employment application. This is an observational example of
 changing risk sets. It does not identify a transplant effect.
+
+## Efron ties with changing strata
+
+To repeat the same stratified analysis with fractional risk sets,
+run [efron.td](efron.td) in the directory containing `observations.csv`.
+
+```sh
+ref="$ex/../mma17p4duration"
+"$bin" --json -f "$ex/efron.td" > efron.json
+Rscript "$ref/strata_reference.R" observations.csv efron_reference efron
+python3 -B "$ref/check_strata.py" observations.csv efron.json efron.csv efron_reference efron
+```
+
+The two groups still contribute 23 and 41 failure times. The Efron
+fit has partial log likelihood −254.714439. In the first fit the
+analysis-time global test gives χ²(3) = 3.367031, p = 0.3384. The
+second fit combines each patient's scores across all risk intervals
+before computing the cluster covariance. The [independent reference](../mma17p4duration/efron.md)
+checks both fits, tied exposures and every prediction in 1,685 comparisons.

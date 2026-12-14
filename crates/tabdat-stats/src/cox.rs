@@ -1,4 +1,4 @@
-//! Cox PH with Breslow ties, optional delayed entry, strata and clustered inference.
+//! Cox PH with Breslow or Efron ties, optional delayed entry, strata and clustered inference.
 //! No intercept: the unspecified baseline absorbs every constant design direction.
 #![allow(clippy::needless_range_loop)]
 
@@ -18,6 +18,8 @@ const NORMAL_95: f64 = 1.959963984540054;
 mod strata;
 use strata::Group;
 pub use strata::{CoxBaseline, CoxStrata, CoxStratum};
+mod efron;
+pub use efron::CoxTies;
 mod ph;
 pub use ph::{CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxTimeScale};
 mod interval;
@@ -57,6 +59,9 @@ pub type CoxEstimate = crate::NormalEstimate;
 /// Natural-scale NULL means unrepresentable, not a missing fitted log baseline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxBaselineStep {
+  /// At an Efron tie, the effective jump for a failing row's compensator.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub log_failure_increment: Option<f64>,
   pub time: f64,
   pub risk_count: usize,
   pub event_count: usize,
@@ -68,6 +73,8 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  #[serde(default, skip_serializing_if = "CoxTies::is_breslow")]
+  pub ties: CoxTies,
   /// When present, all reference values and baselines live on their strata.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub strata: Option<CoxStrata>,
@@ -123,7 +130,7 @@ pub enum CoxPredictionKind {
   CumulativeHazard,
   Survival,
   KpSurvival,
-  /// Breslow increment at this exact time, zero between failure knots.
+  /// Baseline increment at this exact time, zero between failure knots.
   HazardJump,
 }
 
@@ -183,10 +190,12 @@ struct RiskStep {
   time: f64,
   risk_count: usize,
   event_count: usize,
-  log_sum: f64,
+  log_increment: f64,
+  failure: Option<efron::FailureStep>,
   mean: Vec<f64>,
 }
 struct ScoreStep {
+  failure: Option<efron::FailureStep>,
   log_increment: f64,
   time: f64,
   mean: Vec<f64>,
@@ -218,13 +227,18 @@ fn evaluate(
     events,
     &[group],
     theta,
-    Collection { retain, ph: None },
+    Collection {
+      ties: CoxTies::Breslow,
+      retain,
+      ph: None,
+    },
     entry,
   )?;
   Ok((e, steps.pop().unwrap_or_default()))
 }
 
 struct Collection<'a> {
+  ties: CoxTies,
   retain: bool,
   ph: Option<&'a mut ph::Accumulator>,
 }
@@ -321,38 +335,61 @@ fn evaluate_collect(
         if let Some(ph) = &mut out.ph {
           ph.begin(t);
         }
-        let log_sum = maximum + s0.ln();
-        let mean: Vec<f64> = s1.iter().map(|v| v / s0).collect();
-        // Subtract the shared risk maximum before summing event likelihoods.
-        add_compensated(&mut ll, &mut llc, -(d as f64) * s0.ln());
-        for &i in &order[start..end] {
-          if events[i] == 1.0 {
-            add_compensated(&mut ll, &mut llc, eta[i] - maximum);
-            for j in 0..k {
-              let residual = z[i][j] - mean[j];
-              add_compensated(&mut score[j], &mut sc[j], residual);
+        let failures = || {
+          order[start..end]
+            .iter()
+            .copied()
+            .filter(|&i| events[i] == 1.)
+        };
+        let mut tied = (out.ties == CoxTies::Efron && d > 1)
+          .then(|| efron::Tied::new(z, &eta, failures(), maximum));
+        let repeats = if tied.is_some() { d } else { 1 };
+        let weight = (d / repeats) as f64;
+        let mut mean = vec![0.; k];
+        for r in 0..repeats {
+          // Each Efron substep removes the same fraction of every failing
+          // row. Censors at this time stay in the denominator throughout.
+          let fraction = r as f64 / repeats as f64;
+          let mass = s0 - tied.as_ref().map_or(0., |b| fraction * b.mass);
+          add_compensated(&mut ll, &mut llc, -weight * mass.ln());
+          for j in 0..k {
+            mean[j] = (s1[j] - tied.as_ref().map_or(0., |b| fraction * b.first[j])) / mass;
+            for l in 0..=j {
+              let second = s2[j][l] - tied.as_ref().map_or(0., |b| fraction * b.second[j][l]);
+              let contribution = weight * (second / mass - mean[j] * mean[l]);
+              add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
               if let Some(ph) = &mut out.ph {
-                ph.score(j, residual);
+                ph.information(j, l, contribution);
               }
             }
           }
+          if let Some(b) = &mut tied {
+            b.record(&mean, mass, fraction, d);
+          }
         }
-        for j in 0..k {
-          for l in 0..=j {
-            let contribution = d as f64 * (s2[j][l] / s0 - mean[j] * mean[l]);
-            add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
+        let observed = tied.as_ref().map_or(&mean, |b| &b.observed_mean);
+        for i in failures() {
+          add_compensated(&mut ll, &mut llc, eta[i] - maximum);
+          for j in 0..k {
+            let residual = z[i][j] - observed[j];
+            add_compensated(&mut score[j], &mut sc[j], residual);
             if let Some(ph) = &mut out.ph {
-              ph.information(j, l, contribution);
+              ph.score(j, residual);
             }
           }
         }
         if out.retain {
+          let (log_increment, mean, failure) = match tied {
+            Some(b) => b.finish(maximum),
+            None => ((d as f64).ln() - (maximum + s0.ln()), mean, None),
+          };
           steps.push(RiskStep {
             time: t,
             risk_count,
             event_count: d,
-            log_sum,
+            log_increment,
             mean,
+            failure,
           });
         }
       }
@@ -392,7 +429,7 @@ fn baseline(steps: Vec<RiskStep>) -> Result<(Vec<CoxBaselineStep>, Vec<ScoreStep
   let mut reported = Vec::new();
   let mut scoring = Vec::new();
   for step in steps {
-    let increment = (step.event_count as f64).ln() - step.log_sum;
+    let increment = step.log_increment;
     let next = if reported.is_empty() {
       increment
     } else {
@@ -411,6 +448,7 @@ fn baseline(steps: Vec<RiskStep>) -> Result<(Vec<CoxBaselineStep>, Vec<ScoreStep
     }
     cumulative = next;
     reported.push(CoxBaselineStep {
+      log_failure_increment: step.failure.as_ref().map(|f| f.log_increment),
       time: step.time,
       risk_count: step.risk_count,
       event_count: step.event_count,
@@ -421,6 +459,7 @@ fn baseline(steps: Vec<RiskStep>) -> Result<(Vec<CoxBaselineStep>, Vec<ScoreStep
       survival: survival(next),
     });
     scoring.push(ScoreStep {
+      failure: step.failure,
       log_increment: increment,
       time: step.time,
       mean: step.mean,
@@ -490,6 +529,26 @@ pub fn fit_cox_stratified(
   product_limit: bool,
   sampling: CoxSampling<'_>,
   strata: Option<(&str, &[String])>,
+) -> Result<CoxResult, StatsError> {
+  fit_cox_with_ties(
+    problem,
+    options,
+    product_limit,
+    sampling,
+    strata,
+    CoxTies::Breslow,
+  )
+}
+
+/// Fit a Cox model with explicit tie handling, including all risk, score
+/// and prediction calculations that depend on that choice.
+pub fn fit_cox_with_ties(
+  problem: &CoxProblem,
+  options: &CoxOptions,
+  product_limit: bool,
+  sampling: CoxSampling<'_>,
+  strata: Option<(&str, &[String])>,
+  ties: CoxTies,
 ) -> Result<CoxResult, StatsError> {
   let n = problem.time.len();
   let k = problem.predictor_names.len();
@@ -592,6 +651,7 @@ pub fn fit_cox_stratified(
       &groups,
       theta,
       Collection {
+        ties,
         retain: false,
         ph: None,
       },
@@ -626,12 +686,14 @@ pub fn fit_cox_stratified(
     &groups,
     &solution.theta,
     Collection {
+      ties,
       retain: true,
       ph: diagnostics.as_mut(),
     },
     entry,
   )?;
-  let ph_diagnostics = diagnostics.map(|a| a.finish(&solution.evaluation.information, problem));
+  let ph_diagnostics =
+    diagnostics.map(|a| a.finish(&solution.evaluation.information, problem, ties));
   let beta: Vec<f64> = solution
     .theta
     .iter()
@@ -646,6 +708,7 @@ pub fn fit_cox_stratified(
     1.
   };
   let mut fitted_h = vec![0.; n];
+  let mut fitted_martingale = vec![0.; n];
   let mut scores = if use_sandwich {
     vec![Vec::new(); n]
   } else {
@@ -667,7 +730,7 @@ pub fn fit_cox_stratified(
       })
       .transpose()?;
     for &i in &group.rows {
-      let (score, h) = interval::score(
+      let (score, h, martingale) = interval::score(
         &z[i],
         eta[i],
         entry.map_or(0., |s| s[i]),
@@ -676,6 +739,7 @@ pub fn fit_cox_stratified(
         &scoring,
       )?;
       fitted_h[i] = h;
+      fitted_martingale[i] = martingale;
       if use_sandwich {
         scores[i] = score;
       }
@@ -737,6 +801,7 @@ pub fn fit_cox_stratified(
   exits.sort_by(f64::total_cmp);
   exits.dedup();
   Ok(CoxResult {
+    ties,
     strata: strata.map(|(name, _)| CoxStrata {
       variable: name.into(),
       key_type: None,
@@ -780,12 +845,7 @@ pub fn fit_cox_stratified(
       })
       .collect(),
     fitted_survival: fitted_h.iter().map(|h| (-h).exp()).collect(),
-    fitted_martingale: problem
-      .events
-      .iter()
-      .zip(&fitted_h)
-      .map(|(d, h)| d - h)
-      .collect(),
+    fitted_martingale,
     fitted_cumulative_hazard: fitted_h,
     sample: problem.sample.clone(),
   })

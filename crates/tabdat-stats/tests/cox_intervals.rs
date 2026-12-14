@@ -511,31 +511,40 @@ fn unidentifiable_time_terms_do_not_discard_an_otherwise_usable_fit() {
 
 #[test]
 fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
-  use tabdat_stats::{CoxTimeScale, fit_cox_stratified};
+  check_stratified_intervals(tabdat_stats::CoxTies::Breslow);
+}
+
+#[test]
+fn efron_fractional_exposures_match_individual_and_clustered_scores_and_ph_tests() {
+  check_stratified_intervals(tabdat_stats::CoxTies::Efron);
+}
+
+fn check_stratified_intervals(ties: tabdat_stats::CoxTies) {
+  use tabdat_stats::{CoxTimeScale, fit_cox_with_ties};
+  macro_rules! fixture {
+    ($name:literal) => {
+      if ties.is_breslow() {
+        include_str!(concat!("fixtures/cox_intervals/strata/", $name, ".csv"))
+      } else {
+        include_str!(concat!("fixtures/cox_intervals/efron/", $name, ".csv"))
+      }
+    };
+  }
+
   let observations = rows(csv!("observations"), 0);
   let labels = observations
     .iter()
     .map(|r| (((r[3] + r[0]) as i32) % 2).to_string())
     .collect::<Vec<_>>();
-  let points = rows(csv!("strata/points"), 0);
-  let knots = rows(csv!("strata/knots"), 0);
+  let points = rows(fixture!("points"), 0);
+  let knots = rows(fixture!("knots"), 0);
   assert_eq!((points.len(), knots.len()), (72, 18));
   for (covariance, summary, robust, cluster) in [
+    (fixture!("model"), fixture!("model_summary"), false, false),
+    (fixture!("robust"), fixture!("robust_summary"), true, false),
     (
-      csv!("strata/model"),
-      csv!("strata/model_summary"),
-      false,
-      false,
-    ),
-    (
-      csv!("strata/robust"),
-      csv!("strata/robust_summary"),
-      true,
-      false,
-    ),
-    (
-      csv!("strata/cluster"),
-      csv!("strata/cluster_summary"),
+      fixture!("cluster"),
+      fixture!("cluster_summary"),
       false,
       true,
     ),
@@ -549,7 +558,7 @@ fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
       robust,
       ..Default::default()
     };
-    let fit = fit_cox_stratified(&p, &opt, true, sampling, Some(("g", &labels))).unwrap();
+    let fit = fit_cox_with_ties(&p, &opt, true, sampling, Some(("g", &labels)), ties).unwrap();
     assert!(fit.has_product_limit());
     assert!(
       fit.baseline.is_empty()
@@ -568,7 +577,7 @@ fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
       assert!(fit.likelihood_ratio_p_value.is_none() && fit.ph_diagnostics.is_none());
     } else {
       check(fit.likelihood_ratio_p_value.unwrap(), r[7]);
-      let expected = rows(csv!("strata/ph"), 2);
+      let expected = rows(fixture!("ph"), 2);
       for (j, scale) in [
         CoxTimeScale::Identity,
         CoxTimeScale::Log,
@@ -579,6 +588,7 @@ fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
       .enumerate()
       {
         let report = fit.ph_test(scale, true).unwrap();
+        assert_eq!(report.ties, ties);
         assert_eq!(report.distinct_failure_times, 12);
         check(report.statistic, expected[j * 3 + 2][0]);
         check(report.p_value, expected[j * 3 + 2][2]);
@@ -637,6 +647,11 @@ fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
         check(knot.cumulative_hazard.unwrap(), row[5]);
         check(knot.survival, row[6]);
         check(kp.survival, row[7]);
+        if !ties.is_breslow() && knot.event_count > 1 {
+          check(knot.log_failure_increment.unwrap().exp(), row[8]);
+        } else {
+          assert!(knot.log_failure_increment.is_none());
+        }
       }
     }
     for (i, row) in points.iter().enumerate() {
@@ -657,6 +672,12 @@ fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
       check(fit.fitted_cumulative_hazard[i], row[3]);
       check(fit.fitted_survival[i], row[4]);
       check(fit.fitted_martingale[i], row[7]);
+      check(
+        level
+          .martingale(&p.design_matrix[i], Some(a[i]), p.time[i], p.events[i])
+          .unwrap(),
+        row[7],
+      );
     }
   }
 }
@@ -742,4 +763,110 @@ fn stratified_baseline_only_uses_local_risk_counts_and_preserves_event_free_leve
       if key == "c" { 1. } else { 0. },
     );
   }
+}
+
+#[test]
+fn tied_baseline_and_effective_exposure_are_distinct_even_without_slopes() {
+  use tabdat_stats::{CoxTies, fit_cox_with_ties};
+  let p = base(&[1., 1., 1., 2., 3.], &[1., 1., 0., 1., 1.]);
+  let fit = fit_cox_with_ties(
+    &p,
+    &Default::default(),
+    true,
+    CoxSampling::default(),
+    None,
+    CoxTies::Efron,
+  )
+  .unwrap();
+  let baseline = fit.baseline_for(None).unwrap();
+  // Efron substeps give 1/5 + 1/4 to a censor and 1/5 + (1/2)/4 to a
+  // tied failure. R survival::survfit with ctype=2 uses the first pair.
+  let h = CoxBaselineCurve::new(&fit, CumulativeHazard, 95.)
+    .unwrap()
+    .at(1.)
+    .unwrap();
+  check(h.value, 0.45);
+  check(h.standard_error.unwrap(), (1. / 25. + 1. / 16.0f64).sqrt());
+  check(
+    baseline.predict_row(&[], Some(1.), KpSurvival).unwrap(),
+    0.6,
+  );
+  check(
+    baseline.predict_row(&[], Some(1.), HazardJump).unwrap(),
+    0.45,
+  );
+  check(
+    baseline.predict_row(&[], Some(1.5), HazardJump).unwrap(),
+    0.,
+  );
+  for (i, r) in [0.675, 0.675, -0.45, 0.05, -0.95].into_iter().enumerate() {
+    check(fit.fitted_martingale[i], r);
+    check(
+      baseline
+        .martingale(&[], None, p.time[i], p.events[i])
+        .unwrap(),
+      r,
+    );
+  }
+  check(baseline.martingale(&[], None, 1.5, 1.).unwrap(), 0.55);
+  assert!(baseline.martingale(&[], Some(0.), 1., 1.).is_err());
+  assert!(baseline.martingale(&[], None, 1., 0.99).is_err());
+  let a = [0.; 5];
+  let interval = fit_cox_with_ties(
+    &p,
+    &Default::default(),
+    true,
+    CoxSampling {
+      entry: Some(("start", &a)),
+      cluster_variable: None,
+    },
+    None,
+    CoxTies::Efron,
+  )
+  .unwrap();
+  let curve = CoxBaselineCurve::new(&interval, CumulativeHazard, 95.).unwrap();
+  assert_eq!(curve.between(0., 1.).unwrap(), h);
+  let local = curve.between(1., 2.).unwrap();
+  check(local.value, 0.5);
+  check(local.standard_error.unwrap(), 0.5);
+}
+
+#[test]
+fn efron_is_identical_without_tied_failures_and_finite_at_full_depletion() {
+  use tabdat_stats::{CoxTies, fit_cox_with_ties};
+  let (mut p, _) = example(false);
+  for (i, t) in p.time.iter_mut().enumerate() {
+    *t = (i + 1) as f64;
+  }
+  let efron = |p: &CoxProblem| {
+    fit_cox_with_ties(
+      p,
+      &Default::default(),
+      true,
+      Default::default(),
+      None,
+      CoxTies::Efron,
+    )
+    .unwrap()
+  };
+  let a = fit_cox_with_kp(&p, &Default::default()).unwrap();
+  let b = efron(&p);
+  assert_eq!(a.coefficients, b.coefficients);
+  assert_eq!(a.covariance_matrix, b.covariance_matrix);
+  assert_eq!(a.baseline, b.baseline);
+  assert_eq!(a.fitted_martingale, b.fitted_martingale);
+  let q = base(&[2.; 200], &[1.; 200]);
+  let fit = efron(&q);
+  check(
+    fit.baseline[0].increment.unwrap(),
+    (1..=200).map(|j| 1. / j as f64).sum(),
+  );
+  assert_eq!(fit.kp_baseline.unwrap()[0].survival, 0.);
+  for m in fit.fitted_martingale {
+    check(m, 0.);
+  }
+  check(
+    fit.null_log_likelihood,
+    -(1..=200).map(|j| (j as f64).ln()).sum::<f64>(),
+  );
 }

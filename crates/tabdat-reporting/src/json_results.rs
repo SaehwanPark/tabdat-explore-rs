@@ -1499,7 +1499,11 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ),
     ExecutionResult::CoxPhTest(r) => {
       let mut data = json!(r);
-      data["method"] = json!("breslow_time_interaction_score");
+      data["method"] = json!(if r.ties.is_breslow() {
+        "breslow_time_interaction_score"
+      } else {
+        "efron_time_interaction_score"
+      });
       data["reference_distribution"] = json!("asymptotic_chi_square");
       (data, "CoxPhTestResult")
     }
@@ -1826,12 +1830,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         object.remove("baseline");
         object.remove("baseline_reference_values");
       }
-      data["estimator"] = json!("stcox_breslow");
+      data["estimator"] = json!(if result.ties.is_breslow() {
+        "stcox_breslow"
+      } else {
+        "stcox_efron"
+      });
       if result.hazard_ratios.is_some() {
         data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
       }
       data["predictors"] = json!(result.predictor_names);
-      data["ties"] = json!("breslow");
+      data["ties"] = json!(result.ties);
       data["include_intercept"] = json!(false);
       data["support"] = json!(if result.entry_variable.is_some() {
         "counting_process_joint_finite_then_nonnegative_entry_before_exit_exact_binary_event_or_error"
@@ -1848,8 +1856,14 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["covariance_parameter_names"] = json!(result.predictor_names);
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95.0);
-      data["log_likelihood_convention"] =
-        json!("breslow_tied_partial_likelihood_not_duration_density");
+      data["log_likelihood_convention"] = json!(if result.ties.is_breslow() {
+        "breslow_tied_partial_likelihood_not_duration_density"
+      } else {
+        "efron_tied_partial_likelihood_not_duration_density"
+      });
+      if !result.ties.is_breslow() {
+        data["martingale_exposure"] = json!("fractional_at_current_tied_failure_full_otherwise");
+      }
       data["null_model"] = json!("all_beta_zero_same_sample");
       data["likelihood_ratio_reference_distribution"] = json!(
         result

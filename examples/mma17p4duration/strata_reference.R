@@ -1,7 +1,9 @@
-# Stratified Cox/Breslow regression. Supply a source CSV and a new directory.
+# Supply a source CSV and a new directory. An optional final 'efron' selects
+# the alternative tie workflows, pooled UI and stratified transplant status.
 library(survival)
 a <- commandArgs(TRUE)
-stopifnot(length(a)==2, !file.exists(a[2]))
+efron <- length(a)==3 && a[3]=="efron"
+stopifnot(length(a)==2 || efron, !file.exists(a[2]))
 d <- read.csv(a[1])
 interval <- "start" %in% names(d)
 if (interval) {
@@ -20,15 +22,16 @@ if (interval) {
   d$start <- 0
   d$stop <- d$spell
   d$event <- d$censor1
-  d$g <- d$ui
+  if (efron) x <- append(x,"ui",after=2)
+  d$g <- if (efron) 0 else d$ui
   d$id <- d$source_row
   response <- "Surv(spell,censor1)"
 }
 n <- nrow(d)
 k <- length(x)
 stopifnot(!anyNA(d),all(d$g%in%0:1),all(d$event%in%0:1),all(d$stop>d$start))
-f <- reformulate(c(x,"strata(g)"),response=response)
-fit <- coxph(f,data=d,ties="breslow",cluster=id,x=TRUE,y=TRUE,
+f <- reformulate(if (efron && !interval) x else c(x,"strata(g)"),response=response)
+fit <- coxph(f,data=d,ties=if(efron) "efron" else "breslow",cluster=id,x=TRUE,y=TRUE,
              control=coxph.control(eps=1e-13,iter.max=100,toler.chol=1e-15))
 b <- coef(fit)
 stopifnot(fit$n==n, fit$nevent==sum(d$event),identical(names(b),x), all(is.finite(b)))
@@ -41,7 +44,7 @@ check <- function(x,y) stopifnot(max(abs(x-y)/(1+abs(y)))<1e-8)
 score <- matrix(0,n,k)
 info <- matrix(0,k,k)
 ll <- null <- 0
-H <- jump <- KP <- numeric(n)
+H <- expected <- jump <- KP <- numeric(n)
 knots <- means <- list()
 for (g in sort(unique(d$g))) {
   member <- d$g==g
@@ -57,17 +60,26 @@ for (g in sort(unique(d$g))) {
     event <- member & d$event==1 & d$stop==t
     Y <- sum(risk)
     D <- sum(event)
-    denom <- sum(w[risk])
-    delta <- D/denom
+    delta <- exposure <- 0
+    m <- if (efron) D else 1
+    ll <- ll+sum(eta[event])
+    for (j in 0:(m-1)) {
+      # Remove equal fractions of every tied failure at successive substeps.
+      part <- risk-event*(j/m)
+      norm <- sum(w*part)
+      p <- w*part/norm
+      delta <- delta+D/m/norm
+      exposure <- exposure+(1-j/m)*D/m/norm
+      expected <- expected+D/m*p
+      null <- null-D/m*log(sum(part))
+      ll <- ll-D/m*log(norm)
+      Z <- sweep(X,2,colSums(X*p))
+      score <- score+Z*(event/m-D/m*p)
+      info <- info+D/m*crossprod(Z,p*Z)
+    }
     base <- base+delta
-    null <- null-D*log(Y)
-    ll <- ll+sum(eta[event])-D*log(denom)
     jump[member & d$stop==t] <- w[member & d$stop==t]*delta
     H[risk] <- H[risk]+w[risk]*delta
-    p <- w*risk/denom
-    Z <- sweep(X,2,colSums(X*p))
-    score <- score+Z*(event-D*p)
-    info <- info+D*crossprod(Z,p*Z)
     # Product-limit increment from the conditional likelihood at this knot.
     survivors <- sum(w[risk & !event])
     v <- w[event]
@@ -76,14 +88,16 @@ for (g in sort(unique(d$g))) {
     KP[risk] <- KP[risk]+w[risk]*step
     product <- product*exp(-step)
     knots[[length(knots)+1]] <- data.frame(g,t,Y,D,delta,base,S=exp(-base),kp=product)
+    if (efron) knots[[length(knots)]]$exposure <- exposure
   }
-  check(sum(H[member]),sum(d$event[member]))
+  check(sum(expected[member]),sum(d$event[member]))
   cat("group",g,sum(member),"rows",sum(d$event[member]),"events",length(times),"knots\n")
 }
+if (!efron) expected <- H
 check(solve(info),V)
 check(fit$loglik,c(null,ll))
-check(residuals(fit,type="martingale"),d$event-H)
-check(predict(fit,type="expected"),H)
+check(residuals(fit,type="martingale"),d$event-expected)
+check(predict(fit,type="expected"),expected)
 check(fit$var,crossprod(rowsum(score,d$id)%*%V))
 check(colSums(score),rep(0,k))
 lr <- 2*(ll-null)
@@ -102,7 +116,7 @@ save_rows("knots",do.call(rbind,knots))
 save_rows("means",do.call(rbind,means))
 save_rows("ph",ph)
 save_rows("points",data.frame(row=seq_len(n),g=d$g,xb=drop(X%*%b),H,S=exp(-H),
-                              kp=exp(-KP),jump,martingale=d$event-H))
+                              kp=exp(-KP),jump,martingale=d$event-expected))
 for (method in c("model","robust","cluster")) {
   covar <- switch(method,model=V,robust=crossprod(score%*%V)*n/(n-1),cluster=fit$var*G/(G-1))
   se <- sqrt(diag(covar))

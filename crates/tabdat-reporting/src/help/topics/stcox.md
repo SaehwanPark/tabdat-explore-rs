@@ -1,6 +1,6 @@
 # stcox
 
-`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [robust | cluster(group)] [kp] [hr | nohr]`
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp] [hr | nohr]`
 
 Choose `hr` to display hazard ratios in predictor order. `nohr` selects
 the default PH coefficients. A ratio is exp(b) for a one-unit change
@@ -13,7 +13,7 @@ examples/mma17p4duration/hazard_ratios.md for all four models.
 Use `lincom`, `lincom expression, hr` and `test` to compare profiles
 and jointly test restrictions with the retained covariance.
 
-After `stset`, use `stcox [xvars] [, strata(group)] [robust | cluster(group)] [kp]`.
+After `stset`, use `stcox [xvars] [, strata(group)] [breslow | efron] [robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.
 Request `cluster()` explicitly for covariance grouped by subject.
 For example, `stset duration, fail(failed=1)` then `stcox, kp`.
@@ -32,7 +32,7 @@ key fails the prediction. A stratum with no failures retains a flat
 curve. Use `stcox, strata(ui) kp` after `stset` for separate unadjusted
 curves with pointwise uncertainty. See examples/mma17p4duration/strata.md.
 
-After a model-based fit, `estat phtest` uses the original Breslow
+After a model-based fit, `estat phtest` uses the original tie rule and
 risk sets for a joint time-interaction score test. Add `detail` for
 one test per predictor. Use analysis time by default or choose
 `log`, `rank` or `km`. Ranks include all exits with average ranks for
@@ -42,10 +42,25 @@ identifiable time interactions and model-based information. Explicit
 robust and cluster fits cannot supply this reference. A large p-value
 does not establish proportionality. See examples/mma17p4duration/ph.md.
 
-Unweighted Cox proportional hazards with Breslow ties. Entry defaults to zero.
-No intercept; omitting xvars fits a baseline-only Nelson–Aalen cumulative hazard.
-Its exp(-H) survival is not the Kaplan–Meier product estimate. At a tied time all
-failures and censors remain at risk. Efron/exact ties are not installed.
+Unweighted Cox proportional hazards with no intercept. Entry defaults
+to zero. Omit the tie option or use `breslow` to count all same-time
+failures and censors in the denominator throughout the step. Without
+predictors this gives Nelson–Aalen cumulative hazard. Choose `efron`
+to reduce the tied failures' contribution gradually. Exact conditional
+ties are unavailable. See examples/mma17p4duration/efron.md.
+
+```text
+stcox spell age ui, failure(censor1) efron
+estat phtest, detail
+predict h, cumhaz
+predict m, martingale
+```
+
+With `efron`, `cumhaz`, `survival` and `hazjump` use the full sum of
+substeps. For `martingale` at a tied event with d failures, each failure
+has remaining exposures 1, (d−1)/d, ..., 1/d. A same-time censor retains
+full exposure. The product-limit baseline still uses its own equation
+with the fitted coefficients. In a predictor-free fit it gives Kaplan–Meier.
 
 Use `enter(start)` for risk intervals. Each retained row must have
 `0 <= start < time`. It contributes exactly when `start < t <= time`.
@@ -66,7 +81,7 @@ use current entry and exit. Integrate the retained steps over the current
 interval only. These survival predictions condition on reaching entry.
 Multiply successive conditional survivals for a complete covariate path.
 `hazjump` requires current exit, X and any stratum key. `martingale` also requires the
-current exact binary event and returns event minus cumulative hazard.
+current exact binary event and returns event minus the integrated hazard at its effective exposure.
 A missing required input produces NULL. A finite invalid interval or event
 fails before publishing any column. See `examples/heart-cox`.
 
@@ -93,7 +108,7 @@ and withholds rank-limited references. The same-sample zero-beta null gives a
 partial-likelihood ratio; robust fits withhold its p-value/reference. Partial
 likelihood is not a duration density or a cross-family AIC comparison.
 
-The owned Breslow baseline reports failure knots, risk/event counts, log/natural
+The retained baseline reports failure knots, risk/event counts, log/natural
 increments and cumulative H, and exp(-H). Its reference vector is all retained
 predictor means within the risk stratum (including dummy means), in predictor order, not dummy-zero R
 centering. Unrepresentable natural quantities are NA/JSON null; log values remain
@@ -102,15 +117,15 @@ finite. The predictor-free model offers pointwise uncertainty as described below
 The optional `kp` flag also retains a Kalbfleisch–Prentice product-limit baseline
 at each failure time. Use `predict target, kpsurvival` after this fit to score
 current X and time (including entry if specified). The prediction uses the same
-right-continuous step convention and centered reference as the Breslow modes.
+right-continuous step convention and centered reference as the other modes.
 At a terminal all-at-risk failure, survival is exactly zero and
 log(-log(survival)) is unavailable; JSON reports this as null. Without `kp`,
-`kpsurvival` is rejected and ordinary `survival` remains the Breslow
+`kpsurvival` is rejected and ordinary `survival` remains the
 exp(-H) prediction.
 
 `predict target [, xb | cumhaz | survival | kpsurvival | hazjump | martingale]` uses CURRENT X; cumhaz/survival/kpsurvival also
 use CURRENT time but never event. Only martingale needs event. `hazjump` also needs the current time and
-returns the Breslow cumulative-hazard increment scaled to current X at an exact
+returns the fitted cumulative-hazard increment scaled to current X at an exact
 failure time, zero elsewhere. Each tied row gets the same baseline increment. The retained baseline is right-continuous,
 including ties; on entry-zero fits, time zero or a time before first failure gives H0/S1 and times after the last
 failure hold the final step, not a validated tail extrapolation. Missing/nonfinite
@@ -122,7 +137,9 @@ event column. At most10000 current rows; typed DOUBLE/NULL output.
 After `stcox time, failure(event)` without predictors, `robust` or `cluster()`, add `se` or
 `interval [level(95)]` to `cumhaz` or `survival`. Add `kp` at fit time for
 `kpsurvival` with the same options. With d failures among Y at risk, Nelson–Aalen
-H sums d/Y and Aalen variance sums d/Y². Pointwise normal limits use log H.
+H sums d/Y and Aalen variance sums d/Y² for Breslow ties. With `efron`,
+add the reciprocals of Y, Y−1, ..., Y−d+1 to H and their squares to the
+variance. Pointwise normal limits use log H.
 For exp(-H) multiply the SE by survival and transform the limits in reverse order.
 Kaplan–Meier uncertainty uses Greenwood variance S² sum[d/(Y(Y-d))] and log-log
 limits. At an all-failure time S=0 with NULL SE and limits. Before the
