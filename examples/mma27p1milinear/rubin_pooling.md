@@ -1,5 +1,9 @@
 # Chapter 27 supplied-imputation marginal pooling
 
+[Table 27.1](efficiency.md) illustrates the efficiency formula with stated
+percentages. The pooling workflow estimates missing information separately
+for each coefficient.
+
 ## Meaning and scope
 
 This example pools **already-fitted per-imputation estimates and marginal standard

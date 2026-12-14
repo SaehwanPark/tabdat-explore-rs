@@ -225,7 +225,7 @@ without changing any locator.
 | Table 26.1 | 919 | Validated | Audit the corrected 6,000-fit experiment under a reproducible native stream. [Evidence](../../examples/mma26p1melogit/README.md) |
 | Table 26.2 | 920 | Blocked | The variance ratios in the column headings differ from the simulation paragraph. Reconstruct both and document additional assumptions. |
 | Figure 27.1 | 924 | Context | Missing predictor patterns. Track the assumed missingness mechanism in the imputation workflows. |
-| Table 27.1 | 935 | Planned | Check the efficiency grid for nine combinations of missing information and completed datasets. [Related analysis](../../examples/mma27p1milinear/rubin_pooling.md) |
+| Table 27.1 | 935 | Validated | [All nine relative efficiencies](../../examples/mma27p1milinear/efficiency.md) agree under truncation to three decimals. Three differ from rounding. The grid uses assumed percentages. |
 | Table 27.2 | 936 | In progress | Linear model at 10% missing, high correlation. Observed data and imputation are available. Check the original complete predictor benchmark. [Evidence](../../examples/mma27p1milinear/normal_mi.md) |
 | Table 27.3 | 937 | In progress | Linear model at 25% missing, high correlation. Separate the native stream from the historical results. [Evidence](../../examples/mma27p1milinear/imputation_cases.md) |
 | Table 27.4 | 937 | In progress | Linear model at 10% missing, low correlation. Reconcile the missing complete-design benchmark and printed intervals. [Evidence](../../examples/mma27p1milinear/imputation_cases.md) |
