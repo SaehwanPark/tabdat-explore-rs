@@ -209,6 +209,10 @@ block and omit uncertainty from period selection. Neither gives a nominal
 coverage guarantee at a change in the selected periods. The historical
 implementation is unverified.
 
+Run `bootstrap y xvars, model(gaussian_pooled_pivot_gee) diagnose cluster(group) time(timevar) seed(10001) reps(500)`
+to inspect selection frequencies and failed refits on the current data.
+See `help bootstrap` for how successful attempts are counted.
+
 ## Named comparisons
 
 Immutable reports require an explicit covariance choice.

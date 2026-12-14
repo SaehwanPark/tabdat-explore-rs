@@ -87,10 +87,11 @@ fn discovery_exposes_seeded_reports_and_explicit_coefficient_draw_tables() {
   let v: Value = serde_json::from_slice(&o.stdout).unwrap();
   assert_eq!(
     v["data"]["syntax"],
-    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] [coefdraws(table)] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] [coefdraws(table)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] [coefdraws(table)] | bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]"
+    "bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] [coefdraws(table)] | model(gaussian_pooled_pivot_gee) diagnose cluster(unit) time(period) seed(integer) [reps(200)] | model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] [coefdraws(table)] | model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] [coefdraws(table)] | bootstrap y treatment xvars, model(psmatch) seed(integer) [reps(200)] [nearest] [radii(values)] [kernel(#)] [strata(#) [alpha(#)]] [comsup]"
   );
   for name in [
     "coefdraws",
+    "diagnose",
     "time",
     "nearest",
     "radii",
@@ -112,6 +113,12 @@ fn discovery_exposes_seeded_reports_and_explicit_coefficient_draw_tables() {
     .unwrap();
   assert!(o.status.success());
   let v: Value = serde_json::from_slice(&o.stdout).unwrap();
+  assert!(
+    v["data"]["text"]
+      .as_str()
+      .unwrap()
+      .contains("model(gaussian_pooled_pivot_gee) diagnose")
+  );
   assert!(
     v["data"]["text"]
       .as_str()

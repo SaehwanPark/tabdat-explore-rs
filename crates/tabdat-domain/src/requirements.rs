@@ -93,6 +93,7 @@ impl Command {
       | Self::GammaPoissonBootstrap { .. }
       | Self::NormalPoissonBootstrap { .. }
       | Self::Ar1GeeBootstrap { .. }
+      | Self::PooledPivotStability { .. }
       | Self::ExchangeableGeeBootstrap { .. }
       | Self::PsMatchBootstrap { .. }
       | Self::XtReg { .. }

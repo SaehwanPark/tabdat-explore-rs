@@ -3269,6 +3269,52 @@ fn cluster_bootstrap_report(result: &tabdat_domain::ClusterBootstrapOlsResult) -
   )
 }
 
+fn pooled_pivot_stability_report(r: &tabdat_stats::PooledPivotStabilityResult) -> String {
+  let mut text = format!(
+    "Gaussian pooled-pivot GEE resampling diagnostic for {}\nN = {}, entities = {}, seed = {}, RNG = {}\nAttempts = {}, converged = {}, failed = {}, same score periods as original = {}\nOriginal score rows = {}, scale = {}\n",
+    r.outcome.escape_debug(),
+    r.observation_count,
+    r.cluster_labels.len(),
+    r.seed,
+    r.rng,
+    r.replications,
+    r.successful,
+    r.failed,
+    r.same_score_periods,
+    r.original.score_observation_count,
+    inference_number(r.original.phi)
+  );
+  for (name, &value) in r.parameter_names.iter().zip(&r.original.coefficients) {
+    writeln!(
+      text,
+      "Original {}\t{}",
+      name.escape_debug(),
+      inference_number(value)
+    )
+    .unwrap();
+  }
+  text.push_str("Time\tOriginal score period\tSelected among converged attempts\n");
+  for (time, count) in r.time_values.iter().zip(&r.period_selection_counts) {
+    let original = if r.original.score_time_values.contains(time) {
+      "yes"
+    } else {
+      "no"
+    };
+    writeln!(text, "{time}\t{original}\t{count}").unwrap();
+  }
+  let mut failures = std::collections::BTreeMap::new();
+  for attempt in &r.attempts {
+    if let tabdat_stats::PooledPivotAttempt::Failed { reason } = attempt {
+      *failures.entry(reason).or_insert(0usize) += 1;
+    }
+  }
+  for (reason, count) in failures {
+    writeln!(text, "Failed attempts = {count}\t{}", reason.escape_debug()).unwrap();
+  }
+  text.push_str("Selection counts condition on convergence. No redraws, bootstrap SEs or intervals. JSON records every attempt.\n");
+  text
+}
+
 fn ar1_gee_bootstrap_report(result: &tabdat_stats::Ar1GaussianGeeBootstrapResult) -> String {
   let mut text = format!(
     "Whole-entity pairs bootstrap, Gaussian AR(1) GEE: {}\nN = {}; entities = {}; periods = {}; replications = {}; seed = {}; RNG = {}\nOriginal rho = {}; original Pearson scale = {}\nB-1 covariance and 95% percentile intervals (R type 7).\n",
@@ -3603,6 +3649,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_report(result),
     ExecutionResult::Bootstrap(result) => bootstrap_report(result, false),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_report(result),
+    ExecutionResult::PooledPivotStability(result) => pooled_pivot_stability_report(result),
     ExecutionResult::ExchangeableGeeBootstrap(result) => exchangeable_gee_bootstrap_report(result),
     ExecutionResult::NormalPoissonBootstrap(result) => {
       let mut text = format!(

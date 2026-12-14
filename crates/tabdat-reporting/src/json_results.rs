@@ -162,6 +162,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::GammaPoissonBootstrap { .. }
     | Command::NormalPoissonBootstrap { .. }
     | Command::Ar1GeeBootstrap { .. }
+    | Command::PooledPivotStability { .. }
     | Command::ExchangeableGeeBootstrap { .. }
     | Command::PsMatchBootstrap { .. }
     | Command::QuantileBootstrap { .. }
@@ -431,6 +432,16 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_json(result),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_json(result),
+    ExecutionResult::PooledPivotStability(result) => {
+      let mut data = json!(result);
+      data["estimator"] = json!("pooled_pivot_gee_resampling_diagnostic");
+      data["seed"] = json!(result.seed.to_string());
+      data["cluster_count"] = json!(result.cluster_labels.len());
+      data["cluster_order"] = json!("first_seen_complete_case");
+      data["cluster_index_base"] = json!(0);
+      data["bootstrap_inference"] = json!(false);
+      (data, "PooledPivotStabilityResult")
+    }
     ExecutionResult::ExchangeableGeeBootstrap(result) => exchangeable_gee_bootstrap_json(result),
     ExecutionResult::NormalPoissonBootstrap(result) => {
       let mut data = serde_json::to_value(result).expect("finite normal Poisson bootstrap result");

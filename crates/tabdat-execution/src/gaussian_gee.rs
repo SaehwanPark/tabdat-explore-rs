@@ -383,6 +383,37 @@ impl Session {
     Ok(ExecutionResult::GaussianGee(Box::new(result)))
   }
 
+  pub(crate) fn execute_pooled_pivot_stability(
+    &self,
+    command: &PooledPivotStabilityCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let fit = XtGeeCommand {
+      outcome: command.outcome.clone(),
+      predictors: command.predictors.clone(),
+      entity_variable: command.entity_variable.clone(),
+      time_variable: Some(command.time_variable.clone()),
+      independent: false,
+      ar1: false,
+      pooled_pivot: true,
+      adjusted_sandwich: false,
+      covariance: None,
+    };
+    let (problem, time_values, period_indices) = self
+      .prepare_timed_gee_problem(&fit, &command.time_variable)
+      .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    let report = tabdat_stats::diagnose_pooled_pivot_gee(
+      &problem,
+      &command.entity_variable,
+      &command.time_variable,
+      &time_values,
+      &period_indices,
+      command.replications,
+      command.seed,
+    )
+    .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    Ok(ExecutionResult::PooledPivotStability(Box::new(report)))
+  }
+
   pub(crate) fn execute_ar1_gee_bootstrap(
     &mut self,
     command: &Ar1GeeBootstrapCommand,

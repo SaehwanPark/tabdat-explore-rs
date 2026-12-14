@@ -11,7 +11,11 @@ use crate::matrix::{qr_decompose_with_response, solve_upper_triangular, xtx_inve
 use crate::{EstimationProblem, EstimationSample, GaussianGeeInference, StatsError};
 
 mod pooled_pivot;
+mod stability;
 pub use pooled_pivot::PooledPivotDiagnostics;
+pub use stability::{
+  PooledPivotAttempt, PooledPivotPoint, PooledPivotStabilityResult, diagnose_pooled_pivot_gee,
+};
 
 const COEFFICIENT_TOLERANCE: f64 = 1e-6;
 const SCORE_TOLERANCE: f64 = 1e-6;
@@ -492,6 +496,22 @@ struct TimedGeeDesign<'a> {
   sample: &'a EstimationSample,
 }
 
+impl TimedGeeDesign<'_> {
+  /// Align the resampling index with first appearance, independent of map order.
+  fn first_seen_labels(&self) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    self
+      .sample
+      .cluster_groups
+      .as_ref()
+      .expect("timed design requires cluster keys")
+      .iter()
+      .filter(|key| seen.insert(key.as_str()))
+      .cloned()
+      .collect()
+  }
+}
+
 fn timed_gee_design<'a>(
   problem: &'a EstimationProblem,
   entity_variable: &str,
@@ -880,16 +900,7 @@ pub fn bootstrap_ar1_gaussian_gee(
     period_indices,
     structure,
   )?;
-  let mut seen = BTreeSet::new();
-  let labels = design
-    .sample
-    .cluster_groups
-    .as_ref()
-    .expect("timed design requires cluster keys")
-    .iter()
-    .filter(|key| seen.insert(key.as_str()))
-    .cloned()
-    .collect::<Vec<_>>();
+  let labels = design.first_seen_labels();
   let by_label = labels
     .iter()
     .map(|label| design.groups[label.as_str()].as_slice())

@@ -129,6 +129,7 @@ impl Command {
       | Command::GammaPoissonBootstrap { .. }
       | Command::NormalPoissonBootstrap { .. }
       | Command::Ar1GeeBootstrap { .. }
+      | Command::PooledPivotStability { .. }
       | Command::ExchangeableGeeBootstrap { .. }
       | Command::PsMatchBootstrap { .. }
       | Command::QuantileBootstrap { .. } => "bootstrap",
@@ -307,6 +308,7 @@ impl Command {
       | Command::GammaPoissonBootstrap { .. }
       | Command::NormalPoissonBootstrap { .. }
       | Command::Ar1GeeBootstrap { .. }
+      | Command::PooledPivotStability { .. }
       | Command::ExchangeableGeeBootstrap { .. }
       | Command::PsMatchBootstrap { .. }
       | Command::QuantileBootstrap { .. } => &[CommandEffect::Read],

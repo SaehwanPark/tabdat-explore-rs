@@ -763,6 +763,30 @@ tags are `gaussian_identity_ar1_gee`, `pearson_rss_over_n` and
 `unit_sandwich_uncorrected` according to the explicit covariance choice on a default fit.
 See the [MOM workflow and numerical reference](../../examples/mma21p1panel/native_ar1_gee.md).
 
+`bootstrap ..., model(gaussian_pooled_pivot_gee) diagnose cluster(id) time(year) seed(10001) reps(500)`
+returns `PooledPivotStabilityResult`. This read-only command uses the
+complete balanced Gaussian identity design of `moments(pooledpivot)`.
+The `diagnose` flag is required. No table or estimator is published.
+The original point fit must succeed. Each whole-person resample gets
+a fresh pooled initialization, scale, working matrix and selected score
+periods. Every attempt uses the ordinary 100-iteration and final score
+guards. A draw that fails occupies its position in the report.
+
+- `seed` is decimal text. `cluster_labels` follows first appearance and
+  `replicate_cluster_indices` indexes those labels from zero. The full
+  `sample` includes the retained indices and entity labels. The limit
+  is 2–500 attempts, default 200, with `N * K^2 * replications <= 50000000`.
+- `original` and each successful `point` give `coefficients` in
+  `parameter_names` order, `phi`, `iterations`, `max_abs_scaled_score`,
+  `score_time_values` and `score_observation_count`. The `attempts` array
+  aligns with the index vectors. Each entry has `status` equal to
+  `converged` with a `point` or `failed` with a `reason`.
+- `successful + failed` equals `replications`. `period_selection_counts`
+  in `time_values` order and `same_score_periods` count successful fits
+  only. `bootstrap_inference` is always false. An entirely successful
+  run also omits SEs, covariance and intervals. See the
+  [hours and wages diagnostic](../../examples/mma21p1panel/pooled_gls.md).
+
 `bootstrap ..., model(gaussian_ar1_gee)` returns a CLI-v1
 `Ar1GaussianGeeBootstrapResult`. It records the exact seed as decimal text,
 the shared `time_values`, a compact complete-sample summary and the

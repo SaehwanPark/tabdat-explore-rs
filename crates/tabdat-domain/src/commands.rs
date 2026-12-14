@@ -214,6 +214,10 @@ pub enum Command {
   NormalPoissonBootstrap { command: PoissonBootstrapCommand },
   /// Whole-entity pairs-bootstrap Gaussian AR(1) report with optional draw table.
   Ar1GeeBootstrap { command: Ar1GeeBootstrapCommand },
+  /// Read-only pooled-pivot resampling. Report every status without inference.
+  PooledPivotStability {
+    command: PooledPivotStabilityCommand,
+  },
   /// Whole-entity pairs-bootstrap Gaussian exchangeable GEE report with optional draw table.
   ExchangeableGeeBootstrap {
     command: ExchangeableGeeBootstrapCommand,
@@ -1386,6 +1390,16 @@ pub struct PoissonBootstrapCommand {
   pub outcome: String,
   pub predictors: Vec<String>,
   pub cluster_variable: String,
+  pub replications: usize,
+  pub seed: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PooledPivotStabilityCommand {
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub entity_variable: String,
+  pub time_variable: String,
   pub replications: usize,
   pub seed: u64,
 }

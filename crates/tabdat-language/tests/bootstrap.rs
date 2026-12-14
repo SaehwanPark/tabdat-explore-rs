@@ -321,3 +321,71 @@ fn qregplot_retains_legacy_shape_and_accepts_explicit_paired_band_options() {
     );
   }
 }
+
+#[test]
+fn pooled_pivot_gee_requires_explicit_diagnose_and_rejects_inferential_options() {
+  let base = "bootstrap Y X z, model(gaussian_pooled_pivot_gee)";
+  let options = "diagnose cluster(Person) time(Year) seed(18446744073709551615)";
+  let parsed = parse_command(&format!("{base} {options}")).unwrap();
+  let Command::PooledPivotStability { command } = &parsed else {
+    panic!()
+  };
+  assert_eq!(command.seed, u64::MAX);
+  assert_eq!(command.replications, 200);
+  assert_eq!(command.entity_variable, "Person");
+  assert_eq!(command.time_variable, "Year");
+  assert_eq!(command.outcome, "Y");
+  assert_eq!(command.predictors, ["X", "z"]);
+  assert_eq!(parsed.name(), "bootstrap");
+  assert_eq!(parsed.effects(), &[tabdat_domain::CommandEffect::Read]);
+  assert_eq!(
+    parsed.requirements(),
+    parse_command("bootstrap Y X z, model(gaussian_ar1_gee) cluster(Person) time(Year) seed(1)")
+      .unwrap()
+      .requirements()
+  );
+  assert_eq!(
+    serde_json::from_str::<Command>(&serde_json::to_string(&parsed).unwrap()).unwrap(),
+    parsed
+  );
+  for b in [2, 500] {
+    assert!(parse_command(&format!("{base} {options} reps({b})")).is_ok());
+  }
+  for bad in [
+    "diagnose",
+    "diagnose(1)",
+    "reps(501)",
+    "reps(1)",
+    "noconstant",
+    "coefdraws(x)",
+    "quantiles(.5)",
+    "contrast(z)",
+    "cluster(y)",
+    "time(z)",
+    "seed(1)",
+  ] {
+    assert!(
+      parse_command(&format!("{base} {options} {bad}")).is_err(),
+      "{bad}"
+    );
+  }
+  for missing in options.split_whitespace() {
+    assert!(
+      parse_command(&format!("{base} {}", options.replace(missing, ""))).is_err(),
+      "{missing}"
+    );
+  }
+  for wrong in [
+    "",
+    "model(gaussian_ar1_gee)",
+    "model(gaussian_exchangeable_gee)",
+    "model(poisson)",
+  ] {
+    assert!(
+      parse_command(&format!(
+        "bootstrap y x, {wrong} diagnose cluster(id) seed(1)"
+      ))
+      .is_err()
+    );
+  }
+}

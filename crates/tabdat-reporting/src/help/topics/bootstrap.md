@@ -238,6 +238,31 @@ AR(1) sample and solver bounds in `help xtgee`. A failed point fit aborts
 the report at the offending replication without redraw. The active data,
 retained fit and named reports are preserved.
 
+## Pooled-pivot GEE stability
+
+`bootstrap y xvars, model(gaussian_pooled_pivot_gee) diagnose cluster(unit) time(period) seed(integer) [reps(200)]`
+
+Check how often score periods change when whole entities are drawn with
+replacement. Specify `diagnose` explicitly. Use a complete balanced Gaussian
+identity-link design with an intercept and the same 2–10 time values for
+each entity. The original point fit must succeed. As for `xtgee` with
+`moments(pooledpivot)`, all periods enter the scale and candidate moments.
+Only the selected positive-pivot block enters the coefficient equation.
+
+Each attempt starts from pooled OLS and estimates a fresh working matrix.
+Repeated selections are separate full-length copies. An unsuccessful
+refit keeps its draw and reason. The next attempt uses the next draw.
+The terminal counts selections among converged attempts. JSON gives
+first-seen labels, zero-based sampled indices, each status, successful
+point coefficients, scale, score periods, iterations and convergence check.
+The limit is 2–500 attempts with `rows * K^2 * attempts <= 50000000`.
+
+Changes of score periods and failed fits complicate inference. Even when
+all draws converge this diagnostic supplies no resampling SEs, intervals
+or `coefdraws()` table. It preserves the live fit and session data.
+For analytic uncertainty conditional on the original selected periods,
+fit `xtgee` separately and inspect its working and unit sandwich reports.
+
 ## Whole-entity Gaussian exchangeable GEE
 
 `bootstrap y xvars, model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] [coefdraws(table)]`

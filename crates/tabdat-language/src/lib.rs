@@ -3241,6 +3241,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let model = parse_identifier_option("bootstrap", &options, "model")?;
   let matching = matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("psmatch"));
+  let pivot = matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_pooled_pivot_gee"));
   let draw_table = match parse_identifier_option("bootstrap", &options, "coefdraws")? {
     None => None,
     Some(names) if names.len() == 1 => {
@@ -3263,6 +3264,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   };
   for option in &options {
     if !matching
+      && !(pivot && option.name == "diagnose")
       && !matches!(
         option.name.as_str(),
         "seed"
@@ -3329,6 +3331,46 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   }
   let cluster_variable = cluster_values.and_then(|mut v| v.pop());
   let time = parse_identifier_option("bootstrap", &options, "time")?;
+  if pivot {
+    if !options
+      .iter()
+      .any(|o| o.name == "diagnose" && o.value == UseOptionValue::Flag)
+      || options.iter().any(|o| {
+        !matches!(
+          o.name.as_str(),
+          "model" | "seed" | "reps" | "cluster" | "time" | "diagnose"
+        )
+      })
+      || reps > 500
+    {
+      return Err(ParseError::new(
+        "pooled-pivot GEE supports only diagnose with cluster(), time(), seed() and 2 to 500 replications",
+      ));
+    }
+    let entity_variable = cluster_variable
+      .ok_or_else(|| ParseError::new("pooled-pivot diagnostic requires cluster(variable)"))?;
+    let time_variable = match time {
+      Some(mut values) if values.len() == 1 => values.pop().unwrap(),
+      _ => {
+        return Err(ParseError::new(
+          "pooled-pivot diagnostic requires time(variable)",
+        ));
+      }
+    };
+    return Ok(Command::PooledPivotStability {
+      command: tabdat_domain::PooledPivotStabilityCommand {
+        outcome: parts.arguments[0].text.clone(),
+        predictors: parts.arguments[1..]
+          .iter()
+          .map(|arg| arg.text.clone())
+          .collect(),
+        entity_variable,
+        time_variable,
+        replications: reps as usize,
+        seed,
+      },
+    });
+  }
   if matches!(model.as_deref(), Some([kind]) if kind.eq_ignore_ascii_case("gaussian_exchangeable_gee"))
   {
     if time.is_some() {
@@ -3407,7 +3449,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   }
   if time.is_some() {
     return Err(ParseError::new(
-      "bootstrap time() requires model(gaussian_ar1_gee)",
+      "bootstrap time() requires model(gaussian_ar1_gee) or the pooled-pivot diagnostic",
     ));
   }
   if let Some(model) = model {
@@ -3418,7 +3460,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
         || model[0].eq_ignore_ascii_case("normal_poisson_re"))
     {
       return Err(ParseError::new(
-        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re, gaussian_exchangeable_gee or gaussian_ar1_gee",
+        "bootstrap model supports only poisson, conditional_poisson, gamma_poisson_re, normal_poisson_re, gaussian_exchangeable_gee, gaussian_ar1_gee, psmatch or gaussian_pooled_pivot_gee with diagnose",
       ));
     }
     if options

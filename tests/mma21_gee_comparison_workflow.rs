@@ -383,3 +383,87 @@ fn p4_joins_every_selected_draw_and_reports_three_standard_error_matrices() {
     exported = Some(files);
   }
 }
+
+#[test]
+fn pooled_gls_comparison_keeps_the_unreported_fourth_se_empty_and_audits_refits() {
+  let bootstrap = include_str!("../examples/mma21p1panel/gee_bootstrap_matrices.td")
+    .replace("reps(500)", "reps(4)")
+    .replace("AND 500", "AND 4")
+    .replace("!=1500", "!=12")
+    .replace("!=5320", "!=320");
+  let script = include_str!("../examples/mma21p1panel/pooled_gls.td")
+    .replace("reps(500)", "reps(4)")
+    .replace("replications=500", "replications=4");
+  let mut exports = Vec::new();
+  for mode in ["--json", "--text"] {
+    let dir = TestDir::new();
+    for (name, contents) in [
+      ("MOM.csv", INPUT),
+      (
+        "gee_p4.td",
+        include_str!("../examples/mma21p1panel/gee_p4.td"),
+      ),
+      ("gee_bootstrap_matrices.td", &bootstrap),
+      ("pooled_gls.td", &script),
+    ] {
+      fs::write(dir.path().join(name), contents).unwrap();
+    }
+    let out = tabdat_bin()
+      .current_dir(dir.path())
+      .args([mode, "-f", "pooled_gls.td"])
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "{}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let export = fs::read_to_string(dir.path().join("pooled_gls.csv")).unwrap();
+    assert_eq!(export.lines().count(), 5);
+    for (line, name) in export.lines().skip(1).zip(["ind", "exch", "ar1", "unstr"]) {
+      let fields = line.split(',').collect::<Vec<_>>();
+      assert_eq!(fields.len(), 10);
+      assert_eq!(fields[0], name);
+      assert_eq!(fields[4].is_empty(), name == "unstr");
+      assert_eq!(fields[7..9], ["320", "32"]);
+      assert_eq!(fields[9], if name == "unstr" { "" } else { "4" });
+    }
+    exports.push(export);
+    if mode == "--text" {
+      assert!(text.contains("Attempts = 4, converged = "));
+      assert!(text.contains("No redraws, bootstrap SEs or intervals"));
+      continue;
+    }
+    let events = text
+      .lines()
+      .map(|r| serde_json::from_str::<Value>(r).unwrap())
+      .collect::<Vec<_>>();
+    let report = &events
+      .iter()
+      .find(|r| r["result_type"] == "PooledPivotStabilityResult")
+      .unwrap()["data"];
+    let ar = &events
+      .iter()
+      .find(|r| r["result_type"] == "Ar1GaussianGeeBootstrapResult")
+      .unwrap()["data"];
+    assert_eq!(
+      report["replicate_cluster_indices"],
+      ar["replicate_cluster_indices"]
+    );
+    assert_eq!(report["attempts"].as_array().unwrap().len(), 4);
+    assert_eq!(report["cluster_count"], 32);
+    assert_eq!(report["seed"], "10001");
+    assert_eq!(report["bootstrap_inference"], false);
+    assert!(report.get("covariance_matrix").is_none());
+    let table = &events[events.len() - 2]["data"]["rows"];
+    assert_eq!(table[3][4], Value::Null);
+    assert_eq!(table[3][9], Value::Null);
+    assert_eq!(report["original"]["coefficients"][1], table[3][2]);
+    assert_eq!(
+      report["successful"].as_u64().unwrap() + report["failed"].as_u64().unwrap(),
+      4
+    );
+  }
+  assert_eq!(exports[0], exports[1]);
+}

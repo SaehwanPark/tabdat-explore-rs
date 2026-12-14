@@ -395,3 +395,109 @@ fn pooled_pivot_full_rank_and_failed_fit_guards_are_separate_from_the_default() 
   p.design_matrix.fill(vec![1.]);
   assert!(fit(&p, 100).is_err());
 }
+
+#[test]
+fn pivot_diagnostic_tracks_repeated_copies_and_uses_the_same_stream_as_ar1() {
+  use tabdat_stats::{
+    PooledPivotAttempt, diagnose_pooled_pivot_gee, fit_pooled_pivot_gaussian_gee,
+  };
+  let (problem, periods, times) = synthetic(4, 80);
+  let r = diagnose_pooled_pivot_gee(&problem, "id", "year", &times, &periods, 5, 10001).unwrap();
+  let ar = bootstrap_ar1_gaussian_gee(&problem, "id", "year", &times, &periods, 5, 10001).unwrap();
+  assert_eq!(r.replicate_cluster_indices, ar.replicate_cluster_indices);
+  assert_eq!(r.successful + r.failed, 5);
+  assert_eq!(r.successful, 5);
+  let mut counts = vec![0; 4];
+  let mut same = 0;
+  for (draw, attempt) in r.replicate_cluster_indices.iter().zip(&r.attempts) {
+    let mut expanded = problem.clone();
+    for (copy, &group) in draw.iter().enumerate() {
+      for t in 0..4 {
+        expanded.design_matrix[4 * copy + t] = problem.design_matrix[4 * group + t].clone();
+        expanded.response[4 * copy + t] = problem.response[4 * group + t];
+      }
+    }
+    let direct = fit_pooled_pivot_gaussian_gee(
+      &expanded,
+      "id",
+      "year",
+      &times,
+      &periods,
+      &Default::default(),
+    )
+    .unwrap();
+    let PooledPivotAttempt::Converged { point } = attempt else {
+      panic!("{attempt:?}")
+    };
+    let p = direct.pooled_pivot.unwrap();
+    assert_eq!(point.score_time_values, p.score_time_values);
+    assert_eq!(point.score_observation_count, p.score_observation_count);
+    assert_eq!(point.iterations, direct.iterations);
+    assert!((point.phi - direct.phi).abs() < 1e-13);
+    assert!((point.max_abs_scaled_score - direct.max_abs_scaled_score).abs() < 1e-13);
+    for (a, b) in point.coefficients.iter().zip(&direct.working.coefficients) {
+      assert!((a - b.value).abs() < 1e-13);
+    }
+    same += usize::from(point.score_time_values == r.original.score_time_values);
+    for (j, t) in times.iter().enumerate() {
+      counts[j] += usize::from(point.score_time_values.contains(t));
+    }
+  }
+  assert_eq!(r.same_score_periods, same);
+  assert_eq!(r.period_selection_counts, counts);
+}
+
+#[test]
+fn pivot_diagnostic_keeps_failed_draw_keys_and_never_redraws() {
+  use tabdat_stats::{PooledPivotAttempt, diagnose_pooled_pivot_gee};
+  let (mut problem, periods, times) = synthetic(4, 3);
+  for (i, row) in problem.design_matrix.iter_mut().enumerate() {
+    row[0] = (i / 4) as f64;
+  }
+  let run =
+    |p: &EstimationProblem, b| diagnose_pooled_pivot_gee(p, "id", "year", &times, &periods, b, 7);
+  let r = run(&problem, 30).unwrap();
+  assert_eq!(r.replicate_cluster_indices[0], [2, 2, 2]);
+  assert!(matches!(r.attempts[0], PooledPivotAttempt::Failed { .. }));
+  assert_eq!(
+    r.replicate_cluster_indices[..2],
+    run(&problem, 2).unwrap().replicate_cluster_indices
+  );
+  assert_eq!(r.attempts.len(), 30);
+  assert!(r.failed > 0 && r.successful > 0);
+  assert_eq!(r.failed + r.successful, 30);
+  assert!(r.period_selection_counts.iter().all(|&n| n <= r.successful));
+  assert!(run(&problem, 1).is_err() && run(&problem, 501).is_err());
+  problem.design_matrix.fill(vec![1.0]);
+  assert!(
+    run(&problem, 30)
+      .unwrap_err()
+      .to_string()
+      .contains("original fit failed")
+  );
+}
+
+#[test]
+fn pivot_diagnostic_preserves_first_appearance_and_rejects_missing_periods_and_excess_work() {
+  use tabdat_stats::diagnose_pooled_pivot_gee;
+  let (mut p, mut periods, times) = synthetic(4, 80);
+  p.sample
+    .as_mut()
+    .unwrap()
+    .cluster_groups
+    .as_mut()
+    .unwrap()
+    .reverse();
+  let r = diagnose_pooled_pivot_gee(&p, "id", "year", &times, &periods, 2, 0).unwrap();
+  assert_eq!(r.cluster_labels[0], "g079");
+  assert_eq!(r.cluster_labels[79], "g000");
+  periods[0] = 1;
+  assert!(diagnose_pooled_pivot_gee(&p, "id", "year", &times, &periods, 2, 0).is_err());
+  let (p, periods, times) = synthetic(10, 2501);
+  assert!(
+    diagnose_pooled_pivot_gee(&p, "id", "year", &times, &periods, 500, 0)
+      .unwrap_err()
+      .to_string()
+      .contains("50000000")
+  );
+}

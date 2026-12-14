@@ -69,6 +69,8 @@ The [pooled sensitivity fit](pooled_pivot.md) recovers the displayed
 unstructured estimates and explains which years carry score weight.
 The [fourth program comparison](gee_p4.md) saves eight working and adjusted
 sandwich reports, with source summaries and ordered predictions.
+[Compare the four columns of Table 21.7](pooled_gls.md) in one export.
+Inspect 500 separate unstructured refits and the years entering each score.
 [Review the three bootstrap matrices](gee_bootstrap_matrices.md) and
 compare the paired refits with the original log.
 The [manual-program inventory](manual_inventory.md) now
