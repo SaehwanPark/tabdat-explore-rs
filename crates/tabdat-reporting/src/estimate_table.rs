@@ -863,6 +863,15 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     }
     output.push_str("Panel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
   }
+  if let Some(dataset) = &table.coefficient_table {
+    writeln!(
+      output,
+      "Saved {} primary coefficient rows. Use `use {}` to activate the table.",
+      dataset.row_count,
+      dataset.source.display()
+    )
+    .unwrap();
+  }
   output
 }
 

@@ -2479,3 +2479,22 @@ impl From<RowLimit> for String {
     value.0.into()
   }
 }
+
+/// Shared check for a user-named session relation, including typed commands.
+pub fn validate_table_identifier(table_name: &str) -> Result<(), String> {
+  let mut characters = table_name.chars();
+  let valid = characters
+    .next()
+    .is_some_and(|character| character.is_alphabetic() || character == '_')
+    && characters.all(|character| character.is_alphanumeric() || character == '_');
+  if !valid {
+    return Err("sql into table name must be an identifier".into());
+  }
+  let normalized = table_name.to_ascii_lowercase();
+  if normalized == "active" || normalized.starts_with("__tabdat_") {
+    return Err(format!(
+      "sql into cannot use reserved table name: {table_name}"
+    ));
+  }
+  Ok(())
+}

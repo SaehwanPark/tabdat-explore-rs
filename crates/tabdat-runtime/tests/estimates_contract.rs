@@ -966,3 +966,126 @@ fn gmm_reports_keep_the_fixed_weight_roles_and_original_units_across_mutations()
   assert!(s.state().estimation.is_none());
   assert_eq!(table(&mut s, "book exactgmm pilot rowgmm"), want);
 }
+
+#[test]
+fn into_creates_an_inactive_stable_relation_preserving_fit_order_and_nulls() {
+  use tabdat_domain::CellValue::{Float, Null, SignedInteger, Text};
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "label variable x \"Price score\"");
+  run(&mut s, "regress y x z, cluster(g)");
+  run(&mut s, "estimates store OLS");
+  run(&mut s, "probit y x, robust");
+  run(&mut s, "estimates store binary");
+  let expected = table(&mut s, "binary OLS");
+  let old = serde_json::to_value(&expected).unwrap();
+  assert!(old.get("coefficient_table").is_none());
+  assert_eq!(
+    serde_json::from_value::<tabdat_domain::EstimateTableResult>(old).unwrap(),
+    expected
+  );
+  let rows = run(&mut s, "head 20");
+  let state = s.state();
+  let mut published = table(&mut s, "binary OLS, into(결과)");
+  let dataset = published.coefficient_table.take().unwrap();
+  assert_eq!(published, expected);
+  assert_eq!(dataset.row_count, 5);
+  assert_eq!(dataset.columns.len(), 23);
+  let mut after = s.state();
+  assert_eq!(after.named_tables.remove("결과"), Some(dataset.clone()));
+  assert_eq!(after, state);
+  assert_eq!(run(&mut s, "head 20"), rows);
+  run(&mut s, "predict p, pr");
+  run(&mut s, "estimates drop binary OLS");
+  run(&mut s, "use 결과");
+  let ExecutionResult::Head(data) = run(&mut s, "head 20") else {
+    panic!()
+  };
+  assert_eq!(
+    data.columns,
+    dataset
+      .columns
+      .iter()
+      .map(|c| c.name.clone())
+      .collect::<Vec<_>>()
+  );
+  let mut rows = data.rows.iter();
+  for (i, m) in expected.models.iter().enumerate() {
+    for (j, c) in m.coefficients.iter().enumerate() {
+      let row = rows.next().unwrap();
+      assert_eq!(row[0], SignedInteger(i as i128));
+      assert_eq!(row[1], Text(m.name.clone()));
+      assert_eq!(row[2], Text(m.estimator.clone()));
+      assert_eq!(row[3], Text(m.outcome.clone()));
+      assert_eq!(row[4], Text(m.covariance.clone()));
+      assert_eq!(row[5], Text(m.reference_distribution.clone()));
+      assert_eq!(row[8], SignedInteger(10));
+      assert_eq!(row[11], SignedInteger(j as i128));
+      assert_eq!(row[12], Text(c.name.clone()));
+      assert_eq!(row[13], Float(c.value));
+      assert_eq!(row[14], Float(c.standard_error.unwrap()));
+      assert_eq!(row[15], Float(c.statistic.unwrap()));
+      assert_eq!(row[16], Float(c.p_value.unwrap()));
+      if i == 0 {
+        assert_eq!(&row[6..8], &[Null, Null]);
+        assert_eq!(&row[9..11], &[Null, Null]);
+        assert!(row[17..].iter().all(|value| *value == Null));
+      } else {
+        assert_eq!(&row[6..8], &[Text("g".into()), SignedInteger(5)]);
+        assert_eq!(&row[9..11], &[SignedInteger(4), SignedInteger(7)]);
+        let ss = m.linear_sums_of_squares.unwrap();
+        assert_eq!(
+          &row[17..],
+          &[
+            Text("linear".into()),
+            SignedInteger(10),
+            Float(m.r_squared.unwrap()),
+            Float(m.root_mse.unwrap()),
+            Float(ss.total),
+            Float(ss.residual)
+          ]
+        );
+      }
+    }
+  }
+  assert_eq!(rows.next(), None);
+}
+
+#[test]
+fn invalid_table_requests_preserve_prior_data_registry_and_typed_state() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "regress y z");
+  run(&mut s, "estimates store M");
+  table(&mut s, "M, into(fits)");
+  let before = s.state();
+  for command in [
+    "estimates table M, into(fits)",
+    "estimates table M absent, into(fresh)",
+  ] {
+    assert!(error(&mut s, command).contains("estimates"));
+    assert_eq!(s.state(), before);
+  }
+  for (names, name) in [
+    (vec!["M"], "active"),
+    (vec!["M"; 9], "new_table"),
+    (vec!["M", "M"], "new_table"),
+  ] {
+    let invalid = Command::Estimates {
+      command: EstimatesCommand::TableInto {
+        reports: names.into_iter().map(String::from).collect(),
+        table_name: name.into(),
+      },
+    };
+    assert!(s.execute(invalid).is_err());
+    assert_eq!(s.state(), before);
+  }
+  table(&mut s, "M, into(Fits)");
+  table(&mut s, "M, into(fresh)");
+  run(&mut s, "use fits");
+  let first = run(&mut s, "head 3");
+  for name in ["Fits", "fresh"] {
+    run(&mut s, &format!("use {name}"));
+    assert_eq!(run(&mut s, "head 3"), first);
+  }
+}

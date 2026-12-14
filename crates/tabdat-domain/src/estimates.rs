@@ -21,19 +21,31 @@ pub enum EstimatesCommand {
   },
   Table(Vec<String>),
   TableCriteria(Vec<String>),
+  /// Also publish the ordered primary coefficient rows as an inactive relation.
+  TableInto {
+    reports: Vec<String>,
+    table_name: String,
+  },
   Drop(Vec<String>),
 }
 
 impl EstimatesCommand {
   /// Validate typed callers as well as parsed commands, before registry effects.
   pub fn validate(&self) -> Result<(), String> {
+    if let Self::TableInto { table_name, .. } = self {
+      crate::validate_table_identifier(table_name)?;
+    }
     let names: Vec<&str> = match self {
       Self::Store(name) | Self::StoreGaussianGee { name, .. } => vec![name],
-      Self::Table(names) | Self::TableCriteria(names) | Self::Drop(names) => {
-        names.iter().map(String::as_str).collect()
-      }
+      Self::Table(names)
+      | Self::TableCriteria(names)
+      | Self::TableInto { reports: names, .. }
+      | Self::Drop(names) => names.iter().map(String::as_str).collect(),
     };
-    let limit = if matches!(self, Self::Table(_) | Self::TableCriteria(_)) {
+    let limit = if matches!(
+      self,
+      Self::Table(_) | Self::TableCriteria(_) | Self::TableInto { .. }
+    ) {
       MAX_COMPARISON_MODELS
     } else {
       MAX_STORED_ESTIMATES
@@ -413,6 +425,9 @@ pub struct EstimateTableResult {
   pub criteria: Option<Vec<EstimateCriteria>>,
   /// First-seen union; absent model terms are unavailable, never zero.
   pub parameter_names: Vec<String>,
+  /// Present only for an explicit successful into() request.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub coefficient_table: Option<crate::DatasetInfo>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

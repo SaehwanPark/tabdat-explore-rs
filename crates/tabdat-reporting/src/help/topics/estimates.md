@@ -3,7 +3,7 @@
 Installed syntax:
 - `estimates store NAME`
 - `estimates store NAME, covariance(working)` or `covariance(sandwich)` (Gaussian or Poisson GEE)
-- `estimates table NAME [NAME ...] [, criteria]`
+- `estimates table NAME [NAME ...] [, criteria | into(TABLE)]`
 - `estimates drop NAME [NAME ...]`
 
 Keep immutable reporting snapshots of successful current OLS, WLS,
@@ -11,6 +11,31 @@ diagonal GLS, 2SLS, two-step linear IV GMM, logit,
 probit, Tobit, joint ML or two-step Heckman, Poisson, NB2, explicit-formula NLS, linear FE/RE with model-based or unit-cluster covariance, Poisson
 FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
+
+To reuse the main coefficients in SQL or export them at full precision,
+supply `into(TABLE)` with a new session table name. For example,
+
+```
+regress y x
+estimates store ordinary
+regress y x, robust
+estimates store hc1
+estimates table ordinary hc1, into(terms)
+use terms
+sql """SELECT model, term, estimate, standard_error FROM active ORDER BY model_index, coefficient_index"""
+export terms.csv
+```
+
+The comparison prints as usual. Only `use terms` changes the active data.
+The new table has one row per entry of each saved `coefficients` vector.
+Zero-based `model_index` follows the request and `coefficient_index` follows
+the fit. Absent terms have no row. Unavailable fields are SQL NULL.
+`observation_count` counts retained source rows. For Between, `ss_count`
+counts person means. `ss_basis` distinguishes linear, within and between
+sums. Use `inference_df` for t inference and `residual_df` for residual scale.
+The full report retains the covariance matrix, secondary equations and
+normalized clustered FE intercept outside this projection. Existing tables
+are protected. Use `criteria` in a separate comparison.
 
 OLS, WLS, diagonal GLS and 2SLS include total, residual and model sums of squares, root
 MSE and residual df. Total SS uses the fitted sample mean with a constant

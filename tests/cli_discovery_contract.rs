@@ -212,7 +212,10 @@ fn cli_json_lists_command_effects() {
   let mlogit = commands.iter().find(|c| c["name"] == "mlogit").unwrap();
   assert_eq!(mlogit["effects"], serde_json::json!(["read"]));
   let estimates = commands.iter().find(|c| c["name"] == "estimates").unwrap();
-  assert_eq!(estimates["effects"], serde_json::json!(["read", "control"]));
+  assert_eq!(
+    estimates["effects"],
+    serde_json::json!(["read", "write", "control"])
+  );
   let line = commands.iter().find(|c| c["name"] == "line").unwrap();
   assert_eq!(line["effects"], serde_json::json!(["read", "plot"]));
   let qregplot = commands.iter().find(|c| c["name"] == "qregplot").unwrap();
@@ -585,7 +588,7 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
   );
   assert_eq!(
     envelope["data"]["options"],
-    serde_json::json!([{"name":"covariance","required":false},{"name":"criteria","required":false}])
+    serde_json::json!([{"name":"covariance","required":false},{"name":"criteria","required":false},{"name":"into","required":false}])
   );
   for (topic, phrases) in [
     (
@@ -594,6 +597,7 @@ fn mixed_panel_reporting_discovery_requires_explicit_gee_covariance_and_honest_i
         "covariance(working)",
         "covariance(sandwich)",
         "criteria",
+        "into(TABLE)",
         "athrho",
         "Student t(N-G-p)",
         "uncorrected unit sandwich",
