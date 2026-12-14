@@ -42,6 +42,9 @@ of competing exits see the [Aalen–Johansen example](../mma19p1comprisks/cif.md
 See the [survival table guide](../mma17p2kmextra/sts.md) for Greenwood,
 Aalen and the handling of ties and boundary values.
 
+[Figures 17.3–17.6](graphs.md) plot both tables with numbers at risk
+and compare the curves by UI status.
+
 [Survival summaries](../mma17p2kmextra/summary.md) compare person-time
 rates and first-crossing quartiles on the same records with `stsum, by(ui)`.
 

@@ -81,6 +81,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [List and export survival curves](examples/mma17p2kmextra/sts.md).
   Use `sts list` to see the risk sets and `sts gen` for Kaplan–Meier
   estimates, hazard jumps and pointwise uncertainty by group.
+- [Draw survival and cumulative hazard curves](examples/mma17p4duration/graphs.md).
+  Compare groups in the terminal or save the curves, pointwise limits
+  and numbers at risk as an SVG with `sts graph`.
 - [Compare re-employment curves by UI status](examples/mma17p4duration/tables.md).
   Reproduce Tables 17.6 and 17.7 on 3,343 spells with tied exits and censoring.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
