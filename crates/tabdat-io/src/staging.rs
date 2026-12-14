@@ -1,4 +1,4 @@
-//! Publish completed text by linking a closed, exclusive sibling file.
+//! Publish completed output from an exclusive sibling file.
 use std::{
   fs::OpenOptions,
   io::{self, Write},
@@ -16,30 +16,40 @@ impl Drop for Stage {
 }
 
 impl Stage {
-  pub fn write(parent: &Path, name: &str, contents: &str) -> io::Result<Self> {
+  pub fn create(parent: &Path, name: &str) -> io::Result<(Self, std::fs::File)> {
     for _ in 0..100 {
       let serial = SEQUENCE.fetch_add(1, Ordering::Relaxed);
       let path = parent.join(format!(
         ".tabdat-{name}-{}-{serial}.tmp",
         std::process::id()
       ));
-      let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
+      let file = match OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&path)
+      {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
         Err(e) => return Err(e),
       };
-      let stage = Self(path);
-      let result = file
-        .write_all(contents.as_bytes())
-        .and_then(|()| file.flush());
-      drop(file);
-      result?;
-      return Ok(stage);
+      return Ok((Self(path), file));
     }
     Err(io::Error::new(
       io::ErrorKind::AlreadyExists,
       "could not allocate an exclusive sibling stage",
     ))
+  }
+
+  pub fn write(parent: &Path, name: &str, contents: &str) -> io::Result<Self> {
+    let (stage, mut file) = Self::create(parent, name)?;
+    file.write_all(contents.as_bytes())?;
+    file.flush()?;
+    Ok(stage)
+  }
+
+  pub fn replace(&self, target: &Path) -> io::Result<()> {
+    std::fs::rename(&self.0, target)
   }
 
   pub fn publish(&self, target: &Path) -> io::Result<()> {

@@ -57,7 +57,7 @@ pub struct DatasetInfo {
   pub lazy_engine: Option<LazyEngine>,
 }
 
-/// The owned result returned after an eager local Parquet or CSV load.
+/// The owned result returned after an eager local Parquet, CSV or Stata load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoadResult {
   /// Metadata for the newly active dataset.
@@ -673,7 +673,7 @@ pub struct CollapseResult {
   pub dataset: DatasetInfo,
 }
 
-/// The owned result returned after writing the active dataset to Parquet.
+/// The owned result returned after writing the active dataset to Parquet or Stata.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveResult {
   /// The output path requested by the caller.
@@ -1442,7 +1442,7 @@ pub enum ExecutionResult {
   By(ByResult),
   /// Replaces the active relation with a bounded grouped aggregate relation.
   Collapse(CollapseResult),
-  /// Writes the active relation to a Parquet file without changing state.
+  /// Writes the active relation to a Parquet or Stata file without changing state.
   Save(SaveResult),
   /// Writes the active relation to a CSV file without changing state.
   Export(ExportResult),

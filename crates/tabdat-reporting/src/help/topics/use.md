@@ -29,6 +29,7 @@ Notes:
   missings, and empty fixed-width strings become SQL NULL. Use
   `label list` to inspect imported labels. Long-string columns require
   a conversion to fixed-width text or a supported interchange format.
+  See `help save` for writing a labelled release 118 file.
 - `use name` reactivates a session-local named table and restores its stored row sequence. An exact registered name takes precedence over a same-name file/directory; `status` lists registered names. Completion does not change activation semantics or certify data/model compatibility.
 
 Links:

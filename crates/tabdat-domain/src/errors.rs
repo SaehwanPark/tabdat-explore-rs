@@ -106,6 +106,8 @@ pub enum RuntimeError {
   RowCount { path: PathBuf },
   /// DuckDB could not read the staged CSV relation.
   CsvRead { path: PathBuf },
+  /// Stata output failed before publication.
+  StataWrite { path: PathBuf, message: String },
   /// The Stata dataset could not be staged or published.
   StataRead { path: PathBuf, message: String },
   /// DuckDB could not inspect the staged CSV schema.
@@ -118,7 +120,7 @@ pub enum RuntimeError {
   Transaction { path: PathBuf },
   /// DuckDB could not initialize its in-memory connection.
   BackendInitialization,
-  /// The save destination is not a Parquet path.
+  /// The save destination has an unsupported extension.
   SaveUnsupportedFormat { path: PathBuf },
   /// The save destination already exists and replacement was not requested.
   SaveTargetExists { path: PathBuf },
@@ -700,7 +702,7 @@ impl fmt::Display for RuntimeError {
         "{command} requires an active dataset; run use <path> first"
       ),
       Self::UnsupportedUseConfiguration => {
-        formatter.write_str("use runtime slice supports only eager local Parquet or CSV loads")
+        formatter.write_str("use supports eager local Parquet, CSV and Stata files with CSV options only for CSV")
       }
       Self::NonUtf8Path { path } => {
         write!(formatter, "use path is not valid UTF-8: {}", path.display())
@@ -736,6 +738,9 @@ impl fmt::Display for RuntimeError {
       Self::CsvRead { path } => {
         write!(formatter, "use could not read CSV file: {}", path.display())
       }
+      Self::StataWrite { path, message } => {
+        write!(formatter, "save could not write Stata file {}: {message}", path.display())
+      }
       Self::StataRead { path, message } => {
         write!(formatter, "use could not read Stata file {}: {message}", path.display())
       }
@@ -768,7 +773,7 @@ impl fmt::Display for RuntimeError {
       Self::BackendInitialization => formatter.write_str("use could not initialize DuckDB"),
       Self::SaveUnsupportedFormat { path } => write!(
         formatter,
-        "save only supports .parquet files: {}",
+        "save supports .parquet and .dta files: {}",
         path.display()
       ),
       Self::SaveTargetExists { path } => {

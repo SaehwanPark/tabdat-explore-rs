@@ -853,19 +853,27 @@ impl Session {
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "save" })?;
     let path = PathBuf::from(raw_path);
-    tabdat_io::prepare_output_path(&path, replace, tabdat_io::OutputFormat::Parquet)?;
-
-    self
+    let backend = self
       .backend
       .as_ref()
-      .ok_or_else(|| RuntimeError::SaveFailed { path: path.clone() })?
-      .save_active_parquet(&path)
-      .map_err(|_| RuntimeError::SaveFailed { path: path.clone() })?;
+      .ok_or_else(|| RuntimeError::SaveFailed { path: path.clone() })?;
+    let columns = if path
+      .extension()
+      .is_some_and(|ext| ext.eq_ignore_ascii_case("dta"))
+    {
+      backend.save_active_stata(&path, replace, dataset, &self.label_metadata)?
+    } else {
+      tabdat_io::prepare_output_path(&path, replace, tabdat_io::OutputFormat::Parquet)?;
+      backend
+        .save_active_parquet(&path)
+        .map_err(|_| RuntimeError::SaveFailed { path: path.clone() })?;
+      dataset.columns.clone()
+    };
 
     let saved_dataset = DatasetInfo {
       source: path.clone(),
       row_count: dataset.row_count,
-      columns: dataset.columns.clone(),
+      columns,
       execution_mode: dataset.execution_mode,
       lazy_engine: dataset.lazy_engine,
     };

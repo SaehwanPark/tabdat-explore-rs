@@ -16,7 +16,7 @@ contains executable workflows and their local contracts. The roadmap sets
 priority and acceptance direction. It does not duplicate delivery logs.
 
 The installed baseline is a usable data-preparation, EDA and regression core.
-It includes local eager CSV, Parquet and fixed-width Stata data, scripts, terminal and JSON output,
+It includes local eager CSV, Parquet and [fixed-width Stata data exchange](reference/command-results.md#saving-stata-files), scripts, terminal and JSON output,
 bounded linear, IV, panel, binary, count and selected nonlinear workflows, and
 reference-checked textbook slices. Parser acceptance, executable behavior,
 independent numerical evidence and release readiness remain separate claims.

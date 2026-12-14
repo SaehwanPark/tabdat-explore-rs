@@ -3813,8 +3813,8 @@ Names/attachments/sets are producer-normalized; mappings retain definition
 order. `label list names` filters sets and matching attachments but still
 includes all variable labels. Defining/replacing/clearing/dropping labels
 changes metadata only, not data or cached models. Other dataset envelopes
-retain their existing null label/panel placeholders. Labels are session-local:
-a new `use` clears them, and CSV/Parquet save/export does not archive them.
+retain their existing null label/panel placeholders. A new `use` replaces the active dictionary.
+[Stata files](#saving-stata-files) restore supported labels. CSV and Parquet omit them.
 `label save`/`label use` are not installed. See `help label`.
 
 `encode`/`decode` report additive `EncodeResult`/`DecodeResult` with owned
@@ -4019,21 +4019,75 @@ See `help sort`/`help gsort`.
 
 ## Persistence
 
-`save` (local Parquet) and `export` (local CSV) return additive `SaveResult` and
-`ExportResult` envelopes with requested `data.path` and output-oriented
-`data.dataset`, reusing the existing metadata shape. The reported dataset path
-is the destination, not the unchanged active source shown by `describe`.
-Prediction columns are included; data/model state and label/panel placeholder
-policy are unchanged. Existing targets require `replace`; refused overwrite
-preserves their bytes. Paths with spaces/commas can be quoted.
+`save` (local Parquet or Stata) and `export` (local CSV) return `SaveResult`
+and `ExportResult` with the requested `data.path` and output-oriented
+`data.dataset`. The reported path is the destination. `describe` continues
+to report the active source. Save includes predictions and preserves
+the active data, labels, declarations and retained models. Dataset
+label/panel placeholders stay null. Quote paths with spaces or commas.
 
-Persistence is **not atomic file publication**: a native failure may leave
-partial output or alter a replaced file, and created parent directories may
-remain. CSV is text interchange, not a general type/label archive. Result I/O
-failure stops later commands but does not roll back files already written by
-the completed command. Roundtrips and these failure boundaries are tested;
-no general filesystem rollback or platform guarantee is claimed. See `help save`,
-`help export` and MIG-0008.
+### Saving Stata files
+
+`save survey.dta [, replace]` writes a little-endian release 118 file.
+`use survey.dta` restores the recorded data and supported dictionaries.
+`label list` reports them. The reported output schema uses the DuckDB types
+that [loading the file](#local-stata-input) will produce. This example
+keeps the dictionary with the rows.
+
+```text
+use survey.csv
+label variable employed "Employment status"
+label define work 0 "No" 1 "Yes"
+label values employed work
+save survey.dta
+use survey.dta
+label list
+```
+
+The first scan selects storage from the full active relation. The second
+writes rows in the same order. Consult the Stata references for
+[storage limits](https://www.stata.com/manuals/ddatatypes.pdf),
+[names](https://www.stata.com/manuals/u11.pdf#page=16) and
+[labels](https://www.stata.com/manuals/dlabel.pdf).
+
+| Active data | On disk and after reloading |
+| --- | --- |
+| `BOOLEAN`, `TINYINT` | byte (`TINYINT`), booleans as 0 and 1 |
+| `UTINYINT`, `SMALLINT` | int (`SMALLINT`) |
+| Larger signed and unsigned integers, scale-zero decimals | long (`INTEGER`) within −2,147,483,647 through 2,147,483,620. All integer classes widen through the next storage type as needed to avoid reserved codes, up to double (`DOUBLE`) in the exact range ±2^53. |
+| `FLOAT`, `DOUBLE` | float (`FLOAT`) or double (`DOUBLE`). Float widens for values outside the present float range. Nonfinite values and numbers outside the Stata double range fail. |
+| `VARCHAR` | Fixed-width UTF-8 through 2,045 bytes, reloaded as `VARCHAR`. Present empty strings and embedded NUL fail. |
+| SQL NULL | Numeric system missing or an empty fixed-width string, both reloaded as NULL. |
+
+Convert fractional decimals, dates and unsupported columns explicitly.
+There must be 1 to 32,767 columns. Use valid Stata names up to 32
+characters and variable labels of 1 to 80 characters. Each value-label
+set can contain 1 to 65,536 distinct nonmissing long integer keys with
+display text up to 32,000 characters. All sets are included, even without
+attachments. Keys are sorted numerically in the file. Attach sets only
+to numeric variables. Invalid names, labels or storage fail the whole
+save. Calendar display formats, tagged missing codes, strL, model and
+panel declarations are outside this contract.
+
+The [optional R check](../../crates/tabdat-runtime/tests/fixtures/stata_save_reference.R)
+reads generated files with `readstata13` 0.11.0, independently checking
+label attachments, an unattached dictionary, missingness, order, numeric
+limits and the maximum UTF-8 field width. From the repository root run
+`Rscript --vanilla crates/tabdat-runtime/tests/fixtures/stata_save_reference.R target/release/tabdat-explore-rs`
+after building the release binary.
+
+### Publishing files
+
+Existing destinations require `replace`. A refusal preserves the file.
+Stata output is completed in a sibling file. A hard link installs a new
+file without overwriting a concurrent writer. Replacement uses rename.
+A filesystem that cannot install the file returns an error. CSV and
+Parquet write through DuckDB and a native failure can leave partial
+output. Created parent directories may remain. Neither CSV nor Parquet
+stores the label dictionary.
+
+A failed result stream stops later commands. Completed files remain on
+disk. See `help save`, `help export` and MIG-0008.
 
 ## Competing-risk cumulative incidence
 
@@ -5163,7 +5217,7 @@ The adapter uses the MIT-licensed Rust `dta` crate, pinned to 0.6.0.
 The validation covers original release 110 data and modern release 118
 UTF-8 and tagged-missing storage. The read scope uses fixed-width
 columns and preserves numeric calendar values in their original units.
-Use the existing CSV and Parquet export formats for interoperability.
+See [saving Stata files](#saving-stata-files) for release 118 output.
 
 ## Column profiles
 
