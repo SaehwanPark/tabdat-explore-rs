@@ -17,6 +17,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - `predict name, posterior_predictive saving("draws.parquet")` writes
   one new file and leaves the table unchanged. Omit `interval` and `std`.
   See `help bayes_prefix` for the file schema and limits.
+- After `eivlogit`, use `pr`, `pr se` or `pr interval [level(95)]`.
+  These integrate over the latent predictor given the current noisy
+  measurement. No outcome column is required.
 - After `cvlasso`, `cvridge` or `cvelasticnet`, `xb` and `residuals` use
   the selected full-sample refit and every current predictor. Reserve
   separate test rows when measuring generalization.

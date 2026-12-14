@@ -217,6 +217,8 @@ pub enum Command {
   DrDid { command: DrDidCommand },
   /// Fit a partial-linear treatment model with cross-fitted Lasso nuisances.
   Dml { command: DmlCommand },
+  /// Fit a logit for one noisy measurement of a uniform latent covariate.
+  EivLogit { command: EivLogitCommand },
   /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
   /// Compute a linear combination of fitted model parameters.
@@ -1679,6 +1681,15 @@ pub struct DmlCommand {
   pub seed: Option<i64>,
   /// Include unpenalized intercepts in the nuisance regressions.
   pub include_intercept: bool,
+}
+
+/// The required uniform01 option is part of this command's fixed model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EivLogitCommand {
+  pub outcome: String,
+  pub proxy: String,
+  pub ratio: String,
+  pub robust: bool,
 }
 
 /// Linear residual inclusion with one endogenous regressor.

@@ -87,6 +87,7 @@ impl Command {
       | Self::Did { .. }
       | Self::DrDid { .. }
       | Self::Dml { .. }
+      | Self::EivLogit { .. }
       | Self::CfRegress { .. }
       | Self::Logit { .. }
       | Self::Probit { .. }

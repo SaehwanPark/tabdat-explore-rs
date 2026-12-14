@@ -43,6 +43,7 @@ mod control_function;
 mod correlate;
 mod count;
 mod distribution_tests;
+mod eiv_logit;
 mod heckman;
 mod histogram;
 mod inspection;
@@ -200,6 +201,7 @@ impl Session {
       Command::RegressQuery { command, condition } => {
         self.execute_regress_query(&command, &condition)
       }
+      Command::EivLogit { command } => self.execute_eiv_logit(&command),
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),

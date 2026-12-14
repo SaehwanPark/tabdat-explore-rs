@@ -132,6 +132,7 @@ pub enum EstimationFamily {
   DrDid,
   Dml,
   DynamicPanel,
+  EivLogit,
   ControlFunction,
 }
 
@@ -472,6 +473,7 @@ pub enum EstimationState {
   Dml(ModelState),
   DynamicPanel(ModelState),
   DifferenceGmm(Box<crate::DifferenceGmmReport>),
+  EivLogitFit(Box<tabdat_stats::EivLogitResult>),
   ControlFunctionFit(Box<tabdat_stats::ControlFunctionResult>),
   ControlFunction(ModelState),
 }
@@ -581,6 +583,7 @@ impl EstimationState {
       Self::DrDidFit(..) | Self::DrDid(..) => EstimationFamily::DrDid,
       Self::DmlFit(..) | Self::Dml(..) => EstimationFamily::Dml,
       Self::DynamicPanel(..) | Self::DifferenceGmm(..) => EstimationFamily::DynamicPanel,
+      Self::EivLogitFit(_) => EstimationFamily::EivLogit,
       Self::ControlFunctionFit(..) | Self::ControlFunction(..) => EstimationFamily::ControlFunction,
     }
   }

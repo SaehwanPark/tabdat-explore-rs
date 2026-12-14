@@ -60,8 +60,15 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 108);
-  for name in ["condition", "corr", "correlate", "hettest", "sktest"] {
+  assert_eq!(commands.len(), 109);
+  for name in [
+    "condition",
+    "corr",
+    "correlate",
+    "eivlogit",
+    "hettest",
+    "sktest",
+  ] {
     let entry = commands.iter().find(|c| c["name"] == name).unwrap();
     assert_eq!(entry["help_topic"], name);
   }
@@ -158,7 +165,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 108);
+  assert_eq!(commands.len(), 109);
   for name in ["condition", "corr", "correlate", "hettest", "sktest"] {
     let entry = commands.iter().find(|c| c["name"] == name).unwrap();
     assert_eq!(entry["effects"], serde_json::json!(["read"]));

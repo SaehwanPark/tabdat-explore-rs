@@ -783,6 +783,40 @@ fn panel_logit_report(r: &tabdat_stats::PanelLogitResult) -> String {
   )
 }
 
+fn eiv_logit_report(f: &tabdat_stats::EivLogitResult) -> String {
+  let cov = if f.robust {
+    "Row score sandwich, N/(N-1)"
+  } else {
+    "Inverse observed information"
+  };
+  let mut out = format!(
+    "Measurement-error logit for {}\nN = {}, events = {}, dropped = {}\nUniform(0,1) latent predictor, observed proxy {}\nGaussian error, variance ratio = {}, SD = {:.8}\nConditional log likelihood = {:.8}, null = {:.8}\nBrier score = {:.8}, steps = {}, max mean score = {:.3e}\n",
+    f.outcome.escape_debug(),
+    f.observation_count,
+    f.event_count,
+    f.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    f.proxy.escape_debug(),
+    f.ratio,
+    f.measurement_sd,
+    f.log_likelihood,
+    f.null_log_likelihood,
+    f.brier_score,
+    f.iterations,
+    f.max_mean_score
+  );
+  if let Some(limit) = f.threshold_log_likelihood {
+    writeln!(
+      out,
+      "Infinite-slope limit = {limit:.8}, integration checked at {} nodes",
+      f.check_nodes
+    )
+    .unwrap();
+  }
+  writeln!(out, "{cov}, normal inference at fixed measurement law").unwrap();
+  out.push_str(&logit_estimates(&f.coefficients));
+  out
+}
+
 fn control_function_report(r: &tabdat_stats::ControlFunctionResult) -> String {
   let mut text = format!(
     "Linear control function for {}, endogenous = {}, excluded instruments = {}\nN = {}, candidates = {}, dropped = {}, intercept = {}\nFirst-stage R2 = {}, augmented R2 = {}\n",
@@ -5451,6 +5485,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
+    ExecutionResult::EivLogit(result) => eiv_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
     ExecutionResult::ZeroInflated(result) | ExecutionResult::Hurdle(result) => {
       two_part_count_report(result)
