@@ -1,8 +1,13 @@
 //! Nonparametric survival at every observed exit, including ties, splits
 //! and censor-only times. The caller supplies one group at a time.
+mod summary;
 use crate::matrix::add_compensated;
 use crate::{CoxBaselineEstimate, MAX_COX_OBSERVATIONS, StatsError, normal_quantile};
 use serde::{Deserialize, Serialize};
+pub use summary::{
+  SubjectDistribution, SurvivalDescription, SurvivalTimeSummary, describe_survival,
+  survival_time_summary,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExitKind {

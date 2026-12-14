@@ -59,7 +59,10 @@ mod count_probabilities;
 mod count_residuals;
 mod cox;
 mod survival;
-pub use survival::{ExitKind, SurvivalInterval, SurvivalStep, survival_table};
+pub use survival::{
+  ExitKind, SubjectDistribution, SurvivalDescription, SurvivalInterval, SurvivalStep,
+  SurvivalTimeSummary, describe_survival, survival_table, survival_time_summary,
+};
 pub mod diagnostics;
 mod distributions;
 mod kernel_density;
