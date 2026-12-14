@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the native ZIP/ZINB2 RAND run against a separate R likelihood and reader."""
+"""Check the native ZIP/ZINB2 or hurdle RAND run against a separate R likelihood and reader."""
 import csv
 import hashlib
 import json
@@ -9,7 +9,7 @@ import sys
 
 PIN = "8364cf9e53e32c794bcf0313a1590adcedf4e0526ba792884c7978cde169a628"
 COUNT = "logc idp lpi fmde physlm disea hlthg hlthf hlthp linc lfam educdec xage female child fchild black".split()
-INFLATE = "logc idp physlm female child".split()
+GATE = "logc idp physlm female child".split()
 PRED = "xb n pr pmf0 pmf2 cdf2 residuals pearson".split()
 MISSING = {9746, 10153, 10400, 10859}
 
@@ -39,12 +39,16 @@ def near(actual, expected, key):
 
 
 def check_fit(events, model, ref):
-  kind = "ZipRegressionResult" if model == "zip" else "ZinbRegressionResult"
-  results = [e["data"] for e in events if e["result_type"] == kind]
+  hurdle = model in ("poisson", "negbin")
+  nb = model in ("zinb", "negbin")
+  gate = "positive" if hurdle else "inflate"
+  kind = "HurdleRegressionResult" if hurdle else ("ZinbRegressionResult" if nb else "ZipRegressionResult")
+  estimator = ("hurdle_" if hurdle else "zero_inflated_") + ("nb2" if nb else "poisson")
+  results = [e["data"] for e in events if e["result_type"] == kind and e["data"]["estimator"] == estimator]
   assert len(results) == 3
   names = [f"count:{n}" for n in ["intercept"] + COUNT]
-  names.extend(f"inflate:{n}" for n in ["intercept"] + INFLATE)
-  if model == "zinb":
+  names.extend(f"{gate}:{n}" for n in ["intercept"] + GATE)
+  if nb:
     names.append("lnalpha")
   modes = ["nonrobust", "robust", "cluster(person)"]
   methods = ["joint_observed_information", "joint_score_sandwich_n_over_n_minus_1",
@@ -53,7 +57,14 @@ def check_fit(events, model, ref):
     assert data["observation_count"] == 20186 and data["observed_zeros"] == 6308
     assert data["sample"] == {"total_observations": 20190, "dropped_observations": 4}
     assert data["outcome"] == "y" and data["predictors"] == COUNT
-    assert data["inflate_predictors"] == INFLATE and data["include_intercept"]
+    assert data[gate + "_predictors"] == GATE and data["include_intercept"]
+    if hurdle:
+      assert data["zero_truncated"] and data["positive_link"] == "logit"
+      assert data["positive_observations"] == 13878
+      assert "inflation_link" not in data and "inflate_predictors" not in data
+      assert data["null_model"] == "count_and_positive_intercepts"
+    else:
+      assert data["inflation_link"] == "logit" and "positive_predictors" not in data
     assert data["covariance_parameter_names"] == names
     assert data["parameter_count"] == len(names)
     assert [c["name"] for c in data["coefficients"]] == names
@@ -80,15 +91,15 @@ def check_fit(events, model, ref):
     err = near(get(fit, key), float(row["value"]), path)
     if key.startswith("covariance_matrix/"):
       cov.append(err)
-  assert len(seen) == (2169 if model == "zip" else 2333)
+  assert len(seen) == (2169 if not nb else (2335 if hurdle else 2333))
   assert len(cov) == 3 * len(names)**2
   gof = [e["data"] for e in events if e["result_type"] == "TableResult"]
   assert len(gof) == 2
-  table = gof[int(model == "zinb")]
+  table = gof[int(nb)]
   assert table["headers"] == ["Metric", "Value"]
   reference = results[2]
   expected = ["log_likelihood", "log_likelihood_null", "pseudo_r_squared", "pearson_chi2", "aic", "bic"]
-  expected += (["lnalpha"] if model == "zinb" else []) + ["observation_count", "observed_zeros", "expected_zeros"]
+  expected += (["lnalpha"] if nb else []) + ["observation_count", "observed_zeros", "expected_zeros"]
   assert [k for k, _ in table["rows"]] == expected
   for name, value in table["rows"]:
     target = reference["coefficients"][-1]["value"] if name == "lnalpha" else reference[name]
@@ -96,16 +107,17 @@ def check_fit(events, model, ref):
   print(model, len(seen), "reference fields,", len(cov), "covariance cells, maximum covariance error", max(cov))
 
 
-def check_rows(native, ref):
+def check_rows(native, ref, models, hurdle):
   inputs = ["source_row", "person", "study_year", "y"] + COUNT
-  models = ["zip", "zinb"]
+  fields = PRED[:3] + ["positive"] + PRED[3:] if hurdle else PRED
+  output = "hurdle_predictions.csv" if hurdle else "zero_inflated_predictions.csv"
   predictions = {m: rows(ref / (m + "_pred.csv")) for m in models}
-  columns = [m + "_" + name for m in models for name in PRED]
+  columns = [m + "_" + name for m in models for name in fields]
   ids = set()
   count = 0
   max_error = 0
   total = 0
-  pairs = zip(rows(native / "zero_inflated_predictions.csv"), rows(ref / "source.csv"), strict=True)
+  pairs = zip(rows(native / output), rows(ref / "source.csv"), strict=True)
   for i, (a, b) in enumerate(pairs, 1):
     assert list(a) == inputs + columns and list(b) == inputs
     assert a["source_row"] == str(i)
@@ -121,11 +133,19 @@ def check_rows(native, ref):
     for m in models:
       r = next(predictions[m])
       assert int(r["i"]) == count
-      for name in PRED:
+      for name in fields:
         key = m + "_" + name
         diff = near(float(a[key]), float(r[name]), key)
         max_error = max(max_error, diff)
-      assert 0 <= float(a[m + "_pr"]) <= float(a[m + "_pmf0"]) <= float(a[m + "_cdf2"]) <= 1
+      pr = float(a[m + "_pr"])
+      zero = float(a[m + "_pmf0"])
+      assert 0 <= zero <= float(a[m + "_cdf2"]) <= 1
+      if hurdle:
+        assert 0 <= pr <= 1 and abs(pr + zero - 1) < 1e-14
+        positive = float(a[m + "_positive"])
+        assert positive >= 1 and abs(pr * positive - float(a[m + "_n"])) < 1e-12
+      else:
+        assert 0 <= pr <= zero
     count += 1
   assert i == 20190 and count == len(ids) == 20186 and total == 57746
   assert len({person for person, _ in ids}) == 5908
@@ -134,12 +154,15 @@ def check_rows(native, ref):
 
 
 if __name__ == "__main__":
-  if len(sys.argv) != 3:
-    raise SystemExit("usage: check_zero_inflated.py JSON_RUN_DIRECTORY R_REFERENCE_DIRECTORY")
-  native, ref = map(Path, sys.argv[1:])
+  hurdle = sys.argv[1:2] == ["--hurdle"]
+  args = sys.argv[2:] if hurdle else sys.argv[1:]
+  if len(args) != 2:
+    raise SystemExit("usage: check_zero_inflated.py [--hurdle] JSON_RUN_DIRECTORY R_REFERENCE_DIRECTORY")
+  native, ref = map(Path, args)
   assert hashlib.sha256((native / "randdata.dta").read_bytes()).hexdigest() == PIN
   events = [json.loads(line) for line in (native / "events").read_text().splitlines()]
-  assert len(events) == 29 and all("error" not in e for e in events)
-  for model in ["zip", "zinb"]:
+  assert len(events) == (31 if hurdle else 29) and all("error" not in e for e in events)
+  models = ["poisson", "negbin"] if hurdle else ["zip", "zinb"]
+  for model in models:
     check_fit(events, model, ref)
-  check_rows(native, ref)
+  check_rows(native, ref, models, hurdle)

@@ -63,6 +63,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles.
+- [Any doctor visit and the number of visits](examples/mma20p1count/hurdle.md)
+  separates participation from the size of positive counts using hurdle
+  Poisson and NB2 with person-level inference.
 - [Zero-inflated doctor visits](examples/mma20p1count/zero_inflated.md)
   compares structural and observed zeros, grouped uncertainty and fitted
   probabilities under Poisson and negative binomial mixtures.

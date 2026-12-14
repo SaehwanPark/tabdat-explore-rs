@@ -1,5 +1,8 @@
 # Native Poisson ML / robust QMLE and NB2: RAND doctor visits
 
+[Compare hurdle Poisson and NB2](hurdle.md) with a logit for any visit
+and a separate count equation for the number of visits given any.
+
 [Compare ZIP and ZINB2](zero_inflated.md) on the original Stata rows
 with a second equation for structural zeros, person-level uncertainty
 and retained fit diagnostics. This is a separate model extension.

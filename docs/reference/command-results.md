@@ -1923,6 +1923,32 @@ Missing/nonfinite inputs become NULL. New fit failures clear stale inference.
 See the [original-source example](../../examples/mma20p1count/zero_inflated.md)
 for likelihood assumptions, failure cases and independent checks.
 
+## Hurdle Poisson and NB2
+
+`hurdle y xvars, positive(zvars) [nb2] [robust | cluster(unit)] [noconstant]`
+returns `HurdleRegressionResult`. The sample, coefficient fields,
+covariance labels and corrections, optimizer checks and `estat gof` fields
+follow the preceding two-equation contract.
+
+- `estimator` is `hurdle_poisson` or `hurdle_nb2`. The count equation uses
+  `predictors`, `count_link="log"` and `zero_truncated=true`.
+  `positive_predictors` and `positive_link="logit"` describe P(Y>0).
+  Inflation fields are omitted. `positive_observations` counts retained
+  positive responses identifying the count equation.
+- Coefficients and covariance axes are `count:` terms, `positive:` terms
+  and optional `lnalpha` in order, with each intercept first. The complete
+  sample contributes to the logit. Joint robust and cluster sandwiches
+  retain cross-equation covariance. The identified `null_model` is
+  `count_and_positive_intercepts`. Unavailable cases keep the same codes
+  as ZIP and ZINB2.
+- `predict` uses both sets of current predictors. `xb` is the log count
+  mean before truncation, `pr` gives P(Y>0), `positive` gives E[Y given Y>0]
+  and `n` is their product. `pmf(0)` equals 1−P(Y>0). Fixed `pmf(k)` and
+  `cdf(k)` use the unconditional distribution. `residuals` and `pearson`
+  require current y. The same work and atomicity limits apply.
+
+See [RAND participation and positive counts](../../examples/mma20p1count/hurdle.md).
+
 ## Retained count probability-frequency reports
 
 `estat countprob [, max(10)]` is read-only after an owned Poisson/NB2 fit,
