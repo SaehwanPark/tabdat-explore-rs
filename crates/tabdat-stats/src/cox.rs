@@ -16,7 +16,9 @@ pub const MAX_COX_WORK: usize = 20_000_000;
 const NORMAL_95: f64 = 1.959963984540054;
 
 mod kp;
+mod uncertainty;
 pub use kp::CoxKpBaselineStep;
+pub use uncertainty::{CoxBaselineCurve, CoxBaselineEstimate};
 
 /// Unlike a location-model EstimationProblem, Cox admits zero predictors and
 /// forbids an intercept. These owned values are the already retained finite sample.
@@ -105,6 +107,8 @@ pub enum CoxPredictionKind {
   CumulativeHazard,
   Survival,
   KpSurvival,
+  /// Breslow increment at this exact time, zero between failure knots.
+  HazardJump,
 }
 
 fn invalid(message: &str) -> StatsError {
@@ -670,7 +674,15 @@ pub fn cox_predict_row(
         0.0
       });
     }
-    result.baseline[end - 1].log_cumulative_hazard
+    let step = &result.baseline[end - 1];
+    if kind == CoxPredictionKind::HazardJump {
+      if step.time != t {
+        return Ok(0.0);
+      }
+      step.log_increment
+    } else {
+      step.log_cumulative_hazard
+    }
   };
   let centered: Vec<f64> = predictors
     .iter()
