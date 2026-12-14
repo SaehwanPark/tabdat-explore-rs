@@ -46,6 +46,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and inspect the three first stages and structural sums of squares.
   [Check instrument relevance](examples/mma04p4ivweak/first_stage.md)
   with `estat firststage` and see why a joint statistic may be unavailable.
+- [Household spending by conditional quantile](examples/mma04p2qreg/original_dta.md)
+  with two SVG figures and paired bootstrap draws for comparing slopes.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)

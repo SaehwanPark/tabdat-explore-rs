@@ -3478,11 +3478,14 @@ replication aborts without discard/redraw or retained-model/data mutation.
 
 ## Ordered OLS coefficient draws
 
-Append `coefdraws(new_table)` to the IID or `cluster(unit)` OLS pairs
-bootstrap to write a new session table. Whole-entity Gaussian identity GEE
+Append `coefdraws(new_table)` to the IID or `cluster(unit)` OLS or
+quantile pairs bootstrap to write a new session table. Whole-entity Gaussian identity GEE
 also supports this option for `model(gaussian_exchangeable_gee)` and
-`model(gaussian_ar1_gee)`. The default remains read-only. Other models,
-`quantiles` and `contrast` do not accept the option. The active table, its
+`model(gaussian_ar1_gee)`. The default remains read-only.
+For `quantiles`, K counts all fitted coefficients at all quantiles.
+The terms are quantile-major, such as `q0.25:intercept` and `q0.25:x`.
+An optional two-quantile `contrast` retains the same individual coefficients
+with no additional contrast rows. The active table, its
 metadata, the latest fitted model
 and saved estimates stay in place. A name collision, failed refit or write
 error leaves no partial table.
@@ -3586,14 +3589,17 @@ R. Batch and script JSON admission includes `maxscore`.
 
 ### Joint IID and whole-cluster pairs-bootstrap quantiles
 
-`bootstrap y xvars, quantiles(.25 .5 .75) [cluster(unit)] seed(integer) [reps(200) noconstant]`
+`bootstrap y xvars, quantiles(.25 .5 .75) [cluster(unit)] seed(integer) [reps(200) noconstant] [coefdraws(table)]`
 returns CLI-v1 `QuantileBootstrapResult`, estimator
 `iid_pairs_bootstrap_joint_quantiles`, or
 `whole_cluster_pairs_bootstrap_joint_quantiles` with `cluster(unit)`. Existing
 OLS bootstrap result/command shapes remain unchanged; typed commands use
 `QuantileBootstrapCommand` wrapping its common bootstrap options and original
-numeric quantile spellings. It has read-only requirements/effects and never
-installs/clears a retained fit.
+numeric quantile spellings. Plain requests omit `draw_table` and have
+read-only effects. With `coefdraws`, the command declares read and write
+effects and adds [draw table metadata](#ordered-ols-coefficient-draws).
+Neither form installs or clears a retained fit. See the
+[original DTA replay](../../examples/mma04p2qreg/original_dta.md).
 
 The result contains outcome/predictors/intercept, N, ordered normalized quantiles,
 B, exact decimal-string seed, versioned RNG, confidence_level95 and
