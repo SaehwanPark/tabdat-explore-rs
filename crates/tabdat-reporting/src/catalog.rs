@@ -717,8 +717,11 @@ fn get_command_schema(
           name: "iv".to_string(),
           required: true,
         },
+        OptionDescriptor {name:"robust".into(),required:false},
+        OptionDescriptor {name:"cluster".into(),required:false},
+        OptionDescriptor {name:"noconstant".into(),required:false},
       ],
-      syntax: "cfregress y x, endog(vars) iv(vars)".to_string(),
+      syntax: "cfregress y [exog...], endog(x) iv(z...) [robust|cluster(var)] [noconstant]".into(),
     }),
     "codebook" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

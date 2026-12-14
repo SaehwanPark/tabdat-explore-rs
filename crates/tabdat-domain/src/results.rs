@@ -1248,6 +1248,8 @@ pub enum ExecutionResult {
   Reshape(ReshapeResult),
   /// The result of executing a linear regression command.
   Regression(Box<RegressionResult>),
+  /// Linear two-stage control function estimates and joint covariance.
+  ControlFunction(Box<tabdat_stats::ControlFunctionResult>),
   /// Equal-unit between fit with source positions and keyed unit means.
   BetweenEffects(Box<crate::BetweenEffectsState>),
   /// One-way within FE with unit centers and slope-only covariance/inference.
