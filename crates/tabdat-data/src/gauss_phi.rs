@@ -1,4 +1,4 @@
-//! Deterministic Gaussian probability UDF for SQL-side binary predictions.
+//! Gaussian probabilities for binary predictions and quantiles for SQL simulation.
 //!
 //! DuckDB ships its own built-in normal CDF, but the capability contract for
 //! binary results requires probabilities to come from the same validated
@@ -46,11 +46,48 @@ impl VArrowScalar for GaussPhi {
   }
 }
 
+/// Standard normal quantiles for SQL simulation designs.
+pub struct GaussQuantile;
+
+fn quantile(p: f64) -> Option<f64> {
+  if !(f64::MIN_POSITIVE..1.0).contains(&p) {
+    return None;
+  }
+  // Reflect the smaller tail before inversion. Bisection on a CDF very
+  // close to one would lose precision from rounding large probabilities.
+  let q = if p == 0.5 {
+    0.0
+  } else if p > 0.5 {
+    -tabdat_stats::normal_quantile(1.0 - p)
+  } else {
+    tabdat_stats::normal_quantile(p)
+  };
+  q.is_finite().then_some(q)
+}
+
+impl VArrowScalar for GaussQuantile {
+  type State = ();
+
+  fn invoke(_: &Self::State, input: RecordBatch) -> Result<Arc<dyn Array>, Box<dyn Error>> {
+    let values = input
+      .columns()
+      .first()
+      .and_then(|column| column.as_any().downcast_ref::<Float64Array>())
+      .ok_or("tabdat_gauss_quantile requires a double precision argument")?;
+    let output = values.iter().map(|p| p.and_then(quantile));
+    Ok(Arc::new(Float64Array::from_iter(output)))
+  }
+
+  fn signatures() -> Vec<ArrowFunctionSignature> {
+    GaussPhi::signatures()
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use duckdb::Connection;
 
-  use super::GaussPhi;
+  use super::{GaussPhi, GaussQuantile};
 
   fn registered() -> Connection {
     let connection = Connection::open_in_memory().unwrap();
@@ -58,6 +95,67 @@ mod tests {
       .register_scalar_function::<GaussPhi>("tabdat_gauss_phi")
       .unwrap();
     connection
+      .register_scalar_function::<GaussQuantile>("tabdat_gauss_quantile")
+      .unwrap();
+    connection
+  }
+
+  #[test]
+  fn gaussian_quantiles_match_r_in_both_tails_and_at_the_median() {
+    let connection = registered();
+    // R 4.6.2 qnorm(p) rounded to the nearest representable Rust literal.
+    let mut statement = connection
+      .prepare("SELECT tabdat_gauss_quantile(?::DOUBLE)")
+      .unwrap();
+    for (p, expected) in [
+      (f64::MIN_POSITIVE, -37.51937934714449),
+      (1e-200, -30.20559417957964),
+      (1e-100, -21.273453560965322),
+      (2_f64.powi(-32), -6.230260137989042),
+      (0.025, -1.9599639845400538),
+      (0.125, -1.150349380376008),
+      (0.5, 0.0),
+      (0.9, 1.2815515655446006),
+      (1.0 - 2_f64.powi(-32), 6.230260137989042),
+      (1.0 - 2_f64.powi(-53), 8.209536151601386),
+    ] {
+      let actual: f64 = statement.query_row([p], |r| r.get(0)).unwrap();
+      assert!(
+        (actual - expected).abs() < 5e-13,
+        "p={p} actual={actual} expected={expected}"
+      );
+      if p == 0.5 {
+        assert_eq!(actual, 0.0);
+      }
+    }
+    for p in [
+      None,
+      Some(f64::NAN),
+      Some(-1.0),
+      Some(f64::NEG_INFINITY),
+      Some(0.0),
+      Some(f64::MIN_POSITIVE / 2.0),
+      Some(1.0),
+      Some(1.05),
+      Some(f64::INFINITY),
+    ] {
+      let actual: Option<f64> = statement.query_row([p], |r| r.get(0)).unwrap();
+      assert_eq!(actual, None, "p={p:?}");
+    }
+  }
+
+  #[test]
+  fn gaussian_quantile_validity_and_order_survive_chunk_boundaries() {
+    for _ in 0..2 {
+      let conn = registered();
+      let mismatch:i64=conn.query_row(
+        "WITH input AS (SELECT i, CASE WHEN i%3=0 THEN NULL ELSE i/6002.0 END p FROM range(1, 6002) t(i)),
+          q AS (SELECT i, p, tabdat_gauss_quantile(p) AS z FROM input)
+          SELECT count(*) FROM q WHERE (z IS NULL) != (i%3=0) OR abs(tabdat_gauss_phi(z)-p)>2e-14",
+        [],|r|r.get(0)
+      ).unwrap();
+      assert_eq!(mismatch, 0);
+    }
   }
 
   #[test]

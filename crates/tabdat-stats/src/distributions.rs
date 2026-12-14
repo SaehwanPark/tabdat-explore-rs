@@ -41,9 +41,9 @@ pub fn normal_pdf(x: f64) -> f64 {
 }
 
 /// Inverse standard normal CDF for strictly interior probabilities, by
-/// guarded bisection. Only used for deterministic starting values in binary
-/// fits, so iteration count is awkward but exactness is provable: the
-/// bracketing property of the monotone CDF is the only assumption.
+/// guarded bisection. Used for binary starting values and inference. When
+/// resolving an upper-tail quantile near one, callers can negate the
+/// lower-tail quantile at the complementary probability to avoid cancellation.
 pub fn normal_quantile(probability: f64) -> f64 {
   if !(0.0 < probability && probability < 1.0) {
     return f64::NAN;

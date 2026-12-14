@@ -2,8 +2,8 @@
 
 Exact source: Cameron–Trivedi (2005) §16.2.1 pp.530–531, author March2005
 `mma16p1tobit.do` §2A. Its estimation extension is explicitly not a published
-coefficient table. Figure16.1's theoretical curves and the program's truncation,
-selection and CLAD analyses are separate outcomes, not this fit. The distinct
+coefficient table. [Reproduce Figure 16.1](figure.md) to compare the three
+theoretical means using the original simulation design. The
 [corrected Heckman two-step comparison](heckman.md) now has its own native script,
 source/reference audit and inference/identification limits. The distinct
 [fixed-lower truncated Gaussian workflow](truncreg.md) is now implemented with
@@ -101,5 +101,5 @@ uncensoring probability and its full beta/lnsigma gradient support this audit;
 full internal fitted vectors are not dumped into the fit envelope.
 
 The native author-program extension is not a published coefficient-table replay
-or whole-illustration/Chapter16 completion. The theoretical Figure16.1,
-truncation/selection/two-part/CLAD workflows remain required.
+or whole-chapter completion. Additional selection, two-part and CLAD
+workflows remain required.

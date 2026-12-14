@@ -79,6 +79,9 @@ impl DuckDbBackend {
       .register_scalar_function::<gauss_phi::GaussPhi>("tabdat_gauss_phi")
       .map_err(|_| RuntimeError::BackendInitialization)?;
     connection
+      .register_scalar_function::<gauss_phi::GaussQuantile>("tabdat_gauss_quantile")
+      .map_err(|_| RuntimeError::BackendInitialization)?;
+    connection
       .register_scalar_function::<student_t::StudentTPvalue>("tabdat_t_pvalue")
       .map_err(|_| RuntimeError::BackendInitialization)?;
     connection
