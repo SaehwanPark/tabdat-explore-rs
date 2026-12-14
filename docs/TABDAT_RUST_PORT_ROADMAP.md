@@ -87,6 +87,14 @@ Graduate-core acceptance requires representative, independently checked workflow
 across these families with interpretation and reporting. One passing parser test
 or one estimator coefficient vector does not establish that milestone.
 
+The [worker training lab](../examples/graduate/README.md) demonstrates the
+graduate-core workflow on included synthetic data. It connects all six rows
+through one script, comparisons of stored results, four data exports and a
+chart. The [offline test](../tests/graduate_workflow.rs) uses 207 independent
+numeric controls. The guide also checks the predictions and all paired
+quantile draws against a fresh reference calculation. The individual rows
+above link to evidence on observed data and describe the broader scope.
+
 ## Priority 3: applied microeconometrics target
 
 Use the ledger for exact source, sample and evidence. The following summaries state

@@ -7,6 +7,24 @@ Stata compatibility. The long-term analytical target includes the empirical
 analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 (2005); the capability map tracks progress toward that target.
 
+## Try a complete analysis
+
+[Does training raise hourly pay?](examples/graduate/README.md) uses a small
+included panel to compare OLS, IV, quantiles and worker fixed effects, then
+examines promotions and visit counts. Run from the repository root.
+
+```sh
+cargo build --locked --release -p tabdat-explore-rs
+lab="$PWD/examples/graduate"
+bin="$PWD/target/release/tabdat-explore-rs"
+work=$(mktemp -d)
+(cd "$work" && cp "$lab/workers.csv" . && "$bin" --text -f "$lab/analysis.td")
+printf 'Results in %s\n' "$work"
+```
+
+The [guide](examples/graduate/README.md) explains sample differences, the
+seeded bootstrap and the chart. It includes independent numerical checks.
+
 ## What works today
 
 - Persistent interactive sessions, readable batch output and sequential scripts.
