@@ -153,6 +153,9 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   Use `streg ..., dist(exponential) frailty(invgauss)` for independent
   inverse-Gaussian mixing. Compare conditional hazard ratios and population
   survival on the same 3,343 spells.
+- [Compare the three re-employment outcomes](examples/mma19p1comprisks/exponential_risks.md).
+  Fit ordinary and mixed exponential hazards for each exit. Combine the
+  three net survivors to estimate the probability of remaining jobless.
 - [Follow changing covariates over 172 risk intervals](examples/heart-cox/README.md).
   Use `stcox` with `enter(start)` and `cluster(id)`, check patient histories
   and export conditional survival and martingale residuals.

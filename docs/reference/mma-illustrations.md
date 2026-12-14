@@ -171,7 +171,7 @@ without changing any locator.
 | Table 18.2 | 635 | Validated | Compare ordinary and mixed Weibull likelihoods, shape, variance, joint inference and predictions. Six printed cells differ. [Evidence](../../examples/mma18p1heterogeneity/duration_models.md) |
 | Figure 18.5 | 636 | Validated | Recompute the residual distribution with inverse-Gaussian mixing. [Evidence](../../examples/mma18p1heterogeneity/README.md) |
 | Table 19.1 | 654 | Context | Dependence functions used in joint duration models. |
-| Table 19.2 | 659 | In progress | Three exponential regressions are checked. Resolve the additional mixing specifications. [Evidence](../../examples/mma19p1comprisks/exponential.md) |
+| Table 19.2 | 659 | Validated | Check three ordinary and three mixed exponential regressions. Both log likelihood totals and all 42 SEs match. Eight coefficients differ beyond rounding and truncation. [Evidence](../../examples/mma19p1comprisks/exponential_risks.md) |
 | Table 19.3 | 660 | Validated | Check three exit definitions under Weibull, mixed Weibull and Cox specifications against the companion log. Keep printed discrepancies separate. [Evidence](../../examples/mma19p1comprisks/README.md) |
 | Figure 19.1 | 661 | Validated | Evaluate three net survivors at the zero profile with tied exits. [Evidence](../../examples/mma19p1comprisks/README.md) |
 | Figure 19.2 | 662 | Validated | Accumulate cause-specific Breslow jumps at the same profile. [Evidence](../../examples/mma19p1comprisks/README.md) |
