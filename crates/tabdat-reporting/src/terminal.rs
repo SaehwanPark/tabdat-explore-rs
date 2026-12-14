@@ -341,6 +341,89 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn bayes_mcmc_report(r: &tabdat_stats::BayesMcmcResult) -> String {
+  use tabdat_stats::BayesPrior;
+  let mut out = format!(
+    "Bayesian {} for {} ({})\nN = {}, dropped = {}, chains = {}, retained per chain = {}, burn-in = {}, thin = {}, seed = {}\n",
+    r.command_name,
+    r.outcome.escape_debug(),
+    r.sampler,
+    r.observation_count,
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    r.chains,
+    r.draws,
+    r.burnin,
+    r.thin,
+    r.seed
+  );
+  if r.include_intercept {
+    out.push_str("Intercept prior at mean predictors. Reported intercept at zero predictors.\n");
+  }
+  for spec in &r.priors {
+    let prior = match spec.prior {
+      BayesPrior::Normal { mean, sd } => format!("Normal({mean}, {sd})"),
+      BayesPrior::Uniform { lower, upper } => format!("Uniform({lower}, {upper})"),
+    };
+    writeln!(
+      out,
+      "Prior on {} = {} ({})",
+      spec.name.escape_debug(),
+      prior,
+      if spec.supplied {
+        "specified"
+      } else {
+        "default"
+      }
+    )
+    .unwrap();
+  }
+  if let Some(scale) = r.sigma_prior_scale {
+    writeln!(out, "Prior on sigma = half-Student-t(4), scale = {scale}").unwrap();
+  }
+  out.push_str("Equal-tail 95% credible intervals. MCSE is for the posterior mean.\n");
+  out.push_str("Variable\tMean\tSD\tMCSE\tLower\tUpper\tR-hat\tBulk ESS\tTail ESS\n");
+  let fmt = |v: Option<f64>| {
+    v.map_or_else(
+      || "NA".to_owned(),
+      |x| {
+        if x != 0. && !(0.0001..1e6).contains(&x.abs()) {
+          format!("{x:.5e}")
+        } else {
+          format!("{x:.6}")
+        }
+      },
+    )
+  };
+  for (b, d) in r.estimates.iter().zip(&r.diagnostics) {
+    writeln!(
+      out,
+      "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+      b.name.escape_debug(),
+      fmt(Some(b.mean)),
+      fmt(Some(b.sd)),
+      fmt(b.mcse),
+      fmt(Some(b.ci_lower)),
+      fmt(Some(b.ci_upper)),
+      fmt(d.r_hat),
+      fmt(d.ess_bulk),
+      fmt(d.ess_tail)
+    )
+    .unwrap();
+  }
+  if r.chains == 1 {
+    out.push_str("Warning. R-hat is unavailable with one chain. Run multiple chains.\n");
+  }
+  if r.diagnostics.iter().any(|d| {
+    (r.chains > 1 && d.r_hat.is_none_or(|v| v >= 1.01))
+      || [d.ess_bulk, d.ess_tail]
+        .iter()
+        .any(|e| e.is_none_or(|v| v < 100. * r.chains as f64))
+  }) {
+    out.push_str("Warning. Check R-hat and effective sample sizes before interpreting this run.\n");
+  }
+  out
+}
+
 fn bayesian_ridge_report(r: &tabdat_stats::BayesianRidgeResult) -> String {
   let mut out = format!(
     "Bayesian ridge (empirical Bayes) for {}\nN = {}, dropped = {}, unpenalized intercept = {}\n",
@@ -5209,6 +5292,19 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::BayesMcmc(r) => bayes_mcmc_report(r),
+    ExecutionResult::PosteriorDrawsSaved {
+      path,
+      complete_observations,
+      chains,
+      draws,
+    } => format!(
+      "Saved posterior predictive draws to {} ({} complete rows, {} chains, {} draws per chain)",
+      path.display().to_string().escape_debug(),
+      complete_observations,
+      chains,
+      draws
+    ),
     ExecutionResult::BayesLinear(result) => bayesian_ridge_report(result),
     ExecutionResult::Dml(result) => dml_report(result),
     ExecutionResult::DrDid(result) => drdid_report(result),

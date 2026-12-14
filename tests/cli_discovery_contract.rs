@@ -922,7 +922,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
+    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]"
   );
   assert_eq!(
     envelope["data"]["options"],
@@ -949,7 +949,10 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
       {"name": "se", "required": false},
       {"name": "cdf", "required": false},
       {"name": "interval", "required": false},
-      {"name": "level", "required": false}
+      {"name": "level", "required": false},
+      {"name": "posterior_predictive", "required": false},
+      {"name": "std", "required": false},
+      {"name": "saving", "required": false}
     ])
   );
   let output = tabdat_bin()

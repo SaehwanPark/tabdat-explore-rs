@@ -504,6 +504,7 @@ pub enum RuntimeError {
   LogitFailed { message: String },
   /// Invalid empirical Bayes sample, fit or prediction.
   BayesLinearFailed { message: String },
+  BayesMcmcFailed { message: String },
   /// Invalid/unsupported conditional-quantile request or failed numerical/IID fit.
   QregFailed { message: String },
   CladFailed { message:String },
@@ -1289,6 +1290,7 @@ impl fmt::Display for RuntimeError {
       Self::FixedEffectsFailed { message } => write!(formatter, "xtreg fe failed: {message}"),
       Self::FixedEffectsPredictionFailed { message } => write!(formatter, "predict after xtreg fe failed: {message}"),
       Self::CladFailed {message}=>write!(formatter,"clad: {message}"),
+      Self::BayesMcmcFailed { message } => write!(formatter, "bayes: {message}"),
       Self::BayesLinearFailed { message } => write!(formatter, "bayes linear: {message}"),
       Self::QregFailed { message } => write!(formatter, "qreg: {message}"),
       Self::MaximumScoreFailed { message } => write!(formatter, "maxscore: {message}"),
