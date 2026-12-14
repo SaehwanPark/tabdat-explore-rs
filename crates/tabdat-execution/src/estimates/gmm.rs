@@ -252,7 +252,7 @@ impl Session {
 mod tests {
   use super::*;
 
-  fn fixture() -> LinearGmmFit {
+  fn fixture(controls: bool) -> LinearGmmFit {
     let rows: Vec<Vec<f64>> =
       include_str!("../../../tabdat-stats/tests/fixtures/cluster_gmm/data.csv")
         .lines()
@@ -269,14 +269,17 @@ mod tests {
     .unwrap();
     let problem = tabdat_stats::InstrumentalVariablesProblem {
       outcome: "y".into(),
-      exogenous_names: vec!["w".into()],
+      exogenous_names: if controls { vec!["w".into()] } else { vec![] },
       endogenous_names: vec!["x".into()],
       instrument_names: vec!["z1".into(), "z2".into()],
       response: rows.iter().map(|r| r[1]).collect(),
-      exogenous: rows.iter().map(|r| vec![r[4].powi(2)]).collect(),
+      exogenous: rows
+        .iter()
+        .map(|r| if controls { vec![r[4].powi(2)] } else { vec![] })
+        .collect(),
       endogenous: rows.iter().map(|r| vec![r[2]]).collect(),
       instruments: rows.iter().map(|r| r[3..].to_vec()).collect(),
-      include_intercept: true,
+      include_intercept: controls,
       sample: Some(sample.clone()),
     };
     LinearGmmFit {
@@ -284,15 +287,54 @@ mod tests {
       outcome: problem.outcome,
       exogenous: problem.exogenous_names,
       instruments: problem.instrument_names,
-      include_intercept: true,
+      include_intercept: controls,
       cluster_variable: Some("id".into()),
       sample,
     }
   }
 
   #[test]
+  fn invalid_updated_inference_cannot_publish_or_damage_the_fixed_snapshot() {
+    let fit = fixture(false);
+    let fixed = snapshot("original", &fit).unwrap();
+    let mut session = Session::new();
+    session.backend = Some(DuckDbBackend::new().unwrap());
+    for case in 0..5 {
+      let mut invalid = fit.clone();
+      match case {
+        0 => invalid.result.updated_covariance[0].clear(),
+        1 => invalid.result.updated_covariance[0][0] = -1.,
+        2 => invalid.result.updated_j = None,
+        3 => invalid.result.updated_j_p_value = Some(-0.1),
+        _ => invalid.result.updated_j = Some(-0.1),
+      }
+      assert_eq!(snapshot("original", &invalid).unwrap(), fixed);
+      session.estimation = Some(EstimationState::ClusterGmm(Box::new(invalid)));
+      let state = session.state();
+      assert!(session.gmm_comparison(Some("weights")).is_err());
+      assert_eq!(session.state(), state);
+    }
+    // A bad later term must roll back the earlier appends and table creation.
+    let mut report = comparison(&fit).unwrap();
+    let mut last = report.coefficients[0].clone();
+    last.estimate = f64::INFINITY;
+    report.coefficients.push(last);
+    assert!(
+      session
+        .backend
+        .as_mut()
+        .unwrap()
+        .create_gmm_comparison("weights", &report)
+        .is_err()
+    );
+    session.estimation = Some(EstimationState::ClusterGmm(Box::new(fit)));
+    session.gmm_comparison(Some("weights")).unwrap();
+    assert_eq!(session.named_tables["weights"].row_count, 1);
+  }
+
+  #[test]
   fn invalid_provenance_and_damaged_gmm_inference_fail_before_registry_changes() {
-    let source = fixture();
+    let source = fixture(true);
     let mut session = Session::new();
     session.estimation = Some(EstimationState::LinearGmm(Box::new(source.clone())));
     let store = |name: &str| Command::Estimates {

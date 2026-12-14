@@ -895,3 +895,84 @@ fn stacked_instruments_fit_and_preserve_panel_keys() {
   assert!(!bad.status.success());
   assert!(!bad_dir.path().join("stacked_iv_design.csv").exists());
 }
+
+#[test]
+fn hours_comparison_orders_the_five_designs_and_protects_early_and_late_exports() {
+  let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma22p1panel/hours.td");
+  let run = |dir: &TestDir| {
+    tabdat_bin()
+      .current_dir(dir.path())
+      .args(["--json", "-f"])
+      .arg(&script)
+      .output()
+      .unwrap()
+  };
+  let input = fixture_n(532);
+  let dir = TestDir::new();
+  let source = dir.path().join("MOMprecise.csv");
+  let design = dir.path().join("stacked_iv_design.csv");
+  let report = dir.path().join("hours.csv");
+  fs::write(
+    &source,
+    input.lines().take(5319).collect::<Vec<_>>().join("\n"),
+  )
+  .unwrap();
+  assert!(!run(&dir).status.success());
+  assert!(!report.exists() && !design.exists());
+  fs::write(&source, &input).unwrap();
+  let out = run(&dir);
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let events: Vec<Value> = String::from_utf8(out.stdout)
+    .unwrap()
+    .lines()
+    .map(|s| serde_json::from_str(s).unwrap())
+    .collect();
+  let table = &events
+    .iter()
+    .rev()
+    .find(|e| e["result_type"] == "TableResult")
+    .unwrap()["data"];
+  let rows = table["rows"].as_array().unwrap();
+  assert_eq!(rows.len(), 5);
+  let pairs: Vec<_> = events
+    .iter()
+    .filter(|e| e["result_type"] == "GmmComparisonResult")
+    .map(|e| &e["data"])
+    .collect();
+  assert_eq!(pairs.len(), 2);
+  for (i, row) in rows.iter().enumerate() {
+    assert_eq!(row[0], ["OLS", "2SLS", "2SGMM", "2SLS", "2SGMM"][i]);
+    assert_eq!(row[1], 4256);
+    assert_eq!(row[2], 532);
+    assert_eq!(row[8], [5, 9, 9, 72, 72][i]);
+    if i == 2 || i == 4 {
+      let pair = pairs[i / 2 - 1];
+      let c = &pair["coefficients"][0];
+      assert_eq!(row[3], c["estimate"]);
+      assert_eq!(row[4], c["author_updated_standard_error"]);
+      assert!(row[5].is_null() && row[6].is_null());
+      assert_eq!(row[7], pair["root_mse"]);
+      assert_eq!(row[9], pair["author_updated_j"]);
+      assert_eq!(row[10], pair["overidentification_df"]);
+      assert_eq!(row[11], pair["author_updated_j_p_value"]);
+      assert_eq!(row[12], c["fixed_weight_standard_error"]);
+      assert_eq!(row[13], pair["fixed_weight_j"]);
+      assert_eq!(row[14], pair["fixed_weight_j_p_value"]);
+    } else {
+      assert!(row[5].is_number() && row[6].is_number());
+      assert!((9..15).all(|j| row[j].is_null()));
+    }
+  }
+  let old = fs::read(&report).unwrap();
+  assert_eq!(String::from_utf8_lossy(&old).lines().count(), 6);
+  assert!(!run(&dir).status.success());
+  let previous = fs::read(&design).unwrap();
+  fs::remove_file(&design).unwrap();
+  assert!(!run(&dir).status.success());
+  assert_eq!(fs::read(design).unwrap(), previous);
+  assert_eq!(fs::read(report).unwrap(), old);
+}

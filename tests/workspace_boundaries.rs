@@ -194,6 +194,14 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     }
   });
   assert_eq!(&extensions, expected_extensions);
+  // Native estat gmmcompare, into(TABLE) adds one write capability.
+  // Preserve the order and membership of every pinned effect.
+  let estat = entries.iter_mut().find(|e| e["name"] == "estat").unwrap();
+  assert_eq!(
+    estat["effects"],
+    serde_json::json!(["read", "write", "plot"])
+  );
+  assert_eq!(estat["effects"].as_array_mut().unwrap().remove(1), "write");
   // Everything outside the explicit native additions matches the pinned Python entries.
   assert_eq!(actual, oracle["data"]);
 }

@@ -4081,6 +4081,31 @@ with null residual df. `predict` supports structural `xb`, `residuals`,
 fixed-weight sandwich at current structural values. The prediction envelope
 keeps the normal dataset metadata shape.
 
+### Clustered GMM weight comparison
+
+`estat gmmcompare [, into(TABLE)]` requires the retained `ClusterGmmResult`
+design above, with all structural regressors endogenous, no intercept
+and one cluster variable. The command reads the fitted sample. With `into`
+it also writes a fresh inactive DuckDB table. Failed checks and name
+collisions preserve the fit, data, named tables and stored reports.
+
+`GmmComparisonResult` reports `outcome`, `cluster_variable`, `cluster_count`,
+`observation_count`, `instrument_count`, ordered `coefficients`, `root_mse`,
+`overidentification_df`, `fixed_weight_j`, `fixed_weight_j_p_value`,
+`author_updated_j`, `author_updated_j_p_value` and `coefficient_table`.
+The last field is dataset metadata or null. Each coefficient has `term`,
+`estimate`, `fixed_weight_standard_error` and `author_updated_standard_error`.
+The table inserts the zero-based `coefficient_index` and those four fields
+in place of `coefficients` and omits its own metadata. Scalar statistics
+repeat on every row. Both objective pairs are null at zero excess df.
+
+Only the 2SLS pilot weight enters coefficient fitting and the primary
+sandwich. The second SE comes from inverse information using the updated
+weight. Both objectives use the same final residuals and asymptotic
+chi-square reference. Structural RMSE is √(RSS/(N−K)). The divisor does
+not change the uncorrected cluster covariance. See the
+[paired example](../../examples/mma22p1panel/hours.md).
+
 ## Hausman–Taylor panel IV
 
 `xtreg ..., ht id(unit) time(period) correlated(varlist)` returns a

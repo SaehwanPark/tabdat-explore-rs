@@ -21,6 +21,10 @@ for (spec in c("base","stacked")) {
   covariance <- tcrossprod(influence)*n/(n-k)
   dimnames(covariance) <- list(colnames(x),colnames(x))
   out <- file.path(path,"hc1.csv")
-  if (file.exists(out)) stop("HC1 reference already exists")
+  stats <- file.path(path,"hc1_terms.csv")
+  if (any(file.exists(c(out,stats)))) stop("HC1 reference already exists")
+  se <- sqrt(diag(covariance))
   write.csv(covariance, out, row.names=FALSE)
+  write.csv(data.frame(name=colnames(x), beta=slope, hc1=se,
+    hc1_p=2*pt(-abs(slope/se),n-k)), stats, row.names=FALSE)
 }

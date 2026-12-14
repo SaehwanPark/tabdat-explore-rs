@@ -1,5 +1,13 @@
 # Chapter 22 first-difference panel IV
 
+Run the [five-column comparison](hours.md) to reproduce Table 22.2 with
+OLS, both 2SLS and both GMM designs in one session. It checks updated and
+fixed-weight inference separately, including the two printed discrepancies.
+The [precision checks](hours.md#numerical-check-of-the-separate-relevance-regressions)
+cover the 72-instrument GMM fit and five auxiliary joint tests.
+
+## Base instruments
+
 This workflow reproduces the base-instrument 2SLS column of Cameron and Trivedi
 §22.3, Table 22.2, using the authors' [MOMprecise.dat](https://cameron.econ.ucdavis.edu/mmabook/MOMprecise.dat)
 and [mma22p1pangmm.do](https://cameron.econ.ucdavis.edu/mmabook/mma22p1pangmm.do).
@@ -51,7 +59,7 @@ R 4.6.1 independently constructs all lags and differences and computes 2SLS
 and both covariance matrices by QR projection. The check compares every exported
 row and fitted/residual value, coefficients, standard errors, p-values and both
 full covariance matrices at `1e-9 + 1e-9*abs(reference)`. It also compares the
-15 coefficient/SE values at Table 22.2's three-decimal precision. The author's
+15 coefficient and SE values at the author log's three-decimal display precision. The author's
 Stata log records input variables as `float`, so its longer printed values are
 not claimed to match the present double-precision input exactly. Focused CLI
 tests cover complete panels, reverse row order, duplicated/missing years, rank
@@ -104,7 +112,7 @@ uses RSS/(N-K), HC1 uses N/(N-K), and cluster uses
 G/(G-1)*(N-1)/(N-K); the t reference has N-K, N-K and G-1 degrees of
 freedom respectively. Person clustering allows within-person dependence, not
 cross-person dependence. This is an associational OLS fit, not evidence of
-exogeneity or a causal effect. It does not implement GMM or complete the table.
+exogeneity or a causal effect. The [complete table](hours.md) adds IV and GMM.
 
 Run the base R reference above first, then in a fresh directory containing
 `MOMprecise.csv`:
@@ -227,7 +235,7 @@ slopes with F(72,531):
 | --- | ---: | ---: | ---: |
 | `dkids` | 8.41459202 | 3.34857e-52 | 0.16281613 |
 | `dageh` | 24.00250866 | 6.29920e-126 | 0.22076423 |
-| `dagesq` | 150.79906608 | 4.10096e-309 | 0.36856999 |
+| `dagesq` | 150.79906609 | 4.10096e-309 | 0.36856999 |
 | `ddisab` | 25.78635384 | 4.69405e-132 | 0.28591864 |
 
 Each is a distinct individual-equation relevance test, not a joint-identification
