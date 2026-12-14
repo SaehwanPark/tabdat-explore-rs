@@ -1,5 +1,7 @@
 # Chapter 26 measurement error in a logit model
 
+For Table 26.2, see [measurement error in a power model](power.md).
+
 The January 2007 companion program for Table 26.1 generates 1,000
 observations in each of 1,000 replications. The latent predictor
 `x*` is uniform on `(0,1)`, and `Pr(y=1 | x*) = logistic(1 + 2 x*)`.

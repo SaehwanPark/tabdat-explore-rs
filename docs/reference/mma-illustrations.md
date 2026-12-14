@@ -223,7 +223,7 @@ without changing any locator.
 | Table 25.6 | 895 | In progress | Reconcile historical weights and estimates. [Corrected DW99 terms and bootstrap caveat](../../examples/mma25p2matching/matching.md) |
 | Table 25.7 | 896 | Planned | Identify the external study and its uncertainty conventions. [The authors flag the bootstrap SEs](../../examples/mma25p2matching/bootstrap.md). [Related analysis](../../examples/mma25p2matching/matching.md) |
 | Table 26.1 | 919 | Validated | Audit the corrected 6,000-fit experiment under a reproducible native stream. [Evidence](../../examples/mma26p1melogit/README.md) |
-| Table 26.2 | 920 | Blocked | The variance ratios in the column headings differ from the simulation paragraph. Reconstruct both and document additional assumptions. |
+| Table 26.2 | 920 | Validated | [Run both ratio grids](../../examples/mma26p1melogit/power.md) under declared noise and signal assumptions. Check 5,400 paired comparisons. The printed slopes differ. |
 | Figure 27.1 | 924 | Context | Missing predictor patterns. Track the assumed missingness mechanism in the imputation workflows. |
 | Table 27.1 | 935 | Validated | [All nine relative efficiencies](../../examples/mma27p1milinear/efficiency.md) agree under truncation to three decimals. Three differ from rounding. The grid uses assumed percentages. |
 | Table 27.2 | 936 | Validated | OLS, high correlation, 10% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |

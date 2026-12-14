@@ -189,6 +189,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two
   insurance codes using the same cells.
+- [Explore attenuation in a power model](examples/mma26p1melogit/power.md)
+  using both published variance-ratio grids and paired simulation errors.
 - [Correct a noisy predictor in a binary model](examples/mma26p1melogit/correction.md)
   and compare probability curves at equal noise and signal variance.
   The correction assumes a uniform latent variable and a known Gaussian
