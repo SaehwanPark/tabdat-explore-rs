@@ -67,6 +67,7 @@ mod statistics;
 mod stcif;
 mod stcox;
 mod streg;
+mod sts;
 mod stset;
 mod sureg;
 mod survey;
@@ -288,6 +289,7 @@ impl Session {
       Command::Nlogit { command } => self.execute_nlogit(&command),
       Command::NlogitNormalizedCommon(command) => self.execute_nlogit_normalized_common(&command),
       Command::Stset { command } => self.execute_stset(command),
+      Command::Sts { command } => self.execute_sts(command),
       Command::DeclaredStcox { command } => self.execute_declared_stcox(command),
       Command::DeclaredStreg { command } => self.execute_declared_streg(command),
       Command::Streg { command } => self.execute_streg(&command, false),

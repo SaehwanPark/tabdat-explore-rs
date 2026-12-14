@@ -3999,6 +3999,14 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output.push_str("Assumes valid instruments and homoskedastic errors; exact F requires conditional normality.\nIncluded exogenous coefficients are unrestricted nuisance parameters. No confidence set or subvector inference is included in this joint-test result.\n");
       output
     }
+    ExecutionResult::StsList(r) => crate::sts::render(r),
+    ExecutionResult::StsGenerate(r) => format!(
+      "Generated {}   {} nonmissing   {} missing   {} groups\n",
+      r.target.escape_debug(),
+      r.nonmissing,
+      r.summary.sample.total_observations - r.nonmissing,
+      r.group_count
+    ),
     ExecutionResult::Stset(result) => match (&result.declaration, &result.summary) {
       (Some(d), Some(s)) => format!(
         "{}\n{} intervals   {} subjects   {} with multiple records   {} gaps\n{} failures at {} distinct times   {} excluded rows\nTime at risk {}   First entry {}   Last exit {}\n",

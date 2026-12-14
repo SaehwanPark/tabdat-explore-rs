@@ -122,6 +122,7 @@ impl Command {
       | Self::Streg { .. }
       | Self::DeclaredStcox { .. }
       | Self::DeclaredStreg { .. }
+      | Self::Sts { .. }
       | Self::Stcox { .. }
       | Self::Stcif { .. }
       | Self::Lasso { .. }

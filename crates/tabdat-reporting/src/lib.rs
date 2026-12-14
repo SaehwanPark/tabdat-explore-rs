@@ -12,5 +12,6 @@ pub mod json_results;
 pub mod quantile_slope_svg;
 pub mod regularized_cv;
 pub mod scatter_svg;
+mod sts;
 mod sureg;
 pub mod terminal;

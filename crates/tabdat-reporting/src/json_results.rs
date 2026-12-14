@@ -169,6 +169,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Nlogit { .. }
     | Command::NlogitNormalizedCommon(..)
     | Command::Tobit { .. }
+    | Command::Sts { .. }
     | Command::Stset { .. }
     | Command::DeclaredStreg { .. }
     | Command::DeclaredStcox { .. }
@@ -660,6 +661,12 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["assumptions"] =
         json!("valid_instruments_homoskedastic_errors_exact_F_requires_conditional_normality");
       (data, "AndersonRubinResult")
+    }
+    ExecutionResult::StsList(result) => (json!(result), "StsListResult"),
+    ExecutionResult::StsGenerate(result) => {
+      let mut data = json!(result);
+      data["dataset"] = dataset_info_data(&result.dataset);
+      (data, "StsGenerateResult")
     }
     ExecutionResult::Stset(result) => (json!(result), "StsetResult"),
     ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),

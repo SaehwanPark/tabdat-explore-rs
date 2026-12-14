@@ -369,6 +369,8 @@ pub enum Command {
   },
   /// Declare or inspect the risk histories on one table.
   Stset { command: crate::StsetCommand },
+  /// List or generate nonparametric estimates at observed exits.
+  Sts { command: crate::StsCommand },
   /// Report entry-zero Aalen–Johansen competing incidence.
   Stcif {
     time_variable: String,

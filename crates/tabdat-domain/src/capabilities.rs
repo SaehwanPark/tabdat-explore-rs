@@ -156,6 +156,7 @@ impl Command {
       Command::Heckman { .. } => "heckman",
       Command::Nl { .. } => "nl",
       Command::Stset { .. } => "stset",
+      Command::Sts { .. } => "sts",
       Command::Streg { .. } | Command::DeclaredStreg { .. } => "streg",
       Command::Stcox { .. } | Command::DeclaredStcox { .. } => "stcox",
       Command::Stcif { .. } => "stcif",
@@ -225,6 +226,10 @@ impl Command {
       Command::Reshape { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Panel { .. } => &[CommandEffect::Control],
       Command::Sureg { .. } | Command::Reg3 { .. } => &[CommandEffect::Read],
+      Command::Sts { command } => match command.action {
+        crate::StsAction::List { .. } => &[CommandEffect::Read],
+        crate::StsAction::Generate { .. } => &[CommandEffect::Read, CommandEffect::Write],
+      },
       Command::Svyset { .. } | Command::Stset { .. } => {
         &[CommandEffect::Read, CommandEffect::Control]
       }

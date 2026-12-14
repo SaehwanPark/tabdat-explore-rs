@@ -98,6 +98,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "stcif",
   "stcox",
   "streg",
+  "sts",
   "stset",
   "summarize",
   "sureg",
@@ -536,6 +537,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "streg".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Write],
+      name: "sts".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Control],
@@ -2285,6 +2290,12 @@ fn get_command_schema(
         },
       ],
       syntax: "streg time vars, failure(var) dist(name) [robust noconstant frailty(invgauss)] | streg vars, dist(name) [robust noconstant frailty(invgauss)] (after stset)".to_string(),
+    }),
+    "sts"=>Ok(CommandSchemaResult{
+      arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false}],
+      name:"sts".into(),help_topic,
+      options:["survival","failure","cumhaz","na","by","level"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"sts list [, survival | failure | na] [by(group) level(95)] | sts generate target = statistic [, by(group) level(95)]".into(),
     }),
     "stset"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"time_variable".into(),required:false}],
