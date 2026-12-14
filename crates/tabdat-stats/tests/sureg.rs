@@ -279,7 +279,7 @@ fn iterated_gls_matches_block_score_equations_and_joint_inference() {
   );
   let it = fit.iteration.as_ref().unwrap();
   assert!((2..=100).contains(&it.iterations));
-  assert_eq!(it.tolerance, 1e-12);
+  assert_eq!(it.tolerance, 1e-13);
   assert!(it.max_relative_step <= it.tolerance && it.max_covariance_change <= it.tolerance);
   let profile = numbers(include_str!("fixtures/sureg/iterated_profile.csv"));
   check(it.initial_log_likelihood, profile[0][0]);

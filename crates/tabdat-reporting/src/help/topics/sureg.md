@@ -1,12 +1,12 @@
 # sureg
 
-`sureg (outcome predictors) (outcome predictors) [...] [, corr]`
+`sureg (outcome predictors) (outcome predictors) [...] [, isure corr]`
 
 For paired Bayesian sampling with one predictor per equation see
 `help bayes_prefix` and `bayes: sureg (y1 x1) (y2 x2)`.
 
-Estimate two to eight seemingly unrelated linear regressions by one-step
-feasible GLS. Each equation needs a distinct numeric outcome and at least
+Estimate two to eight seemingly unrelated linear regressions by feasible
+GLS. The default uses one step. Add `isure` for iterated GLS. Each equation needs a distinct numeric outcome and at least
 one numeric predictor. Intercepts are automatic. A predictor may be shared.
 For an outcome name or predictor with spaces, use backticks.
 
@@ -29,8 +29,23 @@ and descriptive R-squared use the final GLS residuals.
 Assume independent observations with a common positive-definite error
 covariance across equations and regressors exogenous for the system.
 Coefficient inference uses the joint model covariance and asymptotic
-normal limits. No iteration, instruments, weights, cluster adjustment or
-automatic factors are available here.
+normal limits. Instruments, weights, cluster adjustment and automatic
+factors are unavailable here.
+
+With `isure`, alternate GLS and a covariance update using current
+residual cross-products divided by N. The summary gives the initial
+and final Gaussian profile log likelihood, update count and convergence
+checks. `corr` prints the initial correlations and independence test
+followed by the final correlations. For example, run
+`sureg (y1 x1) (y2 x2), isure corr`. See
+`examples/mma13p2bayesgibbs/sureg/iterated.md`.
+
+Require a relative coefficient step and changes in residual scales and
+correlations at most 1e-13. A failure to converge within 100 updates
+clears stale estimates. The work bound is 500 million complete rows
+times equations times squared total parameters times GLS solves.
+The final check takes one additional solve. The Bayesian prefix does
+not accept `isure` or `corr`.
 
 Use `outcome__variable` and `outcome__intercept` in `lincom` and `test`.
 The joint Wald reference is chi-square. `predict` defaults to the first

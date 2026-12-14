@@ -32,6 +32,7 @@ fn paired_equations_report_a_joint_model_and_predict_on_current_rows() {
   assert_eq!(events[1]["result_type"], "SuregResult");
   let d = &events[1]["data"];
   assert_eq!(d["estimator"], "one_step_feasible_gls");
+  assert!(d.get("iteration").is_none());
   assert_eq!(d["observation_count"], 46);
   assert_eq!(d["covariance_divisor"], 46);
   assert_eq!(d["residual_source"], "initial_ols");
@@ -124,9 +125,13 @@ fn system_help_identifies_equation_syntax_and_covariance_assumptions() {
     (
       "--help-topic",
       "text",
-      &["equation(y2)", "initial OLS", "outcome__variable"][..],
+      &["equation(y2)", "initial OLS", "outcome__variable", "isure"][..],
     ),
-    ("--describe-command", "syntax", &["sureg", "corr"][..]),
+    (
+      "--describe-command",
+      "syntax",
+      &["sureg", "corr", "isure"][..],
+    ),
   ] {
     let out = tabdat_bin()
       .args(["--json", option, "sureg"])
@@ -141,4 +146,58 @@ fn system_help_identifies_equation_syntax_and_covariance_assumptions() {
       );
     }
   }
+}
+
+#[test]
+fn iterated_fit_reports_its_final_weights_separately_from_the_ols_test() {
+  let script = SCRIPT.replace(", corr", ", isure corr");
+  let (out, csv) = run(&script, "--json");
+  assert!(out.status.success(), "{out:?}");
+  let events = String::from_utf8_lossy(&out.stdout)
+    .lines()
+    .map(|s| serde_json::from_str::<Value>(s).unwrap())
+    .collect::<Vec<_>>();
+  assert_eq!(events.len(), 12);
+  let d = &events[1]["data"];
+  assert_eq!(d["estimator"], "iterated_feasible_gls");
+  assert_eq!(d["residual_source"], "initial_ols");
+  assert_eq!(
+    d["sample"]["retained_indices"],
+    json!((0..48).filter(|i| ![1, 46].contains(i)).collect::<Vec<_>>())
+  );
+  assert_eq!(d["covariance_divisor"], 46);
+  let it = &d["iteration"];
+  assert!(it["iterations"].as_u64().unwrap() > 0);
+  assert_eq!(it["tolerance"].as_f64().unwrap(), 1e-13);
+  for key in ["max_relative_step", "max_covariance_change"] {
+    let step = it[key].as_f64().unwrap();
+    assert!((0.0..=1e-13).contains(&step));
+  }
+  assert!(it["log_likelihood"].as_f64().unwrap() > it["initial_log_likelihood"].as_f64().unwrap());
+  assert_ne!(it["residual_covariance"], d["residual_covariance"]);
+  let initial = d["residual_correlation"][0][1].as_f64().unwrap();
+  assert!((46. * initial.powi(2) - d["independence_chi2"].as_f64().unwrap()).abs() < 1e-11);
+  for j in 0..2 {
+    let rmse = d["equations"][j]["rmse"].as_f64().unwrap();
+    assert!((rmse.powi(2) - it["residual_covariance"][j][j].as_f64().unwrap()).abs() < 1e-11);
+  }
+  let (text, text_csv) = run(&script, "--text");
+  assert!(text.status.success());
+  assert_eq!(csv.unwrap(), text_csv.unwrap());
+  let view = String::from_utf8_lossy(&text.stdout);
+  for phrase in [
+    "Iterated feasible GLS",
+    "covariance updates",
+    "Gaussian log likelihood",
+    "Initial OLS residual correlations",
+    "Final iterated residual correlations",
+    "Breusch-Pagan independence",
+  ] {
+    assert!(view.contains(phrase), "{view}");
+  }
+  let (text, _) = run(&script.replace("isure corr", "isure"), "--text");
+  assert!(text.status.success());
+  let view = String::from_utf8_lossy(&text.stdout);
+  assert!(view.contains("Iterated feasible GLS"));
+  assert!(!view.contains("residual correlations"));
 }

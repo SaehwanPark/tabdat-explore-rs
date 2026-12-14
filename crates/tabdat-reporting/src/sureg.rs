@@ -25,14 +25,49 @@ fn probability_label(p: f64) -> String {
   }
 }
 
+fn correlations(out: &mut String, result: &SuregResult, matrix: &[Vec<f64>]) {
+  let fit = &result.fit;
+  for (i, a) in fit.equations.iter().enumerate() {
+    for (j, b) in fit.equations[..i].iter().enumerate() {
+      writeln!(
+        out,
+        "  {} / {}   {:.6}",
+        b.outcome.escape_debug(),
+        a.outcome.escape_debug(),
+        matrix[i][j]
+      )
+      .unwrap();
+    }
+  }
+}
+
 pub(super) fn render(result: &SuregResult) -> String {
   let fit = &result.fit;
+  let method = if fit.iteration.is_some() {
+    "Iterated feasible GLS"
+  } else {
+    "One-step feasible GLS"
+  };
   let mut out = format!(
-    "Seemingly unrelated regression   One-step feasible GLS\n{} equations   {} common observations   {} rows excluded\nInitial OLS residual covariance uses divisor N. Normal 95% intervals.\n",
+    "Seemingly unrelated regression   {method}\n{} equations   {} common observations   {} rows excluded\nInitial OLS residual covariance uses divisor N. Normal 95% intervals.\n",
     fit.equations.len(),
     fit.observation_count,
     result.sample.dropped_observations
   );
+  if let Some(it) = &fit.iteration {
+    writeln!(
+      out,
+      "{} covariance updates   Gaussian log likelihood {:.6} (initial {:.6})",
+      it.iterations, it.log_likelihood, it.initial_log_likelihood
+    )
+    .unwrap();
+    writeln!(
+      out,
+      "Max relative step {:.3e}   Max covariance change {:.3e}   Tolerance {:.0e}",
+      it.max_relative_step, it.max_covariance_change, it.tolerance
+    )
+    .unwrap();
+  }
   for eq in &fit.equations {
     writeln!(
       out,
@@ -94,18 +129,7 @@ pub(super) fn render(result: &SuregResult) -> String {
   }
   if result.corr {
     out.push_str("\nInitial OLS residual correlations\n");
-    for (i, a) in fit.equations.iter().enumerate() {
-      for (j, b) in fit.equations[..i].iter().enumerate() {
-        writeln!(
-          out,
-          "  {} / {}   {:.6}",
-          b.outcome.escape_debug(),
-          a.outcome.escape_debug(),
-          fit.residual_correlation[i][j]
-        )
-        .unwrap();
-      }
-    }
+    correlations(&mut out, result, &fit.residual_correlation);
     writeln!(
       out,
       "Breusch-Pagan independence chi2({}) = {}   P {}",
@@ -114,6 +138,10 @@ pub(super) fn render(result: &SuregResult) -> String {
       probability_label(fit.independence_p_value)
     )
     .unwrap();
+    if let Some(it) = &fit.iteration {
+      out.push_str("\nFinal iterated residual correlations\n");
+      correlations(&mut out, result, &it.residual_correlation);
+    }
   }
   out.push_str("\nUse outcome__variable and outcome__intercept in lincom and test.\n");
   out

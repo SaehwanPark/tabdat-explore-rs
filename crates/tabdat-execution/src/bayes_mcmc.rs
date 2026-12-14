@@ -54,10 +54,13 @@ impl Session {
     self.estimation = None;
     if let Command::Sureg { command } = c.command.as_ref() {
       if command.corr
+        || command.isure
         || command.equations.len() != 2
         || command.equations.iter().any(|eq| eq.predictors.len() != 1)
       {
-        return Err(failed("bayes: sureg expects (y1 x1) (y2 x2) without corr"));
+        return Err(failed(
+          "bayes: sureg expects (y1 x1) (y2 x2) without corr or isure",
+        ));
       }
       if self
         .active_dataset

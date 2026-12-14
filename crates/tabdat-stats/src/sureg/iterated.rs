@@ -4,7 +4,7 @@
 use super::*;
 
 const MAX_UPDATES: usize = 100;
-const TOLERANCE: f64 = 1e-12;
+const TOLERANCE: f64 = 1e-13;
 const MAX_WORK: u64 = 500_000_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

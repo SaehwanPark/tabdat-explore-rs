@@ -662,7 +662,11 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let mut data = json!(result.fit);
       data["sample"] = json!(result.sample);
       data["parameter_names"] = json!(result.fit.parameter_names());
-      data["estimator"] = json!("one_step_feasible_gls");
+      data["estimator"] = json!(if result.fit.iteration.is_some() {
+        "iterated_feasible_gls"
+      } else {
+        "one_step_feasible_gls"
+      });
       data["covariance_divisor"] = json!(result.fit.observation_count);
       data["residual_source"] = json!("initial_ols");
       data["ci_distribution"] = json!("standard_normal");

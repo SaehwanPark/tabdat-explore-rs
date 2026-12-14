@@ -2270,8 +2270,8 @@ fn get_command_schema(
       arguments:vec![ArgumentDescriptor {name:"equations".into(), required:true}],
       help_topic,
       name:"sureg".into(),
-      options:vec![OptionDescriptor{name:"corr".into(),required:false}],
-      syntax:"sureg (outcome predictors) (outcome predictors) [...] [, corr]".into(),
+      options:["corr","isure"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"sureg (outcome predictors) (outcome predictors) [...] [, isure corr]".into(),
     }),
     "svy" => Ok(CommandSchemaResult {
       arguments: ["statistic", "variables"]
