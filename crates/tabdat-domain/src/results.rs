@@ -916,6 +916,10 @@ impl LinearGmmFit {
     &self.result.parameter_names[usize::from(self.include_intercept)..]
   }
 
+  pub fn endogenous(&self) -> &[String] {
+    &self.predictors()[self.exogenous.len()..]
+  }
+
   pub fn instrument_names(&self) -> Vec<String> {
     self
       .include_intercept

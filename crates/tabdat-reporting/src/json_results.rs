@@ -1804,7 +1804,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (
         json!({"estimator":"two_step_linear_gmm", "outcome":fit.outcome,
         "predictors":predictors, "exogenous":fit.exogenous,
-        "endogenous":&predictors[fit.exogenous.len()..], "excluded_instruments":fit.instruments,
+        "endogenous":fit.endogenous(), "excluded_instruments":fit.instruments,
         "instrument_names":instruments, "instrument_count":instruments.len(),
         "cluster_variable":fit.cluster_variable, "cluster_count":clustered.then_some(r.cluster_count),
         "observation_count":fit.sample.retained_count(), "sample":fit.sample,

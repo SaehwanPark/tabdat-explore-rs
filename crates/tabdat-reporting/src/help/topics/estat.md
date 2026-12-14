@@ -449,6 +449,23 @@ models have no predictor effects. Original groups/V survive edits/drop ID;
 current predictions need mean predictors only. There are no weighted/multiway/
 discrete-change or user-level-option NB2 margins; see `help nbreg` for bounds.
 
+## Hansen J after two-step linear GMM
+
+After `ivregress gmm`, `estat overid` retrieves the minimized objective
+at the second-step coefficients. It uses the uncentered 2SLS pilot score
+covariance (row HC0 or one-way CR0) with no finite-sample correction.
+`HansenJResult` gives N, K, L, cluster information when applicable, J and
+the upper-tail probability under chi-square(L−K). This tests excess moment
+restrictions given a correctly specified structural equation, valid instruments
+under the null, independence across score units and strong identification.
+A large p-value cannot establish validity. Exactly identified fits have
+no excess restrictions. A failed test preserves the fit.
+
+The 2SLS score test below can give the same number with the same sample
+and pilot scores. The two estimators can still differ. The Chapter 22
+author-updated objective uses a different weight and is shown separately
+on the original clustered GMM fit. See `help ivregress`.
+
 ## Sargan overidentification test
 
 For an overidentified `xtreg ..., ht` fit, `estat overid` retrieves
@@ -483,8 +500,7 @@ Sargan uses the retained sample/design/residuals even after current data changes
 it does not refit 2SLS, rescan current columns or mutate dataset/model state.
 CLI-v1 JSON returns `SarganResult` with test convention, assumptions, N, endogenous
 and excluded-instrument names, DF, statistic and upper-tail p-value. Scripts and
-`--text` expose the same owned results. Endogeneity tests are described below;
-clustered Hansen J/GMM overidentification remains separate work. See the
+`--text` expose the same owned results. Endogeneity tests are described below. See the
 reproducible external-data example under `examples/cigarettes_iv/`.
 
 ### Robust overidentification score

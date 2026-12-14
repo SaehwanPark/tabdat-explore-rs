@@ -240,3 +240,76 @@ fn gmm_counts_the_constant_and_controls_on_both_axes() {
   }
   assert!(tabdat_stats::fit_linear_two_step_gmm(&p).is_err());
 }
+
+#[test]
+fn pilot_and_moment_matrices_respect_extreme_but_representable_units() {
+  for clustered in [false, true] {
+    let mut p = with_control(clustered);
+    let want = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    for z in &mut p.instruments {
+      z[0] *= 1e250;
+      z[1] *= 1e-230;
+    }
+    for w in &mut p.exogenous {
+      w[0] *= 1e80;
+    }
+    for x in &mut p.endogenous {
+      x[0] *= 1e-80;
+    }
+    let actual = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    let scales = [1., 1e80, 1e-80];
+    for i in 0..3 {
+      near(actual.coefficients[i] * scales[i], want.coefficients[i]);
+      for j in 0..3 {
+        near(
+          actual.fixed_covariance[i][j] * scales[i] * scales[j],
+          want.fixed_covariance[i][j],
+        );
+      }
+    }
+    near(actual.fixed_j.unwrap(), want.fixed_j.unwrap());
+    near(actual.updated_j.unwrap(), want.updated_j.unwrap());
+    for (a, b) in actual.fitted_values.iter().zip(&want.fitted_values) {
+      near(*a, *b);
+    }
+  }
+}
+
+#[test]
+fn included_constant_preserves_estimates_after_an_affine_change_of_units() {
+  for clustered in [false, true] {
+    let mut p = with_control(clustered);
+    let original = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    for z in &mut p.instruments {
+      z[0] += 20.;
+      z[1] -= 7.;
+    }
+    for w in &mut p.exogenous {
+      w[0] += 10.;
+    }
+    for x in &mut p.endogenous {
+      x[0] += 25.;
+    }
+    let shifted = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    let contrast = shifted.lincom(&[1., 10., 25.], 0., 95.).unwrap();
+    near(contrast.estimate, original.coefficients[0]);
+    near(
+      contrast.standard_error,
+      original.fixed_covariance[0][0].sqrt(),
+    );
+    near(shifted.fixed_j.unwrap(), original.fixed_j.unwrap());
+    near(
+      shifted
+        .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0., 1.])
+        .unwrap()
+        .statistic,
+      original
+        .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0., 1.])
+        .unwrap()
+        .statistic,
+    );
+    for (a, b) in shifted.fitted_values.iter().zip(&original.fitted_values) {
+      near(*a, *b);
+    }
+  }
+}

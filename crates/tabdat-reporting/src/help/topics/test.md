@@ -1,5 +1,9 @@
 # test
 
+After `ivregress gmm`, `test (lrprice = -1) (lrincome = 0)` uses the
+full fixed-weight sandwich for a Wald chi-square test of independent
+restrictions. The reference assumes strongly identifying instruments.
+
 After `xtgee` with `covariance(working)` or `covariance(sandwich)`,
 `test (_cons + 1.5 * logr = 3) (logr = 0.55)` jointly tests an index
 and a slope. Use independent restrictions on the linear predictor scale.

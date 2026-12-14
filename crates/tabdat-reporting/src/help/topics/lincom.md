@@ -1,5 +1,9 @@
 # lincom
 
+After `ivregress gmm`, `lincom lrprice + 1` tests a unit price elasticity
+in a log-log model. Contrasts use the full fixed-weight sandwich and a
+standard normal reference. Use `intercept` for an included constant.
+
 After `xtgee` with `covariance(working)` or `covariance(sandwich)`,
 `lincom _cons + 1.5 * logr - 3` compares a population linear index
 with 3 at LOGR 1.5. With a log link this compares log means.

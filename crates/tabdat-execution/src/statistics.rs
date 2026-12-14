@@ -800,17 +800,6 @@ impl Session {
     })?;
     let mut predictor_names = command.exogenous.clone();
     predictor_names.extend(command.endogenous.iter().cloned());
-    let predictor_design = exogenous
-      .iter()
-      .zip(&endogenous)
-      .map(|(exogenous, endogenous)| {
-        exogenous
-          .iter()
-          .chain(endogenous)
-          .copied()
-          .collect::<Vec<_>>()
-      })
-      .collect::<Vec<_>>();
     let problem = tabdat_stats::InstrumentalVariablesProblem {
       outcome: command.outcome.clone(),
       exogenous_names: command.exogenous.clone(),
@@ -845,6 +834,18 @@ impl Session {
       self.estimation = Some(EstimationState::LinearGmm(fit.clone()));
       return Ok(ExecutionResult::LinearGmm(fit));
     }
+    let predictor_design = problem
+      .exogenous
+      .iter()
+      .zip(&problem.endogenous)
+      .map(|(exogenous, endogenous)| {
+        exogenous
+          .iter()
+          .chain(endogenous)
+          .copied()
+          .collect::<Vec<_>>()
+      })
+      .collect::<Vec<_>>();
     let covariance_type = if let Some(cluster) = &command.cluster_variable {
       tabdat_stats::CovarianceType::Cluster(cluster.clone())
     } else if command.robust {
