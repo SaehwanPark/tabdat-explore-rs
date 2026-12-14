@@ -8,6 +8,8 @@ scripts use the authors' saved ASCII observations in their original order.
 The [control-function extension](control_function.md) uses the same IV
 sample to compare structural slopes, stacked standard errors and augmented
 predictions under three instrument choices.
+The [IV probit extension](iv_probit.md) thresholds the saved outcome and
+checks structural and conditional probabilities under exact identification.
 
 ## Reproduce
 

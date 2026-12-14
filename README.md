@@ -73,6 +73,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   resulting slope uncertainty with joint SUR estimation. Use
   [`bayesplot`](examples/mma13p2bayesgibbs/diagnostics.md) to inspect
   trace, density and autocorrelation panels from either prefix fit.
+- [Compare structural and conditional probabilities](examples/mma04linear/iv_probit.md)
+  for the same binary event. `ivprobit` fits one continuous endogenous
+  regressor with a single excluded instrument and joint inference.
 - [Model the share of people visiting a pharmacy](examples/mma24p2poiscluster/fractional.md)
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two
