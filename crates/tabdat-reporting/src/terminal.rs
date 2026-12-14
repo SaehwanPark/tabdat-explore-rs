@@ -6064,6 +6064,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Ttest(result) => ttest(result),
     ExecutionResult::Prediction(result) => dataset_outcome("Predicted", &result.dataset),
+    ExecutionResult::HazardContrast(result) => crate::parametric::contrast(result),
     ExecutionResult::Lincom(result) if result.design_df.is_some() => {
       let number = |x: f64| {
         if x.is_finite() {

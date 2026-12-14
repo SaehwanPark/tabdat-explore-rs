@@ -11,6 +11,7 @@ fn parsed_lincom_requires_an_estimation_result() {
     command,
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Identifier("x1".to_string())),
           operator: GenerateBinaryOperator::Subtract,
@@ -36,6 +37,7 @@ fn parsed_lincom_with_multiplication_requires_an_estimation_result() {
     command,
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Identifier("x1".to_string())),
           operator: GenerateBinaryOperator::Add,

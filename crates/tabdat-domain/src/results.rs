@@ -1484,6 +1484,7 @@ pub enum ExecutionResult {
   Prediction(PredictionResult),
   /// The result of estimating an affine linear combination of regression coefficients.
   Lincom(LincomResult),
+  HazardContrast(Box<tabdat_stats::HazardContrast>),
   /// The result of testing linear restrictions on regression coefficients.
   Test(TestResult),
   /// Relevance of the excluded instruments on the retained 2SLS sample.

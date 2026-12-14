@@ -150,3 +150,53 @@ pub(super) fn ratio_table(rows: &[tabdat_stats::HazardRatio], frailty: bool) -> 
   out.push_str("NA indicates unavailable inference or an unrepresentable value.\n");
   out
 }
+
+pub(super) fn contrast(result: &tabdat_stats::HazardContrast) -> String {
+  let b = &result.log_hazard_ratio;
+  let h = &result.hazard_ratio;
+  let mut out = format!("Hazard ratio contrast   {}\n", b.name.escape_debug());
+  if result.conditional_on_frailty {
+    out.push_str("Conditional on a fixed frailty value.\n");
+  }
+  writeln!(
+    out,
+    "{:<13} {:>12} {:>12} {:>13} {:>13}",
+    "Scale", "Estimate", "Std. err.", "95% lower", "95% upper"
+  )
+  .unwrap();
+  for (label, point, se, lower, upper) in [
+    (
+      "Log ratio",
+      Some(b.value),
+      Some(b.standard_error),
+      b.confidence_lower,
+      b.confidence_upper,
+    ),
+    (
+      "Hazard ratio",
+      h.value,
+      h.standard_error,
+      h.confidence_lower,
+      h.confidence_upper,
+    ),
+  ] {
+    writeln!(
+      out,
+      "{label:<13} {:>12} {:>12} {:>13} {:>13}",
+      show(point),
+      show(se),
+      show(lower),
+      show(upper)
+    )
+    .unwrap();
+  }
+  writeln!(
+    out,
+    "Test of HR = 1   z = {}   Two-sided p = {}",
+    show(b.statistic),
+    show(b.p_value)
+  )
+  .unwrap();
+  out.push_str("Delta SE on ratio scale. NA indicates an unrepresentable value.\n");
+  out
+}

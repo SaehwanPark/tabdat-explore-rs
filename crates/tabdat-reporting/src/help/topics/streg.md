@@ -12,6 +12,8 @@ limits. Compound changes need all related columns, including interactions.
 JSON preserves the coefficients and adds `hazard_ratios` only with `hr`.
 At least one predictor is required for `hr`. See
 examples/mma17p4duration/hazard_ratios.md for all four models.
+Use `lincom`, `lincom expression, hr` and `test` to compare profiles
+and jointly test restrictions with the retained covariance.
 The ratio table omits the intercept, shape and frailty variance. With
 `frailty(invgauss)` ratios are conditional on a fixed frailty value.
 Predicted hazards remain marginal.
@@ -112,7 +114,7 @@ points are not causal effects; independent-spell/model/censoring assumptions app
 
 Clustering is available for exponential only. No weights, delayed
 entry/left/interval censoring, other frailty distributions or generic
-tests/margins/named storage.
+margins/named storage.
 Native Cox/Breslow is a separate `stcox` workflow, not a streg distribution.
 See examples/mma17p4duration/native_exponential.md for the original full design.
 See examples/mma17p4duration/weibull.md for the original Table17.8 full-design

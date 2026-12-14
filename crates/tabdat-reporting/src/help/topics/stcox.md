@@ -10,6 +10,8 @@ limits. Compound changes need all related columns, including interactions.
 JSON preserves the coefficients and adds `hazard_ratios` only with `hr`.
 At least one predictor is required for `hr`. See
 examples/mma17p4duration/hazard_ratios.md for all four models.
+Use `lincom`, `lincom expression, hr` and `test` to compare profiles
+and jointly test restrictions with the retained covariance.
 
 After `stset`, use `stcox [xvars] [, robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.
@@ -115,7 +117,7 @@ predict km_se, kpsurvival se
 ```
 
 There is no instantaneous `hazard` from baseline jumps, covariate-adjusted or
-robust prediction uncertainty, margins/general tests/named reports, weights/strata,
+robust prediction uncertainty, margins/named reports, weights/strata,
 other censoring/truncation, frailty or PH-adequacy diagnostic.
 Net cause-specific survival is not all-cause survival or competing-risk incidence;
 conditional UI associations are not causal effects. See
