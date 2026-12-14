@@ -4,6 +4,10 @@ A system fit can exploit correlation between the two errors when the equations
 have different predictors. It also gives the covariance between estimates from
 different equations. Use that covariance when comparing their slopes.
 
+[Compare one step and iteration](iterated.md) on the same samples using
+`sureg ..., isure corr`. The extra option updates the error covariance
+and reports the Gaussian profile log likelihood.
+
 ## Paired observations from Chapter 13
 
 [Table 13.3's first design](../README.md) generates 1,000 pairs with true

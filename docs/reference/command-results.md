@@ -215,7 +215,7 @@ No offset, exposure, factor terms or additional covariance options apply.
 
 ## Seemingly unrelated regression
 
-`sureg (outcome predictors) (outcome predictors) [...] [, corr]` estimates
+`sureg (outcome predictors) (outcome predictors) [...] [, isure corr]` estimates
 two to eight linear equations with automatic intercepts and at least one
 numeric predictor each. Each outcome must be distinct. Predictors may be
 shared across equations. Identifiers with spaces use backticks. Duplicate
@@ -223,14 +223,16 @@ terms and ambiguous parameter names fail. The limits are 100,000 current
 rows, 32 coefficients total, and 2,000,000 input rows × equations ×
 coefficients. Use independent rows and common, positive-definite within-row
 error covariance. The system assumes exogenous regressors. It supports
-one-step feasible GLS without weights, instruments or iterations.
+one-step feasible GLS by default and iterated GLS with `isure`. Both
+require unweighted data with no instruments.
 
 `SuregResult` in CLI JSON v1 reports the following fields.
 
 - `sample` records the common complete finite cases in current order as
   zero-based `retained_indices`, the total and the count dropped.
   `observation_count` and `covariance_divisor` are the number N of
-  retained rows. `estimator` is `one_step_feasible_gls`.
+  retained rows. `estimator` is `one_step_feasible_gls` by default
+  or `iterated_feasible_gls` when requested.
 - `residual_source` is `initial_ols`. `residual_covariance` is the first
   OLS residual cross-product matrix divided by N. `residual_correlation`
   uses the same residuals. For m equations, `independence_chi2` sums
@@ -247,6 +249,19 @@ one-step feasible GLS without weights, instruments or iterations.
   p-value. `lower` and `upper` align with this order. `ci_distribution`
   is `standard_normal` and `ci_level` is 95. `covariance_matrix` contains
   the full model-based covariance including cross-equation blocks.
+- Only `isure` adds `iteration`. Its `residual_covariance` and
+  `residual_correlation` describe the final fit. The top-level residual
+  fields and independence test still describe initial OLS. The new object
+  also contains `initial_log_likelihood` and `log_likelihood` for the
+  Gaussian profile, `iterations` (accepted covariance updates),
+  `max_relative_step`, `max_covariance_change` and `tolerance` (10⁻¹³).
+  The last checking solve uses the final covariance to verify the scaled
+  coefficient step. The covariance check measures the last relative
+  changes of residual RMS and absolute correlation changes. See
+  [the convergence rules](../../examples/mma13p2bayesgibbs/sureg/iterated.md).
+  A material likelihood decrease, 100 updates without convergence or work
+  beyond 500 million complete rows × equations × squared parameter count
+  × GLS solves fails the fit. The final checking solve counts toward work.
 
 `lincom` uses joint normal inference. `test` uses joint chi-square
 inference. Both accept terms from different equations and return null

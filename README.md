@@ -93,6 +93,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Fit related equations together](examples/mma13p2bayesgibbs/sureg/README.md)
   with `sureg`. Test residual independence, compare slopes across equations
   and predict each mean and its confidence limits on current observations.
+  [Iterate the system](examples/mma13p2bayesgibbs/sureg/iterated.md)
+  with `isure` to see how changes in the error covariance affect a contrast.
 - [Compare structural and conditional probabilities](examples/mma04linear/iv_probit.md)
   for the same binary event. `ivprobit` fits one continuous endogenous
   regressor with a single excluded instrument and joint inference.
