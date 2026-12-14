@@ -23,7 +23,9 @@ examples linked below provide evidence for related methods, not proof of MUS2
 chapter replication. Read the [roadmap](docs/TABDAT_RUST_PORT_ROADMAP.md) for
 priorities and the [MMA coverage ledger](docs/reference/microeconometrics-coverage.md)
 for example-specific scope, references and unresolved discrepancies. Use the
-[program index](docs/reference/mma-program-inventory.md) to locate a source workflow.
+[program index](docs/reference/mma-program-inventory.md) to locate a source workflow
+or the [figure and table register](docs/reference/mma-illustrations.md) for
+numbered illustrations, printed pages and open checks.
 
 ## How to read the map
 

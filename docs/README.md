@@ -12,6 +12,7 @@
 - [Reusable panel `xtsum` command contract](commands/xtsum.md)
 - [Explicit-key panel `xtdes` command contract](commands/xtdes.md)
 - [Current outcome roadmap](TABDAT_RUST_PORT_ROADMAP.md)
+- [MMA figures and tables by printed page and status](reference/mma-illustrations.md)
 - [Graduate microeconometrics coverage and textbook replication ledger](reference/microeconometrics-coverage.md)
 - [Contributor workflow and local checks](../CONTRIBUTING.md)
 - [Architecture and module ownership](../ARCHITECTURE.md)

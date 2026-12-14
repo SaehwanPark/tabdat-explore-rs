@@ -110,6 +110,14 @@ after changing them. The tests mock provider calls.
   data never triggers a fallback or pause for Codex. The helper never sleeps
   or controls other processes.
 
+### MMA evidence
+
+Use `python3 tools/check_mma_inventory.py --open` to list unresolved
+[figures and tables](docs/reference/mma-illustrations.md). Add `--chapter 25`
+to narrow the list. The offline checker validates page numbers and links.
+Run `python3 -m unittest discover -s tools -p test_mma_inventory.py` after
+changing the checker. Keep numerical evidence in the example and ledger.
+
 ### Runner troubleshooting
 
 When testing different worktrees, keep both Cargo's target directory and its
