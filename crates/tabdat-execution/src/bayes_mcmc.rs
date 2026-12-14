@@ -153,7 +153,7 @@ impl Session {
         "posterior prediction requires at most 100000 current rows",
       ));
     }
-    let targets = prediction_targets(data, c)?;
+    let targets = statistics::prediction_targets(data, c)?;
     let level = c
       .interval
       .then(|| {
@@ -212,32 +212,6 @@ impl Session {
     let dataset = self.sync_active_dataset(added)?;
     Ok(ExecutionResult::Prediction(PredictionResult { dataset }))
   }
-}
-
-fn prediction_targets(data: &DatasetInfo, c: &PredictCommand) -> Result<Vec<String>, RuntimeError> {
-  if c.saving.is_some() {
-    return Ok(Vec::new());
-  }
-  let name = &c.target_variable;
-  let mut targets = vec![name.clone()];
-  if c.interval {
-    targets.extend([format!("{name}_lower"), format!("{name}_upper")]);
-  }
-  if c.std {
-    targets.push(format!("{name}_std"));
-  }
-  for target in &targets {
-    if let Some(col) = data
-      .columns
-      .iter()
-      .find(|col| col.name.eq_ignore_ascii_case(target))
-    {
-      return Err(RuntimeError::PredictTargetExists {
-        variable: col.name.clone(),
-      });
-    }
-  }
-  Ok(targets)
 }
 
 fn current_rows(

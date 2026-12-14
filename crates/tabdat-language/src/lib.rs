@@ -6695,23 +6695,28 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     None => Vec::new(),
   };
 
-  if options.iter().any(|o| o.name == "positive") {
-    if options.len() != 1 || options[0].value != UseOptionValue::Flag {
-      return Err(ParseError::new(
-        "predict positive takes no value or other options",
-      ));
+  for (name, kind) in [
+    ("stdp", PredictKind::LinearIndexStandardError),
+    ("positive", PredictKind::HurdlePositiveMean),
+  ] {
+    if options.iter().any(|o| o.name == name) {
+      if options.len() != 1 || options[0].value != UseOptionValue::Flag {
+        return Err(ParseError::new(format!(
+          "predict {name} takes no value or other options"
+        )));
+      }
+      return Ok(Command::Predict {
+        command: PredictCommand {
+          target_variable,
+          kind,
+          count_cutoff_variable: None,
+          interval: false,
+          level: "95.0".into(),
+          std: false,
+          saving: None,
+        },
+      });
     }
-    return Ok(Command::Predict {
-      command: PredictCommand {
-        target_variable,
-        kind: PredictKind::HurdlePositiveMean,
-        count_cutoff_variable: None,
-        interval: false,
-        level: "95.0".into(),
-        std: false,
-        saving: None,
-      },
-    });
   }
   let mut unsupported = options
     .iter()
@@ -6964,6 +6969,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       _ if options.iter().any(|option| option.name == "prcond") => {
         PredictKind::IvConditionalPrStandardError
       }
+      _ if kinds_present.contains(&"xb") => PredictKind::LinearIndexStandardError,
       _ if kinds_present.contains(&"cumhaz") => PredictKind::CoxCumulativeHazardStandardError,
       _ if kinds_present.contains(&"survival") => PredictKind::CoxSurvivalStandardError,
       _ if kinds_present.contains(&"kpsurvival") => PredictKind::CoxKpSurvivalStandardError,
@@ -7055,6 +7061,20 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     }
   }
   let interval = options.iter().any(|opt| opt.name == "interval");
+  if (interval || !se_options.is_empty()) && kinds_present.contains(&"xb") {
+    if options.iter().filter(|o| o.name == "xb").count() > 1
+      || options.iter().filter(|o| o.name == "interval").count() > 1
+    {
+      return Err(ParseError::new(
+        "predict xb and interval may only be supplied once",
+      ));
+    }
+    if interval && !se_options.is_empty() {
+      return Err(ParseError::new(
+        "predict xb intervals cannot be combined with se",
+      ));
+    }
+  }
   if (interval || !se_options.is_empty())
     && kinds_present
       .iter()
@@ -7175,6 +7195,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     && kind != PredictKind::PosteriorPredictive
     && !count_probability_kind
     && !count_mean_kind
+    && !(kind == PredictKind::Xb && kinds_present.contains(&"xb"))
     && !matches!(
       kind,
       PredictKind::Pr
@@ -18449,7 +18470,7 @@ mod tests {
         "predict options xb, residuals, pr, spatial_lag, and posterior_predictive cannot be combined",
       ),
       (
-        "predict cost_hat, xb interval",
+        "predict cost_hat, interval",
         "predict interval options require posterior_predictive, n, pr, pmf() or cdf()",
       ),
       (

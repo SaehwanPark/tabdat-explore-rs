@@ -3,6 +3,36 @@ use regress_design::{
   ObservedFactor, ObservedTermValue, RegressTerm, expand_design, parse_regress_terms,
 };
 
+/// Reject collisions on all requested names before scoring current rows.
+pub(crate) fn prediction_targets(
+  data: &DatasetInfo,
+  c: &PredictCommand,
+) -> Result<Vec<String>, RuntimeError> {
+  if c.saving.is_some() {
+    return Ok(Vec::new());
+  }
+  let name = &c.target_variable;
+  let mut targets = vec![name.clone()];
+  if c.interval {
+    targets.extend([format!("{name}_lower"), format!("{name}_upper")]);
+  }
+  if c.std {
+    targets.push(format!("{name}_std"));
+  }
+  for target in &targets {
+    if let Some(col) = data
+      .columns
+      .iter()
+      .find(|col| col.name.eq_ignore_ascii_case(target))
+    {
+      return Err(RuntimeError::PredictTargetExists {
+        variable: col.name.clone(),
+      });
+    }
+  }
+  Ok(targets)
+}
+
 type PredictionOutput = (Option<f64>, Option<f64>, Option<f64>);
 
 pub(crate) struct PreparedRegression {
@@ -1842,6 +1872,11 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.kind == PredictKind::LinearIndexStandardError
+      || (command.kind == PredictKind::Xb && command.interval)
+    {
+      return self.execute_linear_prediction_inference(command);
+    }
     if matches!(
       command.kind,
       PredictKind::CoxHazardJump

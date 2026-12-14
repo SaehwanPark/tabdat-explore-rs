@@ -49,6 +49,7 @@ mod histogram;
 mod inspection;
 mod iv_probit;
 mod labels;
+mod linear_prediction;
 mod lowess;
 mod nb2;
 mod nls;

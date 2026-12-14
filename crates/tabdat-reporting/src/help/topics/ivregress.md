@@ -82,6 +82,11 @@ none of these tests verifies instrument validity or provides weak-IV-robust
 inference. Use `predict ..., xb` or `predict ..., residuals` on current data;
 2SLS post-estimation commands and stored estimates do not support GMM.
 
+For 2SLS, `predict se_index, stdp` and `predict index, xb interval level(95)`
+use the retained structural covariance and current endogenous and exogenous
+predictors. These are fixed-design pointwise limits. They omit response noise
+and do not give weak-instrument-robust coverage. See `help predict`.
+
 Examples:
 - `ivregress gmm y, endog(x1 x2) iv(z1 z2 z3) noconstant cluster(id)`
 - `ivregress 2sls wage age, endog(educ) iv(distance)`

@@ -173,20 +173,7 @@ impl Session {
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?
       .clone();
-    let mut targets = vec![command.target_variable.clone()];
-    if command.interval {
-      targets.push(format!("{}_lower", command.target_variable));
-      targets.push(format!("{}_upper", command.target_variable));
-    }
-    if let Some(column) = dataset
-      .columns
-      .iter()
-      .find(|c| targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)))
-    {
-      return Err(RuntimeError::PredictTargetExists {
-        variable: column.name.clone(),
-      });
-    }
+    statistics::prediction_targets(&dataset, command)?;
     if dataset.row_count > tabdat_stats::MAX_COX_OBSERVATIONS as u64 {
       return Err(cox_error(
         "prediction supports at most 10000 current rows".into(),

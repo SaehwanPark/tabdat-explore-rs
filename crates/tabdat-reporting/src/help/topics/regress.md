@@ -63,6 +63,12 @@ Prediction after a factor or interaction fit:
 - `predict ..., residuals` subtracts the same reconstructed index from the
   current outcome.
 
+Use `predict uncertainty, stdp` or `predict uncertainty, xb se` for the fitted
+mean SE. `predict m, xb interval level(90)` adds `m`, `m_lower` and `m_upper`.
+Pointwise Student t limits use the selected covariance and N−K or cluster G−1
+degrees of freedom. They hold current predictors fixed and omit individual
+outcome variation. See `help predict`.
+
 Stored reports:
 - WLS and diagonal GLS preserve the source variable and effective analytic
   weights in `estimates store`. Compare weighted R-squared only with care

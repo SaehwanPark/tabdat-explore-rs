@@ -146,7 +146,7 @@ fn bounded_count_kinds_are_explicit_and_exclusive() {
     "cdf(0) interval level(NaN)",
     "cdf(0) interval level(100)",
     "n interval level(100)",
-    "xb interval",
+    "xb interval se",
     "pmf(0) std",
     "cdf(0) saving(out)",
     "se",
