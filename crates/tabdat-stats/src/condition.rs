@@ -42,6 +42,56 @@ fn rotate(columns: &mut [Vec<f64>], i: usize, j: usize, c: f64, s: f64) {
   }
 }
 
+/// One-sided Jacobi on already validated and scaled columns. Returns
+/// unsorted singular values and columns of the right singular basis.
+pub(crate) fn jacobi_svd(
+  mut columns: Vec<Vec<f64>>,
+  sweeps: usize,
+) -> Result<(Vec<f64>, Vec<Vec<f64>>), StatsError> {
+  let k = columns.len();
+  let n = columns[0].len();
+  let mut right: Vec<Vec<f64>> = (0..k)
+    .map(|j| (0..k).map(|i| f64::from(i == j)).collect())
+    .collect();
+  // right stores the columns of V, so the same rotations apply to both
+  // the scaled design and the initially identity right singular basis.
+  let floor = f64::EPSILON * n as f64;
+  let mut converged = false;
+  for _ in 0..sweeps {
+    let mut changed = false;
+    for j in 1..k {
+      for i in 0..j {
+        let a = dot(&columns[i], &columns[i]);
+        let b = dot(&columns[j], &columns[j]);
+        if a.min(b) <= floor * floor {
+          continue;
+        }
+        let cross = dot(&columns[i], &columns[j]);
+        if cross.abs() <= 8.0 * f64::EPSILON * a.sqrt() * b.sqrt() {
+          continue;
+        }
+        let tau = 0.5 * (b - a) / cross;
+        let t = tau.signum() / (tau.abs() + tau.hypot(1.0));
+        let c = 1.0 / t.hypot(1.0);
+        rotate(&mut columns, i, j, c, t * c);
+        rotate(&mut right, i, j, c, t * c);
+        changed = true;
+      }
+    }
+    if !changed {
+      converged = true;
+      break;
+    }
+  }
+  if !converged {
+    return Err(StatsError::EstimationFailed(
+      "column rotations did not converge within the bounded work".into(),
+    ));
+  }
+  let norms = columns.iter().map(|x| dot(x, x).sqrt()).collect::<Vec<_>>();
+  Ok((norms, right))
+}
+
 /// Columns are in parameter order, including the intercept when requested.
 /// For WLS and diagonal GLS these weights are the effective precisions.
 pub fn design_condition(
@@ -102,45 +152,8 @@ pub fn design_condition(
       *x /= norm;
     }
   }
-  let mut right: Vec<Vec<f64>> = (0..k)
-    .map(|j| (0..k).map(|i| f64::from(i == j)).collect())
-    .collect();
-  // right stores the columns of V, so the same rotations apply to both
-  // the scaled design and the initially identity right singular basis.
   let floor = f64::EPSILON * n as f64;
-  let mut converged = false;
-  for _ in 0..sweeps {
-    let mut changed = false;
-    for j in 1..k {
-      for i in 0..j {
-        let a = dot(&columns[i], &columns[i]);
-        let b = dot(&columns[j], &columns[j]);
-        if a.min(b) <= floor * floor {
-          continue;
-        }
-        let cross = dot(&columns[i], &columns[j]);
-        if cross.abs() <= 8.0 * f64::EPSILON * a.sqrt() * b.sqrt() {
-          continue;
-        }
-        let tau = 0.5 * (b - a) / cross;
-        let t = tau.signum() / (tau.abs() + tau.hypot(1.0));
-        let c = 1.0 / t.hypot(1.0);
-        rotate(&mut columns, i, j, c, t * c);
-        rotate(&mut right, i, j, c, t * c);
-        changed = true;
-      }
-    }
-    if !changed {
-      converged = true;
-      break;
-    }
-  }
-  if !converged {
-    return Err(StatsError::EstimationFailed(
-      "column rotations did not converge within the bounded work".into(),
-    ));
-  }
-  let norms = columns.iter().map(|x| dot(x, x).sqrt()).collect::<Vec<_>>();
+  let (norms, right) = jacobi_svd(columns, sweeps)?;
   let mut order = (0..k).collect::<Vec<_>>();
   order.sort_by(|&a, &b| norms[b].total_cmp(&norms[a]));
   let singular_values = order.iter().map(|&i| norms[i]).collect::<Vec<_>>();

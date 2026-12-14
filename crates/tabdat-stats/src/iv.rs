@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+mod first_stage;
+pub use first_stage::{FirstStageReport, FirstStageRow, first_stage_report};
+
 use crate::error::StatsError;
 use crate::estimates::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationDiagnostics, FitStatistics,
@@ -251,20 +254,29 @@ fn fit_first_stage(
   endogenous_index: usize,
   instrument_names: &[String],
   restricted_names: &[String],
-) -> Result<(Vec<f64>, FirstStageDiagnostic), StatsError> {
+  covariance_type: &CovarianceType,
+) -> Result<(LeastSquaresResult, FirstStageDiagnostic), StatsError> {
   let response = problem
     .endogenous
     .iter()
     .map(|row| row[endogenous_index])
     .collect::<Vec<_>>();
-  let full_problem = EstimationProblem::new(
+  let mut full_problem = EstimationProblem::new(
     problem.endogenous_names[endogenous_index].clone(),
     instrument_names.to_vec(),
     response.clone(),
     concatenate_columns(&problem.exogenous, &problem.instruments),
   )?
   .with_intercept(problem.include_intercept);
-  let full = fit_least_squares(&full_problem)?;
+  if matches!(covariance_type, CovarianceType::Cluster(_)) {
+    full_problem.sample = problem.sample.clone();
+  }
+  let full = crate::fit_least_squares_with_options(
+    &full_problem,
+    &crate::LeastSquaresOptions {
+      covariance_type: covariance_type.clone(),
+    },
+  )?;
 
   let restricted_rss = if restricted_names.is_empty() && !problem.include_intercept {
     response.iter().map(|value| value * value).sum()
@@ -303,7 +315,7 @@ fn fit_first_stage(
   };
 
   Ok((
-    full.fitted_values,
+    full,
     FirstStageDiagnostic {
       endogenous: problem.endogenous_names[endogenous_index].clone(),
       excluded_instruments: problem.instrument_names.clone(),
@@ -316,6 +328,81 @@ fn fit_first_stage(
       p_value,
     },
   ))
+}
+
+struct Projection {
+  original_design: Vec<Vec<f64>>,
+  projected_design: Vec<Vec<f64>>,
+  second_stage_qr: crate::matrix::QrDecomposition,
+  bread: Vec<Vec<f64>>,
+  first_stage: Vec<FirstStageDiagnostic>,
+}
+
+// The historical inline summary uses classical F even after robust 2SLS.
+// Postestimation can inspect each full first-stage covariance as it is fit.
+fn project(
+  problem: &InstrumentalVariablesProblem,
+  covariance: &CovarianceType,
+  mut inspect: impl FnMut(&LeastSquaresResult, &FirstStageDiagnostic),
+) -> Result<Projection, StatsError> {
+  let endogenous_count = problem.endogenous_names.len();
+  let instrument_names = problem
+    .exogenous_names
+    .iter()
+    .chain(problem.instrument_names.iter())
+    .cloned()
+    .collect::<Vec<_>>();
+  let restricted_names = problem.exogenous_names.clone();
+  let mut fitted_endogenous = Vec::with_capacity(endogenous_count);
+  let mut first_stage = Vec::with_capacity(endogenous_count);
+  for index in 0..endogenous_count {
+    let (fit, diagnostic) = fit_first_stage(
+      problem,
+      index,
+      &instrument_names,
+      &restricted_names,
+      covariance,
+    )?;
+    inspect(&fit, &diagnostic);
+    fitted_endogenous.push(fit.fitted_values);
+    first_stage.push(diagnostic);
+  }
+
+  let mut original_design = add_intercept(&problem.exogenous, problem.include_intercept);
+  for (row_index, row) in original_design.iter_mut().enumerate() {
+    row.extend(
+      problem
+        .endogenous_names
+        .iter()
+        .enumerate()
+        .map(|(column, _)| problem.endogenous[row_index][column]),
+    );
+  }
+  let mut projected_design = add_intercept(&problem.exogenous, problem.include_intercept);
+  for (row_index, row) in projected_design.iter_mut().enumerate() {
+    row.extend(fitted_endogenous.iter().map(|fitted| fitted[row_index]));
+  }
+  let second_stage_qr = qr_decompose_with_response(&projected_design, &problem.response)?;
+  let bread = xtx_inverse_from_r(&second_stage_qr.r)?;
+  // Godfrey's classical OLS/IV variance-and-R² identity cancels the outcome
+  // variance and equal residual-DF corrections, leaving this design-only ratio.
+  // Do not use the requested HC1/cluster covariance: Shea measures relevance,
+  // and remains defined even when the outcome has zero residual variance.
+  let original_qr = qr_decompose_with_response(&original_design, &problem.response)?;
+  let original_bread = xtx_inverse_from_r(&original_qr.r)?;
+  let endogenous_offset = usize::from(problem.include_intercept) + problem.exogenous_names.len();
+  for (index, diagnostic) in first_stage.iter_mut().enumerate() {
+    let parameter = endogenous_offset + index;
+    let ratio = original_bread[parameter][parameter] / bread[parameter][parameter];
+    diagnostic.shea_partial_r_squared = ratio.is_finite().then(|| ratio.clamp(0.0, 1.0));
+  }
+  Ok(Projection {
+    original_design,
+    projected_design,
+    second_stage_qr,
+    bread,
+    first_stage,
+  })
 }
 
 /// Fit linear two-stage least squares with classical, HC1, or one-way clustered covariance.
@@ -332,33 +419,14 @@ pub fn fit_two_stage_least_squares(
   problem.validate()?;
 
   let nobs = problem.response.len();
-  let endogenous_count = problem.endogenous_names.len();
-  let instrument_names = problem
-    .exogenous_names
-    .iter()
-    .chain(problem.instrument_names.iter())
-    .cloned()
-    .collect::<Vec<_>>();
-  let restricted_names = problem.exogenous_names.clone();
-  let mut fitted_endogenous = Vec::with_capacity(endogenous_count);
-  let mut first_stage = Vec::with_capacity(endogenous_count);
-  for index in 0..endogenous_count {
-    let (fitted, diagnostic) =
-      fit_first_stage(problem, index, &instrument_names, &restricted_names)?;
-    fitted_endogenous.push(fitted);
-    first_stage.push(diagnostic);
-  }
-
-  let mut original_design = add_intercept(&problem.exogenous, problem.include_intercept);
-  for (row_index, row) in original_design.iter_mut().enumerate() {
-    row.extend(
-      problem
-        .endogenous_names
-        .iter()
-        .enumerate()
-        .map(|(column, _)| problem.endogenous[row_index][column]),
-    );
-  }
+  let Projection {
+    original_design,
+    projected_design,
+    second_stage_qr,
+    bread,
+    first_stage,
+  } = project(problem, &CovarianceType::NonRobust, |_, _| {})?;
+  let beta = solve_upper_triangular(&second_stage_qr.r, &second_stage_qr.qty)?;
   let parameter_names = problem
     .include_intercept
     .then(|| "intercept".to_owned())
@@ -367,25 +435,6 @@ pub fn fit_two_stage_least_squares(
     .chain(problem.endogenous_names.iter().cloned())
     .collect::<Vec<_>>();
 
-  let mut projected_design = add_intercept(&problem.exogenous, problem.include_intercept);
-  for (row_index, row) in projected_design.iter_mut().enumerate() {
-    row.extend(fitted_endogenous.iter().map(|fitted| fitted[row_index]));
-  }
-  let second_stage_qr = qr_decompose_with_response(&projected_design, &problem.response)?;
-  let beta = solve_upper_triangular(&second_stage_qr.r, &second_stage_qr.qty)?;
-  let bread = xtx_inverse_from_r(&second_stage_qr.r)?;
-  // Godfrey's classical OLS/IV variance-and-R² identity cancels the outcome
-  // variance and equal residual-DF corrections, leaving this design-only ratio.
-  // Do not use the requested HC1/cluster covariance: Shea measures relevance,
-  // and remains defined even when the outcome has zero residual variance.
-  let original_qr = qr_decompose_with_response(&original_design, &problem.response)?;
-  let original_bread = xtx_inverse_from_r(&original_qr.r)?;
-  let endogenous_offset = usize::from(problem.include_intercept) + problem.exogenous_names.len();
-  for (index, diagnostic) in first_stage.iter_mut().enumerate() {
-    let parameter = endogenous_offset + index;
-    let ratio = original_bread[parameter][parameter] / bread[parameter][parameter];
-    diagnostic.shea_partial_r_squared = ratio.is_finite().then(|| ratio.clamp(0.0, 1.0));
-  }
   let fitted_values = multiply_vector(&original_design, &beta)?;
   let residuals = problem
     .response
