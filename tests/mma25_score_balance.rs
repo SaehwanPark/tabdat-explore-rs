@@ -164,18 +164,26 @@ fn synthetic() -> String {
     let b = draw(3).min(1) * draw(20000);
     let y = draw(50000);
     csv.push_str(&format!(
-      "{i},{t},{age},{educ},{black},{hisp},{marr},{a},{b},{y},0,0\n"
+      "{i},{t},{age},{educ},{black},{hisp},{marr},{a},{b},{y},{},{}\n",
+      u32::from(b == 0),
+      u32::from(a == 0)
     ));
   }
   csv
 }
 
 fn example(d: &TestDir, mode: &str) -> std::process::Output {
+  run_example(d, mode, "score_balance.td")
+}
+
+fn run_example(d: &TestDir, mode: &str, script: &str) -> std::process::Output {
   tabdat_bin()
     .current_dir(d.path())
     .args([mode, "-f"])
     .arg(
-      PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma25p2matching/score_balance.td"),
+      PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("examples/mma25p2matching")
+        .join(script),
     )
     .output()
     .unwrap()
@@ -262,6 +270,125 @@ fn score_example_rejects_reordered_or_incomplete_sources_and_existing_export() {
       assert_eq!(fs::read_to_string(path).unwrap(), "existing");
     } else {
       assert!(!path.exists());
+    }
+  }
+}
+
+#[test]
+fn distribution_compares_eight_logits_on_every_key_including_unmatched_rows() {
+  let mut outputs = Vec::new();
+  for mode in ["--json", "--text"] {
+    let d = TestDir::new();
+    fs::write(d.path().join("nswpsid.csv"), synthetic()).unwrap();
+    let out = run_example(&d, mode, "distribution.td");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+      out.status.success(),
+      "{stdout}\n{}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+    let csv = fs::read_to_string(d.path().join("nsw_distribution.csv")).unwrap();
+    let mut lines = csv.lines();
+    assert_eq!(
+      lines.next().unwrap(),
+      "model,source_row,treat,score,in_range,in_both,printed_block"
+    );
+    for name in [
+      "dw02",
+      "dw02extra",
+      "dw02extraraw",
+      "dw02raw",
+      "dw99",
+      "dw99cross",
+      "dw99crossraw",
+      "dw99raw",
+    ] {
+      let rows: Vec<_> = lines
+        .by_ref()
+        .take(340)
+        .map(|s| s.split(',').collect::<Vec<_>>())
+        .collect();
+      assert_eq!(rows.len(), 340);
+      let mut lo = [1.0_f64; 2];
+      let mut hi = [0.0_f64; 2];
+      for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row[0], name);
+        assert_eq!(row[1], (i + 1).to_string());
+        let arm = row[2].parse::<usize>().unwrap();
+        let p = row[3].parse::<f64>().unwrap();
+        lo[arm] = lo[arm].min(p);
+        hi[arm] = hi[arm].max(p);
+      }
+      for row in rows {
+        let score = row[3].parse::<f64>().unwrap();
+        let kept = (lo[1]..=hi[1]).contains(&score);
+        assert_eq!(row[4], kept.to_string());
+        assert_eq!(
+          row[5],
+          (kept && (lo[0]..=hi[0]).contains(&score)).to_string()
+        );
+        let group = [0.1, 0.2, 0.4, 0.6, 0.8].partition_point(|&v| score >= v) + 1;
+        assert_eq!(
+          row[6],
+          if kept {
+            group.to_string()
+          } else {
+            String::new()
+          }
+        );
+      }
+    }
+    assert!(lines.next().is_none());
+    if mode == "--json" {
+      let data: Vec<Value> = stdout
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+      let balance: Vec<_> = data
+        .iter()
+        .filter(|r| r["result_type"] == "PsBalanceResult")
+        .collect();
+      assert_eq!(balance.len(), 8);
+      assert!(
+        balance
+          .iter()
+          .all(|r| r["data"]["common_support"] == true && r["data"]["initial_blocks"] == 5)
+      );
+      let cells = data.last().unwrap()["data"]["rows"].as_array().unwrap();
+      assert_eq!(cells.len(), 48);
+      assert!(cells.iter().any(|r| r[4] == 0));
+    } else {
+      assert_eq!(stdout.matches("Propensity score balance").count(), 8);
+      assert!(stdout.contains("intersection_treated"));
+    }
+    outputs.push(csv);
+  }
+  assert_eq!(outputs[0], outputs[1]);
+}
+
+#[test]
+fn distribution_rejects_bad_year_coding_and_preserves_existing_exports() {
+  for existing in [false, true] {
+    let d = TestDir::new();
+    let path = d.path().join("nsw_distribution.csv");
+    let mut csv = synthetic();
+    if existing {
+      fs::write(&path, "keep").unwrap();
+    } else {
+      let first = csv.lines().nth(1).unwrap();
+      let mut row = first.split(',').collect::<Vec<_>>();
+      row[10] = if row[10] == "1" { "0" } else { "1" };
+      csv = csv.replacen(first, &row.join(","), 1);
+    }
+    fs::write(d.path().join("nswpsid.csv"), csv).unwrap();
+    let out = run_example(&d, "--json", "distribution.td");
+    assert!(!out.status.success());
+    if existing {
+      assert_eq!(fs::read_to_string(path).unwrap(), "keep");
+    } else {
+      let log = String::from_utf8(out.stdout).unwrap() + &String::from_utf8_lossy(&out.stderr);
+      assert!(log.contains("distribution.td:3: sql failed"), "{log}");
+      assert!(!log.contains("BinaryLogitResult") && !path.exists());
     }
   }
 }
