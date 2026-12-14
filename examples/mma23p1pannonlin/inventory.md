@@ -1,5 +1,9 @@
 # Chapter23 patents companion source inventory
 
+The [full table comparison](patent_table.md) assembles all five estimators,
+three slope SE rows, the lag sums and sample counts. It checks printed values
+separately from the executed source blocks below.
+
 The [six-period elasticity audit](distributed_lags.md) concerns the printed
 Table 23.1 extension. The companion prepares the lags without fitting that
 extension. It contributes no extra executed block to this inventory.
@@ -8,18 +12,12 @@ extension. It contributes no extra executed block to this inventory.
 
 This source-scoped inventory covers one March2005 `mma23p1pannonlin` program
 and its May2005 log, not every empirical illustration in Chapter23 or the book.
-The program's declared book locators are §23.3 pp792–795, Table23.1 and
-Figure23.1; this is not a new independently inspected printed-book audit.
-Low-risk documentation
-slice; no runtime/model/parser/reference/fixture change or new numerical pass.
-Each preparation, descriptive, graphical, fit, bootstrap and reporting block must
-identify data/design, inference, post-estimation/report needs and executable/
-independent evidence or explicit remaining required work. Administrative logging,
-version/more/scheme and a commented-out dummy-GLM alternative are not executed
-empirical analyses; their exclusion from the executed-block count is not a
-product-scope exclusion of any required illustration.
+The program covers §23.3 pp. 792–795, Table 23.1 and Figure 23.1.
+Each block below identifies data, design, inference, reports and evidence or
+remaining work. The count excludes administrative setup, logging and the
+commented-out dummy GLM.
 
-Four acceptance cases before implementation:
+The source audit uses four checks.
 
 1. Pin exact publisher program/log/data bytes by URL/SHA256, retain CRLF when
    hashing, and use exact program line ranges/log locators.
@@ -111,7 +109,7 @@ are not automatically named immutable model comparisons.
 
 | ID / program lines | Model, inference and post-estimation/report need | Status / executable and independent evidence |
 | --- | --- | --- |
-| P-FIG / 187–194 | Figure23.1 scatter LPAT/LOGR, LOWESS, pooled linear fit and WMF export | Partial: [SVG adaptation](figure.md)/[script](figure.td), independent R data/smoother and actual SVG geometry checks. Historical Stata tied-curve/precision/style/WMF parity remains open; corrected axis labels are deliberate. |
+| P-FIG / 187–194 | Figure23.1 scatter LPAT/LOGR, LOWESS, pooled linear fit and WMF export | Validated [SVG adaptation](figure.md) with [tie sensitivity](../lowess-ties/README.md), independent R data and smoother checks and actual SVG geometry. The historical tie order and WMF style remain distinct. Axes follow the variables. |
 | P-LIN-POOL / 197–198 | LPAT pooled OLS with firm-cluster covariance; store linolspan | Validated bounded [linear workflow](linear_panel.md)/[script](linear_panel.td):106 R/plm/full-dummy quantities across three fits/all source/predictions; OLS CR1 and t/F(345). Source named-table coverage is separate P-REPORT-LIN. |
 | P-LIN-FE / 201–202 | LPAT within FE, normalized intercept/classical inference; store linfe | Validated bounded: same [linear audit](linear_panel.md) now includes full-dummy OLS/normalized common-intercept SE/t/nonzero p/95CI/full2x2 covariance, classical F and1383 residual df.106 R quantities/all1730 rows and24 printed facts pass; independent raw covariance/tail checks and26 forgeries cover the repaired stale checker. No production change, cluster-common/unit-effect uncertainty or named-table parity. |
 | P-LIN-RE / 205–206 | LPAT balanced RE-GLS, components/theta/z; store linre | Validated bounded [linear workflow](linear_panel.md): independent plm/quasi-GLS/full covariance. Not ML, a shared Gaussian likelihood or posterior-effect uncertainty. |
@@ -139,7 +137,7 @@ are not automatically named immutable model comparisons.
 | P-BOOT-NLS / 303–309 | Reseed; whole-firm Gaussian-log/independent NLS B500; save nlsbootse | Validated bounded [bootstrap](exponential_nls_bootstrap.md)/[script](exponential_nls_bootstrap.td):500 R two-parameter refits/full covariance/type7 intervals/173000 draws; native nl cross-checks and bounded local-root policy, not a general bootstrap or historical interval/RNG claim. |
 | P-BOOT-DISPLAY / 310–313 | List four saved bootstrap-SE matrices | Validated [ordered matrices](bootstrap_matrices.md) for pooled, FE, RE and PA, with seven native-stream SEs and independent R checks on every draw. The historical SEs and its 338 usable PA results remain separate. The source saves nlsbootse without listing it. |
 | P-REPORT-LIN / 319–320 | linolspan/linfe/linre b/SE/statistic/N/ll/R²/TSS/RSS/MSS/RMSE/df comparison | Validated [named comparison](linear_panel.md#named-comparison) on 346 firms. OLS cluster, FE normalized and RE quasi-GLS reports and supplementary overall/within decompositions match 34 populated author-log cells and eight blank positions. Independent R and explicit firm dummies verify unrounded diagnostics. |
-| P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². Printed Table 23.1 reconciliation is separate. |
+| P-REPORT-POOLED / 321–322 | poisiid/poishet/poispan named coefficient/SE/statistic/comparable-statistics table | Validated [named comparison](pooled_poisson.md#named-comparison) on 1,730 firm-years. All 57 stored R quantities and 24 populated author-log cells checked. Blank OLS measures stay separate from Poisson pseudo-R². See the [printed comparison](patent_table.md). |
 | P-REPORT-MIXED / 323–324 | poisfe/poisre/poisrenormal/poispa/poispapan named comparison | Validated [five named columns](mixed_poisson.md) with 80 independent R checks and 6,920 predicted rows. All 31 comparable populated and 89 blank positions agree. The ten historical normal-RE discrepancies, including three placeholder SEs, are retained separately. |
 | P-REPORT-GEE / 325–326 | poisgee/poisgeepan/nls/nlspan named mean/covariance comparison | Validated [four named columns](gee_comparison.md) from two native fits. All 28 printed and 28 blank compact positions agree. Seven detailed last-digit differences remain separate. All 74 R checks, both predicted series and three diagnostics pass. |
 
@@ -181,9 +179,8 @@ are not automatically named immutable model comparisons.
   FE/gamma RE, GEE working, group sandwich and bootstrap remain different.
 - Historical gamma lnalpha precision, GEE slope/stopping, repeated-ID/bootstrap
   SE/interval/RNG behavior, normal-RE missing inference/unverified convergence,
-  Figure 23.1 tied-curve/style and the Gaussian working interval
-  endpoint remain open. Normal-RE bootstrap is not executed in this
-  program; its existing roadmap requirement is not erased by this inventory.
+  the historical Figure 23.1 tie order and the Gaussian working interval
+  endpoint remain open. The program does not bootstrap normal RE.
 
 **Native extension (not a source block):** the separate
 [normal-RE whole-firm bootstrap](native_normal_re_bootstrap.md) now runs through

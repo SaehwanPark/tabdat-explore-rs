@@ -132,7 +132,7 @@ bypass the public integer-count preflight. R, Python and author data are
 **development-only**; production does not depend on them.
 
 The separate [GEE firm bootstrap](exchangeable_gee_bootstrap.md) and [NLS firm bootstrap](exponential_nls_bootstrap.md) are validated under explicit conventions. Historical GEE bootstrap ID handling and its reported SE remain unresolved.
-[Gamma-RE Poisson](gamma_re_poisson.md) is separately validated; normal-RE Poisson, general GEE, RE firm bootstraps, Figure 23.1 and
-remaining Table 23.1 outputs remain separate required work. This bounded
-composition does not complete the chapter, graduate-method core or book
-inventory.
+
+[Table 23.1](patent_table.md) compares all five models and documents the
+unresolved printed differences. See [Figure 23.1](figure.md) for the log
+plot and [normal RE](native_normal_re.md) for the separate companion fit.

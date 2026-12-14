@@ -111,6 +111,8 @@ and author data are development-only.
 
 The [NLS whole-firm bootstrap](exponential_nls_bootstrap.md) and bounded
 [exchangeable Poisson GEE](exchangeable_gee.md) are separate validated
-compositions. The [GEE firm bootstrap](exchangeable_gee_bootstrap.md) is also separate. [Gamma-RE Poisson](gamma_re_poisson.md) is separately validated; normal-RE Poisson, general GEE, RE firm bootstrap,
-Figure 23.1 and remaining Table 23.1 outputs remain required. This workflow
-does not complete the chapter, graduate-method core or full book inventory.
+compositions. The [GEE firm bootstrap](exchangeable_gee_bootstrap.md) is also separate.
+
+[Table 23.1](patent_table.md) compares all five models and documents the
+unresolved printed differences. See [Figure 23.1](figure.md) for the log
+plot and [normal RE](native_normal_re.md) for the separate companion fit.

@@ -200,7 +200,7 @@ without changing any locator.
 | Table 22.1 | 752 | Context | Instruments implied by different timing assumptions. |
 | Table 22.2 | 755 | Validated | [Five differenced hours columns](../../examples/mma22p1panel/hours.md) agree with independent calculations. Two printed cells differ. The separate historical first-stage F discrepancies remain open. |
 | Figure 23.1 | 793 | Validated | Check the pooled patent curve on 1,730 observations. Measure sensitivity to R&D ties and compare 593 smoother endpoints. [Evidence](../../examples/lowess-ties/README.md) |
-| Table 23.1 | 794 | In progress | The [expanded fits](../../examples/mma23p1pannonlin/distributed_lags.md) agree with R on four sums. All differ from print. Reconcile the simple models and SEs separately. [Evidence](../../examples/mma23p1pannonlin/inventory.md) |
+| Table 23.1 | 794 | Validated | [Five models and all 2,500 refits](../../examples/mma23p1pannonlin/patent_table.md) agree with R on 33 values and two blanks. One slope, four bootstrap SEs and all four lag sums differ from print. The FE sum changes sign. |
 | Table 24.1 | 823 | Context | Designs for drawing samples within strata. |
 | Table 24.2 | 832 | Context | Assumptions for estimation with grouped errors. |
 | Table 24.3 | 850 | Validated | Compare four samples, using Chapter 4 for urban status and education years. Three medical spending measures are absent. Age and injury differ. [Evidence](../../examples/mma24p1olscluster/summary.md) |

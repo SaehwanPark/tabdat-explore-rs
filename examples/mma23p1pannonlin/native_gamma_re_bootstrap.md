@@ -5,8 +5,8 @@
 Native gamma RE fits the patents sample, but its former256-group bootstrap
 cap rejected346 firms. This bounded original-data workflow removes that
 separate resampling barrier after the native conditional-FE bootstrap.
-Native normal-Poisson RE remains required but is a distinct higher-risk kernel
-slice; do not label it complete or postpone it behind a full inventory gate.
+The [normal RE bootstrap](native_normal_re_bootstrap.md) uses a separate
+likelihood. Only gamma RE appears in [Table 23.1](patent_table.md).
 
 This change raises only shared-gamma RE bootstrap's group cap to512. Preserve B2..500,
 1..14 slopes/K=slopes+2<=16, G>K, G*largest_group_size<=40000 and

@@ -143,6 +143,8 @@ conditioning guard now rejects it. The RNG SQL is byte-identical to the separate
 tested pooled-Poisson expression, whose high-bit/forced-rejection controls are
 retained. R, Python and author data are development-only.
 
-The separate [GEE firm bootstrap](exchangeable_gee_bootstrap.md) uses distinct copied IDs. [Gamma-RE Poisson](gamma_re_poisson.md) is separately validated; normal-RE Poisson, general GEE, RE firm bootstrap, Figure 23.1 and remaining
-Table 23.1 outputs remain required. This workflow does not complete the
-chapter, graduate-method core or book inventory.
+The separate [GEE firm bootstrap](exchangeable_gee_bootstrap.md) uses distinct copied IDs.
+
+[Table 23.1](patent_table.md) checks the five reported bootstrap SEs,
+including the historical count of 338 usable GEE replications.
+The [normal RE bootstrap](native_normal_re_bootstrap.md) is an additional analysis.

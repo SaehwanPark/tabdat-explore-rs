@@ -1,6 +1,7 @@
 """Compare patent_table.td with the independent R fits, the log and printed cells."""
 import argparse
 import hashlib
+import filecmp
 import json
 import math
 from pathlib import Path
@@ -175,9 +176,23 @@ def audit(work, ref, source, text):
         subprocess.run([sys.executable, "-B", checker, work, ref / "draws346.csv",
                         ref / "exponential_nls", path, raw], check=True)
     if text:
-        for f in ("patents.csv", "lag_sums.csv", "lag_predictions.csv",
-                  "exponential_nls_bootstrap_draws.csv", "patent_table.csv"):
-            assert (work / f).read_bytes() == (text / f).read_bytes(), f
+        for f in ("patents_decade_prepared.csv", "patents_decade_analysis.csv", "patents.csv",
+                  "lag_sums.csv", "lag_predictions.csv", "exponential_nls_bootstrap_draws.csv",
+                  "patent_table.csv"):
+            assert filecmp.cmp(work / f, text / f, shallow=False), f
+        lines = (text / "result.text").read_text().splitlines()
+        table = events[-2]["data"]
+        start = lines.index("\t".join(table["headers"])) + 1
+        for i, row in enumerate(table["rows"]):
+            values = lines[start+i].split("\t")
+            assert len(values) == len(row)
+            for x, y in zip(values, row):
+                if isinstance(y, str):
+                    assert json.loads(x) == y
+                elif y is None:
+                    assert x == "NA"
+                else:
+                    near(x, y)
     print("Eight named reports, 34 simple covariance entries and all 2,500 resamples verified.")
 
 

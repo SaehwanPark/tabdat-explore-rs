@@ -162,6 +162,6 @@ the quadrature nodes' normal moments, actual high-variance quadrature
 disagreement, forced mode/predictor/iteration/information/sensitivity bounds
 and incomplete iteration sample. Independent R and Python are development-only.
 
-Normal-RE bootstrap, general nonlinear panels, Figure 23.1 and the rest of the
-book inventory remain separate required work. This slice does not complete
-Chapter 23, the graduate methods core or the full textbook target.
+[Table 23.1](patent_table.md) checks the five reported bootstrap SEs,
+including the historical count of 338 usable GEE replications.
+The [normal RE bootstrap](native_normal_re_bootstrap.md) is an additional analysis.

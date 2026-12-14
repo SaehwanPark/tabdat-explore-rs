@@ -151,7 +151,6 @@ and cancellation-sensitive information, reconstructed-start and predictor
 limits, forced iteration/RNG bounds, incomplete iteration membership and state
 and file invariants. Python/R and author data are development-only.
 
-The separate [normal-RE Poisson workflow](normal_re_poisson.md) uses a different
-random-effect distribution. Normal-RE bootstrap, Figure 23.1, general nonlinear
-panels and other required book analyses remain open. This slice does not complete
-Chapter 23, the graduate methods core or the full book inventory.
+[Table 23.1](patent_table.md) checks the five reported bootstrap SEs,
+including the historical count of 338 usable GEE replications.
+The [normal RE bootstrap](native_normal_re_bootstrap.md) is an additional analysis.

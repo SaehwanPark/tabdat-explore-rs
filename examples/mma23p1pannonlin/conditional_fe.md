@@ -115,7 +115,7 @@ validates 500 refits against independent R with an explicit non-Stata RNG.
 [Exponential NLS](exponential_nls.md) and bounded [exchangeable Poisson GEE](exchangeable_gee.md)
 are also separate. [Native gamma RE](native_gamma_re.md), [native balanced Poisson GEE](native_poisson_gee.md)
 and the [normal-RE composition](normal_re_poisson.md) are separately validated.
-Native normal RE, general/unbalanced GEE, other required bootstraps, historical
-Figure23.1 reconciliation and remaining Table23.1 outputs remain required. Neither this bounded
-composition nor the [pooled Poisson column](pooled_poisson.md) completes the
-nonlinear-panel chapter, graduate-method target or book inventory.
+
+[Table 23.1](patent_table.md) compares all five models and documents the
+unresolved printed differences. See [Figure 23.1](figure.md) for the log
+plot and [normal RE](native_normal_re.md) for the separate companion fit.
