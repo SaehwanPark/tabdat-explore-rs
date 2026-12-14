@@ -67,8 +67,8 @@ population residuals need not sum to zero. Missing inputs give NULL. Overflow
 or unsupported prediction/store options fail without changing model/data.
 A failed **new fit** clears stale estimation, preserving data, labels and stored
 reports. [Named snapshots](mixed_poisson.md) retain the joint covariance.
-Posterior predictions, general test/lincom,
-robust covariance and automatic bootstrap inside this fit command are not
+[Linear combinations and tests](distributed_lags.md) can include `lnsigma2`
+and use all cross-covariances. Posterior predictions, robust covariance and automatic bootstrap inside this fit command are not
 supported. The separate read-only [normal bootstrap](native_normal_re_bootstrap.md)
 provides bounded pairs uncertainty.
 

@@ -71,6 +71,10 @@ Estimate an affine combination of coefficients from the last supported fit.
 Linear estimators use their covariance-based standard error, Student-t
 statistic, two-sided p-value, reference degrees of freedom and 95% confidence
 interval.
+After `xtpoisson`, use FE slopes or RE slopes and `_cons`. Include `lnalpha`
+for gamma RE or `lnsigma2` for normal RE to combine a log variance with
+other parameters. `lincom x + lag1` uses the full retained covariance with a
+normal z reference and 95% interval. A log variance of zero means variance one.
 After Poisson or NB2, use the selected covariance with asymptotic standard-normal
 z inference, a two-sided p-value and a 95% normal confidence interval;
 `df_residual` is null. NB2 uses the mean block of the full joint beta/lnalpha

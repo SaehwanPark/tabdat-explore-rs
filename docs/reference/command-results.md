@@ -574,6 +574,15 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
     integrated likelihood, scale estimates and SEs. Mean coefficients are
     followed by `lnalpha` or `lnsigma2` in the joint covariance and table.
     Their z tests are against log variance zero (variance one).
+  - After the active `xtpoisson` fit, `lincom` and `test` use the full
+    retained covariance. Use the original names, slopes only for FE and
+    `_cons`, slopes and `lnalpha` or `lnsigma2` for RE. `LincomResult`
+    reports normal z, a two-sided p-value and 95% limits. For a constant
+    with zero SE, statistic and p are null and the limits equal the estimate.
+    `TestResult` uses `is_chi2=true` and one df per independent restriction.
+    Both leave `df_residual` null. Data edits do not change these results.
+    Unknown names and singular tests preserve the fit.
+    See [six-period patent elasticities](../../examples/mma23p1pannonlin/distributed_lags.md).
   - `exchangeable_gee` stores one of `covariance(working)` and
     `covariance(sandwich)` per name. It retains the correlation and fixed
     scale, with no likelihood. Only the sandwich sets cluster metadata and

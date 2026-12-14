@@ -66,7 +66,11 @@ as numerator degrees of freedom, denominator degrees of freedom, and
 an upper-tail p-value. After logit or probit, it uses the covariance selected
 for that fit and reports an asymptotic Wald chi-square statistic with degrees
 of freedom equal to the number of restrictions; residual degrees of freedom are
-not supplied. After Poisson or NB2, it likewise uses the selected covariance and
+not supplied. After `xtpoisson`, `test lag1 lag2` uses the full retained
+covariance with two chi-square degrees of freedom. FE supplies only slopes.
+RE adds `_cons` and either `lnalpha` (gamma) or `lnsigma2` (normal).
+A zero restriction on either log variance tests variance one.
+After Poisson or NB2, it likewise uses the selected covariance and
 reports an asymptotic Wald chi-square test without residual degrees of freedom.
 NB2 restrictions apply to mean coefficients using the mean block of the full
 joint beta/lnalpha covariance; `lnalpha` is not a mean restriction. A bare

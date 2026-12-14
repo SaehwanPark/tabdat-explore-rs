@@ -1218,6 +1218,26 @@ mod tests {
     }
   }
   #[test]
+  fn normal_panel_contrasts_require_the_named_log_variance_and_its_full_covariance() {
+    use crate::PanelPoissonInference::Normal;
+    let mut fit = fit_normal_poisson(&control_problem(), "id", &Default::default()).unwrap();
+    let w = [0.0, 1.0, 0.5];
+    let verify = |m: &NormalPoissonResult| {
+      let model = Normal(m);
+      (
+        model.lincom(&w, 0.0, 95.0).is_ok(),
+        model.test(&[w.to_vec()], &[0.0]).is_ok(),
+      )
+    };
+    assert_eq!(verify(&fit), (true, true));
+    fit.covariance_parameter_names.swap(1, 2);
+    assert_eq!(verify(&fit), (false, false));
+    fit.covariance_parameter_names.swap(1, 2);
+    fit.covariance[2][1] += 0.01;
+    assert_eq!(verify(&fit), (false, false));
+  }
+
+  #[test]
   fn public_fit_preprocessing_rescaling_and_failure_contracts() {
     let p = control_problem();
     let base = fit_normal_poisson(&p, "id", &NormalPoissonOptions::default()).unwrap();

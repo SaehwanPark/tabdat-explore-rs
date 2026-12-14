@@ -1,5 +1,9 @@
 # Chapter23 patents companion source inventory
 
+The [six-period elasticity audit](distributed_lags.md) concerns the printed
+Table 23.1 extension. The companion prepares the lags without fitting that
+extension. It contributes no extra executed block to this inventory.
+
 ## Scope and acceptance
 
 This source-scoped inventory covers one March2005 `mma23p1pannonlin` program

@@ -274,3 +274,52 @@ fn rejects_invalid_counts_mapping_weights_rank_resource_limits_and_boundary() {
   bad.response.fill(1.0);
   assert!(fit_gamma_poisson(&bad, "commune", &Default::default()).is_err());
 }
+
+#[test]
+fn affine_gamma_rejects_incomplete_reordered_or_damaged_joint_inference() {
+  use tabdat_stats::PanelPoissonInference::Gamma;
+  let (p, _) = problem(&fixture());
+  let fit = fit_gamma_poisson(&p, "commune", &Default::default()).unwrap();
+  let k = fit.covariance.len();
+  let mut w = vec![0.0; k];
+  w[1] = 1.0;
+  w[k - 1] = -0.25;
+  let contrast = Gamma(&fit).lincom(&w, 0., 95.).unwrap();
+  let v = &fit.covariance;
+  let expected = v[1][1] + v[k - 1][k - 1] / 16. - 0.5 * v[1][k - 1];
+  assert!((contrast.standard_error.powi(2) - expected).abs() < 1e-12);
+  for i in 0..10 {
+    let mut bad = fit.clone();
+    match i {
+      0 => bad.covariance_parameter_names.swap(0, 1),
+      1 => bad.predictor_names.swap(0, 1),
+      2 => {
+        bad.covariance.pop();
+      }
+      3 => {
+        bad.covariance[0].pop();
+      }
+      4 => bad.covariance[0][k - 1] += 0.001,
+      5 => bad.ln_alpha.standard_error *= 1.01,
+      6 => bad.covariance[0][0] = f64::NAN,
+      7 => bad.coefficients[0].value = f64::INFINITY,
+      8 => {
+        // A negative eigenvalue despite valid individual correlations.
+        for (a, b, r) in [(0, 1, 0.9), (0, 2, 0.9), (1, 2, -0.9)] {
+          let value = r * v[a][a].sqrt() * v[b][b].sqrt();
+          bad.covariance[a][b] = value;
+          bad.covariance[b][a] = value;
+        }
+      }
+      _ => {
+        bad.ln_alpha.name = "lnsigma2".into();
+        bad.covariance_parameter_names[k - 1] = "lnsigma2".into();
+      }
+    }
+    assert!(Gamma(&bad).lincom(&w, 0., 95.).is_err(), "case {i}");
+    assert!(
+      Gamma(&bad).test(std::slice::from_ref(&w), &[0.]).is_err(),
+      "case {i}"
+    );
+  }
+}
