@@ -1,6 +1,7 @@
-//! Unweighted ZIP and ZINB2 maximum likelihood with a logit structural-zero
-//! equation. Predictors may be shared across the two equations.
+//! Two-equation count models with a logit gate. The gate models a
+//! structural zero for ZIP/ZINB2 and participation for hurdle counts.
 mod design;
+mod hurdle;
 mod likelihood;
 mod optimizer;
 mod prediction;
@@ -13,6 +14,7 @@ use crate::{
   transpose,
 };
 use design::Design;
+pub use hurdle::{HurdlePrediction, hurdle_predict_row};
 pub use prediction::{ZeroInflatedPrediction, zero_inflated_predict_row};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -32,11 +34,14 @@ pub enum ZeroInflatedCovariance<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ZeroInflatedResult {
+pub struct TwoPartCountResult {
   pub law: ZeroInflatedLaw,
   pub outcome: String,
   pub predictors: Vec<String>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub inflate_predictors: Vec<String>,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub positive_predictors: Vec<String>,
   pub include_intercept: bool,
   pub observation_count: usize,
   pub sample: Option<EstimationSample>,
@@ -61,12 +66,31 @@ pub struct ZeroInflatedResult {
   pub max_abs_scaled_newton_step: f64,
 }
 
+/// Keep the existing public name for zero-inflated fits.
+pub use TwoPartCountResult as ZeroInflatedResult;
+pub use ZeroInflatedCovariance as TwoPartCountCovariance;
+pub use ZeroInflatedLaw as TwoPartCountLaw;
+
+impl TwoPartCountResult {
+  pub fn is_hurdle(&self) -> bool {
+    !self.positive_predictors.is_empty()
+  }
+
+  pub fn gate_predictors(&self) -> &[String] {
+    if self.is_hurdle() {
+      &self.positive_predictors
+    } else {
+      &self.inflate_predictors
+    }
+  }
+}
+
 fn invalid(message: &str) -> StatsError {
-  StatsError::InvalidEstimation(format!("zero-inflated counts: {message}"))
+  StatsError::InvalidEstimation(format!("two-part counts: {message}"))
 }
 
 fn failed(message: &str) -> StatsError {
-  StatsError::EstimationFailed(format!("zero-inflated counts: {message}"))
+  StatsError::EstimationFailed(format!("two-part counts: {message}"))
 }
 
 fn sum(it: impl Iterator<Item = f64>) -> f64 {
@@ -110,11 +134,14 @@ fn cluster_metadata(
   }
 }
 
-fn names(problem: &EstimationProblem, split: usize, nb: bool) -> Vec<String> {
+fn names(problem: &EstimationProblem, split: usize, nb: bool, hurdle: bool) -> Vec<String> {
   let mut names = Vec::new();
   for (prefix, vars) in [
     ("count", &problem.predictor_names[..split]),
-    ("inflate", &problem.predictor_names[split..]),
+    (
+      if hurdle { "positive" } else { "inflate" },
+      &problem.predictor_names[split..],
+    ),
   ] {
     if problem.include_intercept {
       names.push(format!("{prefix}:{}", problem.intercept_name));
@@ -136,7 +163,28 @@ pub fn fit_zero_inflated(
   law: ZeroInflatedLaw,
   mode: ZeroInflatedCovariance<'_>,
 ) -> Result<ZeroInflatedResult, StatsError> {
-  let design = Design::new(problem, count_predictors, law)?;
+  fit_two_part(problem, count_predictors, law, mode, false)
+}
+
+/// Fit the positive-count logit and the zero-truncated count equation.
+/// The predictors in the positive logit follow the count columns.
+pub fn fit_hurdle(
+  problem: &EstimationProblem,
+  count_predictors: usize,
+  law: TwoPartCountLaw,
+  mode: TwoPartCountCovariance<'_>,
+) -> Result<TwoPartCountResult, StatsError> {
+  fit_two_part(problem, count_predictors, law, mode, true)
+}
+
+fn fit_two_part(
+  problem: &EstimationProblem,
+  count_predictors: usize,
+  law: TwoPartCountLaw,
+  mode: TwoPartCountCovariance<'_>,
+  hurdle: bool,
+) -> Result<TwoPartCountResult, StatsError> {
+  let design = Design::new(problem, count_predictors, law, hurdle)?;
   let n = problem.observation_count();
   let cluster = cluster_metadata(problem, mode)?;
   let robust = mode == ZeroInflatedCovariance::Robust;
@@ -174,7 +222,7 @@ pub fn fit_zero_inflated(
   if covariance.iter().flatten().any(|v| !v.is_finite()) {
     return Err(failed("nonfinite joint covariance"));
   }
-  let names = names(problem, count_predictors, design.nb);
+  let names = names(problem, count_predictors, design.nb, hurdle);
   let coefficients = names
     .iter()
     .enumerate()
@@ -187,12 +235,18 @@ pub fn fit_zero_inflated(
   let (mut expected, mut err_zero, mut pearson, mut err_pearson) = (0.0, 0.0, 0.0, 0.0);
   for (row, &y) in design.rows.iter().zip(&problem.response) {
     let (xb, zg) = design.indexes(row, &fit.b);
-    let prediction = ZeroInflatedPrediction::new(xb, zg, alpha)?;
-    add_compensated(&mut expected, &mut err_zero, prediction.zero_probability);
+    let (zero, mean, variance) = if hurdle {
+      let p = HurdlePrediction::new(xb, zg, alpha)?;
+      (p.zero_probability, p.mean, p.variance)
+    } else {
+      let p = ZeroInflatedPrediction::new(xb, zg, alpha)?;
+      (p.zero_probability, p.mean, p.variance)
+    };
+    add_compensated(&mut expected, &mut err_zero, zero);
     add_compensated(
       &mut pearson,
       &mut err_pearson,
-      ((y - prediction.mean) / prediction.variance.sqrt()).powi(2),
+      ((y - mean) / variance.sqrt()).powi(2),
     );
   }
   if !pearson.is_finite() || !expected.is_finite() {
@@ -202,11 +256,18 @@ pub fn fit_zero_inflated(
   if null.is_some_and(|ll| ll - fit.ll > 1e-10 * (1.0 + ll.abs())) {
     return Err(failed("fit is worse than the two-intercept restriction"));
   }
-  Ok(ZeroInflatedResult {
+  let gate = problem.predictor_names[count_predictors..].to_vec();
+  let (inflate_predictors, positive_predictors) = if hurdle {
+    (Vec::new(), gate)
+  } else {
+    (gate, Vec::new())
+  };
+  Ok(TwoPartCountResult {
     law,
     outcome: problem.outcome.clone(),
     predictors: problem.predictor_names[..count_predictors].to_vec(),
-    inflate_predictors: problem.predictor_names[count_predictors..].to_vec(),
+    inflate_predictors,
+    positive_predictors,
     include_intercept: problem.include_intercept,
     observation_count: n,
     sample: problem.sample.clone(),

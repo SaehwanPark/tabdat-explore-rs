@@ -8,7 +8,8 @@ pub(super) struct Design {
   pub factorial: Vec<f64>,
   pub intercept: bool,
   pub nb: bool,
-  // [0, k) is the count equation, [k, end) is inflation, followed
+  pub hurdle: bool,
+  // [0, k) is the count equation, [k, end) is the logit gate, followed
   // by a single unit loading for log alpha in NB2.
   pub k: usize,
   pub end: usize,
@@ -21,6 +22,7 @@ impl Design {
     problem: &EstimationProblem,
     split: usize,
     law: ZeroInflatedLaw,
+    hurdle: bool,
   ) -> Result<Self, StatsError> {
     problem.validate()?;
     let n = problem.observation_count();
@@ -57,6 +59,9 @@ impl Design {
     if !y.contains(&0) || y.iter().all(|&v| v == 0) {
       return Err(invalid("requires zero and positive counts"));
     }
+    if hurdle && y.iter().all(|&v| v <= 1) {
+      return Err(invalid("hurdle model requires positive counts above one"));
+    }
     let mut factorial = vec![0.0; *y.iter().max().unwrap() + 1];
     let (mut log, mut correction) = (0.0, 0.0);
     for (i, value) in factorial.iter_mut().enumerate().skip(1) {
@@ -80,24 +85,39 @@ impl Design {
     // enter both. Transform the entire covariance back, including cross terms.
     let mut transform = vec![vec![0.0; p]; p];
     for (start, stop) in [(0, k), (k, end)] {
+      // The truncated regression is identified from positive responses
+      // only. Zero rows must not set its numerical scale or establish rank.
+      let indices = (0..n)
+        .filter(|&i| !hurdle || start != 0 || y[i] != 0)
+        .collect::<Vec<_>>();
+      let size = indices.len() as f64;
+      if indices.len() < stop - start {
+        return Err(invalid("too few observations in a count equation"));
+      }
+
       if intercept {
         transform[start][start] = 1.0;
       }
       for j in start + c..stop {
         let center = if intercept {
-          sum(rows.iter().map(|x| x[j] / n as f64))
+          sum(indices.iter().map(|&i| rows[i][j] / size))
         } else {
           0.0
         };
-        let max = rows
+        let max = indices
           .iter()
-          .map(|x| (x[j] - center).abs())
+          .map(|&i| (rows[i][j] - center).abs())
           .fold(0.0, f64::max);
         if max == 0.0 || !max.is_finite() {
           return Err(invalid("rank-deficient or unrepresentable equation"));
         }
-        let scale =
-          max * (sum(rows.iter().map(|x| ((x[j] - center) / max).powi(2))) / n as f64).sqrt();
+        let scale = max
+          * (sum(
+            indices
+              .iter()
+              .map(|&i| ((rows[i][j] - center) / max).powi(2)),
+          ) / size)
+            .sqrt();
         if scale <= 0.0 || !scale.recip().is_finite() || !scale.is_finite() {
           return Err(invalid("invalid equation scale"));
         }
@@ -109,11 +129,15 @@ impl Design {
           transform[start][j] = -center / scale;
         }
       }
-      let matrix = rows
+      let matrix = indices
         .iter()
-        .map(|x| x[start..stop].to_vec())
+        .map(|&i| rows[i][start..stop].to_vec())
         .collect::<Vec<_>>();
-      qr_decompose_with_response(&matrix, &problem.response)
+      let response = indices
+        .iter()
+        .map(|&i| problem.response[i])
+        .collect::<Vec<_>>();
+      qr_decompose_with_response(&matrix, &response)
         .map_err(|_| invalid("each equation requires a full-rank design"))?;
     }
     if nb {
@@ -128,6 +152,7 @@ impl Design {
       factorial,
       intercept,
       nb,
+      hurdle,
       k,
       end,
       axes,
@@ -152,6 +177,7 @@ impl Design {
       factorial: self.factorial.clone(),
       intercept: true,
       nb: self.nb,
+      hurdle: self.hurdle,
       k: 1,
       end: 2,
       rows: vec![vec![1.0; axes.len()]; self.y.len()],
