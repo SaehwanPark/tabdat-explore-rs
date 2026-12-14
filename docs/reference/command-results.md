@@ -2091,6 +2091,13 @@ uninstalled; CSV reload may turn empty strings into NULL. See `help encode`/`dec
 
 ## SQL and named relations
 
+`tabdat_gauss_phi(x)` returns the standard normal CDF. For SQL simulation,
+`tabdat_gauss_quantile(p)` computes the standard normal quantile in DOUBLE
+precision. It returns exactly zero at 0.5 and uses the smaller tail to avoid
+cancellation. It accepts 2⁻¹⁰²² ≤ p < 1. The SQL result is NULL for NULL,
+nonfinite, subnormal and out-of-range probabilities. Both functions are
+stateless. See [Figure 16.1](../../examples/mma16p1tobit/figure.md).
+
 `sql SELECT/WITH ...` returns `TableResult` with owned `data.headers`/`rows`
 using the existing scalar policy; headers can repeat, empty queries retain
 headers, nonfinite numbers encode as null, and decimals stay exact strings.

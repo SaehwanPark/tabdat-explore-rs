@@ -78,7 +78,7 @@ printed book.
 
 | Program | Section · pages | Input | Evidence | Scope and gaps |
 | --- | --- | --- | --- | --- |
-| [`mma16p1tobit.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p1tobit.do) | 16.2.1 · 530–531, 565 | mma16p1tobit | [MMA-TOBIT](../../examples/mma16p1tobit/README.md) | Censored Gaussian fit and two-step selection comparison. CLAD remains open |
+| [`mma16p1tobit.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p1tobit.do) | 16.2.1 · 530–531, 565 | mma16p1tobit | [MMA-TOBIT](../../examples/mma16p1tobit/README.md) | [Figure 16.1 and the original simulation](../../examples/mma16p1tobit/figure.md), censored Gaussian fit and two-step selection comparison. CLAD remains open |
 | [`mma16p2mills.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p2mills.do) | 16.3.4 · 540 | 100 grid points | [MMA-MILLS](../../examples/mma-curves/README.md#inverse-mills-ratio) | Corrected lower-tail inverse Mills ratio, density and CDF |
 | [`mma16p3selection.do`](https://cameron.econ.ucdavis.edu/mmabook/mma16p3selection.do) | 16.6 · 553–556, 565 | RAND mma16p3selection | [MMA-SELECTION](../../examples/mma16p3selection/README.md) | Selected spending, two-part and joint selection fits. Additional specifications remain open |
 | [`mma17p1km.do`](https://cameron.econ.ucdavis.edu/mmabook/mma17p1km.do) | 17.2, 17.5.1 · 574–575, 581–583 | strkdur | [MMA-DURATION](../../examples/mma17p1km/README.md) | Strike spells, Kaplan–Meier and Nelson–Aalen steps |
