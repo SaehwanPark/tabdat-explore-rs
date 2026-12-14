@@ -3,6 +3,8 @@ use regress_design::{
   ObservedFactor, ObservedTermValue, RegressTerm, expand_design, parse_regress_terms,
 };
 
+type PredictionOutput = (Option<f64>, Option<f64>, Option<f64>);
+
 pub(crate) struct PreparedRegression {
   pub problem: tabdat_stats::EstimationProblem,
   pub design_terms: Vec<LinearDesignTerm>,
@@ -1798,10 +1800,62 @@ impl Session {
       rows,
     }))
   }
+  /// All row computations must succeed before publishing any column.
+  /// The first cell holds the estimate, or the SE for a standalone standard error.
+  pub(crate) fn publish_prediction_columns(
+    &mut self,
+    command: &PredictCommand,
+    dataset: DatasetInfo,
+    values: Vec<PredictionOutput>,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    if u64::try_from(values.len()).ok() != Some(dataset.row_count) {
+      return Err(RuntimeError::PredictFailed);
+    }
+    let backend = self.backend.as_mut().ok_or(RuntimeError::PredictFailed)?;
+    let added = if command.interval {
+      let lower_target = format!("{}_lower", command.target_variable);
+      let upper_target = format!("{}_upper", command.target_variable);
+      let estimates = values.iter().map(|row| row.0).collect::<Vec<_>>();
+      let lower = values.iter().map(|row| row.1).collect::<Vec<_>>();
+      let upper = values.iter().map(|row| row.2).collect::<Vec<_>>();
+      backend.add_numeric_prediction_interval_columns(
+        &dataset,
+        [
+          command.target_variable.as_str(),
+          lower_target.as_str(),
+          upper_target.as_str(),
+        ],
+        [&estimates, &lower, &upper],
+      )
+    } else {
+      let output = values.iter().map(|row| row.0).collect::<Vec<_>>();
+      backend.add_numeric_prediction_column(&dataset, &command.target_variable, &output)
+    }
+    .map_err(|_| RuntimeError::PredictFailed)?;
+    let next = self.sync_active_dataset(added)?;
+    Ok(ExecutionResult::Prediction(PredictionResult {
+      dataset: next,
+    }))
+  }
+
   pub(crate) fn execute_predict(
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(
+      command.kind,
+      PredictKind::CoxHazardJump
+        | PredictKind::CoxCumulativeHazardStandardError
+        | PredictKind::CoxSurvivalStandardError
+        | PredictKind::CoxKpSurvivalStandardError
+    ) || (command.interval
+      && matches!(
+        command.kind,
+        PredictKind::CumulativeHazard | PredictKind::Survival | PredictKind::KpSurvival
+      ))
+    {
+      return self.execute_cox_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::IvProbitFit(_)))
       || matches!(
         command.kind,

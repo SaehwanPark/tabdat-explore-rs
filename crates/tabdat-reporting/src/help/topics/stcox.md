@@ -27,7 +27,7 @@ The owned Breslow baseline reports failure knots, risk/event counts, log/natural
 increments and cumulative H, and exp(-H). Its reference vector is ALL retained
 predictor means (including dummy means), in predictor order, not dummy-zero R
 centering. Unrepresentable natural quantities are NA/JSON null; log values remain
-finite. Baseline uncertainty is unavailable.
+finite. The predictor-free model offers pointwise uncertainty as described below.
 
 The optional `kp` flag also retains a Kalbfleisch–Prentice product-limit baseline
 at each failure time. Use `predict target, kpsurvival` after this fit to score
@@ -38,8 +38,10 @@ log(-log(survival)) is unavailable; JSON reports this as null. Without `kp`,
 `kpsurvival` is rejected and ordinary `survival` remains the Breslow
 exp(-H) prediction.
 
-`predict target [, xb | cumhaz | survival | kpsurvival]` uses CURRENT X; cumhaz/survival/kpsurvival also
-use CURRENT time but never event. The retained baseline is right-continuous,
+`predict target [, xb | cumhaz | survival | kpsurvival | hazjump]` uses CURRENT X; cumhaz/survival/kpsurvival also
+use CURRENT time but never event. `hazjump` also needs the current time and
+returns the Breslow cumulative-hazard increment scaled to current X at an exact
+failure time, zero elsewhere. Each tied row gets the same baseline increment. The retained baseline is right-continuous,
 including ties; time0/before first failure gives H0/S1 and times after the last
 failure hold the final step, not a validated tail extrapolation. Missing/nonfinite
 required inputs yield NULL; negative finite time, schema/support/overflow or
@@ -47,8 +49,27 @@ existing-target errors publish nothing and preserve fit/data/labels/order.
 Survival0 is valid even if cumulative H is unrepresentable. xb needs no time or
 event column. At most10000 current rows; typed DOUBLE/NULL output.
 
-There is no instantaneous `hazard` from baseline jumps, prediction/baseline
-uncertainty, residual/margins/general tests/named reports, weights/cluster/strata,
+After `stcox time, failure(event)` without predictors or `robust`, add `se` or
+`interval [level(95)]` to `cumhaz` or `survival`. Add `kp` at fit time for
+`kpsurvival` with the same options. With d failures among Y at risk, Nelson–Aalen
+H sums d/Y and Aalen variance sums d/Y². Pointwise normal limits use log H.
+For exp(-H) multiply the SE by survival and transform the limits in reverse order.
+Kaplan–Meier uncertainty uses Greenwood variance S² sum[d/(Y(Y-d))] and log-log
+limits. At a terminal all-failure time S=0 with NULL SE and limits. Before the
+first failure SE is zero and both limits equal the estimate.
+`interval` writes target, target_lower and target_upper together. The level must
+be strictly between 0 and 100. Intervals are pointwise for independent spells.
+
+```
+stcox dur, failure(failed) kp
+predict cumulative, cumhaz interval
+predict step, hazjump
+predict km, kpsurvival interval level(90)
+predict km_se, kpsurvival se
+```
+
+There is no instantaneous `hazard` from baseline jumps, covariate-adjusted or
+robust prediction uncertainty, residual/margins/general tests/named reports, weights/cluster/strata,
 delayed entry, other censoring/truncation, frailty or PH-adequacy diagnostic.
 Net cause-specific survival is not all-cause survival or competing-risk incidence;
 conditional UI associations are not causal effects. See

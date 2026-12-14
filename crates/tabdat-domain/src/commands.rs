@@ -1456,6 +1456,12 @@ pub enum PredictKind {
   Survival,
   /// Kalbfleisch–Prentice product-limit survival from a requested Cox baseline.
   KpSurvival,
+  /// Cox/Breslow cumulative-hazard jump at the current time.
+  CoxHazardJump,
+  /// Independent-spell inference on the predictor-free Cox baseline.
+  CoxCumulativeHazardStandardError,
+  CoxSurvivalStandardError,
+  CoxKpSurvivalStandardError,
   /// Predicted spatial lag for spatial models.
   SpatialLag,
   /// Posterior predictive draws for Bayesian models.

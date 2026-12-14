@@ -125,50 +125,71 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let kind = match command.kind {
-      PredictKind::Xb => tabdat_stats::CoxPredictionKind::Xb,
-      PredictKind::CumulativeHazard => tabdat_stats::CoxPredictionKind::CumulativeHazard,
-      PredictKind::Survival => tabdat_stats::CoxPredictionKind::Survival,
-      PredictKind::KpSurvival => tabdat_stats::CoxPredictionKind::KpSurvival,
-      _ => return Err(cox_error("Cox prediction supports only xb, cumhaz, survival or kpsurvival; Breslow jumps do not identify an instantaneous hazard".into())),
+    use PredictKind::*;
+    use tabdat_stats::CoxPredictionKind as Kind;
+    let (kind, se) = match command.kind {
+      Xb => (Kind::Xb,false),
+      CoxHazardJump => (Kind::HazardJump,false),
+      CumulativeHazard => (Kind::CumulativeHazard,false),
+      CoxCumulativeHazardStandardError => (Kind::CumulativeHazard,true),
+      Survival => (Kind::Survival,false),
+      CoxSurvivalStandardError => (Kind::Survival,true),
+      KpSurvival => (Kind::KpSurvival,false),
+      CoxKpSurvivalStandardError => (Kind::KpSurvival,true),
+      _ => return Err(cox_error("Cox prediction supports xb, hazjump, cumhaz, survival or kpsurvival. Breslow jumps do not identify an instantaneous hazard".into())),
     };
-    if command.interval
-      || command.std
+    let level = command
+      .level
+      .parse::<f64>()
+      .map_err(|_| cox_error("invalid confidence level".into()))?;
+    if command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
-      || command.level.parse::<f64>().ok() != Some(95.0)
+      || (command.interval && (se || matches!(kind, Kind::Xb | Kind::HazardJump)))
+      || (!command.interval && level != 95.0)
     {
-      return Err(cox_error(
-        "Cox point prediction does not support auxiliary options or uncertainty intervals".into(),
-      ));
+      return Err(cox_error("unsupported Cox prediction options".into()));
     }
     let Some(EstimationState::CoxFit(state)) = &self.estimation else {
       return Err(cox_error(
         "prediction requires a successful stcox fit".into(),
       ));
     };
-    if command.kind == PredictKind::KpSurvival && state.kp_baseline.is_none() {
+    if kind == Kind::KpSurvival && state.kp_baseline.is_none() {
       return Err(cox_error(
         "predict kpsurvival requires stcox ..., kp".into(),
       ));
     }
+    let curve = if se || command.interval {
+      Some(
+        tabdat_stats::CoxBaselineCurve::new(state, kind, level)
+          .map_err(|e| cox_error(e.to_string()))?,
+      )
+    } else {
+      None
+    };
     let dataset = self
       .active_dataset
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?
       .clone();
-    if dataset
+    let mut targets = vec![command.target_variable.clone()];
+    if command.interval {
+      targets.push(format!("{}_lower", command.target_variable));
+      targets.push(format!("{}_upper", command.target_variable));
+    }
+    if let Some(column) = dataset
       .columns
       .iter()
-      .any(|c| c.name == command.target_variable)
+      .find(|c| targets.iter().any(|t| t.eq_ignore_ascii_case(&c.name)))
     {
       return Err(RuntimeError::PredictTargetExists {
-        variable: command.target_variable.clone(),
+        variable: column.name.clone(),
       });
     }
     if dataset.row_count > tabdat_stats::MAX_COX_OBSERVATIONS as u64 {
       return Err(cox_error(
-        "prediction supports at most10000 current rows".into(),
+        "prediction supports at most 10000 current rows".into(),
       ));
     }
     let mut names = state.predictor_names.clone();
@@ -218,7 +239,7 @@ impl Session {
               .cell(j)
               .map_err(|_| cox_error("could not read prediction cell".into()))?;
             let Some(value) = cell_to_f64(cell).filter(|v| v.is_finite()) else {
-              output.push(None);
+              output.push((None, None, None));
               return Ok(());
             };
             values.push(value);
@@ -228,23 +249,25 @@ impl Session {
           } else {
             values.pop()
           };
-          output.push(Some(
-            tabdat_stats::cox_predict_row(state, &values, time, kind)
-              .map_err(|e| cox_error(e.to_string()))?,
-          ));
+          let prediction = if let Some(curve) = &curve {
+            let point = curve
+              .at(time.ok_or(RuntimeError::PredictFailed)?)
+              .map_err(|e| cox_error(e.to_string()))?;
+            if se {
+              (point.standard_error, None, None)
+            } else {
+              (Some(point.value), point.lower, point.upper)
+            }
+          } else {
+            let point = tabdat_stats::cox_predict_row(state, &values, time, kind)
+              .map_err(|e| cox_error(e.to_string()))?;
+            (Some(point), None, None)
+          };
+          output.push(prediction);
           Ok(())
         },
         cox_error,
       )?;
-    // Score every row before transactional typed-column publication. Any schema,
-    // support or numerical error preserves the dataset, labels and owned baseline.
-    let next = self
-      .backend
-      .as_mut()
-      .ok_or(RuntimeError::PredictFailed)?
-      .add_numeric_prediction_column(&dataset, &command.target_variable, &output)
-      .map_err(|_| RuntimeError::PredictFailed)?;
-    let dataset = self.sync_active_dataset(next)?;
-    Ok(ExecutionResult::Prediction(PredictionResult { dataset }))
+    self.publish_prediction_columns(command, dataset, output)
   }
 }

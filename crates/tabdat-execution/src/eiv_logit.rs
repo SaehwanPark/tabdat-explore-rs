@@ -115,6 +115,6 @@ impl Session {
         },
         failed,
       )?;
-    self.publish_probability_prediction(c, dataset, values)
+    self.publish_prediction_columns(c, dataset, values)
   }
 }

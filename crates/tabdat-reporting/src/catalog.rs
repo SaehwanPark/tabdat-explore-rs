@@ -1742,6 +1742,11 @@ fn get_command_schema(
         OptionDescriptor { name: "expcond".to_string(), required: false },
         OptionDescriptor { name: "expall".to_string(), required: false },
         OptionDescriptor { name: "sigma".to_string(), required: false },
+        OptionDescriptor { name: "hazard".to_string(), required: false },
+        OptionDescriptor { name: "hazjump".to_string(), required: false },
+        OptionDescriptor { name: "cumhaz".to_string(), required: false },
+        OptionDescriptor { name: "survival".to_string(), required: false },
+        OptionDescriptor { name: "kpsurvival".to_string(), required: false },
         OptionDescriptor {
           name: "n".to_string(),
           required: false,
@@ -1756,7 +1761,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

@@ -331,7 +331,7 @@ fn cox_fit_failures_clear_only_inference_and_parse_failures_do_not_execute() {
   let before = s.state();
   for text in [
     "predict bad, survival std",
-    "predict bad, survival interval",
+    "predict bad, survival interval se",
     "stcox spell, failure(censor1) cluster(source_row)",
     "stcox spell, failure(censor1) noconstant",
   ] {
@@ -493,4 +493,111 @@ fn cox_kp_is_opt_in_and_predicts_without_current_event() {
     s.state().estimation,
     Some(EstimationState::CoxFit(_))
   ));
+}
+
+#[test]
+fn cox_curve_predictions_use_retained_tied_risk_sets_on_current_times() {
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("ties.csv"),
+    "id,t,d\n1,2,1\n2,1,0\n3,1,1\n4,2,1\n5,,1\n6,0,\n7,9,\n8,Inf,\n9,1.5,\n",
+  )
+  .unwrap();
+  let mut s = Session::new();
+  run(
+    &mut s,
+    &format!("use \"{}\"", f.0.join("ties.csv").display()),
+  );
+  run(&mut s, "label variable t \"Spell length\"");
+  run(&mut s, "stcox t, failure(d) kp");
+  run(&mut s, "drop d");
+  let before = s.state();
+  for (kind, name) in [("cumhaz", "h"), ("survival", "b"), ("kpsurvival", "k")] {
+    run(
+      &mut s,
+      &format!("predict {name}, {kind} interval level(90)"),
+    );
+    run(&mut s, &format!("predict {name}_se, {kind} se"));
+  }
+  run(&mut s, "predict j, hazjump");
+  let data = rows(&mut s);
+  assert_eq!(data.len(), 9);
+  assert_eq!(s.state().estimation, before.estimation);
+  assert_eq!(s.state().labels, before.labels);
+  let at = |i: usize, key: &str| numeric(&data[i][index(&s, key)]);
+  for i in [0, 3, 6] {
+    close(at(i, "k"), 0.);
+    for field in ["k_se", "k_lower", "k_upper"] {
+      assert_eq!(data[i][index(&s, field)], CellValue::Null);
+    }
+    close(at(i, "h"), 1.25);
+    close(at(i, "h_se"), 0.75);
+    close(at(i, "b"), (-1.25_f64).exp());
+    close(at(i, "j"), if i == 6 { 0. } else { 1. });
+  }
+  for i in [1, 2, 8] {
+    close(at(i, "k"), 0.75);
+    close(at(i, "k_se"), (3.0_f64 / 64.).sqrt());
+    close(at(i, "h_se"), 0.25);
+    close(at(i, "h_lower"), 0.25 * (-1.6448536269514722_f64).exp());
+    close(at(i, "b_upper"), (-at(i, "h_lower")).exp());
+    close(at(i, "j"), if i == 8 { 0. } else { 0.25 });
+  }
+  close(at(5, "h_upper"), 0.);
+  close(at(5, "k_lower"), 1.);
+  close(at(5, "b_se"), 0.);
+  for i in [4, 7] {
+    assert!(data[i][2..].iter().all(|c| c == &CellValue::Null));
+  }
+}
+
+#[test]
+fn cox_curve_failures_preserve_the_fit_columns_and_labels() {
+  let f = Fixture::new();
+  fs::write(
+    f.0.join("sample.csv"),
+    "t,d,z\n1,1,1\n2,1,0\n3,0,1\n4,1,1\n5,0,0\n",
+  )
+  .unwrap();
+  let mut s = Session::new();
+  run(
+    &mut s,
+    &format!("use \"{}\"", f.0.join("sample.csv").display()),
+  );
+  run(&mut s, "label variable d \"Exit\"");
+  run(&mut s, "generate taken_UPPER = 3");
+  for (model, kind) in [
+    ("regress t z", "cumhaz interval"),
+    ("regress t z", "hazjump"),
+    ("stcox t z, failure(d) kp", "survival interval"),
+    ("stcox t z, failure(d) kp", "kpsurvival se"),
+    ("stcox t, failure(d) robust", "cumhaz se"),
+    ("stcox t, failure(d)", "kpsurvival interval"),
+  ] {
+    run(&mut s, model);
+    let before = s.state();
+    assert!(matches!(
+      fail(&mut s, &format!("predict bad, {kind}")),
+      RuntimeError::StcoxFailed(_)
+    ));
+    assert_eq!(s.state(), before);
+  }
+  run(&mut s, "stcox t, failure(d) kp");
+  let before = s.state();
+  assert!(matches!(
+    fail(&mut s, "predict taken, cumhaz interval"),
+    RuntimeError::PredictTargetExists { .. }
+  ));
+  assert_eq!(s.state(), before);
+  run(&mut s, "replace t = -1 if t == 5");
+  let before = s.state();
+  let signature = run(&mut s, "datasignature");
+  for kind in ["cumhaz interval", "kpsurvival se", "hazjump"] {
+    assert!(matches!(
+      fail(&mut s, &format!("predict bad, {kind}")),
+      RuntimeError::StcoxFailed(_)
+    ));
+    assert_eq!(s.state(), before);
+    assert_eq!(run(&mut s, "datasignature"), signature);
+  }
 }
