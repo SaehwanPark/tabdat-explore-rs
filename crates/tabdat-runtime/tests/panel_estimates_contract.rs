@@ -297,7 +297,7 @@ fn panel_reports_copy_native_inference_align_common_intercepts_and_preserve_owne
 }
 
 #[test]
-fn covariance_choice_and_unsupported_panel_covariance_fail_atomically() {
+fn unit_cluster_reports_keep_their_fitted_covariance_and_reject_overrides() {
   let mut s = fixture("interior");
   run(
     &mut s,
@@ -310,16 +310,80 @@ fn covariance_choice_and_unsupported_panel_covariance_fail_atomically() {
   );
   run(&mut s, "estimates store fe");
   rejected(&mut s, "estimates store fe", "already stored");
-  run(
+  let ExecutionResult::FixedEffects(fe) = run(
     &mut s,
     &format!("xtreg {X}, fe id(commune) time(source_row) cluster(commune)"),
+  ) else {
+    panic!("FE")
+  };
+  let n = fe.result.within.observation_count();
+  let g = fe.result.effects.len();
+  let df = g - 1;
+  let correction = g as f64 / df as f64;
+  let before = s.state();
+  run(&mut s, "estimates store clustered_fe");
+  assert_eq!(s.state().estimation, before.estimation);
+  let saved = table(&mut s, "clustered_fe").models.remove(0);
+  let meta = saved.panel.as_ref().unwrap().linear_cluster.unwrap();
+  assert!(!saved.include_intercept);
+  assert_eq!(saved.coefficients, fe.result.within.coefficients);
+  assert_eq!(saved.covariance_matrix, fe.result.within.covariance.matrix);
+  assert_eq!(saved.sample, *fe.result.within.sample.as_ref().unwrap());
+  assert_eq!(
+    meta.normalized_fe_intercept,
+    Some(fe.result.common_intercept)
   );
-  rejected(&mut s, "estimates store clustered_fe", "model-based");
-  run(
-    &mut s,
-    &format!("xtreg {X}, re id(commune) time(source_row) cluster(commune)"),
+  assert!(
+    (meta.finite_sample_multiplier - correction * (n - 1) as f64 / (n - 6) as f64).abs() < 1e-12
   );
-  rejected(&mut s, "estimates store clustered_re", "model-based");
+  assert_eq!(saved.cluster_variable.as_deref(), Some("commune"));
+  assert_eq!(saved.cluster_count, Some(g));
+  assert_eq!(saved.inference_degrees_of_freedom, Some(df));
+  assert_eq!(saved.df_residual, Some(n - g - 6));
+  assert!(
+    table(&mut s, "fe").models[0]
+      .panel
+      .as_ref()
+      .unwrap()
+      .linear_cluster
+      .is_none()
+  );
+  for (mode, name) in [("re", "clustered_re"), ("mle", "clustered_ml")] {
+    let ExecutionResult::RandomEffects(re) = run(
+      &mut s,
+      &format!("xtreg {X}, {mode} id(commune) time(source_row) cluster(commune)"),
+    ) else {
+      panic!("RE")
+    };
+    rejected(
+      &mut s,
+      "estimates store wrong, covariance(sandwich)",
+      "only available for Gaussian GEE",
+    );
+    run(&mut s, &format!("estimates store {name}"));
+    let saved = table(&mut s, name).models.remove(0);
+    let meta = saved.panel.as_ref().unwrap().linear_cluster.unwrap();
+    assert_eq!(meta.normalized_fe_intercept, None);
+    assert_eq!(saved.coefficients, re.result.gls.coefficients);
+    assert_eq!(saved.covariance_matrix, re.result.gls.covariance.matrix);
+    assert_eq!(saved.sample, *re.result.gls.sample.as_ref().unwrap());
+    assert_eq!(saved.inference_degrees_of_freedom, None);
+    assert_eq!(saved.reference_distribution, "asymptotic_standard_normal");
+    assert_eq!(saved.cluster_count, Some(g));
+    let expected = if mode == "mle" {
+      correction
+    } else {
+      correction * (n - 1) as f64 / (n - saved.coefficients.len()) as f64
+    };
+    assert!((meta.finite_sample_multiplier - expected).abs() < 1e-12);
+    assert_eq!(saved.log_likelihood.is_some(), mode == "mle");
+  }
+  let mixed = table(&mut s, "fe clustered_fe clustered_re clustered_ml");
+  run(&mut s, "generate auxiliary = 3");
+  assert_eq!(
+    table(&mut s, "fe clustered_fe clustered_re clustered_ml"),
+    mixed
+  );
   let ExecutionResult::RandomEffects(swamy) = run(
     &mut s,
     &format!("xtreg {X}, re id(commune) time(source_row)"),

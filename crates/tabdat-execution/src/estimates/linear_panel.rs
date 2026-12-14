@@ -182,6 +182,7 @@ pub(super) fn between(
   report.estimator = "between_effects".into();
   report.covariance = covariance.into();
   report.panel = Some(crate::PanelEstimateProvenance {
+    linear_cluster: None,
     pooled_pivot: None,
     sandwich_adjustment: None,
     entity_variable: result.entity_variable.clone(),
@@ -203,4 +204,175 @@ pub(super) fn between(
   });
   report.root_mse = None;
   Ok(report)
+}
+
+/// Preserve the fitted covariance axis. Unit-cluster FE has only the
+/// within slopes, while either RE estimator also estimates the intercept.
+fn unit_cluster(
+  fit: &tabdat_stats::LeastSquaresResult,
+  entity: &str,
+  g: usize,
+  fe_intercept: Option<f64>,
+  ml: Option<&tabdat_stats::RandomEffectsMlInference>,
+) -> Result<Option<crate::LinearPanelCluster>, RuntimeError> {
+  use tabdat_stats::CovarianceType;
+  let invalid = || failure("inconsistent unit-cluster panel inference; refit before storing");
+  let ml_cluster = ml.and_then(|m| m.cluster.as_ref());
+  match &fit.covariance.covariance_type {
+    CovarianceType::NonRobust if ml_cluster.is_none() => return Ok(None),
+    CovarianceType::Cluster(key) if key == entity && g > 1 => {}
+    _ => return Err(invalid()),
+  }
+  let n = fit.observation_count();
+  let k = fit.coefficients.len();
+  let matrix = &fit.covariance.matrix;
+  if k == 0
+    || n <= k
+    || g > n
+    || fe_intercept.is_some_and(|b| !b.is_finite())
+    || fit.parameter_names != fit.covariance.parameter_names
+    || fit
+      .coefficients
+      .iter()
+      .map(|c| &c.name)
+      .ne(&fit.parameter_names)
+    || matrix.len() != k
+    || matrix.iter().any(|row| row.len() != k)
+    || fit
+      .sample
+      .as_ref()
+      .is_none_or(|s| s.cluster_groups.as_ref().is_none_or(|keys| keys.len() != n))
+  {
+    return Err(invalid());
+  }
+  // A rank-limited unit sandwich can still have valid individual slopes.
+  // Check the retained marginal errors and symmetry without requiring an inverse.
+  for (i, c) in fit.coefficients.iter().enumerate() {
+    let se = c.standard_error.ok_or_else(invalid)?;
+    if !close(se, matrix[i][i].sqrt()) || !c.value.is_finite() || se < 0. {
+      return Err(invalid());
+    }
+    if se > 0. {
+      let ratio = c.value / se;
+      let tail = if fe_intercept.is_some() {
+        tabdat_stats::student_t_pvalue(ratio, (g - 1) as f64)
+      } else {
+        2. * tabdat_stats::normal_cdf(-ratio.abs())
+      };
+      if !c.statistic.is_some_and(|t| close(t, ratio)) || !c.p_value.is_some_and(|p| close(p, tail))
+      {
+        return Err(invalid());
+      }
+    } else if fe_intercept.is_none() || c.statistic.is_some() || c.p_value.is_some() {
+      return Err(invalid());
+    }
+    for j in 0..i {
+      let scale = se * matrix[j][j].sqrt();
+      if !scale.is_finite()
+        || (matrix[i][j] - matrix[j][i]).abs() > 1e-10 * scale
+        || matrix[i][j].abs() > (1. + 1e-10) * scale
+      {
+        return Err(invalid());
+      }
+    }
+  }
+  let mut multiplier = g as f64 / (g - 1) as f64;
+  if ml.is_some() {
+    let metadata = ml_cluster.ok_or_else(invalid)?;
+    if metadata.group_count != g || !close(metadata.finite_sample_multiplier, multiplier) {
+      return Err(invalid());
+    }
+  } else {
+    multiplier *= (n - 1) as f64 / (n - k) as f64;
+  }
+  Ok(Some(crate::LinearPanelCluster {
+    finite_sample_multiplier: multiplier,
+    normalized_fe_intercept: fe_intercept,
+  }))
+}
+
+pub(super) fn re_cluster(
+  result: &tabdat_stats::RandomEffectsResult,
+) -> Result<Option<crate::LinearPanelCluster>, RuntimeError> {
+  unit_cluster(
+    &result.gls,
+    &result.entity_variable,
+    result.group_count,
+    None,
+    result.ml.as_ref(),
+  )
+}
+
+pub(super) struct WithinInference {
+  pub cluster: Option<crate::LinearPanelCluster>,
+  pub coefficients: Vec<tabdat_stats::CoefficientEstimate>,
+  pub matrix: Vec<Vec<f64>>,
+  pub df: usize,
+}
+
+pub(super) fn within_inference(
+  result: &tabdat_stats::FixedEffectsResult,
+) -> Result<WithinInference, RuntimeError> {
+  let fit = &result.within;
+  let g = result.effects.len();
+  let cluster = unit_cluster(
+    fit,
+    &result.entity_variable,
+    g,
+    Some(result.common_intercept),
+    None,
+  )?;
+  if cluster.is_some() {
+    if result.normalized_level.is_some() || result.normalized_level_unavailable_reason.is_none() {
+      return Err(failure(
+        "clustered FE cannot supply a normalized level covariance",
+      ));
+    }
+    return Ok(WithinInference {
+      cluster,
+      coefficients: fit.coefficients.clone(),
+      matrix: fit.covariance.matrix.clone(),
+      df: g - 1,
+    });
+  }
+  let model = result.normalized_level.as_ref().ok_or_else(|| failure("FE normalized common-intercept inference is unavailable; refit a supported model before storing"))?;
+  if model.parameters.len() != fit.coefficients.len() + 1
+    || model.parameter_names.first().map(String::as_str) != Some("_cons")
+    || model.parameter_names[1..] != fit.parameter_names
+    || model.parameters[0] != result.common_intercept
+    || model.parameters[1..] != fit.coefficients.iter().map(|c| c.value).collect::<Vec<_>>()
+    || model.degrees_of_freedom != fit.degrees_of_freedom()
+    || model.covariance.covariance_type != tabdat_stats::CovarianceType::NonRobust
+    || model.covariance.parameter_names != model.parameter_names
+    || model.parameters.iter().any(|v| !v.is_finite())
+    || model.covariance.matrix.len() != model.parameters.len()
+    || model.covariance.matrix.iter().enumerate().any(|(i, row)| {
+      row.len() != model.parameters.len() || row.iter().any(|v| !v.is_finite()) || row[i] < 0.0
+    })
+  {
+    return Err(failure(
+      "FE normalized coefficient provenance is inconsistent; refit before storing",
+    ));
+  }
+  // This is the same retained normalization used by native FE reporting,
+  // not a pooled refit or a replacement inference for the within slopes.
+  let mut weights = vec![0.0; model.parameters.len()];
+  weights[0] = 1.0;
+  let common = model
+    .linear_combination_with_inference(&weights, 0.0, 95.0)
+    .map_err(|e| failure(format!("FE common-intercept inference unavailable: {e}")))?;
+  let mut coefficients = vec![tabdat_stats::CoefficientEstimate {
+    name: "intercept".into(),
+    value: common.estimate,
+    standard_error: Some(common.standard_error),
+    statistic: common.statistic,
+    p_value: Some(common.p_value),
+  }];
+  coefficients.extend(fit.coefficients.clone());
+  Ok(WithinInference {
+    cluster,
+    coefficients,
+    matrix: model.covariance.matrix.clone(),
+    df: model.degrees_of_freedom,
+  })
 }

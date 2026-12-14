@@ -402,6 +402,21 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
         .map_or("NA".into(), |d| format!("{:?}", d.zero_weight_time_values))
     });
   }
+  let linear_cluster = |m: &EstimateSnapshot| m.panel.as_ref().and_then(|p| p.linear_cluster);
+  let has_linear_cluster = models.iter().any(|m| linear_cluster(m).is_some());
+  let has_cluster_fe = models
+    .iter()
+    .any(|m| linear_cluster(m).is_some_and(|p| p.normalized_fe_intercept.is_some()));
+  if has_linear_cluster {
+    row(&mut output, "Linear cluster multiplier", models, |m| {
+      number(linear_cluster(m).map(|p| p.finite_sample_multiplier))
+    });
+  }
+  if has_cluster_fe {
+    row(&mut output, "FE common intercept (no SE)", models, |m| {
+      number(linear_cluster(m).and_then(|p| p.normalized_fe_intercept))
+    });
+  }
   let has_adjustment = models.iter().any(|m| {
     m.panel
       .as_ref()
@@ -819,7 +834,14 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     .iter()
     .any(|m| m.panel.is_some() && m.panel_poisson.is_none() && m.gaussian_log_gee.is_none())
   {
-    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. ");
+    if has_linear_cluster {
+      if has_cluster_fe {
+        output.push_str("Unit-cluster FE reports slopes with Student t(G-1). The normalized common intercept has no cluster SE. Classical FE uses Student t(N-G-p).\n");
+      }
+      output.push_str("Clustered FE and RE GLS use G/(G-1) times (N-1)/(N-k) with k reported coefficients. Clustered RE ML uses joint unit scores and G/(G-1). RE and selected Gaussian GEE use normal z.\n");
+    } else {
+      output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. ");
+    }
     if has_adjustment {
       output.push_str("Adjusted Gaussian identity-link GEE multiplies the unit sandwich by G/(G-1). Normal inference still assumes many independent groups. ");
     } else {
