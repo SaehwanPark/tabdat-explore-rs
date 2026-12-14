@@ -405,6 +405,27 @@ fn project(
   })
 }
 
+/// For 3SLS retain both the projected design and the structural coefficients.
+/// The caller scales the columns and maps back to the equation's term order.
+pub(crate) fn system_projection(
+  problem: &InstrumentalVariablesProblem,
+) -> Result<SystemProjection, StatsError> {
+  problem.validate()?;
+  let fit = project(problem, &CovarianceType::NonRobust, |_, _| {})?;
+  let coefficients = solve_upper_triangular(&fit.second_stage_qr.r, &fit.second_stage_qr.qty)?;
+  Ok(SystemProjection {
+    design: fit.projected_design,
+    coefficients,
+    diagnostics: fit.first_stage,
+  })
+}
+
+pub(crate) struct SystemProjection {
+  pub design: Vec<Vec<f64>>,
+  pub coefficients: Vec<f64>,
+  pub diagnostics: Vec<FirstStageDiagnostic>,
+}
+
 /// Fit linear two-stage least squares with classical, HC1, or one-way clustered covariance.
 ///
 /// The estimation sample is already selected by the caller and must be complete for all
