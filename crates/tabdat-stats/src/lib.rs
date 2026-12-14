@@ -7,6 +7,11 @@
 
 #![forbid(unsafe_code)]
 
+mod bayes_mcmc;
+pub use bayes_mcmc::{
+  BAYES_MCMC_RNG, BayesMcmcEstimate, BayesMcmcMetrics, BayesMcmcOptions, BayesMcmcResult,
+  BayesPrior, NamedBayesPrior, fit_bayes_gaussian,
+};
 mod bayesian_ridge;
 pub use bayesian_ridge::{BayesianRidgeResult, PosteriorSlope, fit_bayesian_ridge};
 mod between_effects;
