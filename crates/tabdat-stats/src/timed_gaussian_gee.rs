@@ -10,6 +10,9 @@ use crate::bootstrap::{BOOTSTRAP_RNG, BootstrapCoefficient, draw_index, summariz
 use crate::matrix::{qr_decompose_with_response, solve_upper_triangular, xtx_inverse_from_r};
 use crate::{EstimationProblem, EstimationSample, GaussianGeeInference, StatsError};
 
+mod pooled_pivot;
+pub use pooled_pivot::PooledPivotDiagnostics;
+
 const COEFFICIENT_TOLERANCE: f64 = 1e-6;
 const SCORE_TOLERANCE: f64 = 1e-6;
 const MAX_PERIODS: usize = 10;
@@ -17,6 +20,7 @@ const MAX_PERIODS: usize = 10;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WorkingCorrelation {
   Unstructured,
+  PooledPivot,
   Ar1,
 }
 
@@ -44,12 +48,15 @@ pub struct TimedGaussianGeeResult {
   pub observation_count: usize,
   pub group_count: usize,
   pub period_count: usize,
-  /// Pearson scale. The divisor is N-K for unstructured and N for AR(1).
+  /// The scale divisor is N-K for period standardization and N otherwise.
   pub phi: f64,
-  /// Symmetric working correlation with unit diagonal.
+  /// The score block is indexed by score_time_values for a pooled pivot fit.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub pooled_pivot: Option<PooledPivotDiagnostics>,
+  /// Positive definite working correlation on the score periods.
   pub correlation_matrix: Vec<Vec<f64>>,
   pub working: GaussianGeeInference,
-  /// Uncorrected panel-cluster sandwich covariance, matching xtgee vce(robust).
+  /// Uncorrected panel-cluster sandwich covariance.
   pub sandwich: GaussianGeeInference,
   pub iterations: usize,
   pub max_abs_scaled_score: f64,
@@ -57,7 +64,7 @@ pub struct TimedGaussianGeeResult {
   pub sample: EstimationSample,
 }
 
-/// The unstructured fit uses period-standardized residual correlation moments.
+/// Period standardization is the default. The pooled pivot method is explicit.
 pub type UnstructuredGaussianGeeResult = TimedGaussianGeeResult;
 
 /// Owned balanced AR(1) fit, including the lag-one Pearson moment.
@@ -121,7 +128,7 @@ fn max_scaled_difference(left: &[f64], right: &[f64]) -> f64 {
     .fold(0.0, f64::max)
 }
 
-fn pearson_correlation(
+fn residual_moments(
   residual: &[f64],
   groups: &[&[usize]],
   period_count: usize,
@@ -141,6 +148,15 @@ fn pearson_correlation(
       moment_covariance[second][first] = cross;
     }
   }
+  Ok(moment_covariance)
+}
+
+fn pearson_correlation(
+  residual: &[f64],
+  groups: &[&[usize]],
+  period_count: usize,
+) -> Result<Vec<Vec<f64>>, StatsError> {
+  let moment_covariance = residual_moments(residual, groups, period_count)?;
   let standard_deviations = (0..period_count)
     .map(|period| moment_covariance[period][period].sqrt())
     .collect::<Vec<_>>();
@@ -201,16 +217,35 @@ fn ar1_correlation(
   )
 }
 
+struct WorkingWeights {
+  matrix: Vec<Vec<f64>>,
+  periods: Vec<usize>,
+  candidate: Option<Vec<Vec<f64>>>,
+}
+
+impl WorkingWeights {
+  fn full(matrix: Vec<Vec<f64>>) -> Self {
+    Self {
+      periods: (0..matrix.len()).collect(),
+      matrix,
+      candidate: None,
+    }
+  }
+}
+
 impl WorkingCorrelation {
   fn estimate(
     self,
     residual: &[f64],
     groups: &[&[usize]],
     period_count: usize,
-  ) -> Result<Vec<Vec<f64>>, StatsError> {
+  ) -> Result<WorkingWeights, StatsError> {
     match self {
-      Self::Unstructured => pearson_correlation(residual, groups, period_count),
-      Self::Ar1 => ar1_correlation(residual, groups, period_count),
+      Self::Unstructured => {
+        pearson_correlation(residual, groups, period_count).map(WorkingWeights::full)
+      }
+      Self::PooledPivot => pooled_pivot::estimate(residual, groups, period_count),
+      Self::Ar1 => ar1_correlation(residual, groups, period_count).map(WorkingWeights::full),
     }
   }
 }
@@ -276,17 +311,18 @@ fn gls_solve(
   x: &[Vec<f64>],
   y: &[f64],
   groups: &[&[usize]],
-  correlation: &[Vec<f64>],
+  weights: &WorkingWeights,
   scales: &[f64],
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>), StatsError> {
-  let lower = cholesky(correlation)?;
+  let lower = cholesky(&weights.matrix)?;
   let k = scales.len();
   let mut whitened_x = Vec::with_capacity(x.len());
   let mut whitened_y = Vec::with_capacity(y.len());
   for &group in groups {
     let mut prior_x = Vec::<Vec<f64>>::with_capacity(group.len());
     let mut prior_y = Vec::<f64>::with_capacity(group.len());
-    for &index in group {
+    for &period in &weights.periods {
+      let index = group[period];
       let mut row = vec![0.0; k];
       for column in 0..k {
         let correction = (0..prior_x.len())
@@ -341,24 +377,26 @@ fn cluster_meat(
   x: &[Vec<f64>],
   residual: &[f64],
   groups: &[&[usize]],
-  correlation: &[Vec<f64>],
+  weights: &WorkingWeights,
 ) -> Result<Vec<Vec<f64>>, StatsError> {
-  let lower = cholesky(correlation)?;
+  let lower = cholesky(&weights.matrix)?;
   let k = x[0].len();
   let mut meat = vec![vec![0.0; k]; k];
   for group in groups {
-    let errors = group
+    let errors = weights
+      .periods
       .iter()
-      .map(|&index| residual[index])
+      .map(|&period| residual[group[period]])
       .collect::<Vec<_>>();
     let whitened = solve_lower(&lower, &errors);
     let correlated = solve_upper_from_lower(&lower, &whitened);
     let score = (0..k)
       .map(|column| {
-        group
+        weights
+          .periods
           .iter()
           .zip(&correlated)
-          .map(|(&index, value)| x[index][column] * value)
+          .map(|(&period, value)| x[group[period]][column] * value)
           .sum::<f64>()
       })
       .collect::<Vec<_>>();
@@ -393,6 +431,28 @@ pub fn fit_unstructured_gaussian_gee(
     period_indices,
     options.max_iterations,
     WorkingCorrelation::Unstructured,
+  )
+}
+
+/// Fit a pooled-denominator unstructured sensitivity model. All rows
+/// determine the moments. Only periods with positive diagonal pivots weight
+/// the estimating equation. Inspect pooled_pivot before interpreting results.
+pub fn fit_pooled_pivot_gaussian_gee(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  time_variable: &str,
+  time_values: &[f64],
+  period_indices: &[usize],
+  options: &UnstructuredGaussianGeeOptions,
+) -> Result<UnstructuredGaussianGeeResult, StatsError> {
+  fit_timed_gaussian_gee(
+    problem,
+    entity_variable,
+    time_variable,
+    time_values,
+    period_indices,
+    options.max_iterations,
+    WorkingCorrelation::PooledPivot,
   )
 }
 
@@ -493,7 +553,7 @@ fn timed_gee_design<'a>(
     .ok_or_else(|| invalid("requires sample-aligned entity keys"))?;
   if sample.weights.is_some()
     || keys.len() != n
-    || (ar1 && sample.dropped_observations != 0)
+    || (structure != WorkingCorrelation::Unstructured && sample.dropped_observations != 0)
     || n.checked_add(sample.dropped_observations) != Some(sample.total_observations)
     || sample.total_observations > 40000
     || sample.total_observations.saturating_mul(k * k) > 20_000_000
@@ -551,7 +611,8 @@ fn timed_gee_design<'a>(
 struct TimedGeePoint {
   beta: Vec<f64>,
   bread: Vec<Vec<f64>>,
-  correlation: Vec<Vec<f64>>,
+  weights: WorkingWeights,
+  relative_changes: Vec<f64>,
   residual: Vec<f64>,
   phi: f64,
   iterations: usize,
@@ -589,18 +650,29 @@ fn timed_gee_point(
   for (period, row) in correlation.iter_mut().enumerate() {
     row[period] = 1.0;
   }
-  let (mut beta, _) = gls_solve(x, y, groups, &correlation, &scales)?;
+  let mut weights = WorkingWeights::full(correlation);
+  let (mut beta, _) = gls_solve(x, y, groups, &weights, &scales)?;
+  let mut relative_changes = Vec::new();
+  let pooled = structure == WorkingCorrelation::PooledPivot;
   let (coefficient_tolerance, score_tolerance) = match structure {
-    WorkingCorrelation::Unstructured => (COEFFICIENT_TOLERANCE, SCORE_TOLERANCE),
+    WorkingCorrelation::Unstructured | WorkingCorrelation::PooledPivot => {
+      (COEFFICIENT_TOLERANCE, SCORE_TOLERANCE)
+    }
     WorkingCorrelation::Ar1 => (1e-12, 1e-10),
   };
   let mut iterations = 0;
   let mut converged = false;
   while iterations < max_iterations {
     let residual = residuals(x, y, &beta);
-    correlation = structure.estimate(&residual, groups, period_count)?;
-    let (next, _) = gls_solve(x, y, groups, &correlation, &scales)?;
-    let change = max_scaled_difference(&next, &beta);
+    weights = structure.estimate(&residual, groups, period_count)?;
+    let (next, _) = gls_solve(x, y, groups, &weights, &scales)?;
+    let change = if pooled {
+      let change = max_scaled_difference(&beta, &next);
+      relative_changes.push(change);
+      change
+    } else {
+      max_scaled_difference(&next, &beta)
+    };
     beta = next;
     iterations += 1;
     if change <= coefficient_tolerance {
@@ -615,7 +687,7 @@ fn timed_gee_point(
   }
 
   let residual = residuals(x, y, &beta);
-  let residual_ss = if ar1 {
+  let residual_ss = if ar1 || pooled {
     grouped_rss(&residual, groups)
   } else {
     residual.iter().map(|value| value * value).sum::<f64>()
@@ -625,7 +697,7 @@ fn timed_gee_point(
     .flat_map(|group| group.iter())
     .map(|&index| y[index].abs())
     .fold(0.0_f64, f64::max);
-  let scale_divisor = if ar1 { n } else { n - k };
+  let scale_divisor = if ar1 || pooled { n } else { n - k };
   let phi = residual_ss / scale_divisor as f64;
   if !residual_ss.is_finite()
     || residual_ss.sqrt() <= 128.0 * f64::EPSILON * response_scale
@@ -634,15 +706,20 @@ fn timed_gee_point(
   {
     return Err(failed("nonfinite or numerically zero Gaussian scale"));
   }
-  correlation = structure.estimate(&residual, groups, period_count)?;
+  let final_weights = structure.estimate(&residual, groups, period_count)?;
+  if final_weights.periods != weights.periods {
+    return Err(failed(
+      "pooled correlation score periods changed at convergence",
+    ));
+  }
   let (step, bread) = gls_solve(
     x,
-    if ar1 { &residual } else { y },
+    if ar1 || pooled { &residual } else { y },
     groups,
-    &correlation,
+    &final_weights,
     &scales,
   )?;
-  let max_abs_scaled_score = if ar1 {
+  let max_abs_scaled_score = if ar1 || pooled {
     // Solving on residuals gives the inverse-bread score without subtracting two fits.
     step
       .iter()
@@ -660,7 +737,8 @@ fn timed_gee_point(
   Ok(TimedGeePoint {
     beta,
     bread,
-    correlation,
+    weights: final_weights,
+    relative_changes,
     residual,
     phi,
     iterations,
@@ -698,7 +776,8 @@ fn fit_timed_gaussian_gee(
   let TimedGeePoint {
     beta,
     bread,
-    correlation,
+    mut weights,
+    relative_changes,
     residual,
     phi,
     iterations,
@@ -712,13 +791,17 @@ fn fit_timed_gaussian_gee(
     structure,
   )?;
   let working_covariance = crate::matrix::scale(&bread, phi);
-  let meat = cluster_meat(x, &residual, &groups, &correlation)?;
+  let meat = cluster_meat(x, &residual, &groups, &weights)?;
   let sandwich_covariance = crate::matrix::sandwich(&bread, &meat)?;
-  if structure == WorkingCorrelation::Ar1
+  if structure != WorkingCorrelation::Unstructured
     && (0..beta.len())
       .any(|i| sandwich_covariance[i][i] <= 128.0 * f64::EPSILON * working_covariance[i][i])
   {
-    return Err(failed("AR(1) panel sandwich variance is numerically zero"));
+    return Err(failed(if structure == WorkingCorrelation::Ar1 {
+      "AR(1) panel sandwich variance is numerically zero"
+    } else {
+      "pooled pivot panel sandwich variance is numerically zero"
+    }));
   }
   let names = problem.parameter_names();
   let working = crate::gaussian_gee::inference(&names, &beta, working_covariance)?;
@@ -740,7 +823,13 @@ fn fit_timed_gaussian_gee(
     group_count: groups.len(),
     period_count,
     phi,
-    correlation_matrix: correlation,
+    pooled_pivot: pooled_pivot::diagnostics(
+      &mut weights,
+      time_values,
+      groups.len(),
+      relative_changes,
+    ),
+    correlation_matrix: weights.matrix,
     working,
     sandwich,
     iterations,
@@ -841,7 +930,7 @@ pub fn bootstrap_ar1_gaussian_gee(
     }
     replicate_cluster_indices.push(draws);
     replicate_coefficients.push(result.beta);
-    replicate_rhos.push(result.correlation[0][1]);
+    replicate_rhos.push(result.weights.matrix[0][1]);
     replicate_phis.push(result.phi);
   }
   let names = problem.parameter_names();
@@ -862,7 +951,7 @@ pub fn bootstrap_ar1_gaussian_gee(
     cluster_labels: labels,
     replicate_cluster_indices,
     replicate_coefficients,
-    original_rho: original.correlation[0][1],
+    original_rho: original.weights.matrix[0][1],
     original_phi: original.phi,
     replicate_rhos,
     replicate_phis,

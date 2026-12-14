@@ -851,6 +851,7 @@ fn snapshot(
         linear_panel_statistics: Some(linear_panel::within(result)?),
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          pooled_pivot: None,
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
           group_count: result.effects.len(),
@@ -931,6 +932,7 @@ fn snapshot(
         linear_panel_statistics: linear_panel::random_effects(result)?,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          pooled_pivot: None,
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
           group_count: result.group_count,
@@ -1057,6 +1059,7 @@ fn snapshot(
           },
         }),
         panel: Some(PanelEstimateProvenance {
+          pooled_pivot: None,
           entity_variable: result.entity_variable.clone(),
           time_variable: None,
           group_count: result.group_count,
@@ -1108,6 +1111,11 @@ fn snapshot(
     }
     EstimationState::GaussianGeeUnstructured(_) | EstimationState::GaussianGeeAr1(_) => {
       let (result, estimator, working_label) = match state {
+        EstimationState::GaussianGeeUnstructured(result) if result.pooled_pivot.is_some() => (
+          result.as_ref(),
+          "gaussian_pooled_pivot_unstructured_gee",
+          "working_gaussian_pooled_pivot",
+        ),
         EstimationState::GaussianGeeUnstructured(result) => (
           result.as_ref(),
           "gaussian_period_standardized_unstructured_gee",
@@ -1152,6 +1160,7 @@ fn snapshot(
         linear_panel_statistics: None,
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
+          pooled_pivot: result.pooled_pivot.clone(),
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(result.time_variable.clone()),
           group_count: result.group_count,

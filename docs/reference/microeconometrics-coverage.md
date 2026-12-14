@@ -2803,6 +2803,23 @@ and atomic rank/zero-scale failures have focused contracts. The period-
 standardized unstructured variant below remains a separate estimator and
 evidence item.
 
+### MMA-PANEL pooled unstructured sensitivity
+
+**P4-UNSTRUCT, MMA §21.5.5.** [Pooled positive pivots](../../examples/mma21p1panel/pooled_pivot.md)
+use the complete 532 × 10 MOM panel for scale RSS/N and residual moments.
+The initial moment matrix is indefinite. Positive diagonal pivot selection
+leaves 1983 with zero score weight at convergence. The estimated slope is
+0.091002334, with working SE 0.013771169 and raw unit SE 0.050087300.
+Multiplying the sandwich covariance by 532/531 gives SE 0.050134441.
+The working and corrected comparisons match 30 detailed log entries.
+Four of eight updates agree directly and binary32 reconciles both initial
+updates. The last updates round to 4.229e−7 versus 4.230e−7. Historical
+pivot handling remains unconfirmed. A dense R calculation checks score
+and covariance matrices, normal and Wald inference and 11,280 prediction
+values on the original and interleaved synthetic samples. The latter
+selects six score periods. A collapsed pivot set fails with state preserved.
+The standard errors condition on the selected periods.
+
 ### MMA-PANEL period-standardized unstructured Gaussian GEE variant
 
 The bounded native [`xtgee corr(unstructured)` workflow](../../examples/mma21p1panel/unstructured_gee.md)

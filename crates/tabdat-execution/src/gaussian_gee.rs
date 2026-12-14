@@ -185,7 +185,11 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    if !command.independent || command.ar1 || command.time_variable.is_some() {
+    if !command.independent
+      || command.ar1
+      || command.pooled_pivot
+      || command.time_variable.is_some()
+    {
       return Err(error(
         "Gaussian log link requires corr(independent) without time",
       ));
@@ -202,6 +206,13 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.pooled_pivot
+      && (command.ar1 || command.independent || command.time_variable.is_none())
+    {
+      return Err(error(
+        "moments(pooledpivot) requires corr(unstructured) and time",
+      ));
+    }
     if command.ar1 && command.time_variable.is_none() {
       return Err(error("corr(ar1) requires a time variable"));
     }
@@ -225,7 +236,12 @@ impl Session {
         self.estimation = Some(EstimationState::GaussianGeeAr1(Box::new(result.clone())));
         return Ok(ExecutionResult::GaussianGeeAr1(Box::new(result)));
       }
-      let result = tabdat_stats::fit_unstructured_gaussian_gee(
+      let fit = if command.pooled_pivot {
+        tabdat_stats::fit_pooled_pivot_gaussian_gee
+      } else {
+        tabdat_stats::fit_unstructured_gaussian_gee
+      };
+      let result = fit(
         &problem,
         &command.entity_variable,
         time_variable,
@@ -266,6 +282,7 @@ impl Session {
       time_variable: Some(command.time_variable.clone()),
       independent: false,
       ar1: true,
+      pooled_pivot: false,
     };
     let (problem, time_values, period_indices) = self
       .prepare_timed_gee_problem(&fit, &command.time_variable)
@@ -294,6 +311,7 @@ impl Session {
       time_variable: None,
       independent: false,
       ar1: false,
+      pooled_pivot: false,
     };
     let problem = self
       .prepare_gee_problem(&fit)

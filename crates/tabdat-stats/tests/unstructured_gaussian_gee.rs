@@ -289,3 +289,109 @@ fn incomplete_duplicate_period_and_singular_r_fail_explicitly() {
   .unwrap_err();
   assert!(error.to_string().contains("positive definite"), "{error}");
 }
+
+#[test]
+fn pooled_moments_use_all_periods_but_only_positive_pivots_enter_both_breads() {
+  let (mut problem, periods, times) = synthetic(4, 16);
+  // Independent orthogonal signs. The first two residual columns share a
+  // factor much larger than the average variance, so period 1 loses weight.
+  for (i, &t) in periods.iter().enumerate() {
+    let sign = |bit: usize| if (i / 4) & bit == 0 { -1. } else { 1. };
+    let x = sign(1) + 0.25 * t as f64;
+    let e = match t {
+      0 => 2. * sign(2),
+      1 => 2. * sign(2) + 0.25 * sign(4),
+      2 => 0.5 * sign(4),
+      _ => 0.75 * sign(8),
+    };
+    problem.design_matrix[i][0] = x;
+    problem.response[i] = 1.4 + 0.35 * x + e;
+  }
+  let result = tabdat_stats::fit_pooled_pivot_gaussian_gee(
+    &problem,
+    "id",
+    "year",
+    &times,
+    &periods,
+    &Default::default(),
+  )
+  .unwrap();
+  let diag = result.pooled_pivot.unwrap();
+  assert_eq!(diag.score_time_values, [2000., 2002., 2003.]);
+  assert_eq!(diag.zero_weight_time_values, [2001.]);
+  assert_eq!(diag.score_observation_count, 48);
+  assert_eq!(result.observation_count, 64);
+  assert_eq!(result.iterations, 1);
+  assert_eq!(diag.relative_changes.len(), 1);
+  assert!((result.phi - 2.21875).abs() < 1e-13);
+  assert!((diag.candidate_matrix[0][1] - 4. / 2.21875).abs() < 1e-13);
+  assert_eq!(result.correlation_matrix.len(), 3);
+  assert_eq!(result.fitted_means.len(), 64);
+  for (value, row) in result.fitted_means.iter().zip(&problem.design_matrix) {
+    assert!((value - (1.4 + 0.35 * row[0])).abs() < 1e-12);
+  }
+  // R: A=X[t!=1,], B=solve(crossprod(A)), S=rowsum(A*e[t!=1],g[t!=1]).
+  // B*mean(e^2) and B %*% crossprod(S) %*% B. QR and dense cross-products
+  // differ only in summation order on this well-conditioned design.
+  for (actual, expected) in [
+    (
+      &result.working.covariance,
+      [
+        [0.05353787579113924, -0.01755340189873418],
+        [-0.01755340189873418, 0.04212816455696203],
+      ],
+    ),
+    (
+      &result.sandwich.covariance,
+      [
+        [0.04669098501842652, -0.02262007290498318],
+        [-0.02262007290498318, 0.03213627623778241],
+      ],
+    ),
+  ] {
+    for (a, b) in actual.iter().flatten().zip(expected.iter().flatten()) {
+      assert!((a - b).abs() < 1e-13, "{a} {b}");
+    }
+  }
+}
+
+#[test]
+fn pooled_pivot_full_rank_and_failed_fit_guards_are_separate_from_the_default() {
+  let (mut p, periods, times) = synthetic(4, 80);
+  let fit = |p: &EstimationProblem, max_iterations| {
+    tabdat_stats::fit_pooled_pivot_gaussian_gee(
+      p,
+      "id",
+      "year",
+      &times,
+      &periods,
+      &UnstructuredGaussianGeeOptions { max_iterations },
+    )
+  };
+  let result = fit(&p, 100).unwrap();
+  assert!(
+    result
+      .pooled_pivot
+      .as_ref()
+      .unwrap()
+      .zero_weight_time_values
+      .is_empty()
+  );
+  assert!(result.iterations > 1);
+  assert!(
+    fit(&p, 1)
+      .unwrap_err()
+      .to_string()
+      .contains("did not converge")
+  );
+  let old =
+    fit_unstructured_gaussian_gee(&p, "id", "year", &times, &periods, &Default::default()).unwrap();
+  assert!(old.pooled_pivot.is_none());
+  assert_ne!(old.phi, result.phi);
+  for (i, y) in p.response.iter_mut().enumerate() {
+    *y = 1. + 2. * p.design_matrix[i][0];
+  }
+  assert!(fit(&p, 100).is_err());
+  p.design_matrix.fill(vec![1.]);
+  assert!(fit(&p, 100).is_err());
+}

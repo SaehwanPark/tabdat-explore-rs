@@ -345,3 +345,72 @@ fn exchangeable_bootstrap_is_read_only_without_a_time_key() {
     .is_err()
   );
 }
+
+#[test]
+fn pooled_pivot_snapshots_and_predictions_survive_refits_and_collapsed_weights() {
+  let fixture = Fixture::new();
+  let path = fixture.0.join("pivot.csv");
+  let mut csv = String::from("id,year,y,x,bad\n");
+  for g in (0..16).rev() {
+    let s = |b: i32| if g & b == 0 { -1. } else { 1. };
+    for t in [3, 1, 2, 0] {
+      let x = s(1) + 0.25 * t as f64;
+      let e = match t {
+        0 => 2. * s(2),
+        1 => 2. * s(2) + 0.25 * s(4),
+        2 => 0.5 * s(4),
+        _ => 0.75 * s(8),
+      };
+      csv.push_str(&format!(
+        "p{g},{t},{},{},{}\n",
+        1.4 + 0.35 * x + e,
+        x,
+        1.4 + 0.35 * x + s(2)
+      ));
+    }
+  }
+  std::fs::write(&path, csv).unwrap();
+  let mut session = Session::new();
+  run(&mut session, &format!("use \"{}\"", path.display()));
+  let opts =
+    "family(gaussian) link(identity) corr(unstructured) id(id) time(year) moments(pooledpivot)";
+  let ExecutionResult::GaussianGeeUnstructured(result) =
+    run(&mut session, &format!("xtgee y x, {opts}"))
+  else {
+    panic!()
+  };
+  let diag = result.pooled_pivot.as_ref().unwrap();
+  assert_eq!(diag.zero_weight_time_values, [1.]);
+  assert_eq!(diag.score_observation_count, 48);
+  run(&mut session, "estimates store fitted, covariance(working)");
+  run(&mut session, "estimates store raw, covariance(sandwich)");
+  rejected(
+    &mut session,
+    &format!("xtgee bad x, {opts}"),
+    "two positive pivots",
+  );
+  rejected(&mut session, "estimates store missing_choice", "covariance");
+  run(&mut session, "predict xb0, xb");
+  run(&mut session, "predict e0, residuals");
+  let ExecutionResult::Table(table) = run(
+    &mut session,
+    "sql SELECT count(*) FROM active WHERE abs(xb0-(1.4+0.35*x))<1e-12 AND abs(xb0+e0-y)<1e-12",
+  ) else {
+    panic!()
+  };
+  assert_eq!(table.rows, [vec![CellValue::SignedInteger(64)]]);
+  run(&mut session, "regress y x");
+  let saved = &session.state().stored_estimates;
+  for name in ["fitted", "raw"] {
+    assert_eq!(
+      saved[name].estimator,
+      "gaussian_pooled_pivot_unstructured_gee"
+    );
+    assert_eq!(
+      saved[name].panel.as_ref().unwrap().pooled_pivot.as_ref(),
+      Some(diag)
+    );
+  }
+  assert_eq!(saved["fitted"].covariance, "working_gaussian_pooled_pivot");
+  assert_eq!(saved["raw"].covariance, "unit_sandwich_uncorrected");
+}

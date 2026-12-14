@@ -182,6 +182,7 @@ pub(super) fn between(
   report.estimator = "between_effects".into();
   report.covariance = covariance.into();
   report.panel = Some(crate::PanelEstimateProvenance {
+    pooled_pivot: None,
     entity_variable: result.entity_variable.clone(),
     time_variable: Some(state.time_variable.clone()),
     group_count: g,

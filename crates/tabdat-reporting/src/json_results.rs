@@ -1009,6 +1009,14 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::GaussianGeeUnstructured(_) | ExecutionResult::GaussianGeeAr1(_) => {
       let (r, ar1, label, estimator, scale, correlation) = match result {
+        ExecutionResult::GaussianGeeUnstructured(r) if r.pooled_pivot.is_some() => (
+          r.as_ref(),
+          None,
+          "PooledPivotGaussianGeeResult",
+          "gaussian_identity_unstructured_pooled_pivot_gee",
+          "pearson_rss_over_n",
+          "balanced_unstructured_pooled_positive_pivots",
+        ),
         ExecutionResult::GaussianGeeUnstructured(r) => (
           r.as_ref(),
           None,

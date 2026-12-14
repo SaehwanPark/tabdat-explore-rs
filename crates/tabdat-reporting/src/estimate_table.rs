@@ -213,6 +213,23 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
         .map_or("NA".into(), |p| p.intercept_convention.clone())
     });
   }
+  if models
+    .iter()
+    .any(|m| m.panel.as_ref().is_some_and(|p| p.pooled_pivot.is_some()))
+  {
+    row(&mut output, "GEE score rows", models, |m| {
+      m.panel
+        .as_ref()
+        .and_then(|p| p.pooled_pivot.as_ref())
+        .map_or("NA".into(), |d| d.score_observation_count.to_string())
+    });
+    row(&mut output, "Zero score weight at", models, |m| {
+      m.panel
+        .as_ref()
+        .and_then(|p| p.pooled_pivot.as_ref())
+        .map_or("NA".into(), |d| format!("{:?}", d.zero_weight_time_values))
+    });
+  }
   if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
     row(&mut output, "Gaussian GEE scale (RSS/N)", models, |m| {
       number(m.gaussian_log_gee.as_ref().map(|d| d.working_scale))
