@@ -2138,6 +2138,30 @@ preserves labels/order/fit and fails atomically on invalid schema/existing targe
 `PredictionResult` is still metadata-only. Noncount families reject `n`; Poisson
 and NB2 reject `pr` and unsupported auxiliary prediction options.
 
+### Pointwise count mean inference
+
+After ordinary `poisson` or `nbreg`, `mu` (`fitted_count_mean`) outputs
+the current conditional mean. `mu se` (`fitted_count_mean_standard_error`)
+outputs its delta SE. `stdp` or `xb se` gives s = √(x′Vx) for the current
+log mean η. `xb interval` publishes η and η ± z s. `mu interval` publishes
+exp(η) and the exponential of each limit. The mean SE is exp(η) s.
+`level(95)` is the default. These limits use the asymptotic normal
+reference for all three covariance choices. NB2 takes the mean block of
+the selected joint covariance including log dispersion. The derivative
+for log dispersion is zero. In contrast, `n interval` continues to give
+discrete future-count quantiles.
+
+The current offset or log exposure shifts η and has no estimated
+coefficient. No current outcome or cluster ID is needed unless also a
+predictor. Missing or nonfinite inputs and nonpositive current exposures
+produce NULL. A missing or nonnumeric predictor or fixed term, target
+collision, unrepresentable index, SE or interval or out-of-range positive
+mean fails before publishing any columns. The work bound is 100 million
+current rows times squared mean parameter count. Each success still
+returns metadata in `PredictionResult`. Interval values are saved with
+`_lower` and `_upper` suffixes in the active table. See the
+[clustered example](../../examples/mma20p1count/mean_intervals.md).
+
 After a retained Poisson or NB2 fit, `predict target, residuals` appends the raw
 current-row response residual `y-mu`; `predict target, pearson` appends the
 unscaled family Pearson residual; `predict target, deviance` appends the signed

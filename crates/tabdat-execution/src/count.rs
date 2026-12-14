@@ -34,12 +34,52 @@ impl<'a> CountFixedTerm<'a> {
     }
   }
 
-  fn variable(self) -> &'a str {
+  pub(crate) fn variable(self) -> &'a str {
     match self {
       Self::Offset(variable) | Self::Exposure(variable) => variable,
     }
   }
 }
+/// Retained count-model inputs shared by the distribution and mean paths.
+pub(crate) struct CountPredictionFit<'a> {
+  pub family: CountFamily,
+  pub problem: &'a tabdat_stats::EstimationProblem,
+  pub estimates: &'a [tabdat_stats::PoissonEstimate],
+  pub covariance: &'a [Vec<f64>],
+  pub law: tabdat_stats::CountProbabilityLaw,
+  pub offset_variable: Option<&'a String>,
+  pub exposure_variable: Option<&'a String>,
+}
+
+pub(crate) fn count_prediction_fit(
+  fit: &Option<EstimationState>,
+) -> Option<CountPredictionFit<'_>> {
+  use tabdat_stats::CountProbabilityLaw;
+  match fit {
+    Some(EstimationState::PoissonFit(state)) => Some(CountPredictionFit {
+      family: CountFamily::Poisson,
+      problem: &state.problem,
+      estimates: &state.result.coefficients,
+      covariance: &state.result.covariance,
+      law: CountProbabilityLaw::Poisson,
+      offset_variable: state.result.offset_variable.as_ref(),
+      exposure_variable: state.result.exposure_variable.as_ref(),
+    }),
+    Some(EstimationState::NegativeBinomialFit(state)) => Some(CountPredictionFit {
+      family: CountFamily::Nb2,
+      problem: &state.problem,
+      estimates: &state.result.coefficients,
+      covariance: &state.result.covariance,
+      law: CountProbabilityLaw::Nb2 {
+        alpha: state.result.dispersion.alpha,
+      },
+      offset_variable: state.result.offset_variable.as_ref(),
+      exposure_variable: state.result.exposure_variable.as_ref(),
+    }),
+    _ => None,
+  }
+}
+
 impl CountFamily {
   pub(crate) fn command(self) -> &'static str {
     match self {
@@ -355,25 +395,16 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let (family, problem, estimates, covariance, law) = match &self.estimation {
-      Some(EstimationState::PoissonFit(state)) => (
-        CountFamily::Poisson,
-        &state.problem,
-        &state.result.coefficients,
-        &state.result.covariance,
-        tabdat_stats::CountProbabilityLaw::Poisson,
-      ),
-      Some(EstimationState::NegativeBinomialFit(state)) => (
-        CountFamily::Nb2,
-        &state.problem,
-        &state.result.coefficients,
-        &state.result.covariance,
-        tabdat_stats::CountProbabilityLaw::Nb2 {
-          alpha: state.result.dispersion.alpha,
-        },
-      ),
-      _ => return Err(RuntimeError::PredictRequiresPriorRegression),
-    };
+    let CountPredictionFit {
+      family,
+      problem,
+      estimates,
+      covariance,
+      law,
+      offset_variable,
+      exposure_variable,
+    } =
+      count_prediction_fit(&self.estimation).ok_or(RuntimeError::PredictRequiresPriorRegression)?;
     let interval_kind = matches!(
       command.kind,
       PredictKind::CountPmf(_)
@@ -472,16 +503,6 @@ impl Session {
       95.0
     };
     let mut predictors = problem.predictor_names.clone();
-    let offset_variable = match &self.estimation {
-      Some(EstimationState::PoissonFit(state)) => state.result.offset_variable.as_ref(),
-      Some(EstimationState::NegativeBinomialFit(state)) => state.result.offset_variable.as_ref(),
-      _ => None,
-    };
-    let exposure_variable = match &self.estimation {
-      Some(EstimationState::PoissonFit(state)) => state.result.exposure_variable.as_ref(),
-      Some(EstimationState::NegativeBinomialFit(state)) => state.result.exposure_variable.as_ref(),
-      _ => None,
-    };
     if let Some(name) = offset_variable {
       predictors.push(name.clone());
     }

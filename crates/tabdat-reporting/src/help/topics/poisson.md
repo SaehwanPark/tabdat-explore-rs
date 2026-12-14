@@ -105,6 +105,13 @@ Inference and interpretation:
   leverage. At mu=0, Pearson is undefined; deviance is zero for y=0 and undefined
   for positive y.
 
+For current-row inference use `predict fitted, mu interval [level(95)]`
+and `predict fitted_se, mu se`. The limits exponentiate the normal
+confidence limits for the log mean (`xb interval`). `stdp` and `xb se`
+return the log-mean SE. Offsets and exposures stay fixed. `n interval`
+gives discrete limits for a future count, assuming the full count law.
+See `examples/mma20p1count/mean_intervals.md` for a clustered example.
+
 `estat countprob [, max(10)]` compares observed and fitted count frequencies on
 retained y/means (exact0..9 plus >=10 by default). It assumes the full Poisson
 law, which robust/cluster QMLE covariance does NOT guarantee. No uncertainty or
@@ -123,9 +130,9 @@ based variance test, not NB1 maximum-likelihood estimation. The NB2 test does
 not supply a cluster-robust NB2 likelihood-ratio reference. See
 `examples/nb2-overdispersion-score/README.md`.
 
-Not installed for Poisson: weights/survey, multiway clustering,
-cutoff-variable values above99, factors/discrete changes,
-interval prediction or few-cluster bootstrap. Immutable `estimates store/table`
+Use `svy: poisson` for the separate probability-weighted survey model.
+Ordinary Poisson lacks weights, multiway clustering, factors, discrete
+changes and few-cluster bootstrap. Immutable `estimates store/table`
 reports are supported; they cannot restore fits or establish current-data identity.
 Clustered covariance is not FE/RE/random-effects or the full panel family.
 

@@ -580,7 +580,7 @@ pub enum RuntimeError {
   XtPoissonFailed { message: String },
   /// Gaussian GEE fit or prediction failed.
   XtGeeFailed { message: String },
-  /// Only n/xb without auxiliary options are installed for Poisson.
+  /// Unsupported Poisson prediction kind or combination of options.
   PredictPoissonUnsupported,
   /// Existing error identity retained; n now accepts either installed count fit.
   PredictMeanCountRequiresPoisson,
@@ -588,7 +588,7 @@ pub enum RuntimeError {
   NbregFailed { message: String },
   HurdleFailed {message:String},
   ZeroInflatedFailed { command: &'static str, message: String },
-  /// Only n/xb without auxiliary options are installed for NB2.
+  /// Unsupported NB2 prediction kind or combination of options.
   PredictNbregUnsupported,
   /// Invalid proxy, measurement model, fit or current prediction.
   FractionalFailed(String),
@@ -1365,7 +1365,7 @@ impl fmt::Display for RuntimeError {
       Self::XtPoissonFailed { message } => write!(formatter, "xtpoisson: {message}"),
       Self::XtGeeFailed { message } => write!(formatter, "xtgee: {message}"),
       Self::PredictPoissonUnsupported => formatter.write_str(
-        "poisson prediction supports only n (mean), xb, pmf(k), cdf(k), pmf(cutoff_variable) or cdf(cutoff_variable), without interval, std or saving options",
+        "poisson prediction supports xb, stdp, mu, n, pmf, cdf, residuals, pearson or deviance. Use mu interval for the mean or n interval for a future count. See help predict",
       ),
       Self::PredictMeanCountRequiresPoisson => formatter.write_str(
         "predict n requires a prior successful count fit (Poisson or NB2); use pr for binary probabilities or xb for an index",
@@ -1374,7 +1374,7 @@ impl fmt::Display for RuntimeError {
       Self::ZeroInflatedFailed { command, message } => write!(formatter, "{command}: {message}"),
       Self::NbregFailed { message } => write!(formatter, "nbreg: {message}"),
       Self::PredictNbregUnsupported => formatter.write_str(
-        "nbreg NB2 prediction supports only n (mean), xb, pmf(k), cdf(k), pmf(cutoff_variable) or cdf(cutoff_variable), without interval, std or saving options",
+        "nbreg NB2 prediction supports xb, stdp, mu, n, pmf, cdf, residuals, pearson or deviance. Use mu interval for the mean or n interval for a future count. See help predict",
       ),
       Self::FractionalFailed(message) => write!(formatter, "fracreg: {message}"),
       Self::EivLogitFailed(message)=>write!(formatter,"eivlogit: {message}"),

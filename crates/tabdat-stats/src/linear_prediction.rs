@@ -1,6 +1,7 @@
 //! Pointwise uncertainty in a fitted linear predictor, holding current X fixed.
-//! The model supplies the covariance and inference degrees of freedom (G-1
-//! under clustering). No future outcome or first-stage disturbance is drawn.
+//! Use the fit's covariance and reference distribution. Counts use normal
+//! limits and linear models can use t inference with retained degrees of freedom.
+//! No future outcome or first-stage disturbance is drawn.
 use crate::matrix::{add_compensated, student_t_quantile};
 use crate::{PostEstimationModel, StatsError};
 
@@ -138,6 +139,39 @@ impl LinearIndexInference {
     })
   }
 
+  /// Prepare pointwise normal inference for a fitted Poisson or NB2 log
+  /// mean. NB2's joint parameter order ends in log dispersion. Its derivative
+  /// in x'b is zero, so retain the beta block of the full joint covariance.
+  pub fn count_log_mean(
+    law: crate::CountProbabilityLaw,
+    coefficients: &[crate::PoissonEstimate],
+    covariance: &[Vec<f64>],
+    level: Option<f64>,
+  ) -> Result<Self, StatsError> {
+    let k = coefficients.len();
+    let p = match law {
+      crate::CountProbabilityLaw::Poisson => k,
+      crate::CountProbabilityLaw::Nb2 { alpha } if alpha.is_finite() && alpha > 0. => k + 1,
+      _ => return Err(failed("NB2 requires positive finite dispersion")),
+    };
+    if k == 0
+      || covariance.len() != p
+      || covariance
+        .iter()
+        .any(|r| r.len() != p || r.iter().any(|x| !x.is_finite()))
+    {
+      return Err(failed(
+        "count parameters require an aligned full covariance",
+      ));
+    }
+    let beta = coefficients.iter().map(|b| b.value).collect();
+    let matrix = covariance[..k]
+      .iter()
+      .map(|row| row[..k].to_vec())
+      .collect();
+    Self::normal(beta, matrix, level)
+  }
+
   pub(crate) fn normal(
     parameters: Vec<f64>,
     covariance: Vec<Vec<f64>>,
@@ -160,12 +194,25 @@ impl LinearIndexInference {
 
   /// The design includes an initial one if and only if the fit has a constant.
   pub fn predict(&self, design: &[f64]) -> Result<LinearIndexPrediction, StatsError> {
+    self.predict_with_offset(design, 0.)
+  }
+
+  /// A fixed log offset enters the center of the interval only. Its value
+  /// may also appear separately as an ordinary estimated regressor.
+  pub fn predict_with_offset(
+    &self,
+    design: &[f64],
+    offset: f64,
+  ) -> Result<LinearIndexPrediction, StatsError> {
+    if !offset.is_finite() {
+      return Err(failed("nonfinite fixed offset"));
+    }
     if design.len() != self.coefficients.len() {
       return Err(StatsError::DimensionMismatch(
         "linear prediction design width differs from fit".into(),
       ));
     }
-    let (mut estimate, mut correction) = (0., 0.);
+    let (mut estimate, mut correction) = (offset, 0.);
     let mut products = Vec::with_capacity(design.len());
     let mut scale = 0.0_f64;
     for ((&x, &beta), &sd) in design

@@ -1,5 +1,9 @@
 # Native Poisson ML / robust QMLE and NB2: RAND doctor visits
 
+[Estimate the uncertainty in expected doctor visits](mean_intervals.md)
+using Poisson and NB2 with the original person clusters. Use `mu interval`
+for a fitted mean and `n interval` for a future count.
+
 [Compare hurdle Poisson and NB2](hurdle.md) with a logit for any visit
 and a separate count equation for the number of visits given any.
 

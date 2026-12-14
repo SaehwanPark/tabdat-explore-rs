@@ -13,6 +13,11 @@ This is a syntax and model-state extension to the existing Poisson/NB2
 estimators. It does not change the estimators, covariance choices, or the
 separate conditional, gamma, and normal random-effects Poisson commands.
 
+[Conditional mean inference](mean_intervals.md) holds each current
+exposure fixed in `xb interval` and `mu interval`. Doubling an exposure
+doubles the expected count, its SE and confidence limits when the
+exposure is absent from the estimated regressors.
+
 ## Evidence state
 
 The bounded `poisson` and `nbreg` options are implemented. The runnable
