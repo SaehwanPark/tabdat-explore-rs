@@ -63,8 +63,10 @@ pooled-OLS coefficient; direct exploratory GLS updates cycle. CRAN `gee` 4.13-30
 and `geepack` 1.3.13 under R4.6.2 did not give a converged fit for that
 Stata-formula calculation on MOM. A separate synthetic G=60, T=4 `geepack`
 fit converges, but uses the pooled-denominator estimator and is not a reference
-for this selected product method. Exact Stata source parity and an independently
-validated reference for the author output remain open.
+for this selected product method. A separate [positive-pivot sensitivity fit](pooled_pivot.md)
+uses the pooled denominator and a nine-period score block on MOM. It
+reproduces the logged fit fields with a G/(G−1) covariance adjustment.
+The historical algorithm remains unverified.
 
 ## Reproduction and calculation cross-check
 

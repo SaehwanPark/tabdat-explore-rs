@@ -232,7 +232,7 @@ the retained mean coefficients. This native raw sandwich is distinct from the
 Chapter21 SQL composition's G/(G-1)-adjusted report.
 
 The existing exchangeable Gaussian path retains its `GaussianGeeResult` JSON
-shape. `corr(unstructured)` returns a separate CLI-v1
+shape. By default `corr(unstructured)` returns a separate CLI-v1
 `UnstructuredGaussianGeeResult`; it does not add fields to or reinterpret the
 exchangeable result. Its `data` includes outcome and `predictors`, entity and
 time variable names, sorted `time_values`, observation/group/period counts,
@@ -261,6 +261,26 @@ Named report storage requires an explicit `covariance(working|sandwich)` choice,
 uses estimator tag `gaussian_period_standardized_unstructured_gee`, and retains
 the time-variable provenance. JSON and terminal results do not
 claim parity with the historical Stata coefficient or uncertainty values.
+
+### Pooled pivot Gaussian GEE
+
+Adding `moments(pooledpivot)` to the time-keyed Gaussian identity
+`corr(unstructured)` command selects `PooledPivotGaussianGeeResult`.
+Its estimator is `gaussian_identity_unstructured_pooled_pivot_gee`,
+correlation is `balanced_unstructured_pooled_positive_pivots` and scale is
+`pearson_rss_over_n`. All complete balanced rows enter the scale, residual
+moments, sample counts and marginal predictions.
+
+The `pooled_pivot` object includes the full `candidate_matrix` in
+`time_values` order. It can be indefinite. Only the positive principal
+block enters the GLS and group scores. `correlation_matrix` is indexed by
+`pooled_pivot.score_time_values`. The diagnostic also has
+`zero_weight_time_values`, `score_observation_count`, `pivot_tolerance`
+and `relative_changes` in iteration order. Named estimates repeat the
+diagnostic under `panel.pooled_pivot`, use `gaussian_pooled_pivot_unstructured_gee`
+and distinguish `working_gaussian_pooled_pivot` from
+`unit_sandwich_uncorrected`. See the [selection rule and limits](../../examples/mma21p1panel/pooled_pivot.md).
+The default unstructured and AR(1) results omit this optional object.
 
 `corr(ar1)` returns the CLI-v1 `Ar1GaussianGeeResult` with the same common
 time-keyed fields, plus `rho` and `adjacent_pair_count`. Its distinct metadata

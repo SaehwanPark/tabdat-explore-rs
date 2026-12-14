@@ -32,6 +32,9 @@ the named snapshots are available for later table comparisons. An existing
 destination causes the export to fail with its contents intact. The fit,
 prediction and report steps occur before the export.
 
+See the [pooled-pivot comparison](pooled_pivot.md) to change the unstructured
+moment convention and inspect the periods carrying score weight.
+
 ## Reproduce and verify
 
 From the repository root, after `cargo build --locked`:
