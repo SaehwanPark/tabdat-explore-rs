@@ -155,6 +155,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-CLAD | §16.9.3 p. 565, author `mma16p1tobit.do` §3 | Validated [local one-predictor fits](../../examples/mma16p1tobit/clad.md) under two boundary rules, original simulation, 100 paired resamples each and a lower-loss witness. Only the strict sensitivity reproduces the historical final N, pseudo R² and stored points. All 16 historical resampling fields differ |
 | MMA-TRUNC | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A commented intended truncated MLE | Validated native extension — lower-truncated Gaussian likelihood on original130 positive observations | Author did NOT execute a correct truncated MLE and explicitly warned that censoring Tobit on ytrunc gives truncated OLS. No historical coefficient/table parity claim. Independent truncreg/base-R reference, native inference/effects/current prediction, state/failure controls, source reviews and local workspace gates pass; fixed lower IID scope only |
 | MMA-SELECT | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A Heckman comparison | Validated bounded corrected two-step native workflow/source audit on original200/130 selection/outcome rows |58 original R gates/1000 native predictions plus98 synthetic quantities/3600 predictions and49 closed-form actual-script gates/120 predictions; separate covariance blocks/no exclusion restriction; owned state/atomic five-mode prediction, failure controls, reverse checks and independent source reviews; distinct from RAND below |
+| MMA-RAND-RESIDUALS | §16.6, `mma16p3selection.do` preparation and §1 | [Year-2 summaries, variance and normality tests](../../examples/mma16p3selection/residuals.md). Matched all 157 selected numbers. Two historical joint statistics are unavailable. Six variance and six marginal checks against R |
 | MMA-RAND-DESIGN | §16.6, `mma16p3selection.do` §§2C and 2D | [Condition indices, auxiliary regressions and manual second stages](../../examples/mma16p3selection/diagnostics.md) on the full and positive-spender designs. All four printed indices and 398 other direct fields agree. Nine R interval endpoints differ |
 | MMA-RAND-LEVELS | §16.6, `mma16p3selection.do` §§2A, 2B and 4 | Validated [joint ML and two-step lognormal moments](../../examples/mma16p3selection/levels.md) on 5,574 year-2 records. Independent R integration checks 22,296 predictions. Historical approximation agrees on 269 of 276 printed values. Seven differences involve four ML extrema |
 | MMA-RAND-TWO-PART | §16.6 pp. 553–556, `mma16p3selection.do` §1 | Validated [two-part dollar comparisons](../../examples/mma16p3selection/twopart.md) on the original `randdata.dta`. Independent R extraction, 5,574 ordered records, both fits, 4,281 positive outcomes, 48 matrix cells, 60 printed fields. Separate ASCII replay identifies five input precision differences. No household adjustment |
@@ -1154,7 +1155,22 @@ spenders and 0.1772 on everyone. The complete-sample matrices agree
 with independent R. Both printed summary and correlation panels agree
 on all 60 fields with the original input. A separate calculation on
 the rounded ASCII input explains five summary discrepancies.
-This comparison does not test residual normality or constant variance.
+The residual diagnostics use the same original data in a separate run.
+
+### MMA-RAND-RESIDUALS
+
+The [residual analysis](../../examples/mma16p3selection/residuals.md)
+checks 5,574 year-2 rows and the 4,281 positive observations retained
+by log-spending OLS. The 17 original slopes and constant leave 4,263
+residual df. The normal-error variance score against fitted values is
+17.108780 on one df. The IID score is 13.624220. Independent R fits
+check the residuals, fitted and expanded auxiliary designs and six
+univariate skewness and kurtosis calculations. All 157 selected printed
+values agree. Two blank joint statistics remain unavailable in the
+historical log. The tests on fitted residuals are approximate and do
+not account for household dependence. Clustered and non-OLS parents
+fail the variance test without losing estimates. The automobile checks
+validate method behavior separately from the textbook comparison.
 
 ### MMA-RAND-REPORTS
 

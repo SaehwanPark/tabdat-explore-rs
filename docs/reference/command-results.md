@@ -2655,6 +2655,48 @@ errors. Native state/file/concurrency tests and the exact
 cover this subset; PNG/other plot families and broad platform/font parity remain
 uninstalled/unverified.
 
+## Variance and normality diagnostics
+
+`hettest` and `estat hettest` return CLI-v1 **HetTestResult** after
+unweighted, nonrobust OLS with a constant. The complete retained `sample`
+includes zero-based positions. `outcome`, `observation_count`, `rhs` and
+`directions` identify the auxiliary design. Use the retained fitted values
+by default or the expanded slopes with `rhs`. Current columns are never
+read. Define q as the direction count and regress squared residuals divided
+by RSS/N on those columns and a constant.
+
+- `method` is `normal` by default. `statistic` is half the auxiliary
+  `explained_sum_squares`. With `iid` it is N times `auxiliary_r_squared`.
+  Both use a chi-squared reference with `df_numerator` q and a null
+  `df_denominator`. When all squared residuals coincide the default
+  score is zero and R² is null.
+- `fstat` uses the joint auxiliary F statistic with denominator df
+  N minus q minus one. The two optional methods are mutually exclusive.
+  `p_value` is the upper-tail probability for the indicated reference.
+- Require 3 to 100,000 observations, 1 to 64 directions, positive
+  auxiliary residual df and N times (q+1) squared at most 200 million.
+  Zero or unresolved scale, rank loss and undefined requested tests
+  fail without mutating session state.
+
+`sktest varlist [if expr] [, noadjust]` returns CLI-v1 **SkTestResult**.
+`total_rows` counts the active data and `eligible_rows` the rows passing
+the filter. For each of 1 to 64 distinct numeric variables, `rows` records
+`variable`, its own `observation_count` and `excluded_incomplete` among
+eligible rows. Require 8 to 100,000 finite, nonconstant observations per
+variable. A bad variable or unresolved transformation fails the whole
+read-only command.
+
+Each row carries `skewness` and non-excess `kurtosis` from moments with
+divisor N, signed `skewness_z` and `kurtosis_z`, and two-sided normal
+probabilities `skewness_p` and `kurtosis_p`. The transform uses the real
+cube root. `raw_chi_squared` sums the two squared statistics. With
+`adjusted` true, `chi_squared` applies the Royston correction. Otherwise
+`noadjust` leaves the raw sum unchanged. `degrees_of_freedom` is two.
+`log_p_value` is minus half the joint statistic, preserved even if
+`p_value` underflows. These are approximate univariate diagnostics.
+Very low kurtosis can make the transformation unstable. See the
+[RAND reference and example](../../examples/mma16p3selection/residuals.md).
+
 ## Design condition indices
 
 `condition varlist [if expr] [, noconstant]` and `estat condition` return

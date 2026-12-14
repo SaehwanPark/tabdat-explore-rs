@@ -61,6 +61,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   compare Gaussian expectations with the author program's dollar calculations.
   [Inspect collinearity](examples/mma16p3selection/diagnostics.md) using
   `condition` on current columns or `estat condition` on a fitted design.
+  [Check the second-stage residuals](examples/mma16p3selection/residuals.md)
+  with `hettest` for constant variance and `sktest` for normality.
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.
