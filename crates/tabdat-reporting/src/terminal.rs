@@ -1949,8 +1949,10 @@ fn clad_report(r: &tabdat_stats::CladResult) -> String {
       out.push_str("  BC unavailable (no interior fraction below the estimate).\n");
     }
   }
+  let affected = r.draws.iter().filter(|d| d.removed_above_limit > 0).count();
+  writeln!(out,"Removed rows above the limit at convergence = {}. Bootstrap samples with such rows = {affected} of {}.",r.removed_above_limit,r.replications).unwrap();
   if let Some(other) = &r.better_pair_line {
-    writeln!(out,"Warning: a competing line through two observations has lower full loss {} (intercept {}, slope {}).",other.absolute_loss,other.intercept,other.slope).unwrap();
+    writeln!(out,"Warning. A competing line through two observations has lower full loss {} (intercept {}, slope {}).",other.absolute_loss,other.intercept,other.slope).unwrap();
   }
   out.push_str("Trimming can stop at a local solution. Intervals describe this fitting rule. Use predict target, median for the clipped median.\n");
   out

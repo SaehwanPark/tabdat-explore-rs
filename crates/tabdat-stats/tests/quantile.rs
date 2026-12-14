@@ -85,6 +85,19 @@ fn unsupported_weights_quantiles_rank_nonisolated_and_zero_error_samples_fail() 
       .to_string()
       .contains("not isolated")
   );
+  // Even after grouping the dual slack of identical copies, every
+  // original optimal line remains optimal. There is no isolated vector.
+  let mut repeated = face.clone();
+  repeated.response.extend_from_slice(&face.response);
+  repeated
+    .design_matrix
+    .extend_from_slice(&face.design_matrix);
+  assert!(
+    fit_quantile_iid(&repeated, 0.5)
+      .unwrap_err()
+      .to_string()
+      .contains("not isolated")
+  );
   let big = EstimationProblem::new(
     "y",
     vec!["x".into()],

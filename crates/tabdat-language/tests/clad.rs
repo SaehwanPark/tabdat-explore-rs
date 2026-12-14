@@ -58,6 +58,7 @@ fn reject_ambiguous_specs_and_unsupported_inference_at_parse_time() {
     "predict wrong, median mean",
     "predict wrong, median(1)",
     "predict wrong, median se",
+    "predict wrong, median interval",
     "predict wrong, median median",
   ] {
     assert!(parse_command(cmd).is_err(), "{cmd}");

@@ -168,10 +168,45 @@ fn point_fit_attempt(
     .filter(|(_, v)| **v > tau - 1.0 + 1e-5 && **v < tau - 1e-5)
     .map(|(i, _)| i)
     .collect();
-  let ax: Vec<_> = active.iter().map(|&i| scaled[i].clone()).collect();
-  let ay: Vec<_> = active.iter().map(|&i| response[i]).collect();
-  let beta = qr_decompose_with_response(&ax, &ay)
-    .and_then(|qr| solve_upper_triangular(&qr.r, &qr.qty))
+  let polish = |indices: &[usize]| {
+    let ax: Vec<_> = indices.iter().map(|&i| scaled[i].clone()).collect();
+    let ay: Vec<_> = indices.iter().map(|&i| response[i]).collect();
+    let beta =
+      qr_decompose_with_response(&ax, &ay).and_then(|qr| solve_upper_triangular(&qr.r, &qr.qty))?;
+    Ok::<_, StatsError>((ax, ay, beta))
+  };
+  let (ax, ay, beta) = polish(&active)
+    .or_else(|error| {
+      // Identical (X,y) rows share one residual. If it were nonzero,
+      // every copy would have its subgradient at the same endpoint.
+      // A solver can split a small interior slack across several copies,
+      // leaving no one copy above the polishing threshold. Only after
+      // rank failure, test the aggregate slack at BOTH bounds instead.
+      let mut groups = std::collections::BTreeMap::<Vec<u64>, Vec<usize>>::new();
+      for (i, row) in x.iter().enumerate() {
+        let key = row
+          .iter()
+          .chain([&y[i]])
+          .map(|&v| if v == 0.0 { 0 } else { v.to_bits() })
+          .collect();
+        groups.entry(key).or_default().push(i);
+      }
+      let mut extended = active.clone();
+      for copies in groups.values().filter(|g| g.len() > 1) {
+        let lower = sum(copies.iter().map(|&i| u[i] - (tau - 1.0)));
+        let upper = sum(copies.iter().map(|&i| tau - u[i]));
+        // Account for the accepted per-copy bound error as well.
+        if lower.min(upper) > 1e-5 + 1e-8 * copies.len() as f64 {
+          extended.push(copies[0]);
+        }
+      }
+      extended.sort_unstable();
+      extended.dedup();
+      if extended.len() == active.len() {
+        return Err(error);
+      }
+      polish(&extended)
+    })
     .map_err(|_| invalid("optimal coefficients are not isolated at solver precision"))?;
   if ax
     .iter()

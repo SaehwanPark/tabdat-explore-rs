@@ -18,7 +18,9 @@ and permanently remove observations whose fitted index falls below the
 limit. The default keeps ties. `dropboundary` also removes ties at the
 limit. Values within 128 double epsilons times the largest absolute
 intercept, slope contribution or limit count as ties. Repeat until no
-further removal. The final pseudo R² uses absolute losses on that final
+further removal. Previously removed rows stay out even if their final index
+exceeds the limit. Check the reported count and how often this happens
+in the bootstrap. The final pseudo R² uses absolute losses on that final
 sample relative to a constant median. The censored loss uses all complete
 rows, comparing each outcome with max(limit, index).
 

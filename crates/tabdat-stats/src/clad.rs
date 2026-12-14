@@ -56,6 +56,8 @@ pub struct CladDraw {
   pub indices: Vec<usize>,
   pub coefficients: [f64; 2],
   pub final_observation_count: usize,
+  /// Trimmed rows whose final index is strictly above the limit.
+  pub removed_above_limit: usize,
   pub passes: usize,
   pub above_limit_count: usize,
   pub absolute_loss: f64,
@@ -71,6 +73,8 @@ pub struct CladResult {
   pub censored_count: usize,
   pub sample: Option<EstimationSample>,
   pub final_observation_count: usize,
+  /// Trimmed rows whose final index is strictly above the limit.
+  pub removed_above_limit: usize,
   pub final_indices: Vec<usize>,
   pub passes: Vec<CladPass>,
   pub final_pseudo_r_squared: Option<f64>,
@@ -157,6 +161,7 @@ struct LocalFit {
   passes: Vec<CladPass>,
   indices: Vec<usize>,
   pseudo: Option<f64>,
+  removed_above_limit: usize,
 }
 
 fn trim(
@@ -216,7 +221,15 @@ fn trim(
       let pseudo = (null > 0.0)
         .then(|| 1.0 - residual / null)
         .filter(|v| v.is_finite());
+      // At convergence every final row either has a positive relative
+      // index or is a retained tie. Trimming is permanent, so an earlier
+      // deletion can now have a positive index on the original sample.
+      let removed_above_limit = line
+        .above_limit_count
+        .checked_sub(indices.len() - boundary_count)
+        .ok_or_else(|| invalid("inconsistent trimming counts"))?;
       return Ok(LocalFit {
+        removed_above_limit,
         line,
         passes,
         indices,
@@ -321,6 +334,7 @@ pub fn fit_clad(
       indices,
       coefficients: [fit.line.intercept, fit.line.slope],
       final_observation_count: fit.indices.len(),
+      removed_above_limit: fit.removed_above_limit,
       passes: fit.passes.len(),
       above_limit_count: fit.line.above_limit_count,
       absolute_loss: fit.line.absolute_loss,
@@ -355,6 +369,7 @@ pub fn fit_clad(
     censored_count: y.iter().filter(|&&v| v == ll).count(),
     sample: problem.sample.clone(),
     final_observation_count: original.indices.len(),
+    removed_above_limit: original.removed_above_limit,
     final_indices: original.indices,
     passes: original.passes,
     final_pseudo_r_squared: original.pseudo,

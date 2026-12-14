@@ -37,7 +37,10 @@ independent sampled clusters with many-cluster asymptotics and does not make the
 analytic `qreg` covariance clustered or survey-adjusted.
 
 The sparse dual LP uses Clarabel 0.11.1 with QR polishing and explicit numerical
-optimality checks. Limits: N>K, N<=10,000, K<=32 including the intercept,
+optimality checks. If the first active rows lack full rank, identical
+outcome and design rows can jointly establish an active constraint.
+The final score, gap, full-rank and residual checks still apply.
+Limits: N>K, N<=10,000, K<=32 including the intercept,
 N*K²<=10,000,000; 200 LP iterations and 10 seconds per solve. Unresolved or
 nonisolated solutions, rank deficiency, insufficient residual spacing and
 nonpositive/overflowing sparsity or uncertainty fail rather than returning an
