@@ -91,6 +91,12 @@ cp observations.csv text/
 cmp heart_native.csv text/heart_native.csv
 ```
 
+To check table declarations on the same records, repeat in a fresh
+directory using [declared.td](declared.td) for both runs and pass
+`--declared` to `check.py`. The [declaration guide](../mma17p2kmextra/declared.md)
+explains how `id(id)` checks the histories and how to request clustered
+inference.
+
 [Preparation](replay.R) exports the published interval records in order,
 converts the transplant factor to its displayed numeric codes, and
 checks all 103 patient histories. The [independent calculation](reference.R)

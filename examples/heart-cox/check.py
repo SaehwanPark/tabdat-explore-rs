@@ -1,4 +1,5 @@
 """Reconcile the two Cox fits and all patient-interval predictions with R."""
+import argparse
 import csv
 import json
 import math
@@ -10,7 +11,7 @@ def rows(path):
     return list(csv.DictReader(stream))
 
 
-def check():
+def check(declared=False):
   errors = []
 
   def compare(x, y):
@@ -21,6 +22,17 @@ def check():
 
   log = [json.loads(line) for line in Path("heart.json").read_text().splitlines()]
   assert all(e["schema_version"] == 1 and "error" not in e for e in log)
+  if declared:
+    event = log.pop(7)
+    assert event["result_type"] == "StsetResult"
+    assert event["data"]["declaration"] == dict(time_variable="stop", failure_variable="event",
+      entry_variable="start", id_variable="id")
+    s = event["data"]["summary"]
+    assert s["sample"]["retained_indices"] == list(range(172))
+    assert s["observation_count"] == 172 and s["subject_count"] == 103
+    assert s["multiple_record_subjects"] == 69 and s["gap_count"] == 0
+    assert s["failure_count"] == 75 and s["distinct_failure_times"] == 62
+    assert s["time_at_risk"] == 31954 and s["earliest_entry"] == 0 and s["latest_exit"] == 1800
   assert [e["result_type"] for e in log] == (
     ["LoadResult", "IsidResult", "SqlCreateResult"] + ["AssertResult"]*4 +
     ["CoxResult"]*2 + ["PredictionResult"]*6 + ["ExportResult"])
@@ -93,4 +105,6 @@ def check():
 
 
 if __name__ == "__main__":
-  check()
+  parser = argparse.ArgumentParser()
+  parser.add_argument("--declared", action="store_true")
+  check(parser.parse_args().declared)

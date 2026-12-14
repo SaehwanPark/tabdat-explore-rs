@@ -1875,6 +1875,43 @@ tests. This is not other-platform/release certification. See the
 [source-intended workflow/reference](../../examples/mma16p1tobit/truncreg.md),
 not a historical coefficient/table or whole-Chapter16 certification.
 
+## Survival declarations
+
+`stset time [, failure(d) enter(start) id(subject)]` returns `StsetResult`.
+`fail(d=1)` and `failure(d=1)` accept the same binary event column. With
+no event column every exit is an event. All roles must be distinct.
+`declaration` holds `time_variable` and optional `entry_variable`,
+`failure_variable` and `id_variable`. `summary` gives zero-based sample
+indices in current order, complete interval and subject counts, subjects
+with multiple records, gaps, failures, distinct failure times, earliest
+entry, latest exit and total time at risk. The sample has no weights
+or clusters. Unset roles are null. `stset` alone rechecks the current
+rows. With no declaration or after `stset, clear` both objects are null.
+
+Exclude rows with missing or nonfinite numeric entry, exit or event.
+Require 1 to 10,000 complete intervals with `0 <= start < time`, exact
+binary events and finite total exposure. Missing entry columns default
+to zero. If `id()` is set, each complete row needs a nonmissing numeric,
+text or Boolean key. Sort private copies of each subject's intervals
+to reject overlap and count gaps. Adjacent intervals are allowed and
+repeated events count separately. Without a key each row is one subject.
+
+The declaration stores only column roles. `status` includes them as
+`dataset.survival_metadata` when set. Renaming follows roles, dropping a
+role clears the settings, and a table switch restores its own declaration.
+New loads and newly materialized SQL tables start undeclared. Setting,
+showing and clearing preserve the data and estimates. Failed replacement
+preserves the old roles. A failed estimation attempt clears stale inference.
+
+`stcox [xvars]` and `streg xvars, dist(name)` without `failure()` recheck
+the declared rows before model-specific exclusions. The fit needs at
+least one failure. Explicit time and `failure()` bypass settings. Use
+`cluster()` on `stcox` for a grouped sandwich. Parametric fits require
+a declaration without `enter()`. With no event role the result adds
+`all_failures: true` and the display label `(all exits)`. A retained Cox
+fit with that flag always uses one for martingale residuals, including
+after changes to the declaration. See the [worked comparisons](../../examples/mma17p2kmextra/declared.md).
+
 ## Cox baseline predictions
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`

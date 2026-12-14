@@ -72,6 +72,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [How does the local wage slope vary?](examples/mma09p1np/local.md)
   Estimate a local line, its slope and HC1 uncertainty at each grade. Plot
   local means and inspect how many observations support each estimate.
+- [Declare survival times once per table](examples/mma17p2kmextra/declared.md).
+  Check intervals and events with `stset`, then fit Cox or parametric
+  hazards with the saved roles. Compare all-event and censored samples.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
