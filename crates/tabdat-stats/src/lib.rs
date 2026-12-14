@@ -60,8 +60,9 @@ mod count_residuals;
 mod cox;
 mod survival;
 pub use survival::{
-  ExitKind, SubjectDistribution, SurvivalDescription, SurvivalInterval, SurvivalStep,
-  SurvivalTimeSummary, describe_survival, survival_table, survival_time_summary,
+  ExitKind, MAX_SURVIVAL_TEST_GROUPS, RankInterval, SubjectDistribution, SurvivalDescription,
+  SurvivalInterval, SurvivalStep, SurvivalTest, SurvivalTestMethod, SurvivalTimeSummary,
+  describe_survival, survival_table, survival_test, survival_time_summary,
 };
 pub mod diagnostics;
 mod distributions;
