@@ -1,5 +1,8 @@
 # Chapter 27: complete cases versus single mean filling
 
+For the nine Table 27.1 scenarios, compare [efficiency at different
+imputation counts](efficiency.md) with each coefficient's pooled result.
+
 ## Scope and interpretation
 
 For the source-generated data of §27.8.1 pp.936–937, this example compares the

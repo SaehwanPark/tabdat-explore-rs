@@ -328,3 +328,107 @@ fn bad_input_and_collisions_do_not_clobber() {
     source
   );
 }
+
+const EFFICIENCY: &str = include_str!("../examples/mma27p1milinear/efficiency.td");
+const GRID: &str = include_str!("../examples/mma27p1milinear/mi_scenarios.csv");
+
+#[test]
+fn imputation_efficiency_matches_printed_grid_and_rounding_differences() {
+  let d = TestDir::new();
+  let file = d.path().join("mi_efficiency.csv");
+  fs::write(d.path().join("mi_scenarios.csv"), GRID).unwrap();
+  let out = run(d.path(), EFFICIENCY, "--json");
+  assert!(out.status.success(), "{out:?}");
+  let events = String::from_utf8_lossy(&out.stdout)
+    .lines()
+    .map(|line| serde_json::from_str::<Value>(line).unwrap())
+    .collect::<Vec<_>>();
+  let rows = events[4]["data"]["rows"].as_array().unwrap();
+  assert_eq!(rows.len(), 9);
+  // Table 27.1 is consistent with dropping all digits after the third decimal.
+  let printed = [967, 909, 857, 990, 970, 952, 995, 985, 975];
+  let mut different = Vec::new();
+  for (i, row) in rows.iter().enumerate() {
+    let m = [3, 10, 20][i / 3];
+    let pct = [10, 30, 50][i % 3];
+    assert_eq!(row[0], m);
+    assert_eq!(row[1], pct);
+    let e = 1.0 / (1.0 + f64::from(pct) / 100.0 / f64::from(m));
+    assert!((row[2].as_f64().unwrap() - e).abs() < 3e-16);
+    assert_eq!(row[3], format!("0.{}", printed[i]));
+    assert_eq!(row[4], format!("{e:.3}"));
+    if row[3] != row[4] {
+      different.push((m, pct));
+    }
+    assert_eq!(row[5], e >= 0.95);
+    assert_eq!(row[6], [2, 6, 10][i % 3]);
+  }
+  assert_eq!(different, [(3, 10), (10, 30), (20, 50)]);
+  let csv = fs::read(&file).unwrap();
+  assert!(!run(d.path(), EFFICIENCY, "--text").status.success());
+  assert_eq!(fs::read(&file).unwrap(), csv);
+  fs::remove_file(&file).unwrap();
+  assert!(run(d.path(), EFFICIENCY, "--text").status.success());
+  assert_eq!(fs::read(file).unwrap(), csv);
+}
+
+#[test]
+fn imputation_efficiency_exact_threshold_and_display_across_integer_grid() {
+  let dir = TestDir::new();
+  let mut input = String::from("imputations,missing_percent\n");
+  let mut cases = Vec::new();
+  for m in (2..=64).chain([i64::MAX]) {
+    for percent in 0..=100 {
+      cases.push((m, percent));
+      input.push_str(&format!("{m},{percent}\n"));
+    }
+  }
+  fs::write(dir.path().join("mi_scenarios.csv"), input).unwrap();
+  let out = run(dir.path(), EFFICIENCY, "--text");
+  assert!(out.status.success(), "{out:?}");
+  let csv = fs::read_to_string(dir.path().join("mi_efficiency.csv")).unwrap();
+  assert_eq!(csv.lines().count(), cases.len() + 1);
+  for ((m, pct), line) in cases.into_iter().zip(csv.lines().skip(1)) {
+    let fields: Vec<_> = line.split(',').collect();
+    assert_eq!(fields.len(), 7);
+    assert_eq!(fields[0], m.to_string());
+    assert_eq!(fields[1], pct.to_string());
+    let (n, d) = (100 * i128::from(m), 100 * i128::from(m) + i128::from(pct));
+    let milli = 1000 * n / d;
+    let rounded = milli + i128::from(2 * (1000 * n % d) >= d);
+    for (j, k) in [(3, milli), (4, rounded)] {
+      assert_eq!(fields[j], format!("{}.{:03}", k / 1000, k % 1000));
+    }
+    let e = 1. / (1. + f64::from(pct) / 100. / m as f64);
+    assert!((fields[2].parse::<f64>().unwrap() - e).abs() <= 3e-16);
+    let min = (2..=19)
+      .find(|&i| 100 * i * 100 >= 95 * (100 * i + pct))
+      .unwrap();
+    assert_eq!(fields[5], (m >= i64::from(min)).to_string());
+    assert_eq!(fields[6], min.to_string());
+  }
+}
+
+#[test]
+fn imputation_efficiency_rejects_invalid_or_duplicate_pairs() {
+  for row in [
+    "1,10",
+    "3,101",
+    "3,-1",
+    "2.5,10",
+    "3,0.1",
+    "3,",
+    "3,10\n3,10",
+  ] {
+    let d = TestDir::new();
+    let input = format!("imputations,missing_percent\n{row}\n");
+    let file = d.path().join("mi_scenarios.csv");
+    fs::write(&file, &input).unwrap();
+    assert!(
+      !run(d.path(), EFFICIENCY, "--json").status.success(),
+      "{input}"
+    );
+    assert_eq!(fs::read_to_string(file).unwrap(), input);
+    assert!(!d.path().join("mi_efficiency.csv").exists());
+  }
+}
