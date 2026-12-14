@@ -1940,8 +1940,11 @@ impl Session {
       command.kind,
       PredictKind::FittedCountMean | PredictKind::FittedCountMeanStandardError
     ) {
+      if count::count_prediction_fit(&self.estimation).is_some() {
+        return self.execute_linear_prediction_inference(command);
+      }
       return Err(RuntimeError::LinearPredictionFailed {
-        message: "mu requires a survey Poisson fit".into(),
+        message: "mu requires poisson, nbreg or svy: poisson".into(),
       });
     }
     // Binary fits already own the diagnostics for unsupported index

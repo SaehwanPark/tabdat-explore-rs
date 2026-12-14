@@ -122,6 +122,10 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   predictions, and the subsequent OLS refit. [Choose penalties on five
   sites and test at a sixth](examples/mma16p3selection/cv.md) with saved
   fold errors and a training-mean benchmark.
+- [Expected doctor visits and 95% confidence limits](examples/mma20p1count/mean_intervals.md)
+  compares `poisson` and `nbreg` using 5,908 person clusters. Use
+  `predict fitted, mu interval` for the conditional mean or `predict future, n interval`
+  for discrete future counts.
 - [Any doctor visit and the number of visits](examples/mma20p1count/hurdle.md)
   separates participation from the size of positive counts using hurdle
   Poisson and NB2 with person-level inference.

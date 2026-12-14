@@ -121,6 +121,13 @@ Inference and interpretation:
   uncertainty, even if a source is also a predictor; no chain rule through that
   source is implied. Bad predictions/options preserve data/model state.
 
+For current-row inference use `predict fitted, mu interval [level(95)]`
+and `predict fitted_se, mu se`. The limits exponentiate the normal
+confidence limits for the log mean (`xb interval`). `stdp` and `xb se`
+return the log-mean SE. Offsets and exposures stay fixed. `n interval`
+gives discrete limits for a future count, assuming the full count law.
+See `examples/mma20p1count/mean_intervals.md` for a clustered example.
+
 `estat countprob [, max(10)]` compares observed and mean fitted NB2 probabilities
 using retained y/means/alpha (exact0..9 plus >=10 by default). Full conditional NB2
 law is an assumption, not guaranteed by robust/cluster covariance. This is a
@@ -142,8 +149,7 @@ refitted-dispersion null and the Poisson-boundary LR. They do not restore fits.
 See `help estimates`.
 
 Not installed: weights/survey/multiway/few-cluster methods, FE/RE/panel NB2,
-NB1, cutoff-variable values above99, factors/discrete changes,
-interval prediction or other formal specification tests. Independent-row
+NB1, factors/discrete changes or other formal specification tests. Independent-row
 robust is **NOT panel-robust**; choose
 actual cluster IDs and defend independence across the selected groups.
 

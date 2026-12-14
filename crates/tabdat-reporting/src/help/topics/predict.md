@@ -237,7 +237,7 @@ Data and model notes:
   `estat margins` remains separate from these current-row predictions.
 - A clustered Poisson/NB2 prediction still needs mean predictors only, not the
   outcome or current cluster ID. Original groups/covariance remain retained for
-  `estat margins`; clustered fitting does not add prediction intervals.
+  `estat margins` and pointwise mean inference.
 - Within-FE xbu/u/residuals/e and linear RE xbu/u/e/theta require the
   original ID name and exact logical type,
   but no current time column. Missing/nonfinite/unestimated IDs yield NULL, not
@@ -247,14 +247,25 @@ Data and model notes:
   Missing/nonfinite required panel values and overflowing calculations yield NULL.
 - Plain numeric OLS/2SLS/quantile points retain native SQL NULL/NaN/infinity arithmetic. Binary/count
   nonfinite or unrepresentable indices yield NULL. Stable binary links avoid
-  exponential overflow. Poisson/NB2 overflowing means yield NULL; finite negative
-  exponential underflow is zero. Neither changes row order or the fit.
+  exponential overflow. With plain `n`, Poisson/NB2 overflowing means yield
+  NULL and exponential underflow gives zero. The `mu` checks below are stricter.
 - `newvar` must not exist. Choose a fresh name or deliberately drop an output;
   there is no replacement. A prediction failure leaves data/labels/model intact.
   A failed new runtime fit clears stale estimation, so successfully refit before
   predicting again.
 - Terminal/--text confirms dataset dimensions. CLI-v1 `PredictionResult` contains
   dataset metadata, not vectors; inspect with head/tail or save/export values.
+
+After `poisson` and `nbreg`, use `mu` for the fitted conditional mean.
+`mu se` gives the delta SE and `mu interval [level(95)]` exponentiates
+the pointwise normal limits for the log mean. `stdp` and `xb se` give
+the log-mean SE and `xb interval` gives its confidence limits. Use the
+selected model, robust or cluster covariance, including the mean block
+of the joint NB2 covariance. The current offset or log exposure is fixed.
+Missing or nonfinite inputs and nonpositive exposures produce NULL.
+An unrepresentable mean, SE or endpoint fails the request atomically.
+The work limit is 100 million current rows times squared mean parameter
+count. Use `n interval` for discrete future-count quantiles.
 
 After `svy: poisson`, `mu` gives the fitted count mean. Use `mu se` for
 its delta-method standard error or `mu interval [level(95)]` for confidence

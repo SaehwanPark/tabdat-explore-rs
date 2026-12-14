@@ -11,6 +11,11 @@ passes. Interval requests charge up to seven passes for NB2 CDFs. Exceeding the
 limit fails before publication. A robust/cluster covariance does not justify a
 Poisson or NB2 law; NB2 uses retained alpha with variance mu+alpha*mu².
 
+For uncertainty in the fitted mean use `predict visits, mu interval`.
+The [RAND comparison](../mma20p1count/mean_intervals.md) holds the
+current design and any offset or exposure fixed. `mu se` gives the
+delta standard error.
+
 For future-count variation, use `predict future, n interval [level(95)]` after
 Poisson/NB2. The command appends the current conditional mean and the smallest
 integer endpoints whose fitted-law lower CDF and upper survival reach the two

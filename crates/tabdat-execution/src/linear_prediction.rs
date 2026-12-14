@@ -1,4 +1,5 @@
 use crate::*;
+use count::CountFixedTerm;
 use tabdat_stats::{LinearIndexInference, PostEstimationModel};
 
 fn failed(message: impl ToString) -> RuntimeError {
@@ -16,8 +17,9 @@ impl Session {
       Some(EstimationState::SurveyRegression(state)) => Some(state.as_ref()),
       _ => None,
     };
+    let counts = count::count_prediction_fit(&self.estimation);
     let model = survey.and_then(|s| s.fit.glm.as_ref()).map(|g| g.model);
-    let poisson = model == Some(SurveyGlm::Poisson);
+    let count_mean = counts.is_some() || model == Some(SurveyGlm::Poisson);
     let probability = matches!(command.kind, PredictKind::Pr | PredictKind::PrStandardError);
     let mean = matches!(
       command.kind,
@@ -31,16 +33,18 @@ impl Session {
         | PredictKind::PrStandardError
         | PredictKind::FittedCountMeanStandardError
     );
-    if (probability && (model.is_none() || poisson))
-      || (mean && (!poisson || (command.kind == PredictKind::MeanCount && command.interval)))
+    if (probability && (model.is_none() || count_mean))
+      || (mean && (!count_mean || (command.kind == PredictKind::MeanCount && command.interval)))
       || (!mean && !probability && !se && command.kind != PredictKind::Xb)
       || (se && command.interval)
-      || (survey.is_none() && !se && !command.interval)
+      || (survey.is_none() && counts.is_none() && !se && !command.interval)
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
     {
-      return Err(failed(if poisson {
+      return Err(failed(if counts.is_some() {
+        "after poisson or nbreg use xb or mu with se or interval [level(95)], or stdp"
+      } else if count_mean {
         "after survey Poisson use xb or mu with se or interval [level(95)], stdp or point n"
       } else if model.is_some() {
         "after survey binary regression use xb or pr with se or interval [level(95)], or stdp"
@@ -63,7 +67,21 @@ impl Session {
       .clone()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?;
     let level = command.interval.then_some(level);
-    let (predictors, design_terms, include_intercept, count, fit) = if let Some(state) = survey {
+    let mut fixed = None;
+    let (predictors, design_terms, include_intercept, count, fit) = if let Some(state) = counts {
+      fixed = CountFixedTerm::from_options(
+        state.family,
+        state.offset_variable.map(String::as_str),
+        state.exposure_variable.map(String::as_str),
+      )?;
+      (
+        &state.problem.predictor_names,
+        &[][..],
+        state.problem.include_intercept,
+        state.estimates.len(),
+        LinearIndexInference::count_log_mean(state.law, state.estimates, state.covariance, level),
+      )
+    } else if let Some(state) = survey {
       (
         &state.predictors,
         &[][..],
@@ -74,7 +92,7 @@ impl Session {
     } else {
       let state = self
         .linear_state()
-        .ok_or_else(|| failed("requires a regress, ivregress 2sls or svy: regress fit"))?;
+        .ok_or_else(|| failed("requires a compatible regression fit. See help predict"))?;
       (
         &state.predictors,
         state.design_terms.as_slice(),
@@ -100,7 +118,12 @@ impl Session {
     } else {
       design_terms
     };
-    let names = regress_design::design_input_variables(terms);
+    let mut names = regress_design::design_input_variables(terms);
+    let design_cells = names.len();
+    if let Some(term) = fixed {
+      // Keep a separate position even when the same column is a regressor.
+      names.push(term.variable().to_owned());
+    }
     let missing = names
       .iter()
       .filter(|n| !dataset.columns.iter().any(|c| c.name == **n))
@@ -115,6 +138,9 @@ impl Session {
         .iter()
         .any(|c| c.name == name && is_numeric_data_type(&c.data_type))
     };
+    if fixed.is_some_and(|term| !numeric(term.variable())) {
+      return Err(failed("offset or exposure must still be numeric"));
+    }
     for term in terms {
       let valid = match term {
         LinearDesignTerm::Continuous { name } => numeric(name),
@@ -161,7 +187,7 @@ impl Session {
       .visit_rows(
         &format!("SELECT {select} FROM {ACTIVE_TABLE}"),
         |row| {
-          let cells = (0..names.len())
+          let cells = (0..design_cells)
             .map(|i| {
               row
                 .cell(i)
@@ -176,9 +202,24 @@ impl Session {
           if include_intercept {
             x.insert(0, 1.);
           }
-          let score = fit.predict(&x).map_err(failed)?;
+          let mut offset = 0.;
+          if let Some(term) = fixed {
+            let cell = row
+              .cell(design_cells)
+              .map_err(|_| failed("could not read offset or exposure"))?;
+            let value = cell_to_f64(cell).filter(|x| x.is_finite());
+            offset = match (term, value) {
+              (CountFixedTerm::Offset(_), Some(x)) => x,
+              (CountFixedTerm::Exposure(_), Some(x)) if x > 0. => x.ln(),
+              _ => {
+                output.push((None, None, None));
+                return Ok(());
+              }
+            };
+          }
+          let score = fit.predict_with_offset(&x, offset).map_err(failed)?;
           let score = match model {
-            Some(SurveyGlm::Poisson) if mean => score.exp_mean().map_err(failed)?,
+            _ if mean => score.exp_mean().map_err(failed)?,
             Some(link) if probability => link.probability(score).map_err(failed)?,
             _ => score,
           };

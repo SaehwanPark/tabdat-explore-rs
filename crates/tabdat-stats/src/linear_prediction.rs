@@ -1,6 +1,7 @@
 //! Pointwise uncertainty in a fitted linear predictor, holding current X fixed.
-//! The model supplies the covariance and inference degrees of freedom (G-1
-//! under clustering). No future outcome or first-stage disturbance is drawn.
+//! Use the fit's covariance and reference distribution. Counts use normal
+//! limits and linear models can use t inference with retained degrees of freedom.
+//! No future outcome or first-stage disturbance is drawn.
 use crate::matrix::{add_compensated, student_t_quantile};
 use crate::{PostEstimationModel, StatsError};
 
