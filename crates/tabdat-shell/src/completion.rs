@@ -9,6 +9,8 @@ const CORE_COMMANDS: &[&str] = &[
   "by",
   "codebook",
   "collapse",
+  "corr",
+  "correlate",
   "count",
   "datasignature",
   "decode",
@@ -298,6 +300,8 @@ impl Completer for ShellHelper {
         "xtsum",
         "psbalance",
         "psmatch",
+        "corr",
+        "correlate",
         "codebook",
         "missing",
         "tabulate",
@@ -615,6 +619,8 @@ mod tests {
     let expected = ["Age", "_id", "age", "age_sq", "z", "变量"];
     for command in [
       "summarize",
+      "corr",
+      "correlate",
       "codebook",
       "missing",
       "tabulate",
@@ -800,6 +806,8 @@ mod tests {
     helper.set_columns(&columns(&["annual income", "if", "x", "annual income"]));
     for command in [
       "summarize",
+      "corr x",
+      "correlate x",
       "codebook",
       "missing",
       "tabulate",

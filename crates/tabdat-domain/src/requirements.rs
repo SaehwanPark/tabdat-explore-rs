@@ -125,7 +125,8 @@ impl Command {
       Self::Predict { .. } | Self::Estat { .. } => {
         required.insert(Data);
       }
-      Self::Summarize { .. }
+      Self::Correlate { .. }
+      | Self::Summarize { .. }
       | Self::SummarizeQuery { .. }
       | Self::RowFilter { .. }
       | Self::Datasignature

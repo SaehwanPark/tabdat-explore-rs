@@ -29,6 +29,7 @@ mod poisson_gee;
 mod random_effects;
 mod row_conversion;
 use row_conversion::*;
+mod correlate;
 mod count;
 mod heckman;
 mod histogram;
@@ -97,6 +98,11 @@ impl Session {
       Command::Describe => self.execute_describe(),
       Command::Count => self.execute_count(),
       Command::CountQuery { condition } => self.execute_count_query(condition),
+      Command::Correlate {
+        variables,
+        condition,
+        covariance,
+      } => self.execute_correlate(variables, condition, covariance),
       Command::Summarize { variables } => self.execute_summarize(variables),
       Command::SummarizeQuery {
         variables,

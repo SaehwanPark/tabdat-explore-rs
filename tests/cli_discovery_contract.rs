@@ -60,7 +60,11 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 102);
+  assert_eq!(commands.len(), 104);
+  for name in ["corr", "correlate"] {
+    let entry = commands.iter().find(|c| c["name"] == name).unwrap();
+    assert_eq!(entry["help_topic"], name);
+  }
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["help_topic"], "psbalance");
   let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();
@@ -154,7 +158,11 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 102);
+  assert_eq!(commands.len(), 104);
+  for name in ["corr", "correlate"] {
+    let entry = commands.iter().find(|c| c["name"] == name).unwrap();
+    assert_eq!(entry["effects"], serde_json::json!(["read"]));
+  }
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["effects"], serde_json::json!(["read"]));
   let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();

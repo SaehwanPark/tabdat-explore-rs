@@ -181,6 +181,20 @@ pub struct SummaryRow {
   pub maximum: Option<CellValue>,
 }
 
+/// One complete sample for the entire symmetric matrix.
+/// A constant variable makes the corresponding correlations undefined.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CorrelateResult {
+  pub variables: Vec<String>,
+  pub covariance: bool,
+  pub total_rows: u64,
+  pub eligible_rows: u64,
+  pub observation_count: u64,
+  pub excluded_incomplete: u64,
+  pub degrees_of_freedom: u64,
+  pub matrix: Vec<Vec<Option<f64>>>,
+}
+
 /// The owned result returned by a read-only `summarize` request.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SummarizeResult {
@@ -1097,6 +1111,7 @@ pub enum ExecutionResult {
   /// Metadata-only current data and retained linear-fit inspection.
   Status(StatusResult),
   /// Descriptive statistics for selected numeric columns.
+  Correlate(CorrelateResult),
   Summarize(SummarizeResult),
   SummarizeDetail(SummarizeDetailResult),
   PsBalance(Box<PsBalanceResult>),

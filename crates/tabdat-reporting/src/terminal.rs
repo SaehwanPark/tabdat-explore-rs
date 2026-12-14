@@ -453,6 +453,54 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   output
 }
 
+fn render_correlate(result: &tabdat_domain::CorrelateResult) -> String {
+  let name = if result.covariance {
+    "Sample covariance"
+  } else {
+    "Pearson correlation"
+  };
+  let mut out = format!(
+    "{name}  N = {}  df = {}  eligible = {} of {}  incomplete = {}\n",
+    result.observation_count,
+    result.degrees_of_freedom,
+    result.eligible_rows,
+    result.total_rows,
+    result.excluded_incomplete
+  );
+  let labels = result
+    .variables
+    .iter()
+    .map(|x| x.escape_debug().to_string())
+    .collect::<Vec<_>>();
+  let width = labels
+    .iter()
+    .map(|s| s.chars().count())
+    .max()
+    .unwrap_or(0)
+    .max(8);
+  for start in (0..labels.len()).step_by(5) {
+    let end = (start + 5).min(labels.len());
+    write!(out, "{:width$}", "").unwrap();
+    for label in &labels[start..end] {
+      write!(out, " {label:>width$}").unwrap();
+    }
+    out.push('\n');
+    for (i, label) in labels.iter().enumerate().skip(start) {
+      write!(out, "{label:width$}").unwrap();
+      for value in &result.matrix[i][start..end.min(i + 1)] {
+        let value = match value {
+          None => ".".into(),
+          Some(x) if *x != 0.0 && (x.abs() < 5e-5 || x.abs() >= 10000.0) => format!("{x:.3e}"),
+          Some(x) => format!("{x:.4}"),
+        };
+        write!(out, " {value:>width$}").unwrap();
+      }
+      out.push('\n');
+    }
+  }
+  out
+}
+
 fn table(columns: &[String], rows: &[Vec<CellValue>]) -> String {
   let mut output = columns
     .iter()
@@ -2845,6 +2893,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::Count(count) => format!("{} rows\n", count.row_count),
+    ExecutionResult::Correlate(result) => render_correlate(result),
     ExecutionResult::Summarize(summary) => render_summary_rows(&summary.rows),
     ExecutionResult::PsMatchBootstrap(result) => render_psmatch_bootstrap(result),
     ExecutionResult::PsMatch(result) => render_psmatch(result),

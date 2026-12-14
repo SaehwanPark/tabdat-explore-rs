@@ -396,6 +396,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
         ))
       }
     }
+    "corr" | "correlate" => parse_correlate_command(body),
     "summarize" => parse_summarize_command(body),
     "datasignature" => parse_datasignature_command(body),
     "assert" => parse_assert_command(body),
@@ -1383,6 +1384,55 @@ fn assert_comparison_operator(token: &UseToken) -> Option<AssertBinaryOperator> 
     ">=" => Some(AssertBinaryOperator::GreaterOrEqual),
     _ => None,
   }
+}
+
+fn parse_correlate_command(body: &str) -> Result<Command, ParseError> {
+  let parts = parse_simple_body(body, false)?;
+  if parts.has_assignment
+    || parts.assignment_target_missing
+    || parts.missing_condition_expression
+    || !(2..=64).contains(&parts.arguments.len())
+  {
+    return Err(ParseError::new(
+      "correlate expects 2 to 64 variables [if expr] [, covariance]",
+    ));
+  }
+  let variables = parts
+    .arguments
+    .into_iter()
+    .map(|arg| arg.text)
+    .collect::<Vec<_>>();
+  if variables
+    .iter()
+    .collect::<std::collections::BTreeSet<_>>()
+    .len()
+    != variables.len()
+  {
+    return Err(ParseError::new("correlate requires distinct variables"));
+  }
+  let covariance = if let Some(index) = first_top_level_comma(body) {
+    let options = parse_use_options(&body[index + 1..])?;
+    if options.len() != 1
+      || options[0].name != "covariance"
+      || options[0].value != UseOptionValue::Flag
+    {
+      return Err(ParseError::new(
+        "correlate accepts only one bare covariance option",
+      ));
+    }
+    true
+  } else {
+    false
+  };
+  let condition = parts
+    .has_condition
+    .then(|| parse_row_condition(body))
+    .transpose()?;
+  Ok(Command::Correlate {
+    variables,
+    condition,
+    covariance,
+  })
 }
 
 fn parse_summarize_command(body: &str) -> Result<Command, ParseError> {

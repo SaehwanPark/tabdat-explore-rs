@@ -84,6 +84,7 @@ pub use gaussian_imputation::{
   MAX_GAUSSIAN_IMPUTATION_ROWS, MAX_GAUSSIAN_IMPUTATION_SWEEP_OPTION, MAX_GAUSSIAN_IMPUTATIONS,
   impute_joint_gaussian, impute_joint_gaussian_with_diagnostics,
 };
+pub mod correlation;
 mod gompertz;
 mod heckman;
 mod heckman_ml;
