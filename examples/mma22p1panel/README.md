@@ -68,9 +68,10 @@ author's updated-residual inverse-information SE is 0.32762393 and its updated
 J is 5.45038655, both distinct finite-sample quantities. Both J tests use four
 asymptotic chi-square degrees of freedom. Normal coefficient inference assumes
 independent people and valid instruments; it is not weak-IV-robust or causal.
-The implementation does not provide dynamic-panel GMM, stacked 72-instrument
-GMM, iterative GMM, finite-sample cluster corrections, or GMM post-estimation
-beyond current-data `xb` and residual prediction. See [gmm.md](gmm.md) for
+Use the [72-instrument workflow](stacked_gmm.md) for the year blocks and
+[postestimation examples](gmm.md#fixed-weight-inference) for Hansen J,
+linear contrasts, Wald tests and pointwise predictions. This estimator
+omits iterative weighting and finite-sample cluster corrections. See [gmm.md](gmm.md) for
 numerical limits and both covariance definitions.
 
 After preparing `MOMprecise.csv` and the independent base `reference` directory

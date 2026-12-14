@@ -54,7 +54,7 @@ with(iv, audit("iv",data.frame(id=seq_along(y),iv,zcube=z^3),y,
   cbind(intercept=1,x),cbind(1,z,z^3),diag(2),c(0,.5),contrast=c(1,2),offset=-1))
 
 cig <- read.csv(args[2])
-stopifnot(nrow(cig)==96L,length(unique(cig$state))==48L,all(table(cig$state,cig$year)==1L))
+stopifnot(setequal(cig$year,c(1985,1995)),nrow(cig)==96L,length(unique(cig$state))==48L,all(table(cig$state,cig$year)==1L))
 for (panel in c(FALSE,TRUE)) {
   df <- if (panel) cig else subset(cig,year==1995)
   df <- df[order(df$state,df$year),]

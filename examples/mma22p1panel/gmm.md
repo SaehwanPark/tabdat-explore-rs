@@ -11,13 +11,12 @@ regressors, nine lagged-level instruments and no intercept. The author program
 fixed-weight sandwich and objective used by standard two-step GMM. Do not call
 them those quantities or silently replace the author's conventions.
 
-Bounded executable slice: explicit `ivregress gmm` with required one-way
-cluster, no intercept and no included exogenous variables, complete joint-finite
-sample, full-rank design and moment covariance, at most 10,000 rows, 8 regressors
-and 72 instruments. Retain an owned GMM state distinct from 2SLS; current-data xb
-and residual predictions, clearly identified covariance and overidentification
-results, text/script/CLI-v1 JSON. Report both standard fixed-weight two-step
-sandwich/objective and explicitly labelled author-updated approximations, with
+This Table 22.2 specification uses `ivregress gmm` with person clusters,
+no intercept and no included exogenous variables. The command supports up
+to 10,000 retained rows, 8 regressors and 72 instruments. See the
+[linear IV guide](../mma04linear/gmm.md) for row scores, constants and controls.
+Both panel scripts report the standard fixed-weight two-step sandwich and
+objective alongside the author's updated approximations, with
 normal and chi-square asymptotics as applicable and no finite-sample correction.
 Reject unsupported combinations, singular or unidentified designs and too few
 clusters; no pseudoinverse, weights, GMM iterations, clustered finite-sample
@@ -52,3 +51,46 @@ small differences are not evidence for digit-level historical parity. The
 standard and author-updated quantities are materially distinct, not alternative
 labels for the same finite-sample computation. The checked-in source audit and
 reproduction commands are documented in the [example README](README.md).
+
+## Fixed-weight inference
+
+After both [base](README.md#base-instrument-clustered-two-step-gmm)
+and [year-stacked](stacked_gmm.md) scripts, keep their CSVs, `reference`
+and `stacked-reference` in the same directory. Set `q` to this example
+directory and `exe` to the absolute executable path.
+
+```sh
+"$exe" --json -f "$q/gmm_inference.td" > profiles.jsonl
+Rscript "$q/gmm_inference.R"
+python3 "$q/check_gmm_inference.py"
+```
+
+The [script](gmm_inference.td) estimates both equations and tests
+`dlnwg = 0.1` and `dkids = 0` jointly. It also combines a 0.1 change
+in log wages and one additional child, holding other regressors fixed.
+The estimates describe a structural change in log hours under the model.
+They require valid instruments, strong identification and independent
+people. The test and confidence limits are conventional large-sample results.
+
+| Instruments | Linear combination | SE | Wald χ²(2) | Fixed J | J df |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 9 | 0.009775 | 0.027674 | 2.937475 | 5.326491 | 4 |
+| 72 | 0.016182 | 0.014586 | 4.228520 | 67.549157 | 67 |
+
+[Base R 4.6.2](gmm_inference.R) uses singular vectors of the pilot
+score array to whiten the moments and a second SVD to solve for the
+coefficients and their influence on the moment sums. The
+[checker](check_gmm_inference.py) verifies all IDs, years, cluster
+assignments, indices, SEs, pointwise 95% limits, contrasts, joint tests
+and the retained fixed-weight J. Across 34,068 numerical comparisons
+the largest error divided by 1 + |reference| was 2.1 × 10⁻¹². The
+threshold is 10⁻⁹. JSON and terminal exports agreed byte for byte.
+
+For 72 instruments, applying the Wald quadratic to the older R
+cross-product reference gives 4.2285199562. A separate 48-digit solve
+of the exported design with mpmath 1.4.1 gave 4.228519949932.
+The direct score SVD gave 4.228519949936 and native QR gave
+4.228519949926. The score cross-product has condition number about
+6.6 × 10⁷. The SVD check avoids compounding that loss of precision
+in the new Wald statistic. Both original Table 22.2 coefficient,
+covariance and objective checks remain in place.
