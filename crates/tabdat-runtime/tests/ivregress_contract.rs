@@ -2213,3 +2213,163 @@ fn subset_ar_never_downgrades_a_robust_or_clustered_fit_to_classical() {
     }
   }
 }
+
+#[test]
+fn clustered_gmm_comparison_retains_sample_and_separates_weight_conventions() {
+  use tabdat_domain::CellValue::{Float, SignedInteger, Text};
+  let fixture = Fixture::school_like_sample();
+  let mut session = load(&fixture);
+  let run = |s: &mut Session, text: &str| s.execute(parse_command(text).unwrap()).unwrap();
+  let ExecutionResult::ClusterGmm(fit) = run(
+    &mut session,
+    "ivregress gmm y, endog(x1) iv(z1 z2) noconstant cluster(group_id)",
+  ) else {
+    panic!()
+  };
+  run(&mut session, "estimates store primary");
+  let fixed = run(&mut session, "estimates table primary");
+  let before = session.state();
+  let ExecutionResult::GmmComparison(want) = run(&mut session, "estat gmmcompare") else {
+    panic!()
+  };
+  assert_eq!(session.state(), before);
+  assert!(want.coefficient_table.is_none());
+  assert_eq!(
+    (
+      want.observation_count,
+      want.cluster_count,
+      want.instrument_count
+    ),
+    (57, 12, 2)
+  );
+  let c = &want.coefficients[0];
+  let r = &fit.result;
+  assert_eq!(c.estimate, r.coefficients[0]);
+  assert_eq!(
+    c.fixed_weight_standard_error,
+    r.fixed_covariance[0][0].sqrt()
+  );
+  assert_eq!(
+    c.author_updated_standard_error,
+    r.updated_covariance[0][0].sqrt()
+  );
+  assert_ne!(
+    c.fixed_weight_standard_error,
+    c.author_updated_standard_error
+  );
+  let rmse = (r.residuals.iter().map(|u| u * u).sum::<f64>() / 56.).sqrt();
+  assert!((want.root_mse - rmse).abs() < 1e-13);
+  run(&mut session, "predict fitted, xb");
+  run(&mut session, "keep if x1 > 0");
+  let rows = run(&mut session, "head 10");
+  let edited = session.state();
+  let into = "estat gmmcompare, into(비교)";
+  let ExecutionResult::GmmComparison(mut published) = run(&mut session, into) else {
+    panic!()
+  };
+  let dataset = published.coefficient_table.take().unwrap();
+  assert_eq!(published, want);
+  assert_eq!((dataset.row_count, dataset.columns.len()), (1, 16));
+  let mut after = session.state();
+  assert_eq!(after.named_tables.remove("비교"), Some(dataset));
+  assert_eq!(after, edited);
+  let state = session.state();
+  for command in [
+    parse_command(into).unwrap(),
+    Command::Estat {
+      command: tabdat_domain::EstatCommand {
+        subcommand: tabdat_domain::EstatSubcommand::GmmCompare {
+          table_name: Some("Active".into()),
+        },
+      },
+    },
+  ] {
+    assert!(matches!(
+      session.execute(command),
+      Err(RuntimeError::EstatGmmCompareFailed(_))
+    ));
+    assert_eq!(session.state(), state);
+  }
+  assert_eq!(run(&mut session, "head 10"), rows);
+  assert_eq!(run(&mut session, "estimates table primary"), fixed);
+  let ExecutionResult::HansenJ(j) = run(&mut session, "estat overid") else {
+    panic!()
+  };
+  assert_eq!(j.statistic, r.fixed_j.unwrap());
+  assert_ne!(j.statistic, r.updated_j.unwrap());
+  run(&mut session, "use 비교");
+  let ExecutionResult::Head(output) = run(&mut session, "head 1") else {
+    panic!()
+  };
+  assert_eq!(
+    output.rows[0],
+    vec![
+      Text("y".into()),
+      Text("group_id".into()),
+      SignedInteger(12),
+      SignedInteger(57),
+      SignedInteger(2),
+      SignedInteger(0),
+      Text("x1".into()),
+      Float(c.estimate),
+      Float(c.fixed_weight_standard_error),
+      Float(c.author_updated_standard_error),
+      Float(want.root_mse),
+      SignedInteger(1),
+      Float(j.statistic),
+      Float(j.p_value),
+      Float(r.updated_j.unwrap()),
+      Float(r.updated_j_p_value.unwrap())
+    ]
+  );
+}
+
+#[test]
+fn gmm_comparison_rejects_other_fits_and_leaves_exact_objectives_null() {
+  use tabdat_domain::CellValue::{Null, SignedInteger};
+  let fixture = Fixture::school_like_sample();
+  let mut s = load(&fixture);
+  let compare = parse_command("estat gmmcompare, into(summary_iv)").unwrap();
+  for fit in [
+    None,
+    Some("ivregress 2sls y, endog(x1) iv(z1 z2) noconstant cluster(group_id)"),
+    Some("ivregress gmm y, endog(x1) iv(z1 z2) noconstant robust"),
+    Some("ivregress gmm y, endog(x1) iv(z1 z2) cluster(group_id)"),
+    Some("ivregress gmm y w, endog(x1) iv(z1 z2) noconstant cluster(group_id)"),
+  ] {
+    if let Some(text) = fit {
+      s.execute(parse_command(text).unwrap()).unwrap();
+    }
+    let before = s.state();
+    assert!(matches!(
+      s.execute(compare.clone()),
+      Err(RuntimeError::EstatGmmCompareFailed(_))
+    ));
+    assert_eq!(s.state(), before);
+  }
+  s.execute(
+    parse_command("ivregress gmm y, endog(x1) iv(z1) noconstant cluster(group_id)").unwrap(),
+  )
+  .unwrap();
+  let ExecutionResult::GmmComparison(r) = s.execute(compare).unwrap() else {
+    panic!()
+  };
+  assert_eq!(r.overidentification_df, 0);
+  assert_eq!(
+    [
+      r.fixed_weight_j,
+      r.author_updated_j,
+      r.fixed_weight_j_p_value,
+      r.author_updated_j_p_value
+    ],
+    [None; 4]
+  );
+  s.execute(parse_command("use summary_iv").unwrap()).unwrap();
+  let ExecutionResult::Head(table) = s.execute(parse_command("head 1").unwrap()).unwrap() else {
+    panic!()
+  };
+  assert_eq!(
+    &table.rows[0][11..],
+    &[SignedInteger(0), Null, Null, Null, Null]
+  );
+}

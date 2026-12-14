@@ -5527,6 +5527,29 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       append_difference_gmm_serial_tests(&mut output, &fit.serial_correlation);
       output
     }
+    ExecutionResult::GmmComparison(r) => {
+      let mut output = format!(
+        "Clustered two-step GMM · {} · N = {} · {} clusters on {} · {} instruments\nStructural RMSE (N − K) = {}\nTerm\tEstimate\tFixed sandwich SE\tAuthor-updated information SE\n",
+        r.outcome.escape_debug(), r.observation_count, r.cluster_count, r.cluster_variable.escape_debug(), r.instrument_count, r.root_mse,
+      );
+      for c in &r.coefficients {
+        writeln!(
+          output, "{}\t{}\t{}\t{}",
+          c.term.escape_debug(), c.estimate, c.fixed_weight_standard_error, c.author_updated_standard_error
+        ).unwrap();
+      }
+      if let (Some(j), Some(p), Some(updated), Some(updated_p)) =
+        (r.fixed_weight_j, r.fixed_weight_j_p_value, r.author_updated_j, r.author_updated_j_p_value)
+      {
+        writeln!(output, "Fixed-weight Hansen J = {j}, p = {p}\nAuthor-updated objective = {updated}, p = {updated_p}\nChi-square({}) reference. Only the fixed-weight objective is minimized.", r.overidentification_df).unwrap();
+      } else {
+        output.push_str("Exactly identified. No overidentification test.\n");
+      }
+      if let Some(table) = &r.coefficient_table {
+        writeln!(output, "Saved {} coefficients in inactive table {}.", table.row_count, table.source.display()).unwrap();
+      }
+      output
+    }
     ExecutionResult::HansenJ(report) => format!(
       "Hansen J overidentification test (fixed two-step objective)\nN = {} · instruments = {} · parameters = {}\nChi-square({}) = {}, p = {}\nAssumes valid maintained moments and strong identification.\n",
       report.observation_count,

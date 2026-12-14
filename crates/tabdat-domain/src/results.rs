@@ -951,6 +951,35 @@ impl LinearGmmFit {
   }
 }
 
+/// Both covariance conventions evaluate the same two-step coefficient vector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GmmComparisonTerm {
+  pub term: String,
+  pub estimate: f64,
+  pub fixed_weight_standard_error: f64,
+  pub author_updated_standard_error: f64,
+}
+
+/// Retained-sample comparison for the Chapter 22 panel specification.
+/// Only the fixed-weight objective is minimized by the reported estimate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GmmComparisonResult {
+  pub outcome: String,
+  pub cluster_variable: String,
+  pub cluster_count: usize,
+  pub observation_count: usize,
+  pub instrument_count: usize,
+  pub coefficients: Vec<GmmComparisonTerm>,
+  /// Structural RSS divided by N minus the number of parameters, then rooted.
+  pub root_mse: f64,
+  pub overidentification_df: usize,
+  pub fixed_weight_j: Option<f64>,
+  pub fixed_weight_j_p_value: Option<f64>,
+  pub author_updated_j: Option<f64>,
+  pub author_updated_j_p_value: Option<f64>,
+  pub coefficient_table: Option<DatasetInfo>,
+}
+
 /// Asymptotic chi-square test of excess moment restrictions after linear IV GMM.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HansenJResult {
@@ -1500,6 +1529,7 @@ pub enum ExecutionResult {
   ClusterGmm(Box<ClusterGmmFit>),
   LinearGmm(Box<LinearGmmFit>),
   HansenJ(HansenJResult),
+  GmmComparison(GmmComparisonResult),
   DifferenceGmm(Box<DifferenceGmmReport>),
   DifferenceGmmOverid(DifferenceGmmOveridReport),
   DifferenceGmmSerialCorrelation(DifferenceGmmSerialReport),

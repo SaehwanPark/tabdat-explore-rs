@@ -629,6 +629,8 @@ pub enum RuntimeError {
   EstatArFailed(String),
   /// Invalid bootstrap request or failed original/replicate fit.
   BootstrapFailed(String),
+  /// Unsupported fit or failed comparison publication.
+  EstatGmmCompareFailed(String),
   /// Sargan requires structural residuals and design from a retained 2SLS fit.
   EstatOveridRequiresPriorIv,
   /// No retained dynamic-panel fit can supply the requested serial tests.
@@ -1424,6 +1426,7 @@ impl fmt::Display for RuntimeError {
       Self::EstatArRequiresPriorIv => formatter.write_str("estat ar requires a prior 2SLS fit"),
       Self::BootstrapFailed(message) => write!(formatter,"bootstrap: {message}"),
       Self::EstatArFailed(message) => write!(formatter, "estat ar: {message}"),
+      Self::EstatGmmCompareFailed(message) => write!(formatter, "estat gmmcompare: {message}"),
       Self::EstatOveridRequiresPriorIv => {
         formatter.write_str("estat overid requires a prior 2SLS fit, linear GMM, Hausman-Taylor or xtabond")
       }

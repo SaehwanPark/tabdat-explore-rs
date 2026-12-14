@@ -1,5 +1,5 @@
-//! Fixed-pilot GMM reports. Keep the Chapter 22 updated quantities out of the
-//! comparison, including when both results come from the same panel design.
+//! Stored GMM reports always use the fixed pilot weight. Only the separate
+//! current-fit diagnostic pairs these with the Chapter 22 updated quantities.
 use super::*;
 
 fn invalid() -> RuntimeError {
@@ -8,7 +8,13 @@ fn invalid() -> RuntimeError {
   )
 }
 
-pub(super) fn snapshot(name: &str, fit: &LinearGmmFit) -> Result<EstimateSnapshot, RuntimeError> {
+struct FixedInference {
+  covariance: &'static str,
+  cluster_count: Option<usize>,
+  estimates: Vec<tabdat_stats::LogitEstimate>,
+}
+
+fn validate(fit: &LinearGmmFit) -> Result<FixedInference, RuntimeError> {
   let r = &fit.result;
   let sample = &fit.sample;
   let n = sample.retained_count();
@@ -72,6 +78,22 @@ pub(super) fn snapshot(name: &str, fit: &LinearGmmFit) -> Result<EstimateSnapsho
     &r.fixed_covariance,
     invalid,
   )?;
+  Ok(FixedInference {
+    covariance,
+    cluster_count,
+    estimates,
+  })
+}
+
+pub(super) fn snapshot(name: &str, fit: &LinearGmmFit) -> Result<EstimateSnapshot, RuntimeError> {
+  let FixedInference {
+    covariance,
+    cluster_count,
+    estimates,
+  } = validate(fit)?;
+  let r = &fit.result;
+  let sample = &fit.sample;
+  let n = sample.retained_count();
   Ok(EstimateSnapshot {
     name: name.into(),
     estimator: "two_step_linear_gmm".into(),
@@ -132,6 +154,98 @@ pub(super) fn snapshot(name: &str, fit: &LinearGmmFit) -> Result<EstimateSnapsho
     poisson_count_sum: None,
     nb2: None,
   })
+}
+
+fn comparison(fit: &LinearGmmFit) -> Result<GmmComparisonResult, RuntimeError> {
+  let bad = || {
+    RuntimeError::EstatGmmCompareFailed(
+      "inconsistent clustered GMM inference or sample. Refit before comparing".into(),
+    )
+  };
+  let r = &fit.result;
+  let fixed = validate(fit).map_err(|_| bad())?;
+  let n = fit.sample.retained_count();
+  let k = fixed.estimates.len();
+  if fit.include_intercept
+    || !fit.exogenous.is_empty()
+    || r.updated_covariance.len() != k
+    || r.updated_covariance.iter().any(|row| row.len() != k)
+  {
+    return Err(bad());
+  }
+  let l = fit.instruments.len();
+  match (r.updated_j, r.updated_j_p_value) {
+    (None, None) if k == l => {}
+    (Some(j), Some(p)) if l > k && j.is_finite() && j >= 0. && (0.0..=1.).contains(&p) => {}
+    _ => return Err(bad()),
+  }
+  let mut coefficients = Vec::with_capacity(k);
+  for (i, c) in fixed.estimates.into_iter().enumerate() {
+    let updated_se = r.updated_covariance[i][i].sqrt();
+    if !updated_se.is_finite() || updated_se <= 0. {
+      return Err(bad());
+    }
+    coefficients.push(GmmComparisonTerm {
+      term: c.name,
+      estimate: c.value,
+      fixed_weight_standard_error: c.standard_error,
+      author_updated_standard_error: updated_se,
+    });
+  }
+  // Divide before taking the norm to avoid overflowing the sum of squares.
+  let denominator = ((n - k) as f64).sqrt();
+  let root_mse = r
+    .residuals
+    .iter()
+    .fold(0_f64, |norm, u| norm.hypot(u / denominator));
+  if !root_mse.is_finite() {
+    return Err(bad());
+  }
+  Ok(GmmComparisonResult {
+    outcome: fit.outcome.clone(),
+    cluster_variable: fit.cluster_variable.clone().ok_or_else(bad)?,
+    cluster_count: fixed.cluster_count.ok_or_else(bad)?,
+    observation_count: n,
+    instrument_count: l,
+    coefficients,
+    root_mse,
+    overidentification_df: l - k,
+    fixed_weight_j: r.fixed_j,
+    fixed_weight_j_p_value: r.fixed_j_p_value,
+    author_updated_j: r.updated_j,
+    author_updated_j_p_value: r.updated_j_p_value,
+    coefficient_table: None,
+  })
+}
+
+impl Session {
+  pub(crate) fn gmm_comparison(
+    &mut self,
+    name: Option<&str>,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let failed = RuntimeError::EstatGmmCompareFailed;
+    let Some(EstimationState::ClusterGmm(fit)) = &self.estimation else {
+      return Err(failed(
+        "requires ivregress gmm with noconstant, cluster() and no included controls".into(),
+      ));
+    };
+    let mut report = comparison(fit)?;
+    if let Some(name) = name {
+      validate_table_identifier(name).map_err(failed)?;
+      if self.named_tables.contains_key(name) {
+        return Err(failed(format!("table already exists: {name}")));
+      }
+      let dataset = self
+        .backend
+        .as_mut()
+        .ok_or(RuntimeError::BackendInitialization)?
+        .create_gmm_comparison(name, &report)
+        .map_err(|_| failed("could not publish GMM coefficients".into()))?;
+      self.named_tables.insert(name.into(), dataset.clone());
+      report.coefficient_table = Some(dataset);
+    }
+    Ok(ExecutionResult::GmmComparison(report))
+  }
 }
 
 #[cfg(test)]

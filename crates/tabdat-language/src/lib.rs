@@ -9211,6 +9211,26 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
 
   let argument = &parts.arguments[0];
   let normalized_subcommand = argument.text.to_ascii_lowercase();
+  if !argument.backtick_quoted && normalized_subcommand == "gmmcompare" {
+    let syntax = || ParseError::new("estat gmmcompare expects estat gmmcompare [, into(TABLE)]");
+    let table_name = first_unquoted_comma(body)
+      .map(|comma| {
+        let option = body[comma + 1..].trim();
+        let (keyword, rest) = option.split_once('(').ok_or_else(syntax)?;
+        if !keyword.eq_ignore_ascii_case("into") {
+          return Err(syntax());
+        }
+        let name = rest.strip_suffix(')').ok_or_else(syntax)?;
+        tabdat_domain::validate_table_identifier(name).map_err(ParseError::new)?;
+        Ok(name.to_owned())
+      })
+      .transpose()?;
+    return Ok(Command::Estat {
+      command: EstatCommand {
+        subcommand: EstatSubcommand::GmmCompare { table_name },
+      },
+    });
+  }
   if !argument.backtick_quoted && normalized_subcommand == "phtest" {
     return stcox::ph_test(body);
   }

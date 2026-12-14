@@ -1,0 +1,26 @@
+# Reconstruct the two HC1 2SLS covariance matrices from independent R designs.
+args <- commandArgs(trailingOnly=TRUE)
+if (length(args)!=1L) stop("usage: Rscript hours_hc1.R reference-root")
+for (spec in c("base","stacked")) {
+  path <- file.path(args[1], spec)
+  d <- read.csv(file.path(path, "design.csv"))
+  x <- as.matrix(d[c("dlnwg","dkids","dageh","dagesq","ddisab")])
+  levels <- c("kidsl1","agehl1","agesql1","disabl1","agehl2","kidsl2","agesql2","disabl2","lnwgl2")
+  instruments <- if (spec=="base") levels else grep("^z[1-9]y[1-8]$", names(d), value=TRUE)
+  z <- as.matrix(d[instruments])
+  n <- nrow(x)
+  k <- ncol(x)
+  stopifnot(n==4256, k==5, ncol(z)==if (spec=="base") 9 else 72)
+  # Orthogonal projection, with the structural residual evaluated on actual X.
+  q <- qr(z, tol=1e-10)
+  stopifnot(q$rank==ncol(z))
+  fitted <- qr.fitted(q,x)
+  slope <- qr.solve(fitted,d$dlnhr)
+  residual <- drop(d$dlnhr-x%*%slope)
+  influence <- solve(crossprod(fitted),t(fitted * residual))
+  covariance <- tcrossprod(influence)*n/(n-k)
+  dimnames(covariance) <- list(colnames(x),colnames(x))
+  out <- file.path(path,"hc1.csv")
+  if (file.exists(out)) stop("HC1 reference already exists")
+  write.csv(covariance, out, row.names=FALSE)
+}

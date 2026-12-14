@@ -278,7 +278,11 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
       name: "encode".to_string(),
     },
     CommandEffectEntry {
-      effects: vec![CommandEffect::Read, CommandEffect::Plot],
+      effects: vec![
+        CommandEffect::Read,
+        CommandEffect::Write,
+        CommandEffect::Plot,
+      ],
       name: "estat".to_string(),
     },
     CommandEffectEntry {
@@ -1171,8 +1175,9 @@ fn get_command_schema(
         OptionDescriptor{name:"rhs".into(),required:false},
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
+        OptionDescriptor{name:"into".into(),required:false},
       ],
-      syntax: "estat phtest [, detail] [log | rank | km] | estat bayes | estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [coefficient(name)] [level(95)] | estat ar, subset(names) null(values) | estat ar, subset(name) ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
+      syntax: "estat phtest [, detail] [log | rank | km] | estat bayes | estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [coefficient(name)] [level(95)] | estat ar, subset(names) null(values) | estat ar, subset(name) ci [level(95)] | estat overid | estat gmmcompare [, into(TABLE)] | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![

@@ -226,6 +226,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::SubsetAndersonRubin { .. }
             | EstatSubcommand::SubsetAndersonRubinConfidenceSet { .. }
             | EstatSubcommand::FirstStage
+            | EstatSubcommand::GmmCompare { .. }
             | EstatSubcommand::Overid
             | EstatSubcommand::DynamicPanelSerialCorrelation
             | EstatSubcommand::Hausman
@@ -1845,6 +1846,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::DifferenceGmmSerialCorrelation(result) => {
       (json!(result), "DifferenceGmmSerialCorrelationResult")
     }
+    ExecutionResult::GmmComparison(report) => (json!(report), "GmmComparisonResult"),
     ExecutionResult::HansenJ(report) => (json!(report), "HansenJResult"),
     ExecutionResult::LinearGmm(fit) => {
       let r = &fit.result;

@@ -2197,6 +2197,10 @@ pub enum EstatSubcommand {
   },
   /// Report the first-stage diagnostic for an IV model.
   FirstStage,
+  /// Compare fixed and updated weights in a clustered panel IV GMM fit.
+  GmmCompare {
+    table_name: Option<String>,
+  },
   /// Report the overidentification diagnostic for an IV model.
   Overid,
   /// Test residual serial correlation after difference GMM.

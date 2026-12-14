@@ -22,6 +22,7 @@ How to invoke:
 `estat ar, subset(names) null(values)`
 `estat ar, subset(name) ci [level(95)]`
 `estat overid`
+`estat gmmcompare [, into(TABLE)]`
 `estat abond` (after `xtabond`)
 `estat hausman` (after bounded balanced nonclustered RE-GLS)
 `estat endogenous`
@@ -467,6 +468,23 @@ The 2SLS score test below can give the same number with the same sample
 and pilot scores. The two estimators can still differ. The Chapter 22
 author-updated objective uses a different weight and is shown separately
 on the original clustered GMM fit. See `help ivregress`.
+
+## Comparing GMM weights
+
+After `ivregress gmm y, endog(x) iv(z1 z2) noconstant cluster(id)`,
+use `estat gmmcompare` to compare the two Chapter 22 conventions. The
+comparison requires clusters, no intercept and no included controls.
+It uses the original rows even after data edits. The coefficient estimates
+stay fixed. One SE uses the sandwich at the 2SLS pilot weight. The other
+uses inverse information at the final residuals. The two objectives use
+those respective weights with the same chi-square reference. Only the
+pilot-weight objective is minimized. Both tests are absent when L = K.
+Structural RMSE uses N−K. Neither covariance has a small-sample adjustment.
+
+`estat gmmcompare, into(paired)` also saves one row per term in a new
+inactive table. Duplicate names fail without replacing the table or fit.
+Use `use paired` when ready to switch data. `estat overid`, `test`,
+`lincom`, `predict` and stored reports keep their fixed-weight conventions.
 
 ## Sargan overidentification test
 

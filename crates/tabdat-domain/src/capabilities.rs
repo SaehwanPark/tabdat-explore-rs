@@ -267,6 +267,18 @@ impl Command {
       Command::QregPlot { .. } => &[CommandEffect::Read, CommandEffect::Plot],
       Command::Bar { .. } => &[CommandEffect::Read, CommandEffect::Plot],
       Command::BayesPlot { .. } => &[CommandEffect::Read, CommandEffect::Plot],
+      Command::Estat {
+        command:
+          crate::EstatCommand {
+            subcommand: crate::EstatSubcommand::GmmCompare { table_name },
+          },
+      } => {
+        if table_name.is_some() {
+          &[CommandEffect::Read, CommandEffect::Write]
+        } else {
+          &[CommandEffect::Read]
+        }
+      }
       Command::Estat { .. } => &[CommandEffect::Read, CommandEffect::Plot],
       Command::Ttest { .. } => &[CommandEffect::Read],
       Command::By { .. } => &[
