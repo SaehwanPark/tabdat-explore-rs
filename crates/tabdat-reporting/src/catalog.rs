@@ -1483,8 +1483,8 @@ fn get_command_schema(
       }],
       help_topic,
       name: "lincom".to_string(),
-      options: vec![],
-      syntax: "lincom spec".to_string(),
+      options: vec![OptionDescriptor{name:"hr".into(),required:false}],
+      syntax: "lincom spec [, hr]".to_string(),
     }),
     "line" => Ok(CommandSchemaResult {
       arguments: vec![

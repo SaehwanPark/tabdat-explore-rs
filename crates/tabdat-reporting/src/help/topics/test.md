@@ -1,5 +1,14 @@
 # test
 
+After `streg` or `stcox`, `test` uses the full fitted covariance for a
+joint Wald chi-square test. For example `test rr_ui dr_ui` tests two
+interactions at once. Constraints apply to PH coefficients on the log
+scale. `test lnshape` tests Weibull shape = 1. `test gamma` tests the
+Gompertz exponential limit. `test lnfrailty` tests frailty variance = 1.
+The zero-variance boundary needs a different test. Give independent
+restrictions with positive, nonsingular covariance. A grouped covariance
+requires fewer restrictions than retained groups.
+
 After `sureg`, use `outcome__variable` or `outcome__intercept`.
 For example, `test y1__x1 y2__x2` jointly tests two slopes using the full
 system covariance and a Wald chi-square reference.

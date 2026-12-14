@@ -2741,6 +2741,7 @@ fn lincom_parses_supported_linear_expressions() {
     parse_command("lincom x1 - x2").unwrap(),
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
           operator: GenerateBinaryOperator::Subtract,
@@ -2754,6 +2755,7 @@ fn lincom_parses_supported_linear_expressions() {
     parse_command("lincom x1 + 2 * x2").unwrap(),
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
           operator: GenerateBinaryOperator::Add,
@@ -2771,6 +2773,7 @@ fn lincom_parses_supported_linear_expressions() {
     parse_command("lincom (x1 + x2) * 3").unwrap(),
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
@@ -2788,6 +2791,7 @@ fn lincom_parses_supported_linear_expressions() {
     parse_command("lincom `wage rate` + 2 * `hours worked`").unwrap(),
     Command::Lincom {
       command: LincomCommand {
+        hazard_ratio: false,
         expression: GenerateExpression::Binary {
           left: Box::new(GenerateExpression::Identifier("wage rate".to_owned())),
           operator: GenerateBinaryOperator::Add,

@@ -22,25 +22,26 @@ fn positive_exp(log: f64) -> Option<f64> {
 /// Pass PH slopes only, in model order. A missing endpoint need not
 /// suppress the other one, the point estimate or the log-scale test.
 pub fn hazard_ratios(slopes: &[NormalEstimate]) -> Vec<HazardRatio> {
-  slopes
-    .iter()
-    .map(|b| {
-      // Evaluate the product on the log scale even when the ratio itself
-      // rounds to zero or overflows but the delta SE is representable.
-      let standard_error = if b.standard_error == 0.0 {
-        Some(0.0)
-      } else {
-        positive_exp(b.value + b.standard_error.ln())
-      };
-      HazardRatio {
-        name: b.name.clone(),
-        value: positive_exp(b.value),
-        standard_error,
-        statistic: b.statistic,
-        p_value: b.p_value,
-        confidence_lower: b.confidence_lower.and_then(positive_exp),
-        confidence_upper: b.confidence_upper.and_then(positive_exp),
-      }
-    })
-    .collect()
+  slopes.iter().map(HazardRatio::from).collect()
+}
+
+impl From<&NormalEstimate> for HazardRatio {
+  fn from(b: &NormalEstimate) -> Self {
+    // Evaluate the product on the log scale even when the ratio itself
+    // rounds to zero or overflows but the delta SE is representable.
+    let standard_error = if b.standard_error == 0.0 {
+      Some(0.0)
+    } else {
+      positive_exp(b.value + b.standard_error.ln())
+    };
+    HazardRatio {
+      name: b.name.clone(),
+      value: positive_exp(b.value),
+      standard_error,
+      statistic: b.statistic,
+      p_value: b.p_value,
+      confidence_lower: b.confidence_lower.and_then(positive_exp),
+      confidence_upper: b.confidence_upper.and_then(positive_exp),
+    }
+  }
 }

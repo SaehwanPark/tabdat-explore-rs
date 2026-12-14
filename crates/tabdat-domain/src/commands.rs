@@ -1896,6 +1896,9 @@ pub struct CfRegressCommand {
 /// Parsed `lincom` linear combination specification.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LincomCommand {
+  /// Request the ratio and delta SE for two PH covariate profiles.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub hazard_ratio: bool,
   /// The linear combination expression to estimate.
   pub expression: GenerateExpression,
 }

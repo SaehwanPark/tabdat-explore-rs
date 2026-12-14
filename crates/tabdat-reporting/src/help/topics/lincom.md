@@ -1,5 +1,19 @@
 # lincom
 
+After `streg` or `stcox`, use `lincom expression` for an affine
+combination of PH coefficients with normal inference. Include `intercept`
+for a fitted constant. Additional covariance coordinates are `lnshape`
+for Weibull, `lnfrailty` for its optional log frailty variance and `gamma`
+for Gompertz. The fitted covariance includes their cross terms.
+
+Use `lincom ui + 0.5 * rr_ui + 0.1 * dr_ui, hr` when moving UI receipt
+from 0 to 1 at replacement 0.5 and disregard 0.1. Supply a nonzero change
+in slope columns only. No offset, intercept or ancillary weights. The
+result includes the log ratio, ratio, delta SE, 95% limits and two-sided
+normal test of HR = 1. With frailty it conditions on a fixed frailty value.
+See examples/mma17p4duration/ui_contrasts.md. The active model and sample
+are reused, even if current data change. Singular contrasts fail.
+
 After `bayes: regress`, `bayes: logit` or `bayes: sureg`, use the displayed
 parameter names. The contrast is calculated on each joint posterior draw.
 Results include the mean, SD, MCSE of the mean, equal-tail 95% credible

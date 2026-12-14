@@ -41,24 +41,18 @@ pub(crate) struct PreparedRegression {
 }
 
 #[derive(Clone, Copy)]
-enum WaldTestTarget<'a> {
+enum NormalTarget<'a> {
+  Ph(tabdat_stats::PhInference<'a>),
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
   Sur(&'a tabdat_stats::LinearSystemFit),
 }
 
-#[derive(Clone, Copy)]
-enum NormalLincomTarget<'a> {
-  Binary(&'a tabdat_stats::BinaryMleResult),
-  Poisson(&'a tabdat_stats::PoissonResult),
-  Nb2(&'a tabdat_stats::Nb2Result),
-  Sur(&'a tabdat_stats::LinearSystemFit),
-}
-
-impl NormalLincomTarget<'_> {
+impl NormalTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::Ph(result) => result.parameter_names(),
       Self::Sur(result) => result.parameter_names(),
       Self::Binary(result) => result
         .coefficients
@@ -88,6 +82,7 @@ impl NormalLincomTarget<'_> {
       Self::Binary(result) => {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
+      Self::Ph(result) => result.lincom(weights, offset, confidence_level),
       Self::Sur(result) => result.lincom(weights, offset, confidence_level),
       Self::Poisson(result) => {
         tabdat_stats::poisson_linear_combination(result, weights, offset, confidence_level)
@@ -97,36 +92,13 @@ impl NormalLincomTarget<'_> {
       }
     }
   }
-}
-
-impl WaldTestTarget<'_> {
-  fn parameter_names(self) -> Vec<String> {
-    match self {
-      Self::Sur(result) => result.parameter_names(),
-      Self::Binary(result) => result
-        .coefficients
-        .iter()
-        .map(|coefficient| coefficient.name.clone())
-        .collect(),
-      Self::Poisson(result) => result
-        .coefficients
-        .iter()
-        .map(|coefficient| coefficient.name.clone())
-        .collect(),
-      Self::Nb2(result) => result
-        .coefficients
-        .iter()
-        .map(|coefficient| coefficient.name.clone())
-        .collect(),
-    }
-  }
-
   fn test(
     self,
     r_matrix: &[Vec<f64>],
     r_vector: &[f64],
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
+      Self::Ph(result) => result.test(r_matrix, r_vector),
       Self::Sur(result) => result.test(r_matrix, r_vector),
       Self::Binary(result) => tabdat_stats::binary_wald_test(result, r_matrix, r_vector),
       Self::Poisson(result) => tabdat_stats::poisson_wald_test(result, r_matrix, r_vector),
@@ -904,6 +876,26 @@ impl Session {
     }
   }
 
+  fn normal_target(&self) -> Option<NormalTarget<'_>> {
+    use tabdat_stats::PhInference;
+    match &self.estimation {
+      Some(EstimationState::Sureg(state)) => Some(NormalTarget::Sur(&state.fit.model)),
+      Some(EstimationState::Reg3(state)) => Some(NormalTarget::Sur(&state.fit.model)),
+      Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
+        Some(NormalTarget::Binary(&state.result))
+      }
+      Some(EstimationState::PoissonFit(state)) => Some(NormalTarget::Poisson(&state.result)),
+      Some(EstimationState::NegativeBinomialFit(state)) => Some(NormalTarget::Nb2(&state.result)),
+      Some(EstimationState::ExponentialFit(r)) => {
+        Some(NormalTarget::Ph(PhInference::Exponential(r)))
+      }
+      Some(EstimationState::WeibullFit(r)) => Some(NormalTarget::Ph(PhInference::Weibull(r))),
+      Some(EstimationState::GompertzFit(r)) => Some(NormalTarget::Ph(PhInference::Gompertz(r))),
+      Some(EstimationState::CoxFit(r)) => Some(NormalTarget::Ph(PhInference::Cox(r))),
+      _ => None,
+    }
+  }
+
   fn inference_parameter_indices(&self, names: &[String]) -> HashMap<String, usize> {
     let mut indices = names
       .iter()
@@ -917,6 +909,12 @@ impl Session {
     {
       indices.insert("_cons".into(), 0);
     }
+    if let Some(NormalTarget::Ph(model)) = self.normal_target()
+      && model.include_intercept()
+      && names.first().is_some_and(|s| s == "intercept")
+    {
+      indices.entry("_cons".into()).or_insert(0);
+    }
     indices
   }
 
@@ -924,6 +922,12 @@ impl Session {
     &self,
     command: &LincomCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    let normal_target = self.normal_target();
+    if command.hazard_ratio && !matches!(normal_target, Some(NormalTarget::Ph(_))) {
+      return Err(RuntimeError::LincomFailed {
+        message: "lincom, hr requires a retained streg or stcox model".into(),
+      });
+    }
     if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
       return Err(RuntimeError::LincomFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
@@ -949,18 +953,6 @@ impl Session {
         })?;
       return Ok(ExecutionResult::BayesLincom(Box::new(contrast)));
     }
-    let normal_target = match &self.estimation {
-      Some(EstimationState::Sureg(state)) => Some(NormalLincomTarget::Sur(&state.fit.model)),
-      Some(EstimationState::Reg3(state)) => Some(NormalLincomTarget::Sur(&state.fit.model)),
-      Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
-        Some(NormalLincomTarget::Binary(&state.result))
-      }
-      Some(EstimationState::PoissonFit(state)) => Some(NormalLincomTarget::Poisson(&state.result)),
-      Some(EstimationState::NegativeBinomialFit(state)) => {
-        Some(NormalLincomTarget::Nb2(&state.result))
-      }
-      _ => None,
-    };
     let survey = self.survey_regression();
     let post_estimation = if normal_target.is_none() && survey.is_none() {
       Some(
@@ -972,7 +964,7 @@ impl Session {
       None
     };
     let parameter_names = normal_target
-      .map(NormalLincomTarget::parameter_names)
+      .map(NormalTarget::parameter_names)
       .or_else(|| survey.map(|fit| fit.parameter_names()))
       .unwrap_or_else(|| {
         post_estimation
@@ -989,6 +981,20 @@ impl Session {
     )?;
 
     if let Some(target) = normal_target {
+      if let NormalTarget::Ph(model) = target
+        && command.hazard_ratio
+      {
+        let contrast = model
+          .ratio(
+            format_lincom_expression(&command.expression),
+            &combination.weights,
+            combination.offset,
+          )
+          .map_err(|error| RuntimeError::LincomFailed {
+            message: error.to_string(),
+          })?;
+        return Ok(ExecutionResult::HazardContrast(Box::new(contrast)));
+      }
       let inference = target
         .linear_combination(&combination.weights, combination.offset, 95.0)
         .map_err(|error| RuntimeError::LincomFailed {
@@ -1039,16 +1045,7 @@ impl Session {
     if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
       return Err(RuntimeError::TestFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
-    let wald_target = match &self.estimation {
-      Some(EstimationState::Sureg(state)) => Some(WaldTestTarget::Sur(&state.fit.model)),
-      Some(EstimationState::Reg3(state)) => Some(WaldTestTarget::Sur(&state.fit.model)),
-      Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
-        Some(WaldTestTarget::Binary(&state.result))
-      }
-      Some(EstimationState::PoissonFit(state)) => Some(WaldTestTarget::Poisson(&state.result)),
-      Some(EstimationState::NegativeBinomialFit(state)) => Some(WaldTestTarget::Nb2(&state.result)),
-      _ => None,
-    };
+    let wald_target = self.normal_target();
     let survey = self.survey_regression();
     let post_estimation = if wald_target.is_none() && survey.is_none() {
       Some(
@@ -1066,7 +1063,7 @@ impl Session {
     }
 
     let parameter_names = wald_target
-      .map(WaldTestTarget::parameter_names)
+      .map(NormalTarget::parameter_names)
       .or_else(|| survey.map(|fit| fit.parameter_names()))
       .unwrap_or_else(|| {
         post_estimation

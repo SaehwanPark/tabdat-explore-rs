@@ -9563,7 +9563,11 @@ fn parse_lincom_command(body: &str) -> Result<Command, ParseError> {
     ));
   }
 
-  let tokens = tokenize(trimmed)?;
+  let (expression_text, hazard_ratio) = match first_unquoted_comma(trimmed) {
+    Some(i) if trimmed[i + 1..].trim().eq_ignore_ascii_case("hr") => (&trimmed[..i], true),
+    _ => (trimmed, false),
+  };
+  let tokens = tokenize(expression_text)?;
   if tokens.is_empty() {
     return Err(ParseError::new(
       "lincom command expects a linear combination expression",
@@ -9572,7 +9576,10 @@ fn parse_lincom_command(body: &str) -> Result<Command, ParseError> {
 
   let expression = GenerateExpressionParser::new(tokens).parse()?;
   Ok(Command::Lincom {
-    command: LincomCommand { expression },
+    command: LincomCommand {
+      expression,
+      hazard_ratio,
+    },
   })
 }
 
@@ -20166,6 +20173,7 @@ mod tests {
       parse_command("lincom x1 - x2").unwrap(),
       Command::Lincom {
         command: LincomCommand {
+          hazard_ratio: false,
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
             operator: GenerateBinaryOperator::Subtract,
@@ -20179,6 +20187,7 @@ mod tests {
       parse_command("lincom x1 + 2 * x2").unwrap(),
       Command::Lincom {
         command: LincomCommand {
+          hazard_ratio: false,
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
             operator: GenerateBinaryOperator::Add,
@@ -20196,6 +20205,7 @@ mod tests {
       parse_command("lincom (x1 + x2) * 3").unwrap(),
       Command::Lincom {
         command: LincomCommand {
+          hazard_ratio: false,
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Binary {
               left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
@@ -20213,6 +20223,7 @@ mod tests {
       parse_command("lincom -x1 + x2").unwrap(),
       Command::Lincom {
         command: LincomCommand {
+          hazard_ratio: false,
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::UnaryMinus(Box::new(
               GenerateExpression::Identifier("x1".to_owned())
@@ -20228,6 +20239,7 @@ mod tests {
       parse_command("LINCOM `wage rate` + 2 * `hours worked`").unwrap(),
       Command::Lincom {
         command: LincomCommand {
+          hazard_ratio: false,
           expression: GenerateExpression::Binary {
             left: Box::new(GenerateExpression::Identifier("wage rate".to_owned())),
             operator: GenerateBinaryOperator::Add,
@@ -20248,6 +20260,7 @@ mod tests {
           groups: vec!["group".to_owned()],
           command: Box::new(Command::Lincom {
             command: LincomCommand {
+              hazard_ratio: false,
               expression: GenerateExpression::Binary {
                 left: Box::new(GenerateExpression::Identifier("x1".to_owned())),
                 operator: GenerateBinaryOperator::Add,

@@ -58,6 +58,8 @@ mod count_goodness_of_fit;
 mod count_probabilities;
 mod count_residuals;
 mod cox;
+mod ph_inference;
+pub use ph_inference::{HazardContrast, PhInference};
 mod hazard_ratio;
 pub use hazard_ratio::{HazardRatio, hazard_ratios};
 mod survival;

@@ -121,7 +121,7 @@ unchanged. streg schema required predictors now matches its pre-existing parser.
 ## Limits
 
 Unweighted independent entry-zero/single-spell right censoring only: no cluster/
-survey/weights, other entry/censoring/truncation, frailty, margins/general tests,
+survey/weights, other entry/censoring/truncation, frailty, margins,
 named survival storage, formal adequacy or point uncertainty. Net cause-specific
 survival is not all-cause joblessness survival/competing-risk incidence; UI points
 are observational, not causal. See also the separate

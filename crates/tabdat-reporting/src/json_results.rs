@@ -2820,6 +2820,12 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       json!({"dataset": dataset_info_data(&result.dataset)}),
       "PredictionResult",
     ),
+    ExecutionResult::HazardContrast(result) => {
+      let mut data = json!(result);
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["null_hazard_ratio"] = json!(1.);
+      (data, "HazardContrastResult")
+    }
     ExecutionResult::Lincom(result) => (json!(result), "LincomResult"),
     ExecutionResult::Test(result) => (json!(result), "TestResult"),
     _ => return None,

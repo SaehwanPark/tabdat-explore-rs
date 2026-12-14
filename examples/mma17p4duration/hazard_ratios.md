@@ -54,7 +54,8 @@ In the full design, the UI row compares UI receipt at zero replacement
 and disregard rates. Holding those rates at r and d instead requires
 `exp(b_ui + r b_rr_ui + d b_dr_ui)`. The displayed UI interval alone
 applies at r = d = 0. Multiplying interval endpoints for three coefficients
-would ignore their covariance.
+would ignore their covariance. Use a [profile contrast](ui_contrasts.md)
+to obtain the ratio and interval at a specified pair of rates.
 
 | Model | UI ratio at r = d = 0 | 95% lower | 95% upper |
 | --- | ---: | ---: | ---: |

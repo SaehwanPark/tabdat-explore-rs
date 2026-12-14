@@ -10,6 +10,8 @@ the full model.
 
 Use [hazard ratios for Table 17.9](hazard_ratios.md) to check all
 four slope tables against the author log and independent R estimates.
+[Compare UI receipt at the median rates](ui_contrasts.md) using all three
+related coefficients and their joint covariance.
 
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time

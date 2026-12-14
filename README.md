@@ -92,6 +92,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
+- [Compare UI receipt at fixed replacement and disregard rates](examples/mma17p4duration/ui_contrasts.md).
+  Use `lincom ui + 0.5 * rr_ui + 0.1 * dr_ui, hr` after fitting the
+  interactions and `test rr_ui dr_ui` for their joint Wald test.
 - [Compare re-employment hazard ratios](examples/mma17p4duration/hazard_ratios.md)
   with `streg` and `stcox`. Add `hr` for ratios, standard errors and
   positive confidence limits.
