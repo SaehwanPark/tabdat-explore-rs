@@ -2,13 +2,16 @@
 
 use crate::binary::{BinaryCluster, BinaryOmnibusWald, omnibus_wald};
 use crate::distributions::chi_square_tail;
-use crate::matrix::{add_compensated, invert, qr_decompose_with_response};
+use crate::matrix::{
+  add_compensated, invert, joint_score_sandwich, multiply_vector_unchecked as times,
+  qr_decompose_with_response,
+};
 use crate::poisson::deviance_part;
 use crate::{
   EstimationProblem, EstimationSample, PoissonEstimate, StatsError, fit_poisson_with_offset,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Bounds the per-iteration integer gamma-ratio recurrence, not data truncation.
 pub const MAX_NB2_COUNT: f64 = 100_000.0;
@@ -522,12 +525,6 @@ pub(crate) fn positive_inverse(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     .ok()
     .filter(|v| v.iter().flatten().all(|v| v.is_finite()))
 }
-fn times(matrix: &[Vec<f64>], vector: &[f64]) -> Vec<f64> {
-  matrix
-    .iter()
-    .map(|row| row.iter().zip(vector).map(|(a, b)| a * b).sum())
-    .collect()
-}
 #[derive(Clone)]
 struct CoreFit {
   values: Vec<f64>,
@@ -539,51 +536,6 @@ struct CoreFit {
   iterations: usize,
   score_norm: f64,
   step_norm: f64,
-}
-pub(crate) fn joint_score_sandwich(
-  bread: &[Vec<f64>],
-  scores: &[Vec<f64>],
-  groups: Option<&[String]>,
-) -> Vec<Vec<f64>> {
-  let p = bread.len();
-  let grouped;
-  let (scores, multiplier) = if let Some(groups) = groups {
-    let mut sums: BTreeMap<&str, Vec<(f64, f64)>> = BTreeMap::new();
-    for (score, group) in scores.iter().zip(groups) {
-      let sum = sums
-        .entry(group.as_str())
-        .or_insert_with(|| vec![(0.0, 0.0); p]);
-      for ((sum, correction), value) in sum.iter_mut().zip(score) {
-        add_compensated(sum, correction, *value);
-      }
-    }
-    let g = sums.len();
-    // Aggregate the FULL beta/lnalpha score before outer products. Dropping
-    // cross parameters or within-person cross terms changes the estimator's V.
-    grouped = sums
-      .into_values()
-      .map(|row| row.into_iter().map(|(s, _)| s).collect())
-      .collect::<Vec<Vec<f64>>>();
-    (grouped.as_slice(), g as f64 / (g - 1) as f64)
-  } else {
-    (scores, scores.len() as f64 / (scores.len() - 1) as f64)
-  };
-  let mut v = vec![vec![0.0; p]; p];
-  let mut corrections = vec![vec![0.0; p]; p];
-  for score in scores {
-    let influence = times(bread, score);
-    for (i, row) in v.iter_mut().enumerate() {
-      for (j, cell) in row.iter_mut().enumerate() {
-        add_compensated(cell, &mut corrections[i][j], influence[i] * influence[j]);
-      }
-    }
-  }
-  for row in &mut v {
-    for value in row {
-      *value *= multiplier;
-    }
-  }
-  v
 }
 // Keep fixed offsets separate from estimated design and covariance selection.
 #[allow(clippy::too_many_arguments)]

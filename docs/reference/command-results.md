@@ -3077,6 +3077,24 @@ Linear JSON results reuse the supplied statistics without recalculation:
   identical sample; with one endogenous regressor it equals ordinary partial R²
   when that diagnostic is defined. Missing/non-finite diagnostic scalars are null.
   OLS results omit `first_stage`.
+- `CfRegressionResult` (`cfregress`) carries `outcome`, `exogenous`, one
+  `endogenous`, `instruments`, `include_intercept`, `observation_count`,
+  `sample` counts, `first_stage_coefficients`, `first_stage_r_squared`,
+  augmented `coefficients` and `r_squared`. The last coefficient is the
+  generated control. `covariance_parameter_names` orders the full joint
+  `covariance_matrix` by `first:` then `main:`. The `covariance` labels
+  `nonrobust`, `robust` and `cluster(name)` retain their Python spellings.
+  `covariance_method` and `covariance_multiplier` distinguish unadjusted
+  system homoskedastic, N/(N−1) row and G/(G−1) grouped stacked inference.
+  `cluster` gives the variable and group count when used. Both equations
+  use asymptotic normal z, two-sided p and 95% intervals. Unavailable
+  inference fields are null. This changes the earlier second-stage-only
+  uncertainty. See [sample and inference](../../examples/mma04linear/control_function.md).
+  `estat firststage` and `estat endogenous` return `TableResult` with
+  `Variable/Metric/Value` and `Test/Metric/Value` respectively. The latter
+  tests a zero control coefficient, reports `normal` and `not_available`
+  for df, and fails when the test is undefined. `predict`, `xb` and
+  `residuals` use the current augmented equation.
 - `FirstStageResult` (`estat firststage` after 2SLS) uses the retained
   `outcome`, `exogenous`, `excluded_instruments`, `include_intercept`,
   `observation_count` and complete `sample`. It leaves the current model

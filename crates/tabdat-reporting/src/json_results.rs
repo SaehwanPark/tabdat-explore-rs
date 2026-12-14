@@ -154,6 +154,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Nbreg { .. }
     | Command::Zip { .. }
     | Command::Zinb { .. }
+    | Command::CfRegress { .. }
     | Command::Clad { .. }
     | Command::Qreg { .. }
     | Command::Nl { .. }
@@ -2040,6 +2041,37 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::ControlFunction(result) => {
+      let (label, method) = if let Some(c) = &result.cluster {
+        (
+          format!("cluster({})", c.variable),
+          "stacked_cluster_sandwich_g_over_g_minus_1",
+        )
+      } else if result.robust {
+        ("robust".to_owned(), "stacked_row_sandwich_n_over_n_minus_1")
+      } else {
+        (
+          "nonrobust".to_owned(),
+          "stacked_system_homoskedastic_unadjusted",
+        )
+      };
+      let mut data = serde_json::to_value(result).expect("finite linear control function fit");
+      data["sample"] = result.sample.as_ref().map_or(Value::Null, |s| {
+        json!({
+          "total_observations":s.total_observations,"dropped_observations":s.dropped_observations
+        })
+      });
+      data["estimator"] = json!("linear_control_function");
+      data["covariance"] = json!(label);
+      data["covariance_method"] = json!(method);
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["confidence_level"] = json!(95);
+      data["r_squared_equation"] = json!("augmented");
+      data["assumptions"] = json!(
+        "valid_instruments_strong_identification_linear_residual_inclusion_independent_rows_or_many_independent_clusters"
+      );
+      (data, "CfRegressionResult")
     }
     ExecutionResult::ZeroInflated(result) => {
       let (estimator, kind) = match result.law {

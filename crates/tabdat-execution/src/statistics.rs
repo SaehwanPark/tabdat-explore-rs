@@ -1302,6 +1302,13 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if let Some(EstimationState::ControlFunctionFit(fit)) = &self.estimation {
+      match command.subcommand {
+        EstatSubcommand::FirstStage => return Ok(control_function::first_stage(fit)),
+        EstatSubcommand::Endogenous => return control_function::endogenous(fit),
+        _ => {}
+      }
+    }
     if command.subcommand == EstatSubcommand::Gof
       && let Some(EstimationState::ZeroInflatedFit(fit)) = &self.estimation
     {
@@ -1757,6 +1764,12 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(
+      self.estimation,
+      Some(EstimationState::ControlFunctionFit(_))
+    ) {
+      return self.execute_cf_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::ZeroInflatedFit(_))) {
       return self.execute_zero_inflated_prediction(command);
     }

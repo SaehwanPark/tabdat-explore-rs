@@ -2640,6 +2640,16 @@ commands, or resolve the printed Table20.6 discrepancy.
 
 ## Additional IV method evidence (not a textbook replication)
 
+The [MMA-IV-SIM control-function extension](../../examples/mma04linear/control_function.md)
+uses all 10,000 saved rows with z, z³ or both as excluded instruments.
+Structural slopes agree with 2SLS. Base R two-stage QR and centered differences
+check 376 statistics including 172 joint covariance cells and 60,000 augmented
+predictions and residuals. The synthetic 120-row design additionally tests
+one-way clusters, both intercept policies, rank and key failures. The stacked
+uncertainty deliberately differs from the older conditional OLS calculation.
+This adds no printed cells to Table 4.4. Nonlinear stages, multiple endogenous
+variables and weak-identification inference for this residual test remain open.
+
 The external AER `ivreg` CigarettesSW example is specified and reproduced in
 [`examples/cigarettes_iv/`](../../examples/cigarettes_iv/README.md). The script
 selects all 48 states observed in 1995, orders state codes, and fits log packs on

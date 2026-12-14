@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_POISSON_COUNT: f64 = 9_007_199_254_740_991.0;
 const TOLERANCE: f64 = 1e-10;
-const NORMAL_95: f64 = 1.959963984540054;
+pub use crate::estimates::NormalEstimate as PoissonEstimate;
 
 /// Shared coefficient-only chi-square report contract; no family-specific refit.
 pub type PoissonOmnibusWald = BinaryOmnibusWald;
@@ -23,19 +23,6 @@ enum PoissonCovariance<'a> {
   ModelBased,
   Robust,
   Cluster(&'a str),
-}
-
-/// Fixed 95% normal inference. Zero-variance or unrepresentable inference is
-/// unavailable, not a zero p-value or a spurious exact confidence interval.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PoissonEstimate {
-  pub name: String,
-  pub value: f64,
-  pub standard_error: f64,
-  pub statistic: Option<f64>,
-  pub p_value: Option<f64>,
-  pub confidence_lower: Option<f64>,
-  pub confidence_upper: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -429,26 +416,8 @@ pub(crate) fn inference(
   value: f64,
   variance: f64,
 ) -> Result<PoissonEstimate, StatsError> {
-  if !value.is_finite() || !variance.is_finite() || variance < 0.0 {
-    return Err(failed(
-      "coefficient/effect or variance is non-finite or negative",
-    ));
-  }
-  let standard_error = variance.sqrt();
-  let z = value / standard_error;
-  let p = chi_square_tail(z * z, 1);
-  let lower = value - NORMAL_95 * standard_error;
-  let upper = value + NORMAL_95 * standard_error;
-  let available = standard_error > 0.0 && [z, p, lower, upper].iter().all(|v| v.is_finite());
-  Ok(PoissonEstimate {
-    name,
-    value,
-    standard_error,
-    statistic: available.then_some(z),
-    p_value: available.then_some(p),
-    confidence_lower: available.then_some(lower),
-    confidence_upper: available.then_some(upper),
-  })
+  crate::estimates::normal_inference(name, value, variance)
+    .ok_or_else(|| failed("coefficient/effect or variance is non-finite or negative"))
 }
 
 fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {

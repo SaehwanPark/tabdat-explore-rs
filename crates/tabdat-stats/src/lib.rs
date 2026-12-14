@@ -85,6 +85,10 @@ pub use gaussian_imputation::{
   impute_joint_gaussian, impute_joint_gaussian_with_diagnostics,
 };
 pub mod condition;
+mod control_function;
+pub use control_function::{
+  ControlFunctionCovariance, ControlFunctionResult, fit_control_function,
+};
 pub mod correlation;
 mod gompertz;
 mod heckman;
@@ -245,6 +249,7 @@ pub use distributions::{normal_cdf, normal_pdf, normal_quantile};
 pub use error::StatsError;
 pub use estimates::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationDiagnostics, FitStatistics,
+  NormalEstimate,
 };
 pub use fixed_effects::{FixedEffect, FixedEffectsResult, UnitEffectsFTest, fit_fixed_effects};
 pub use hausman_taylor::{HausmanTaylorResult, HausmanTaylorRole, fit_hausman_taylor};

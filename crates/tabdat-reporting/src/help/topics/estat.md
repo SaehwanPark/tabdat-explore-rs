@@ -51,6 +51,13 @@ no options. The calculation requires at most 128 parameters in the
 cut-specific alternative and `N × levels × (predictors + 1)^2 <= 30000000`.
 
 What it does:
+After `cfregress`, `estat firststage` reports coefficients, standard errors,
+z, two-sided p-values, N and first-stage R². `estat endogenous` tests the last
+coefficient in the augmented equation against zero with the fitted two-stage
+covariance and a 95% normal interval. Both use the retained complete cases.
+Use `ivregress 2sls` separately for instrument diagnostics and applicable
+weak-instrument inference.
+
 After `ivregress 2sls`, use `estat firststage` on the retained design.
 Each endogenous variable gets full and adjusted R², ordinary partial R²,
 Shea and adjusted Shea partial R², and a joint test of the excluded instruments.

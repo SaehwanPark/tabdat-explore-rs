@@ -217,7 +217,7 @@ pub enum Command {
   DrDid { command: DrDidCommand },
   /// Fit a double machine learning model (execution is deferred).
   Dml { command: DmlCommand },
-  /// Fit a control function regression model (execution is deferred).
+  /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
   /// Compute a linear combination of fitted model parameters.
   Lincom { command: LincomCommand },
@@ -1630,8 +1630,7 @@ pub struct DmlCommand {
   pub include_intercept: bool,
 }
 
-/// The parser-only `cfregress` control function estimator form retained for a later
-/// statistical runtime slice.
+/// Linear residual inclusion with one endogenous regressor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CfRegressCommand {
   /// The dependent variable.
@@ -1642,11 +1641,11 @@ pub struct CfRegressCommand {
   pub endogenous: String,
   /// Instrumental variables.
   pub instruments: Vec<String>,
-  /// Request robust covariance in the eventual runtime.
+  /// Request robust covariance.
   pub robust: bool,
   /// Cluster identifier variable.
   pub cluster_variable: Option<String>,
-  /// Whether the eventual runtime should include an intercept.
+  /// Include an intercept in both equations.
   pub include_intercept: bool,
 }
 

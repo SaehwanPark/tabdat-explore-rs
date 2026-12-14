@@ -30,6 +30,7 @@ mod random_effects;
 mod row_conversion;
 use row_conversion::*;
 mod condition;
+mod control_function;
 mod correlate;
 mod count;
 mod distribution_tests;
@@ -184,6 +185,7 @@ impl Session {
       Command::RegressQuery { command, condition } => {
         self.execute_regress_query(&command, &condition)
       }
+      Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::XtAbond { command } => self.execute_difference_gmm(&command),
       Command::XtReg { command } if command.estimator == XtRegEstimator::BetweenEffects => {

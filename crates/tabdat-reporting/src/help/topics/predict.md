@@ -4,6 +4,9 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `cfregress`, `xb` (default) includes the first-stage residual
+  recomputed from current regressors and instruments. `residuals` subtracts
+  this augmented fit from the current outcome. No cluster key is required.
 - After `zip` or `zinb`, use `xb` (default) for the count-component log
   mean, `n` for the unconditional mean or `pr` for the structural-zero
   probability. `pmf(0)` includes zeros from **both** processes.

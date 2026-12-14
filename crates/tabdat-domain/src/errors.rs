@@ -571,6 +571,8 @@ pub enum RuntimeError {
   ZeroInflatedFailed { command: &'static str, message: String },
   /// Only n/xb without auxiliary options are installed for NB2.
   PredictNbregUnsupported,
+  /// Invalid control function design, fit or current prediction.
+  CfRegressFailed(String),
   /// The requested IV estimator is not executed by this runtime slice.
   IvRegressUnsupportedEstimator { estimator: String },
   /// One or more IV variables are absent from the active dataset.
@@ -1335,6 +1337,7 @@ impl fmt::Display for RuntimeError {
       Self::PredictNbregUnsupported => formatter.write_str(
         "nbreg NB2 prediction supports only n (mean), xb, pmf(k), cdf(k), pmf(cutoff_variable) or cdf(cutoff_variable), without interval, std or saving options",
       ),
+      Self::CfRegressFailed(message) => write!(formatter,"cfregress: {message}"),
       Self::IvRegressUnsupportedEstimator { estimator } => write!(
         formatter,
         "ivregress estimator '{estimator}' requires cluster(var), noconstant and no included exogenous regressors; otherwise use 2sls"
@@ -1360,7 +1363,7 @@ impl fmt::Display for RuntimeError {
         formatter.write_str("estat requires a prior regress model")
       }
       Self::EstatVifFailed => formatter.write_str("estat vif failed for current model"),
-      Self::EstatFirstStageRequiresPriorIv => formatter.write_str("estat firststage requires a prior 2SLS fit"),
+      Self::EstatFirstStageRequiresPriorIv => formatter.write_str("estat firststage requires a prior 2SLS fit or cfregress fit"),
       Self::EstatFirstStageFailed(message) => write!(formatter,"estat firststage: {message}"),
       Self::EstatArRequiresPriorIv => formatter.write_str("estat ar requires a prior 2SLS fit"),
       Self::BootstrapFailed(message) => write!(formatter,"bootstrap: {message}"),
@@ -1373,7 +1376,7 @@ impl fmt::Display for RuntimeError {
       }
       Self::EstatOveridFailed(message) => write!(formatter, "estat overid: {message}"),
       Self::EstatEndogenousRequiresPriorIv => {
-        formatter.write_str("estat endogenous requires a prior 2SLS fit")
+        formatter.write_str("estat endogenous requires a prior 2SLS fit or cfregress fit")
       }
       Self::EstatEndogenousFailed(message) => write!(formatter, "estat endogenous: {message}"),
       Self::EstatHausmanFailed(message) => write!(formatter, "estat hausman: {message}"),

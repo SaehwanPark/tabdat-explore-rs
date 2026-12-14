@@ -218,7 +218,7 @@ fn count_cluster_note(cluster: Option<&tabdat_domain::BinaryCluster>) -> String 
   cluster.map_or_else(String::new, |c| format!("Cluster variable: \"{}\"; retained independent clusters G = {}; finite-sample multiplier = {}\nAllows within-cluster dependence, assumes independence ACROSS clusters. Normal inference, NOT G-1 Student t or a few-cluster correction.\n",c.variable.escape_debug(),c.group_count,c.group_count as f64/(c.group_count-1) as f64))
 }
 
-fn poisson_estimates(estimates: &[tabdat_domain::PoissonEstimate]) -> String {
+fn normal_estimates(estimates: &[tabdat_stats::NormalEstimate]) -> String {
   let mut output = String::from(
     "Variable\tEstimate\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
   );
@@ -328,7 +328,7 @@ fn poisson_report(r: &tabdat_domain::PoissonResult) -> String {
   if let Some(variable) = &r.exposure_variable {
     writeln!(output, "Fixed exposure: {} (log coefficient 1, not estimated); xb = X beta + ln(exposure). Predictions use current positive exposure values; effects hold retained log exposure fixed.", variable.escape_debug()).unwrap();
   }
-  output.push_str(&poisson_estimates(&r.coefficients));
+  output.push_str(&normal_estimates(&r.coefficients));
   output
 }
 
@@ -341,6 +341,43 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn control_function_report(r: &tabdat_stats::ControlFunctionResult) -> String {
+  let mut text = format!(
+    "Linear control function for {}, endogenous = {}, excluded instruments = {}\nN = {}, candidates = {}, dropped = {}, intercept = {}\nFirst-stage R2 = {}, augmented R2 = {}\n",
+    r.outcome.escape_debug(),
+    r.endogenous.escape_debug(),
+    r.instruments
+      .iter()
+      .map(|v| v.escape_debug().to_string())
+      .collect::<Vec<_>>()
+      .join(", "),
+    r.observation_count,
+    r.sample
+      .as_ref()
+      .map_or(r.observation_count, |s| s.total_observations),
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    r.include_intercept,
+    optional_number(r.first_stage_r_squared),
+    optional_number(r.r_squared)
+  );
+  if let Some(c) = &r.cluster {
+    writeln!(
+      text,
+      "Stacked cluster sandwich by {}, G = {}, G/(G-1). Assumes many independent clusters.",
+      c.variable.escape_debug(),
+      c.group_count
+    )
+    .unwrap();
+  } else if r.robust {
+    writeln!(text, "Stacked independent-row sandwich, N/(N-1).").unwrap();
+  } else {
+    writeln!(text, "Stacked system homoskedastic covariance, unadjusted.").unwrap();
+  }
+  writeln!(text,"Asymptotic normal inference assumes valid instruments and strong identification.\nThe last term is the estimated first-stage residual.").unwrap();
+  text.push_str(&normal_estimates(&r.coefficients));
+  text
+}
+
 fn zero_inflated_report(r: &tabdat_stats::ZeroInflatedResult) -> String {
   let model = match r.law {
     tabdat_stats::ZeroInflatedLaw::Poisson => "Poisson (ZIP)",
@@ -404,7 +441,7 @@ fn zero_inflated_report(r: &tabdat_stats::ZeroInflatedResult) -> String {
     .unwrap();
   }
   writeln!(text,"Count coefficients model log component means. Inflation coefficients model structural-zero log odds.\nAsymptotic normal inference, 95% intervals.").unwrap();
-  text.push_str(&poisson_estimates(&r.coefficients));
+  text.push_str(&normal_estimates(&r.coefficients));
   text
 }
 
@@ -497,7 +534,7 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   if let Some(variable) = &r.exposure_variable {
     writeln!(output, "Fixed exposure: {} (log coefficient 1, not estimated); xb = X beta + ln(exposure). Predictions use current positive exposure values; effects hold retained log exposure fixed.", variable.escape_debug()).unwrap();
   }
-  output.push_str(&poisson_estimates(&r.coefficients));
+  output.push_str(&normal_estimates(&r.coefficients));
   let d = &r.dispersion;
   writeln!(output,"Dispersion\tEstimate\tStd. error\tCI lower (95%)\tCI upper (95%)\nlnalpha\t{}\t{}\t{}\t{}\nalpha\t{}\t{}\t{}\t{}",d.log_alpha,d.log_alpha_standard_error,optional_number(d.log_alpha_confidence_lower),optional_number(d.log_alpha_confidence_upper),d.alpha,d.alpha_standard_error,optional_number(d.alpha_confidence_lower),optional_number(d.alpha_confidence_upper)).unwrap();
   if let Some(test) = &r.dispersion_test {
@@ -4861,6 +4898,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::ControlFunction(result) => control_function_report(result),
     ExecutionResult::ZeroInflated(result) => zero_inflated_report(result),
     ExecutionResult::Nbreg(result) => nb2_report(result),
     ExecutionResult::NbregMarginalEffects(result) => format!(
@@ -4875,7 +4913,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           "Fixed offset {} held at retained values in derivatives and uncertainty.\n",
           v.escape_debug()
         )),
-      poisson_estimates(&result.effects),
+      normal_estimates(&result.effects),
       if result.effects.is_empty() {
         "No predictor effects in an intercept-only model.\n"
       } else {
@@ -4936,7 +4974,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           "Fixed offset {} held at retained values in derivatives and uncertainty.\n",
           v.escape_debug()
         )),
-      poisson_estimates(&result.effects),
+      normal_estimates(&result.effects),
       if result.effects.is_empty() {
         "No predictor effects in an intercept-only model.\n"
       } else {
