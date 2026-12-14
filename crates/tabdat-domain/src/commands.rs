@@ -1141,7 +1141,7 @@ pub struct StcoxCommand {
   pub kp: bool,
 }
 
-/// Parsed distributions; entry-zero Weibull and Gompertz have native execution.
+/// Entry-zero parametric proportional hazards families.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StregDistribution {
@@ -1160,9 +1160,8 @@ pub enum StregFrailty {
   InverseGaussian,
 }
 
-/// Parametric survival specification. Native execution currently supports
-/// entry-zero single-spell Weibull/Gompertz, model-based or independent-spell robust;
-/// exponential and cluster variants are parsed but remain unsupported.
+/// Entry-zero exponential, Weibull or Gompertz PH. One-way clustering
+/// is available for exponential fits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StregCommand {
   /// The survival time variable.
@@ -1176,11 +1175,11 @@ pub struct StregCommand {
   /// Optional unshared inverse-Gaussian frailty, supported for Weibull only.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub frailty: Option<StregFrailty>,
-  /// Request robust covariance in the eventual runtime.
+  /// Request independent-spell robust covariance.
   pub robust: bool,
-  /// Optional cluster variable for the eventual runtime.
+  /// Optional one-way cluster variable.
   pub cluster_variable: Option<String>,
-  /// Whether the eventual runtime should include an intercept.
+  /// Include an intercept in the PH index.
   pub include_intercept: bool,
 }
 

@@ -43,5 +43,5 @@ Omit both the time variable and `failure()` in `stcox` or `streg` to use
 the declaration. Each such fit rechecks the histories before excluding
 rows with incomplete model variables. A fit needs at least one failure.
 `streg` requires entry at zero and no `enter()`. Specify `cluster(patient)`
-in `stcox` for subject-level covariance. `id()` alone checks histories.
+in `stcox` or `streg ..., dist(exponential)` for grouped covariance. `id()` alone checks histories.
 Explicit time and failure arguments bypass the declaration.

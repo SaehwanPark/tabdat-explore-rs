@@ -17,9 +17,9 @@ impl Session {
         "frailty(invgauss) requires dist(weibull)".into(),
       ));
     }
-    if command.distribution == StregDistribution::Exponential || command.cluster_variable.is_some()
+    if command.cluster_variable.is_some() && command.distribution != StregDistribution::Exponential
     {
-      return Err(streg_error("only entry-zero single-spell Weibull/Gompertz PH with model-based or independent-spell robust inference is implemented; native exponential and cluster are unavailable".into()));
+      return Err(streg_error("cluster() requires dist(exponential)".into()));
     }
     let (max_rows, max_parameters) = match command.distribution {
       StregDistribution::Weibull => (
@@ -30,15 +30,18 @@ impl Session {
         tabdat_stats::MAX_GOMPERTZ_OBSERVATIONS,
         tabdat_stats::MAX_GOMPERTZ_PARAMETERS,
       ),
-      StregDistribution::Exponential => unreachable!("unsupported distribution checked above"),
+      StregDistribution::Exponential => (
+        tabdat_stats::MAX_EXPONENTIAL_OBSERVATIONS,
+        tabdat_stats::MAX_EXPONENTIAL_PARAMETERS,
+      ),
     };
     let p = command.predictors.len()
       + usize::from(command.include_intercept)
-      + 1
+      + usize::from(command.distribution != StregDistribution::Exponential)
       + usize::from(command.frailty.is_some());
     if p > max_parameters {
       return Err(streg_error(
-        "at most64 joint parameters including shape, optional frailty and any intercept are supported".into(),
+        "at most 64 joint parameters including any shape, frailty and intercept".into(),
       ));
     }
     let dataset = self
@@ -65,9 +68,24 @@ impl Session {
         return Err(streg_error(format!("numeric variable required: {name}")));
       }
     }
+    if let Some(name) = &command.cluster_variable {
+      if command.robust {
+        return Err(streg_error("choose robust or cluster()".into()));
+      }
+      if !dataset.columns.iter().any(|c| c.name == *name) {
+        return Err(streg_error(format!("unknown cluster variable {name:?}")));
+      }
+    }
+    let mut groups = command.cluster_variable.as_ref().map(|_| Vec::new());
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
-      crate::stset::projection(variables.iter().copied(), all_failures)
+      crate::stset::projection(
+        variables
+          .iter()
+          .copied()
+          .chain(command.cluster_variable.as_deref()),
+        all_failures
+      )
     );
     let mut total = 0;
     let mut retained = Vec::new();
@@ -93,9 +111,20 @@ impl Session {
             };
             values.push(value);
           }
+          if let Some(groups) = &mut groups {
+            let cell = row
+              .cell(variables.len())
+              .map_err(|_| streg_error("could not read cluster key".into()))?;
+            let Some(key) =
+              crate::row_conversion::cluster_key(cell).map_err(|e| streg_error(e.into()))?
+            else {
+              return Ok(());
+            };
+            groups.push(key);
+          }
           if retained.len() >= max_rows {
             return Err(streg_error(
-              "at most10000 complete finite estimation rows are supported".into(),
+              "at most 10000 complete finite estimation rows are supported".into(),
             ));
           }
           // Validate original event identity AFTER joint finite eligibility:
@@ -124,7 +153,7 @@ impl Session {
       return Err(streg_error("no complete finite observations".into()));
     }
     let dropped = total - retained.len();
-    let sample = tabdat_stats::EstimationSample::new(retained, total, dropped, None, None)
+    let sample = tabdat_stats::EstimationSample::new(retained, total, dropped, None, groups)
       .map_err(|e| streg_error(e.to_string()))?;
     let problem = tabdat_stats::EstimationProblem::new(
       command.time_variable.clone(),
@@ -171,7 +200,19 @@ impl Session {
         self.estimation = Some(EstimationState::GompertzFit(Box::new(result.clone())));
         Ok(ExecutionResult::Gompertz(Box::new(result)))
       }
-      StregDistribution::Exponential => unreachable!("unsupported distribution checked above"),
+      StregDistribution::Exponential => {
+        let mut result = tabdat_stats::fit_exponential(
+          &problem,
+          &command.failure_variable,
+          &events,
+          command.robust,
+          command.cluster_variable.as_deref(),
+        )
+        .map_err(|e| streg_error(e.to_string()))?;
+        result.all_failures = all_failures;
+        self.estimation = Some(EstimationState::ExponentialFit(Box::new(result.clone())));
+        Ok(ExecutionResult::Exponential(Box::new(result)))
+      }
     }
   }
 
@@ -185,10 +226,17 @@ impl Session {
     ) {
       return Err(streg_error("prediction supports only xb (PH index), hazard, cumhaz or survival; no count/mean/residual/effect interpretation".into()));
     }
-    let state = self.estimation.as_ref().ok_or_else(|| {
-      streg_error("prediction requires a successful Weibull/Gompertz streg fit".into())
-    })?;
+    let state = self
+      .estimation
+      .as_ref()
+      .ok_or_else(|| streg_error("prediction requires a successful parametric streg fit".into()))?;
     let (predictors, time_variable, max_rows, family) = match state {
+      EstimationState::ExponentialFit(s) => (
+        &s.predictor_names,
+        &s.time_variable,
+        tabdat_stats::MAX_EXPONENTIAL_OBSERVATIONS,
+        "Exponential",
+      ),
       EstimationState::WeibullFit(s) => (
         &s.predictor_names,
         &s.time_variable,
@@ -203,7 +251,7 @@ impl Session {
       ),
       _ => {
         return Err(streg_error(
-          "prediction requires a successful Weibull/Gompertz streg fit".into(),
+          "prediction requires a successful parametric streg fit".into(),
         ));
       }
     };
@@ -237,7 +285,10 @@ impl Session {
       ));
     }
     let mut names = predictors.clone();
-    if command.kind != PredictKind::Xb {
+    let timed = command.kind != PredictKind::Xb
+      && !(command.kind == PredictKind::Hazard
+        && matches!(state, EstimationState::ExponentialFit(_)));
+    if timed {
       names.push(time_variable.clone());
     }
     let missing: Vec<String> = names
@@ -288,12 +339,19 @@ impl Session {
             };
             values.push(value);
           }
-          let time = if command.kind == PredictKind::Xb {
-            None
-          } else {
-            values.pop()
-          };
+          let time = if timed { values.pop() } else { None };
           let value = match state {
+            EstimationState::ExponentialFit(s) => {
+              use tabdat_stats::ExponentialPredictionKind as Mode;
+              let kind = match command.kind {
+                PredictKind::Xb => Mode::Xb,
+                PredictKind::Hazard => Mode::Hazard,
+                PredictKind::CumulativeHazard => Mode::CumulativeHazard,
+                PredictKind::Survival => Mode::Survival,
+                _ => unreachable!("supported point kind checked above"),
+              };
+              tabdat_stats::exponential_predict_row(s, &values, time, kind)
+            }
             EstimationState::WeibullFit(s) => {
               let kind = match command.kind {
                 PredictKind::Xb => tabdat_stats::WeibullPredictionKind::Xb,

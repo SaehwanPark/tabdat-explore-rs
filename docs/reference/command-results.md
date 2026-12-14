@@ -1903,10 +1903,11 @@ New loads and newly materialized SQL tables start undeclared. Setting,
 showing and clearing preserve the data and estimates. Failed replacement
 preserves the old roles. A failed estimation attempt clears stale inference.
 
-`stcox [xvars]` and `streg xvars, dist(name)` without `failure()` recheck
+`stcox [xvars]` and `streg [xvars], dist(name)` without `failure()` recheck
 the declared rows before model-specific exclusions. The fit needs at
 least one failure. Explicit time and `failure()` bypass settings. Use
-`cluster()` on `stcox` for a grouped sandwich. Parametric fits require
+`cluster()` on `stcox` or exponential `streg` for a grouped sandwich.
+Parametric fits require
 a declaration without `enter()`. With no event role the result adds
 `all_failures: true` and the display label `(all exits)`. A retained Cox
 fit with that flag always uses one for martingale residuals, including
@@ -2078,6 +2079,37 @@ and endpoints. There is no jump SE, adjusted-curve inference or simultaneous
 band. The [strike example](../../examples/mma17p1km/baseline.md) checks all
 three estimands on their distinct scales.
 
+## Exponential proportional hazards
+
+`streg time [xvars], failure(event) dist(exponential)` returns
+`ExponentialResult` with `estimator: streg_exponential`. Omit `time` and
+`failure()` after `stset`. An empty predictor list estimates a common
+constant rate. `noconstant` requires predictors. `nohr` selects the default
+coefficient report for all `streg` and `stcox` fits.
+
+The fit records `time_variable`, `failure_variable`, `predictors`,
+`include_intercept`, `sample`, `observation_count`, `failure_count`
+and `censored_count`. `coefficients` and `covariance_parameter_names`
+use PH coefficient order, intercept first when fitted. `covariance_matrix`
+is the full covariance. `covariance` distinguishes observed information,
+`robust` score covariance and `cluster(group)` with grouped scores. The
+last two are mutually exclusive. `covariance_correction` records 1,
+N/(N−1) or G/(G−1) respectively. Cluster fits include `cluster` metadata.
+Normal inference uses 95% confidence limits.
+
+`log_likelihood` is the duration density likelihood on the log scale.
+`normalized_log_likelihood` adds the sum of log failure times. Both
+`null_log_likelihood` and `null_normalized_log_likelihood` use the
+same-sample intercept fit or a fixed zero index with `noconstant`.
+`likelihood_ratio_p_value` is null for a robust covariance or no slopes.
+`omnibus_wald` tests slopes only, subject to rank. `iterations`,
+`max_abs_scaled_score` and `max_abs_scaled_newton_step` describe convergence.
+
+The retained `exponential_fit` supports `predict`, `xb`, `hazard`,
+`cumhaz` and `survival`. Fitted arrays are omitted from the report.
+Only the last two require current time. Both accept zero. See the
+[model, support and checks](../../examples/mma17p4duration/native_exponential.md).
+
 ## Bounded Weibull proportional hazards
 
 `streg time xvars, failure(event) dist(weibull) [robust noconstant]` fits
@@ -2127,7 +2159,7 @@ H is unrepresentable. At most10000 current rows; DOUBLE/NULL output preserves
 order, labels and fit. Missing schema/unsupported options/existing targets fail
 atomically. Failed new runtime fits clear stale inference, not data/labels.
 
-Native exponential/cluster variants still parse but fail explicitly. Weights,
+Weibull clustering is unavailable. Weights,
 other entry/censoring/truncation, frailty/Cox, prediction uncertainty, mean/pr/n/
 residual semantics, generic tests/margins and named-model storage are not installed.
 Net cause-specific survival is NOT all-cause survival or competing-risk incidence;
@@ -2169,8 +2201,8 @@ Owned `gompertz_fit` uses the existing survival family. Current prediction share
 Weibull's required-column, NULL and atomic publication contract, except Gompertz
 time0 is valid: h=exp(xb),H0/S1. Negative complete finite time errors. `xb` is
 X beta only, not X beta+gamma*time; event is never needed for scoring. A finite
-represented log H can yield valid survival0 even if H itself overflows. No new
-exponential/cluster execution, weights/other entry/censoring, frailty, prediction
+represented log H can yield valid survival0 even if H itself overflows. No Gompertz
+clustering, weights/other entry/censoring, frailty, prediction
 uncertainty, generic tests/margins or named survival storage. Net survival and
 conditional UI projections are not all-cause incidence/causal effects. See the
 [exact Table17.8 workflow/evidence](../../examples/mma17p4duration/gompertz.md).

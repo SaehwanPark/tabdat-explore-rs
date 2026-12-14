@@ -2070,7 +2070,11 @@ impl Session {
     }
     if matches!(
       self.estimation,
-      Some(EstimationState::WeibullFit(_) | EstimationState::GompertzFit(_))
+      Some(
+        EstimationState::ExponentialFit(_)
+          | EstimationState::WeibullFit(_)
+          | EstimationState::GompertzFit(_)
+      )
     ) {
       return self.execute_streg_prediction(command);
     }
@@ -2079,7 +2083,7 @@ impl Session {
       PredictKind::Hazard | PredictKind::CumulativeHazard | PredictKind::Survival
     ) {
       return Err(RuntimeError::StregFailed(
-        "predict hazard requires a prior Weibull/Gompertz streg fit; cumhaz/survival require a prior Weibull/Gompertz streg or Cox stcox fit".into(),
+        "hazard requires an exponential, Weibull or Gompertz streg fit. cumhaz and survival also accept a Cox fit".into(),
       ));
     }
     if matches!(

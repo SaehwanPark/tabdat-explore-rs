@@ -1,9 +1,41 @@
 # streg
 
-Installed syntax:
+Fit an exponential model with
+`streg time_var [xvars], failure(event_var) dist(exponential) [robust | cluster(group)] [nohr noconstant]`.
+After `stset` omit `time_var` and `failure()`. For a single constant rate
+use `streg, dist(exponential)`. With `noconstant` give at least one predictor.
+All families report PH coefficients. `nohr` explicitly selects this default.
+
+```text
+stset spell, fail(censor1=1)
+streg reprate ui, dist(exponential) nohr robust
+predict log_rate, xb
+predict rate, hazard
+predict integrated, cumhaz
+predict net, survival
+```
+
+Exponential hazard is exp(X beta) at all times. At time t, cumulative
+hazard is t exp(X beta). Survival is exp(-cumulative hazard). The rate
+and index use only current X. Cumulative hazard and survival also
+require current nonnegative time and give zero and one at time zero.
+There is no fitted shape parameter.
+
+The density log likelihood sums d X beta minus cumulative hazard,
+where d is the event indicator. The normalized value adds the log times
+of observed events. The null refits the intercept on the same sample or fixes X beta to zero with
+`noconstant`. Model-based inference uses inverse observed information,
+`robust` uses independent-spell scores with N/(N-1), and `cluster()`
+sums scores within each group and uses G/(G-1). Include the cluster
+key in eligibility. Use at least two groups. Robust fits suppress LR
+p-values. Inference is asymptotic normal. A rank-deficient slope
+Wald is unavailable. No observation weights or delayed entry.
+
+Additional forms
+
 `streg time_var xvars, failure(event_var) dist(weibull) [robust noconstant] [frailty(invgauss)]`
 or `streg time_var xvars, failure(event_var) dist(gompertz) [robust noconstant]`.
-At least one explicit predictor is required; no syntax-only new family is implied.
+Weibull and Gompertz require at least one explicit predictor.
 
 After `stset time_var, failure(event_var)`, use `streg xvars, dist(weibull)`
 or `dist(gompertz)` with the same model options. `stset time_var` counts
@@ -68,11 +100,11 @@ Event0 includes right-censoring for the selected cause. Cause-specific net
 survival is NOT all-cause survival or competing-risk incidence. Conditional UI
 points are not causal effects; independent-spell/model/censoring assumptions apply.
 
-Native exponential/cluster still parse but explicitly fail. No weights, delayed
+Clustering is available for exponential only. No weights, delayed
 entry/left/interval censoring, other frailty distributions or generic
 tests/margins/named storage.
 Native Cox/Breslow is a separate `stcox` workflow, not a streg distribution.
-The exponential source workflow uses a separate existing offset-Poisson composition.
+See examples/mma17p4duration/native_exponential.md for the original full design.
 See examples/mma17p4duration/weibull.md for the original Table17.8 full-design
 workflow, independent full-covariance/source audit and limitations. The bounded
 Gompertz Table17.8 workflow/status is examples/mma17p4duration/gompertz.md. R/Python are

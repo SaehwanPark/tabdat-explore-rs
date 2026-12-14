@@ -127,6 +127,11 @@ pub use control_function::{
   ControlFunctionCovariance, ControlFunctionResult, fit_control_function,
 };
 pub mod correlation;
+mod exponential;
+pub use exponential::{
+  ExponentialPredictionKind, ExponentialResult, MAX_EXPONENTIAL_OBSERVATIONS,
+  MAX_EXPONENTIAL_PARAMETERS, MAX_EXPONENTIAL_WORK, exponential_predict_row, fit_exponential,
+};
 mod gompertz;
 mod heckman;
 mod heckman_ml;

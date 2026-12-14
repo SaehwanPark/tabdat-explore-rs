@@ -430,7 +430,10 @@ fn weibull_failed_fit_clears_only_inference_and_new_modes_never_score_another_fa
     RuntimeError::StregFailed(_)
   ));
   assert_eq!(s.state(), linear);
-  for suffix in ["dist(exponential)", "dist(weibull) cluster(source_row)"] {
+  for suffix in [
+    "dist(exponential) cluster(missing_key)",
+    "dist(weibull) cluster(source_row)",
+  ] {
     let before = s.state();
     let signature = run(&mut s, "datasignature");
     assert!(matches!(
