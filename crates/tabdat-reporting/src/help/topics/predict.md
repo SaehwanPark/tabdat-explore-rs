@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 After `sureg` or `reg3`, use `equation(outcome)` to select an equation. The first
 is the default. Use `xb`, `stdp`, `xb se`, `xb interval [level(95)]` or
@@ -164,14 +164,18 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - Native Cox stcox: xb (raw PH X beta), cumhaz (Breslow cumulative hazard),
   survival (net exp(-H)), and kpsurvival (Kalbfleisch–Prentice product-limit
   survival, only after `stcox ..., kp`); no instantaneous hazard from baseline
-  jumps. Timed modes use current X/time, never event; xb needs only X.
+  jumps. `xb` needs only current X. `martingale` subtracts the current
+  integrated hazard from the current binary event. Other modes do not
+  need the event. With `enter(start)`, use current entry and exit for
+  cumulative hazards, both survival modes and martingales. Include failure
+  knots strictly after entry through exit. `hazjump` needs only exit and X.
   Time0/before-first gives H0/S1; after-last holds its last step, not a
   validated tail extrapolation. A terminal all-at-risk KP step has survival 0.
   Negative finite time/schema/numerical failures publish nothing; required
   missing/nonfinite inputs yield NULL. Baseline reference is all retained
   predictor means, including dummy means. `hazjump` gives the Breslow increment
   at an exact failure time and zero elsewhere. After a predictor-free fit
-  without `robust`, `cumhaz`, `survival` and optional `kpsurvival` accept `se`
+  without `robust` or `cluster()`, `cumhaz`, `survival` and optional `kpsurvival` accept `se`
   or `interval [level(95)]`. Intervals add _lower and _upper atomically.
   At zero product-limit survival the SE and limits are NULL. See help stcox.
 - Poisson and NB2: n (conditional mean exp(xb)), xb (log conditional mean),

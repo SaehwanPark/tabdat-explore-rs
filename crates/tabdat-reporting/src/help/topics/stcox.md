@@ -1,15 +1,42 @@
 # stcox
 
-`stcox time [xvars], failure(event) [robust] [kp]`
+`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
 
-Unweighted entry-zero single-spell Cox proportional hazards with Breslow ties.
+Unweighted Cox proportional hazards with Breslow ties. Entry defaults to zero.
 No intercept; omitting xvars fits a baseline-only Nelson–Aalen cumulative hazard.
 Its exp(-H) survival is not the Kaplan–Meier product estimate. At a tied time all
 failures and censors remain at risk. Efron/exact ties are not installed.
 
+Use `enter(start)` for risk intervals. Each retained row must have
+`0 <= start < time`. It contributes exactly when `start < t <= time`.
+A change at t takes effect after events at t. Covariates are constant within
+each row. Split a subject at the change times and verify that the subject's
+intervals do not overlap. Each row is counted separately. Gaps are allowed.
+A group identifier for covariance does not enforce a subject history.
+
+```text
+stcox stop age year surgery transplant, failure(event) enter(start) cluster(id) kp
+predict expected, cumhaz
+predict error, martingale
+predict conditional_s, survival
+```
+
+For a start-stop fit, `cumhaz`, `survival`, `kpsurvival` and `martingale`
+use current entry and exit. Integrate the retained steps over the current
+interval only. These survival predictions condition on reaching entry.
+Multiply successive conditional survivals for a complete covariate path.
+`hazjump` requires only current exit and X. `martingale` also requires the
+current exact binary event and returns event minus cumulative hazard.
+A missing required input produces NULL. A finite invalid interval or event
+fails before publishing any column. See `examples/heart-cox`.
+
 Joint finite time/event/X rows enter the sample before positive-time and exact
 binary event validation; invalid retained support errors rather than silently
-deleting observations. At least one failure and full centered-design rank are
+deleting observations. Include entry and the cluster key in this common
+sample when specified. Missing or nonfinite cluster keys exclude their row.
+Use numeric, text or Boolean groups. Delayed entry also limits N times
+distinct failure times and the sum of risk counts times K squared to
+20 million each. At least one failure and full centered-design rank are
 required; constant design directions are not identified. N<=10000, K<=64, N>K,
 N*K*K<=20000000; robust additionally needs N>=2. Bounded strict Newton convergence
 and regular undamped information are required; separation/identification failures
@@ -17,8 +44,11 @@ do not publish a fit. Executed fit attempts clear stale inference, not data/labe
 
 Model-based inverse partial-likelihood observed information or robust full
 efficient martingale-score sandwich times N/(N-1), independent-spell asymptotic
-normal95 coefficient intervals. This is not failure-only score covariance, OLS
-HC1, clustered or survey inference. Zero-slope Wald uses the selected covariance
+normal 95% coefficient intervals. Use `cluster(group)` in place of `robust`
+to sum complete row scores within G independent groups before forming the
+sandwich. The multiplier becomes G/(G-1). Require G >= 2. Withhold the
+joint Wald test for K >= G. For repeated rows per subject, `cluster(id)`
+allows dependence within subjects. `robust` alone treats rows as independent. Zero-slope Wald uses the selected covariance
 and withholds rank-limited references. The same-sample zero-beta null gives a
 partial-likelihood ratio; robust fits withhold its p-value/reference. Partial
 likelihood is not a duration density or a cross-family AIC comparison.
@@ -31,34 +61,36 @@ finite. The predictor-free model offers pointwise uncertainty as described below
 
 The optional `kp` flag also retains a Kalbfleisch–Prentice product-limit baseline
 at each failure time. Use `predict target, kpsurvival` after this fit to score
-current X and time (event is never required). The prediction uses the same
+current X and time (including entry if specified). The prediction uses the same
 right-continuous step convention and centered reference as the Breslow modes.
 At a terminal all-at-risk failure, survival is exactly zero and
 log(-log(survival)) is unavailable; JSON reports this as null. Without `kp`,
 `kpsurvival` is rejected and ordinary `survival` remains the Breslow
 exp(-H) prediction.
 
-`predict target [, xb | cumhaz | survival | kpsurvival | hazjump]` uses CURRENT X; cumhaz/survival/kpsurvival also
-use CURRENT time but never event. `hazjump` also needs the current time and
+`predict target [, xb | cumhaz | survival | kpsurvival | hazjump | martingale]` uses CURRENT X; cumhaz/survival/kpsurvival also
+use CURRENT time but never event. Only martingale needs event. `hazjump` also needs the current time and
 returns the Breslow cumulative-hazard increment scaled to current X at an exact
 failure time, zero elsewhere. Each tied row gets the same baseline increment. The retained baseline is right-continuous,
-including ties; time0/before first failure gives H0/S1 and times after the last
+including ties; on entry-zero fits, time zero or a time before first failure gives H0/S1 and times after the last
 failure hold the final step, not a validated tail extrapolation. Missing/nonfinite
 required inputs yield NULL; negative finite time, schema/support/overflow or
 existing-target errors publish nothing and preserve fit/data/labels/order.
 Survival0 is valid even if cumulative H is unrepresentable. xb needs no time or
 event column. At most10000 current rows; typed DOUBLE/NULL output.
 
-After `stcox time, failure(event)` without predictors or `robust`, add `se` or
+After `stcox time, failure(event)` without predictors, `robust` or `cluster()`, add `se` or
 `interval [level(95)]` to `cumhaz` or `survival`. Add `kp` at fit time for
 `kpsurvival` with the same options. With d failures among Y at risk, Nelson–Aalen
 H sums d/Y and Aalen variance sums d/Y². Pointwise normal limits use log H.
 For exp(-H) multiply the SE by survival and transform the limits in reverse order.
 Kaplan–Meier uncertainty uses Greenwood variance S² sum[d/(Y(Y-d))] and log-log
-limits. At a terminal all-failure time S=0 with NULL SE and limits. Before the
+limits. At an all-failure time S=0 with NULL SE and limits. Before the
 first failure SE is zero and both limits equal the estimate.
 `interval` writes target, target_lower and target_upper together. The level must
-be strictly between 0 and 100. Intervals are pointwise for independent spells.
+be strictly between 0 and 100. Intervals are pointwise for independent spells. With `enter()`, accumulate hazards, products and
+variances over the current interval. Conditional product limits can be
+positive after an earlier risk set was exhausted.
 
 ```
 stcox dur, failure(failed) kp
@@ -69,8 +101,8 @@ predict km_se, kpsurvival se
 ```
 
 There is no instantaneous `hazard` from baseline jumps, covariate-adjusted or
-robust prediction uncertainty, residual/margins/general tests/named reports, weights/cluster/strata,
-delayed entry, other censoring/truncation, frailty or PH-adequacy diagnostic.
+robust prediction uncertainty, margins/general tests/named reports, weights/strata,
+other censoring/truncation, frailty or PH-adequacy diagnostic.
 Net cause-specific survival is not all-cause survival or competing-risk incidence;
 conditional UI associations are not causal effects. See
 examples/mma17p4duration/cox.md for the exact bounded source-analysis contract.

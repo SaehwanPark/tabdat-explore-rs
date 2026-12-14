@@ -332,7 +332,7 @@ fn cox_fit_failures_clear_only_inference_and_parse_failures_do_not_execute() {
   for text in [
     "predict bad, survival std",
     "predict bad, survival interval se",
-    "stcox spell, failure(censor1) cluster(source_row)",
+    "stcox spell, failure(censor1) cluster(source_row) robust",
     "stcox spell, failure(censor1) noconstant",
   ] {
     assert!(parse_command(text).is_err());

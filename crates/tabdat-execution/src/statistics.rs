@@ -1966,6 +1966,7 @@ impl Session {
     if matches!(
       command.kind,
       PredictKind::CoxHazardJump
+        | PredictKind::CoxMartingale
         | PredictKind::CoxCumulativeHazardStandardError
         | PredictKind::CoxSurvivalStandardError
         | PredictKind::CoxKpSurvivalStandardError

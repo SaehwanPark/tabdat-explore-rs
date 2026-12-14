@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
-  let (arguments, options) = match first_unquoted_comma(body) {
+  let (arguments, mut options) = match first_unquoted_comma(body) {
     Some(i) => (&body[..i], parse_use_options(&body[i + 1..])?),
     None => (body, Vec::new()),
   };
@@ -13,11 +13,15 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.arguments.is_empty()
   {
     return Err(ParseError::new(
-      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [robust] [kp]",
+      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [robust | cluster(group)] [kp]",
     ));
   }
-  for option in &options {
-    if !matches!(option.name.as_str(), "failure" | "robust" | "kp") {
+  for option in &mut options {
+    option.name.make_ascii_lowercase();
+    if !matches!(
+      option.name.as_str(),
+      "failure" | "robust" | "kp" | "enter" | "cluster"
+    ) {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
         option.name
@@ -52,8 +56,37 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   if options.iter().filter(|o| o.name == "kp").count() > 1 {
     return Err(ParseError::new("stcox option kp may only be supplied once"));
   }
+  let variable = |name: &str| -> Result<Option<String>, ParseError> {
+    let mut matching = options.iter().filter(|o| o.name == name);
+    let Some(option) = matching.next() else {
+      return Ok(None);
+    };
+    if let UseOptionValue::Identifiers(values) = &option.value
+      && values.len() == 1
+      && matching.next().is_none()
+    {
+      return Ok(Some(values[0].clone()));
+    }
+    Err(ParseError::new(format!(
+      "stcox {name}() expects one variable and can appear once"
+    )))
+  };
+  let entry_variable = variable("enter")?;
+  let cluster_variable = variable("cluster")?;
+  if entry_variable.as_deref() == Some(parts.arguments[0].text.as_str()) {
+    return Err(ParseError::new(
+      "stcox entry and exit variables must be distinct",
+    ));
+  }
+  if cluster_variable.is_some() && options.iter().any(|o| o.name == "robust") {
+    return Err(ParseError::new(
+      "stcox accepts either robust or cluster(), not both",
+    ));
+  }
   Ok(Command::Stcox {
     command: StcoxCommand {
+      entry_variable,
+      cluster_variable,
       time_variable: parts.arguments[0].text.clone(),
       predictors: parts.arguments[1..]
         .iter()
@@ -110,7 +143,13 @@ mod tests {
       "stcox t, failure(d) kp=true",
       "stcox t, failure(d) kp kp",
       "stcox t, failure(d) noconstant",
-      "stcox t, failure(d) cluster(id)",
+      "stcox t, failure(d) cluster(id) robust",
+      "stcox t, failure(d) enter(s) enter(u)",
+      "stcox t, failure(d) enter(t)",
+      "stcox t, failure(d) enter",
+      "stcox t, failure(d) cluster(id) cluster(id)",
+      "stcox t, failure(d) cluster(id person)",
+      "stcox t, failure(d) enter(s x)",
       "stcox t, failure(d) ties(efron)",
       "stcox t x if x>0, failure(d)",
       "stcox t = x, failure(d)",

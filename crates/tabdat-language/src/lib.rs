@@ -6778,6 +6778,7 @@ fn parse_predict_options(
           | "expall"
           | "sigma"
           | "hazjump"
+          | "martingale"
           | "hazard"
           | "cumhaz"
           | "survival"
@@ -6831,6 +6832,7 @@ fn parse_predict_options(
         | "expall"
         | "sigma"
         | "hazjump"
+        | "martingale"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6861,7 +6863,7 @@ fn parse_predict_options(
       )));
     }
   }
-  for name in ["prcond", "firststage", "hazjump", "mu"] {
+  for name in ["prcond", "firststage", "hazjump", "martingale", "mu"] {
     if options.iter().filter(|opt| opt.name == name).count() > 1 {
       return Err(ParseError::new(format!(
         "predict option {name} may only be supplied once"
@@ -6895,6 +6897,7 @@ fn parse_predict_options(
         | "expall"
         | "sigma"
         | "hazjump"
+        | "martingale"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6909,7 +6912,9 @@ fn parse_predict_options(
     }
   }
   if kinds_present.len() > 1 {
-    return Err(ParseError::new(if kinds_present.contains(&"hazjump") {
+    return Err(ParseError::new(if kinds_present.contains(&"martingale") {
+      "predict martingale cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"hazjump") {
       "predict hazjump cannot be combined with another prediction kind"
     } else if kinds_present
       .iter()
@@ -7042,6 +7047,8 @@ fn parse_predict_options(
     PredictKind::Hazard
   } else if options.iter().any(|opt| opt.name == "hazjump") {
     PredictKind::CoxHazardJump
+  } else if options.iter().any(|o| o.name == "martingale") {
+    PredictKind::CoxMartingale
   } else if options.iter().any(|opt| opt.name == "cumhaz") {
     PredictKind::CumulativeHazard
   } else if options.iter().any(|opt| opt.name == "survival") {
