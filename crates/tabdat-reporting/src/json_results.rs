@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::Did { .. }
     | Command::XtLogit { .. }
     | Command::XtData { .. }
     | Command::XtSum { .. }
@@ -171,6 +172,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
         EstatCommand {
           subcommand:
             EstatSubcommand::HetTest { .. }
+            | EstatSubcommand::Did
             | EstatSubcommand::Condition
             | EstatSubcommand::Vif
             | EstatSubcommand::AndersonRubin { .. }
@@ -2082,6 +2084,26 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::Did(result) => {
+      use tabdat_stats::CovarianceType;
+      let (label, method) = match &result.covariance.covariance_type {
+        CovarianceType::NonRobust => ("nonrobust".to_owned(), "classical_absorbed_df"),
+        CovarianceType::RobustHc1 => ("robust".to_owned(), "row_hc1_absorbed_df"),
+        CovarianceType::Cluster(id) => (format!("cluster({id})"), "unit_cr1_nested_unit_effects"),
+      };
+      let mut data = serde_json::to_value(result).expect("finite did result");
+      data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
+      data["estimator"] = json!("did_twfe");
+      data["covariance"] = json!(label);
+      data["covariance_method"] = json!(method);
+      data["covariance_parameter_names"] = json!(result.covariance.parameter_names);
+      data["covariance_matrix"] = json!(result.covariance.matrix);
+      data["reference_distribution"] = json!("student_t");
+      data["confidence_level"] = json!(95);
+      data["assumptions"] =
+        json!("common_adoption_stable_groups_no_anticipation_parallel_untreated_trends");
+      (data, "DidRegressionResult")
     }
     ExecutionResult::PanelLogit(result) => {
       let mut data = serde_json::to_value(result).expect("finite panel logit fit");

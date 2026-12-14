@@ -26,6 +26,15 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
+    // Native did allows a one-way cluster on the declared unit.
+    if input == "did y x, treat(t) post(p) cluster(g)" {
+      let Ok(tabdat_domain::Command::Did { command }) = result else {
+        panic!("did unit cluster")
+      };
+      assert_eq!(command.cluster_variable.as_deref(), Some("g"));
+      assert!(!command.robust);
+      continue;
+    }
     // Native qreg adds one-way cluster sandwich covariance.
     if input == "qreg y x, cluster(group)" {
       let Ok(tabdat_domain::Command::Qreg { command }) = result else {

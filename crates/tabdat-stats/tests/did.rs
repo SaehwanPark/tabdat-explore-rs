@@ -175,3 +175,21 @@ fn reject_mixed_assignment_timing_missing_overlap_and_absorbed_controls() {
   fails(&data);
   assert!(fit_did(&panel(), CovarianceType::Cluster("time".into())).is_err());
 }
+
+#[test]
+fn only_the_binary_post_key_may_overlap_the_model() {
+  let mut p = panel();
+  p.id_variable = "x".into();
+  assert!(fit_did(&p, CovarianceType::NonRobust).is_err());
+  p.id_variable = "id".into();
+  p.time_variable = "post".into();
+  assert!(fit_did(&p, CovarianceType::NonRobust).is_err());
+  p.rows.retain(|r| r.period == 2 || r.period == 3);
+  for r in &mut p.rows {
+    r.period -= 2;
+  }
+  assert_eq!(
+    fit_did(&p, CovarianceType::NonRobust).unwrap().period_count,
+    2
+  );
+}

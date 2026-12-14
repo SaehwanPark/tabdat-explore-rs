@@ -1302,6 +1302,15 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::Did {
+      return match &self.estimation {
+        Some(EstimationState::DidFit(fit)) => Ok(did::diagnostics(fit)),
+        _ => Err(RuntimeError::TreatmentFailed {
+          command: "estat did",
+          message: "requires a prior did model".into(),
+        }),
+      };
+    }
     if let Some(EstimationState::ControlFunctionFit(fit)) = &self.estimation {
       match command.subcommand {
         EstatSubcommand::FirstStage => return Ok(control_function::first_stage(fit)),
@@ -1764,6 +1773,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::DidFit(_))) {
+      return self.execute_did_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::PanelLogitFit(_))) {
       return self.execute_xtlogit_prediction(command);
     }

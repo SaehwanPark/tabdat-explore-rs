@@ -1,6 +1,7 @@
 # estat
 
 How to invoke:
+`estat did` (after `did`, four cell counts, means, changes and fitted contrast)
 `estat vif`
 `estat hettest [, rhs iid|fstat]` (see `help hettest` for OLS assumptions)
 `estat condition` (see `help condition` for the retained linear design and scaling)

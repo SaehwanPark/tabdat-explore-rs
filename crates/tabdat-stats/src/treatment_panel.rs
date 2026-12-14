@@ -58,10 +58,22 @@ impl TreatmentPanel {
         "outcome, treatment, post and controls must be named and distinct",
       ));
     }
+    // A 0/1 time key can itself serve as post. Other aliases can
+    // inadvertently turn unit identifiers or calendar values into outcomes.
+    if names.contains(&self.id_variable)
+      || (names.contains(&self.time_variable) && self.time_variable != self.post_variable)
+    {
+      return Err(invalid("only post may also be a panel key, as binary time"));
+    }
     let mut periods = BTreeMap::new();
     let mut units = BTreeMap::new();
     let mut keys = BTreeSet::new();
     for r in &self.rows {
+      if self.time_variable == self.post_variable
+        && !matches!((r.period, r.post), (0, Some(false)) | (1, Some(true)))
+      {
+        return Err(invalid("the post time key must be 0 or 1"));
+      }
       if !keys.insert((&r.unit, r.period)) {
         return Err(invalid("duplicate unit and time key"));
       }

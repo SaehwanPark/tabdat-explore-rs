@@ -16,6 +16,7 @@ mod binary;
 mod bootstrap;
 mod clad;
 mod conditional_logit;
+mod did;
 mod difference_gmm;
 mod estimates;
 mod fixed_effects;
@@ -192,6 +193,7 @@ impl Session {
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),
+      Command::Did { command } => self.execute_did(&command),
       Command::XtLogit { command } => self.execute_xtlogit(&command),
       Command::XtData { command } => self.execute_xtdata(command),
       Command::XtAbond { mut command } => {
@@ -300,6 +302,9 @@ impl Session {
     }
   }
   fn linear_inference_model(&self) -> Option<tabdat_stats::PostEstimationModel> {
+    if let Some(EstimationState::DidFit(fit)) = &self.estimation {
+      return Some(fit.inference_model());
+    }
     if let Some(EstimationState::FixedEffects(state)) = &self.estimation
       && let Some(model) = &state.result.normalized_level
     {
