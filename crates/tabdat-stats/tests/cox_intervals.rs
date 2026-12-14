@@ -362,3 +362,55 @@ fn reject_invalid_intervals_inconsistent_group_options_and_excessive_work() {
     .contains("20000000")
   );
 }
+
+#[test]
+fn row_permutation_and_cluster_relabeling_preserve_joint_inference() {
+  let (mut p, mut start) = example(true);
+  let solve = |p: &CoxProblem, a: &[f64]| {
+    fit_cox_intervals(
+      p,
+      &CoxOptions::default(),
+      true,
+      CoxSampling {
+        entry: Some(("s", a)),
+        cluster_variable: Some("id"),
+      },
+    )
+    .unwrap()
+  };
+  let a = solve(&p, &start);
+  let sample = p.sample.as_mut().unwrap();
+  let labels = sample.cluster_groups.as_mut().unwrap();
+  for label in labels.iter_mut() {
+    *label = format!("patient-{:03}", 100 - label.parse::<usize>().unwrap());
+  }
+  labels.reverse();
+  start.reverse();
+  p.events.reverse();
+  p.time.reverse();
+  p.design_matrix.reverse();
+  let b = solve(&p, &start);
+  check(a.log_likelihood, b.log_likelihood);
+  check(
+    a.omnibus_wald.statistic.unwrap(),
+    b.omnibus_wald.statistic.unwrap(),
+  );
+  for (l, r) in a.coefficients.iter().zip(&b.coefficients) {
+    check(l.value, r.value);
+  }
+  for (l, r) in a
+    .covariance_matrix
+    .iter()
+    .flatten()
+    .zip(b.covariance_matrix.iter().flatten())
+  {
+    check(*l, *r);
+  }
+  for (l, r) in a
+    .fitted_martingale
+    .iter()
+    .zip(b.fitted_martingale.iter().rev())
+  {
+    check(*l, *r);
+  }
+}

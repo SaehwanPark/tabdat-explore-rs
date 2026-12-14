@@ -75,6 +75,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
+- [Follow changing covariates over 172 risk intervals](examples/heart-cox/README.md).
+  Use `stcox` with `enter(start)` and `cluster(id)`, check patient histories
+  and export conditional survival and martingale residuals.
 - [Charter versus pier fishing](examples/mma14p1binary/bayes.md)
   compares ordinary and Bayesian logit on the Chapter 14 sample. Draw
   the probability curve, check its pointwise credible limits and simulate

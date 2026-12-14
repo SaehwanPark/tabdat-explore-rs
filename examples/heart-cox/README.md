@@ -1,0 +1,122 @@
+# Cox regression with changing covariates
+
+The [Stanford data](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/heart.html)
+record the time at which transplant status changes. Counting someone as
+transplanted for their entire follow-up would put time spent waiting in
+the wrong group. [The script](heart.td) uses the supplied follow-up
+intervals and estimates the conditional association with the event
+hazard. This is an external methods example for Chapters 17–19. The result
+is descriptive and has no causal or clinical interpretation.
+
+## Construct the risk sets
+
+There are 103 patients, 172 intervals, 31,954 days at risk and 75 events
+at 62 distinct times. For 69 patients a second interval starts when the
+first ends. The script checks unique patient and start keys, chronological
+continuity, positive interval length and no earlier event for a patient
+with a subsequent record. A subject at risk on day t contributes their
+row with `start < t <= stop`. An interval beginning at an event time
+does not join the risk set until after that time. The first three failure
+times have 103, 102 and 99 patients at risk, with 1, 3 and 3 events.
+
+```text
+stcox stop age year surgery transplant, failure(event) enter(start) cluster(id) kp
+predict xb, xb
+predict H, cumhaz
+predict S, survival
+predict kp, kpsurvival
+predict jump, hazjump
+predict martingale, martingale
+```
+
+`enter(start)` reads the start of each risk interval. A single row per
+subject also supports left truncation. Covariates are constant within
+a row. Split them at known changes. Gaps are allowed by the estimator.
+An overlapping row counts separately, even with the same cluster key.
+`cluster(id)` affects covariance only. Sort by subject and start time
+and check histories before fitting. An event at an earlier stop is
+allowed for a recurrent-event analysis with an appropriate risk process.
+The supplied script checks the stricter single-event design of this sample.
+
+## Read the output
+
+Both fits use Breslow ties and no intercept. The partial log likelihood
+is −290.794535. The baseline reference takes the means over all retained
+rows, including the binary columns. Each interval contributes once to
+these means regardless of length. The coefficient estimates stay fixed
+when the covariance changes.
+
+| Variable | Log hazard coefficient | Model SE | Cluster SE |
+| --- | ---: | ---: | ---: |
+| age | 0.027152 | 0.013721 | 0.013944 |
+| year | −0.146116 | 0.070466 | 0.073108 |
+| surgery | −0.635843 | 0.367211 | 0.359171 |
+| transplant | −0.011896 | 0.313644 | 0.316960 |
+
+The joint clustered Wald statistic is 16.75277 on four degrees of freedom.
+The age p-value changes from 0.04783 to 0.05150. This illustrates why
+the uncertainty convention should follow the sampling unit. The model
+assumes proportional effects, an appropriate observation process and
+predictable covariates. Cluster inference allows dependence within patients
+and assumes independence across patients. It cannot correct a misspecified
+risk set, selection into treatment or time-dependent confounding.
+
+For each interval, H sums scaled Breslow increments strictly after entry
+through exit. S is exp(−H). The KP column uses Kalbfleisch–Prentice factors
+over the same interval. Multiply conditional survivals over successive
+intervals to evaluate a fixed covariate history. `jump` uses only the
+current exit and predictors. The martingale residual is the observed
+event indicator minus H. Across the original fitted sample H sums to 75
+and the residuals sum to zero up to rounding. This identity need not
+hold after changing data.
+
+## Reproduce and verify
+
+Use Python 3.10+ and R with the survival package for the developer replay.
+Tested with R 4.6.2 and survival 3.8-12. TabDat reads the prepared CSV and
+has no production R or Python dependency. From the repository root run
+
+```sh
+cargo build --locked --release --bin tabdat-explore-rs
+bin="$PWD/target/release/tabdat-explore-rs"
+ex="$PWD/examples/heart-cox"
+work="$(mktemp -d)"
+cd "$work"
+Rscript "$ex/replay.R"
+"$bin" --json -f "$ex/heart.td" > heart.json
+python3 "$ex/check.py"
+mkdir text
+cp observations.csv text/
+(cd text && "$bin" --text -f "$ex/heart.td" > heart.txt)
+cmp heart_native.csv text/heart_native.csv
+```
+
+[Preparation](replay.R) exports the published interval records in order,
+converts the transplant factor to its displayed numeric codes, and
+checks all 103 patient histories. The [independent calculation](reference.R)
+uses [R coxph](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/coxph.html)
+and reconstructs the at-risk and event matrices using
+[open-left, closed-right intervals](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/Surv.html).
+At each failure time, sum the centered row covariates multiplied by the
+event indicator minus the fitted hazard increment for every at-risk
+interval. Here centering uses that risk set's weighted mean. Accumulate
+these score contributions within patients before forming the sandwich.
+The unadjusted result agrees with R's clustered covariance. TabDat applies
+the [G/(G−1) convention](https://www.stata.com/manuals/ststcox.pdf#page=3),
+here 103/102. The row-robust option uses N/(N−1) instead. Both withhold the
+model-based likelihood-ratio p-value.
+
+[The audit](check.py) checks all 1,376 original cells and patient keys,
+62 exact risk and failure counts per fit, 597 estimation and baseline
+values including both full covariance matrices, and 1,032 predictions.
+Independent Newton iterations, summation order and KP root finding
+motivate a tolerance of 1e-9 times `1 + abs(reference)`. The largest scaled
+error was below 7.1e-15. A synthetic 72-interval fixture adds recurrent
+events and shuffled rows. Unit tests also split constant-covariate
+intervals, exhaust a risk set before new entries and test cluster rank.
+
+To check a failure, set `replace start = stop` before fitting. The fit
+rejects the first retained zero-length interval and clears stale estimates.
+Invalid intervals during prediction fail before any column is written.
+This example has no strata, weights, Efron ties, simultaneous bands or
+proportional-hazards adequacy test.
