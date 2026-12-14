@@ -27,6 +27,9 @@ and [strikes](https://cameron.econ.ucdavis.edu/mmabook/mma17p1km.do).
 The table numbers in the strike source conflict. The check targets the
 March 2005 commands and their printed results.
 
+For an empirical comparison by unemployment insurance status, use the
+[3,343-spell Tables 17.6 and 17.7 workflow](../mma17p4duration/tables.md).
+
 ## Read a row
 
 At each distinct exit t, count n intervals with entry < t ≤ exit and d

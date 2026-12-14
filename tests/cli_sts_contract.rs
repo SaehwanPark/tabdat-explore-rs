@@ -192,3 +192,60 @@ fn catalog_schema_and_help_show_both_actions() {
   let body = String::from_utf8_lossy(&out.stdout);
   assert!(out.status.success() && body.contains("stset") && body.contains("lb(s)"));
 }
+
+#[test]
+fn duration_tables_retain_unknown_status_and_reject_overlapping_causes() {
+  let input = include_str!("fixtures/duration_exponential/input.csv");
+  let script = include_str!("../examples/mma17p4duration/tables.td");
+  let dir = TestDir::new();
+  let run = |source: &str| {
+    fs::write(dir.path().join("duration.csv"), source).unwrap();
+    fs::write(dir.path().join("tables.td"), script).unwrap();
+    tabdat_bin()
+      .current_dir(dir.path())
+      .args(["--json", "-f", "tables.td"])
+      .output()
+      .unwrap()
+  };
+  let path = dir.path().join("duration_tables.csv");
+  let bad = run(&input.replacen("1,10,0,0,0,0,", "1,10,1,1,0,0,", 1));
+  assert!(!bad.status.success() && !path.exists());
+  let out = run(input);
+  let log = events(&out);
+  assert_eq!(log[4]["data"]["rows"].as_array().unwrap().len(), 10);
+  let groups = log[7]["data"]["tables"].as_array().unwrap();
+  assert_eq!(groups.len(), 2);
+  assert_eq!(log[3]["data"]["summary"]["observation_count"], 400);
+  let mut n = 0;
+  for g in groups {
+    let key = g["group"].as_str().unwrap();
+    let obs = input
+      .lines()
+      .skip(1)
+      .map(|l| l.split(',').collect::<Vec<_>>())
+      .filter(|row| row[6] == key)
+      .collect::<Vec<_>>();
+    assert_eq!(g["intervals"], obs.len());
+    n += obs.len();
+    for p in g["rows"].as_array().unwrap() {
+      let t = p["time"].as_f64().unwrap();
+      let at_risk = obs
+        .iter()
+        .filter(|v| v[1].parse::<f64>().unwrap() >= t)
+        .count();
+      let events = obs
+        .iter()
+        .filter(|v| v[1].parse::<f64>().unwrap() == t && v[2] == "1")
+        .count();
+      assert_eq!(p["at_risk"], at_risk);
+      assert_eq!(p["failures"], events);
+    }
+  }
+  assert_eq!(n, 400);
+  let csv = fs::read_to_string(&path).unwrap();
+  assert_eq!(csv.lines().count(), 401);
+  assert!(csv.lines().nth(1).unwrap().starts_with("1,10,0,0,0,0,"));
+  let again = run(input);
+  assert!(!again.status.success());
+  assert_eq!(csv, fs::read_to_string(path).unwrap());
+}
