@@ -380,6 +380,7 @@ pub struct ModelState {
 pub enum EstimationState {
   Linear(Box<LinearRegressionState>),
   RegularizedFit(Box<tabdat_stats::RegularizedResult>),
+  RegularizedCvFit(Box<tabdat_stats::RegularizedCvResult>),
   Lasso(ModelState),
   Postlasso(ModelState),
   Ridge(ModelState),
@@ -507,6 +508,11 @@ impl EstimationState {
   pub fn family(&self) -> EstimationFamily {
     match self {
       Self::Linear(..) => EstimationFamily::Linear,
+      Self::RegularizedCvFit(result) => match result.estimator {
+        tabdat_stats::CvEstimator::Cvlasso => EstimationFamily::Cvlasso,
+        tabdat_stats::CvEstimator::Cvridge => EstimationFamily::Cvridge,
+        tabdat_stats::CvEstimator::Cvelasticnet => EstimationFamily::Cvelasticnet,
+      },
       Self::RegularizedFit(fit) => match fit.estimator {
         tabdat_stats::RegularizedEstimator::Lasso => EstimationFamily::Lasso,
         tabdat_stats::RegularizedEstimator::Ridge => EstimationFamily::Ridge,

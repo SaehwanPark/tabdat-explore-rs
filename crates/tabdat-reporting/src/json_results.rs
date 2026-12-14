@@ -58,6 +58,9 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Ridge { .. }
     | Command::Elasticnet { .. }
     | Command::Postlasso { .. }
+    | Command::Cvlasso { .. }
+    | Command::Cvridge { .. }
+    | Command::Cvelasticnet { .. }
     | Command::Bayes { .. }
     | Command::Dml { .. }
     | Command::DrDid { .. }
@@ -224,6 +227,22 @@ pub fn supports_batch_command(command: &Command) -> bool {
 /// containers (whose leaves are checked individually) and result-free `exit`.
 pub fn supports_script_command(command: &Command) -> bool {
   supports_batch_command(command)
+}
+
+fn regularized_json(r: &tabdat_stats::RegularizedResult) -> Value {
+  use tabdat_stats::RegularizedEstimator::Postlasso;
+  let mut data = serde_json::to_value(r).expect("finite regularized result");
+  if let Some(sample) = &r.sample {
+    data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
+  }
+  data["solver"] = json!(if r.sweeps.is_some() {
+    "cyclic_coordinate_descent"
+  } else {
+    "jacobi_svd"
+  });
+  data["inference"] = json!((r.estimator == Postlasso).then_some("fixed_selected_design_only"));
+
+  data
 }
 
 fn quantile_bootstrap_json(
@@ -2138,24 +2157,39 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "format":"parquet"}),
       "PosteriorDrawsSavedResult",
     ),
+    ExecutionResult::RegularizedCv {
+      result: r,
+      report_path,
+    } => {
+      use tabdat_stats::CvEstimator::*;
+      let name = match r.estimator {
+        Cvlasso => "CvlassoRegressionResult",
+        Cvridge => "CvridgeRegressionResult",
+        Cvelasticnet => "CvelasticnetRegressionResult",
+      };
+      let mut data = regularized_json(&r.fit);
+      data["estimator"] = json!(r.estimator);
+      data["cv"] = json!(r.cv);
+      data["seed"] = json!(r.seed);
+      data["shuffle"] = json!("pcg64");
+      data["fold_sizes"] = json!(r.fold_sizes);
+      data["grid"] = json!(r.grid);
+      data["selected_index"] = json!(r.selected_index);
+      data["selected_alpha"] = json!(r.fit.alpha);
+      data["selected_l1_ratio"] = json!(r.fit.l1_ratio);
+      data["mean_mse"] = json!(r.grid[r.selected_index].mean_mse);
+      data["report_path"] = json!(report_path);
+      (data, name)
+    }
     ExecutionResult::Regularized(r) => {
       use tabdat_stats::RegularizedEstimator::*;
-      let mut data = serde_json::to_value(r).expect("finite regularized result");
-      if let Some(sample) = &r.sample {
-        data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
-      }
+      let data = regularized_json(r);
       let name = match r.estimator {
         Lasso => "LassoRegressionResult",
         Ridge => "RidgeRegressionResult",
         Elasticnet => "ElasticnetRegressionResult",
         Postlasso => "PostlassoRegressionResult",
       };
-      data["solver"] = json!(if r.sweeps.is_some() {
-        "cyclic_coordinate_descent"
-      } else {
-        "jacobi_svd"
-      });
-      data["inference"] = json!((r.estimator == Postlasso).then_some("fixed_selected_design_only"));
       (data, name)
     }
     ExecutionResult::BayesLinear(r) => {

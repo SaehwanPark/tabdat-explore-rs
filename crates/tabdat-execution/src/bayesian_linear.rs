@@ -125,6 +125,13 @@ impl Session {
         &fit.coefficients,
         fit.include_intercept,
       ),
+      Some(EstimationState::RegularizedCvFit(result)) => (
+        result.estimator.name(),
+        &result.fit.outcome,
+        result.fit.prediction_names(),
+        &result.fit.coefficients,
+        result.fit.include_intercept,
+      ),
       Some(EstimationState::RegularizedFit(fit)) => (
         fit.estimator.name(),
         &fit.outcome,

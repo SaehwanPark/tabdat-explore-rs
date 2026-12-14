@@ -3,6 +3,9 @@
 
 mod output;
 mod plot;
+mod staging;
+mod tuning_report;
+pub use tuning_report::publish_tuning_report;
 mod stata_input;
 pub use output::{OutputFormat, prepare_output_path, publish_parquet};
 pub use plot::{publish_svg, validate_svg_path};

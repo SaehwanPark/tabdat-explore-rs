@@ -1239,6 +1239,10 @@ pub enum ExecutionResult {
   XtData(XtDataResult),
   BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
   Regularized(Box<tabdat_stats::RegularizedResult>),
+  RegularizedCv {
+    result: Box<tabdat_stats::RegularizedCvResult>,
+    report_path: PathBuf,
+  },
   BayesMcmc(Box<tabdat_stats::BayesMcmcResult>),
   PosteriorDrawsSaved {
     path: PathBuf,

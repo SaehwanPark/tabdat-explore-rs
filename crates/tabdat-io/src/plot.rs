@@ -1,19 +1,8 @@
 //! Atomic no-clobber publication of already generated SVG, not an SVG input API.
 
-use std::fs::{File, OpenOptions};
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use crate::staging::Stage;
+use std::path::Path;
 use tabdat_domain::RuntimeError;
-
-static STAGE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
-
-struct OwnedStage(PathBuf);
-impl Drop for OwnedStage {
-  fn drop(&mut self) {
-    let _ = std::fs::remove_file(&self.0);
-  }
-}
 
 fn failure(path: &Path, message: impl Into<String>) -> RuntimeError {
   RuntimeError::PlotWriteFailed {
@@ -36,27 +25,6 @@ pub fn validate_svg_path(path: &Path) -> Result<(), RuntimeError> {
   Ok(())
 }
 
-fn create_stage(parent: &Path, target: &Path) -> Result<(OwnedStage, File), RuntimeError> {
-  for _ in 0..100 {
-    let serial = STAGE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let path = parent.join(format!(".tabdat-svg-{}-{serial}.tmp", std::process::id()));
-    match OpenOptions::new().write(true).create_new(true).open(&path) {
-      Ok(file) => return Ok((OwnedStage(path), file)),
-      Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-      Err(e) => {
-        return Err(failure(
-          target,
-          format!("could not create sibling stage: {e}"),
-        ));
-      }
-    }
-  }
-  Err(failure(
-    target,
-    "could not allocate an exclusive sibling stage",
-  ))
-}
-
 /// Render before calling. A sibling stage is fully written and closed before
 /// hard-link publication, which is atomic and never replaces any existing entry
 /// (including a symlink). This requires a local hard-link-capable filesystem;
@@ -69,13 +37,9 @@ pub fn publish_svg(path: &Path, svg: &str) -> Result<(), RuntimeError> {
     .unwrap_or(Path::new("."));
   std::fs::create_dir_all(parent)
     .map_err(|e| failure(path, format!("could not create parent directories: {e}")))?;
-  let (stage, mut file) = create_stage(parent, path)?;
-  file
-    .write_all(svg.as_bytes())
-    .and_then(|()| file.flush())
+  let stage = Stage::write(parent, "svg", svg)
     .map_err(|e| failure(path, format!("could not write SVG stage: {e}")))?;
-  drop(file);
-  std::fs::hard_link(&stage.0, path).map_err(|e| {
+  stage.publish(path).map_err(|e| {
     if e.kind() == std::io::ErrorKind::AlreadyExists {
       failure(path, "target already exists; choose a new SVG path")
     } else {
@@ -91,6 +55,11 @@ pub fn publish_svg(path: &Path, svg: &str) -> Result<(), RuntimeError> {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+  };
+  static STAGE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
   struct Directory(PathBuf);
   impl Directory {
     fn new() -> Self {

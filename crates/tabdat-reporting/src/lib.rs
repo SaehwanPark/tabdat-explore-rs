@@ -10,5 +10,6 @@ pub mod help;
 pub mod histogram_svg;
 pub mod json_results;
 pub mod quantile_slope_svg;
+pub mod regularized_cv;
 pub mod scatter_svg;
 pub mod terminal;
