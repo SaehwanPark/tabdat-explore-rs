@@ -5871,9 +5871,9 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     },
     None => None,
   };
-  if frailty.is_some() && distribution != StregDistribution::Weibull {
+  if frailty.is_some() && distribution == StregDistribution::Gompertz {
     return Err(ParseError::new(
-      "streg option frailty(invgauss) requires dist(weibull)",
+      "streg option frailty(invgauss) requires dist(exponential) or dist(weibull)",
     ));
   }
 
@@ -16756,6 +16756,15 @@ mod tests {
       panic!("streg")
     };
     assert_eq!(command.frailty, Some(StregFrailty::InverseGaussian));
+    let Command::Streg { command } =
+      parse_command("streg time age, failure(died) dist(exponential) frailty(invgauss) robust")
+        .unwrap()
+    else {
+      panic!("streg")
+    };
+    assert_eq!(command.distribution, StregDistribution::Exponential);
+    assert_eq!(command.frailty, Some(StregFrailty::InverseGaussian));
+    assert!(command.robust);
   }
 
   #[test]
@@ -16835,7 +16844,7 @@ mod tests {
       ),
       (
         "streg time age, failure(event) dist(gompertz) frailty(invgauss)",
-        "streg option frailty(invgauss) requires dist(weibull)",
+        "streg option frailty(invgauss) requires dist(exponential) or dist(weibull)",
       ),
       (
         "streg time age, failure(event) dist(weibull) frailty(invgauss) frailty(invgauss)",

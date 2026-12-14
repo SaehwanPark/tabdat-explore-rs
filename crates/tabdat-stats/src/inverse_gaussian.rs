@@ -1,4 +1,66 @@
-use super::{Evaluation, Solution, StatsError, add_compensated, failed};
+//! Independent mean-one inverse-Gaussian mixing for duration models.
+use crate::{
+  StatsError,
+  gaussian_mle::{Evaluation, Solution},
+  matrix::add_compensated,
+};
+use serde::{Deserialize, Serialize};
+
+fn failed(message: &str) -> StatsError {
+  StatsError::EstimationFailed(format!("inverse-Gaussian frailty: {message}"))
+}
+
+/// Mean-one inverse-Gaussian frailty with one independent draw per spell.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InverseGaussianFrailty {
+  pub variance: f64,
+  pub log_variance: f64,
+  pub standard_error: f64,
+  pub log_standard_error: f64,
+  pub confidence_lower: Option<f64>,
+  pub confidence_upper: Option<f64>,
+  /// The nuisance variance in the same-sample predictor-only null restriction.
+  pub null_variance: f64,
+}
+
+impl InverseGaussianFrailty {
+  pub(super) fn report(
+    log_variance: f64,
+    log_variance_cov: f64,
+    null_variance: f64,
+  ) -> Result<Self, StatsError> {
+    let estimate =
+      crate::estimates::normal_inference("lnfrailty".into(), log_variance, log_variance_cov)
+        .ok_or_else(|| failed("invalid log-variance uncertainty"))?;
+    let variance = log_variance.exp();
+    let standard_error = variance * estimate.standard_error;
+    if !standard_error.is_finite() || !variance.is_finite() || variance <= 0.0 {
+      return Err(failed("unrepresentable frailty variance or standard error"));
+    }
+    let interval = estimate
+      .confidence_lower
+      .zip(estimate.confidence_upper)
+      .map(|(lo, hi)| (lo.exp(), hi.exp()))
+      .filter(|(lo, hi)| *lo > 0.0 && hi.is_finite());
+    Ok(Self {
+      variance,
+      log_variance,
+      standard_error,
+      log_standard_error: estimate.standard_error,
+      confidence_lower: interval.map(|(lo, _)| lo),
+      confidence_upper: interval.map(|(_, hi)| hi),
+      null_variance,
+    })
+  }
+}
+
+/// Exponential fixes the Weibull shape at one, removing the entire shape
+/// coordinate from the score, observed information and prediction index.
+#[derive(Clone, Copy)]
+pub(super) enum Baseline {
+  Exponential,
+  Weibull { log_scale: f64 },
+}
 
 const LN_2: f64 = std::f64::consts::LN_2;
 
@@ -72,13 +134,17 @@ fn evaluate(
   x: &[Vec<f64>],
   log_time: &[f64],
   events: &[f64],
-  log_scale: f64,
+  baseline: Baseline,
   params: &[f64],
 ) -> Result<Evaluation, StatsError> {
   let p = params.len();
-  let k = p - 2;
-  let gamma = params[k];
-  let log_variance = params[k + 1];
+  let k = x[0].len();
+  let last = p - 1;
+  let (gamma, log_scale) = match baseline {
+    Baseline::Exponential => (1., 1.),
+    Baseline::Weibull { log_scale } => (params[k], log_scale),
+  };
+  let log_variance = params[last];
   if gamma <= 0.0
     || params.iter().any(|v| !v.is_finite())
     || !log_variance.exp().is_finite()
@@ -97,19 +163,15 @@ fn evaluate(
   let mut information_error = vec![vec![0.0; p]; p];
   for ((row, &time), &event) in x.iter().zip(log_time).zip(events) {
     let l = time / log_scale;
+    let shape_term = matches!(baseline, Baseline::Weibull { .. }).then_some(&l);
     let eta: f64 = row.iter().zip(params).map(|(v, b)| v * b).sum();
     let log_h = eta + gamma * l;
     let d = row_derivatives(log_h, log_variance, event);
     let contribution = event * (log_shape + log_h + d.log_adjustment) - d.cumulative_hazard;
     add_compensated(&mut likelihood, &mut likelihood_error, contribution);
-    for (i, &z_i) in row.iter().chain(std::iter::once(&l)).enumerate() {
+    for (i, &z_i) in row.iter().chain(shape_term).enumerate() {
       add_compensated(&mut score[i], &mut score_error[i], z_i * d.log_h_score);
-      for (j, &z_j) in row
-        .iter()
-        .chain(std::iter::once(&l))
-        .take(i + 1)
-        .enumerate()
-      {
+      for (j, &z_j) in row.iter().chain(shape_term).take(i + 1).enumerate() {
         add_compensated(
           &mut information[i][j],
           &mut information_error[i][j],
@@ -117,21 +179,23 @@ fn evaluate(
         );
       }
       add_compensated(
-        &mut information[k + 1][i],
-        &mut information_error[k + 1][i],
+        &mut information[last][i],
+        &mut information_error[last][i],
         z_i * d.cross_information,
       );
     }
-    add_compensated(&mut score[k], &mut score_error[k], event / gamma);
-    add_compensated(&mut score[k + 1], &mut score_error[k + 1], d.variance_score);
+    if shape_term.is_some() {
+      add_compensated(&mut score[k], &mut score_error[k], event / gamma);
+      add_compensated(
+        &mut information[k][k],
+        &mut information_error[k][k],
+        event / gamma / gamma,
+      );
+    }
+    add_compensated(&mut score[last], &mut score_error[last], d.variance_score);
     add_compensated(
-      &mut information[k][k],
-      &mut information_error[k][k],
-      event / gamma / gamma,
-    );
-    add_compensated(
-      &mut information[k + 1][k + 1],
-      &mut information_error[k + 1][k + 1],
+      &mut information[last][last],
+      &mut information_error[last][last],
       d.variance_information,
     );
   }
@@ -159,17 +223,21 @@ pub(super) fn optimize(
   x: &[Vec<f64>],
   log_time: &[f64],
   events: &[f64],
-  log_scale: f64,
+  baseline: Baseline,
   max_iterations: usize,
-  ordinary: &Solution,
+  ordinary: (&[f64], f64),
   intercept: bool,
 ) -> Result<Option<Solution>, StatsError> {
   let event_rate = events.iter().sum::<f64>() / x.len() as f64;
-  let ordinary_likelihood = ordinary.evaluation.log_likelihood;
+  let (theta, ordinary_likelihood) = ordinary;
   let minimum_improvement = 64.0 * f64::EPSILON * (1.0 + ordinary_likelihood.abs());
   let mut best: Option<Solution> = None;
-  for variance in [1.0_f64, 8.0, 32.0] {
-    let mut start = ordinary.theta.clone();
+  let starts = match baseline {
+    Baseline::Exponential => [0.25, 1., 8.],
+    Baseline::Weibull { .. } => [1.0_f64, 8., 32.],
+  };
+  for variance in starts {
+    let mut start = theta.to_vec();
     if intercept {
       // H = H_marginal + variance*H_marginal^2/2 at a representative spell.
       start[0] += (0.5 * variance * event_rate).ln_1p() / x[0][0];
@@ -179,8 +247,8 @@ pub(super) fn optimize(
       start,
       x.len(),
       max_iterations,
-      "weibull inverse-Gaussian frailty",
-      |params| evaluate(x, log_time, events, log_scale, params),
+      "inverse-Gaussian frailty",
+      |params| evaluate(x, log_time, events, baseline, params),
     ) && candidate.evaluation.log_likelihood > ordinary_likelihood + minimum_improvement
       && best
         .as_ref()
@@ -190,14 +258,18 @@ pub(super) fn optimize(
     }
   }
   if best.is_none() {
-    let k = ordinary.theta.len() - 1;
+    let k = x[0].len();
     let boundary_score: f64 = x
       .iter()
       .zip(log_time)
       .zip(events)
       .map(|((row, &time), &event)| {
-        let eta: f64 = row.iter().zip(&ordinary.theta).map(|(v, b)| v * b).sum();
-        let h = (eta + ordinary.theta[k] * (time / log_scale)).exp();
+        let eta: f64 = row.iter().zip(theta).map(|(v, b)| v * b).sum();
+        let log_baseline = match baseline {
+          Baseline::Exponential => time,
+          Baseline::Weibull { log_scale } => theta[k] * (time / log_scale),
+        };
+        let h = (eta + log_baseline).exp();
         h * (0.5 * h - event)
       })
       .sum();
@@ -223,24 +295,31 @@ mod tests {
     let log_time = [-1.4, 0.8, 2.2];
     let events = [0.0, 1.0, 1.0];
     for log_variance in [-20.0, -0.6, 1.7, 5.6] {
-      let params = [0.2, -0.4, 1.6, log_variance];
-      let e = evaluate(&x, &log_time, &events, 1.3, &params).unwrap();
-      let delta = 1e-5;
-      for j in 0..params.len() {
-        let mut above = params;
-        let mut below = params;
-        above[j] += delta;
-        below[j] -= delta;
-        let plus = evaluate(&x, &log_time, &events, 1.3, &above).unwrap();
-        let minus = evaluate(&x, &log_time, &events, 1.3, &below).unwrap();
-        let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
-        assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
-        for i in 0..params.len() {
-          let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
-          assert!(
-            (curvature - e.information[i][j]).abs() < 1e-8,
-            "observed information coordinate ({i}, {j})",
-          );
+      for (baseline, params) in [
+        (
+          Baseline::Weibull { log_scale: 1.3 },
+          vec![0.2, -0.4, 1.6, log_variance],
+        ),
+        (Baseline::Exponential, vec![0.2, -0.4, log_variance]),
+      ] {
+        let e = evaluate(&x, &log_time, &events, baseline, &params).unwrap();
+        let delta = 1e-5;
+        for j in 0..params.len() {
+          let mut above = params.clone();
+          let mut below = params.clone();
+          above[j] += delta;
+          below[j] -= delta;
+          let plus = evaluate(&x, &log_time, &events, baseline, &above).unwrap();
+          let minus = evaluate(&x, &log_time, &events, baseline, &below).unwrap();
+          let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
+          assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
+          for i in 0..params.len() {
+            let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
+            assert!(
+              (curvature - e.information[i][j]).abs() < 1e-8,
+              "observed information coordinate ({i}, {j})",
+            );
+          }
         }
       }
     }

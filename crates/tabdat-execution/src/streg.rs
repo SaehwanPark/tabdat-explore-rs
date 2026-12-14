@@ -15,9 +15,9 @@ impl Session {
     if command.hazard_ratios && command.predictors.is_empty() {
       return Err(streg_error("hr requires at least one predictor".into()));
     }
-    if command.frailty.is_some() && command.distribution != StregDistribution::Weibull {
+    if command.frailty.is_some() && command.distribution == StregDistribution::Gompertz {
       return Err(streg_error(
-        "frailty(invgauss) requires dist(weibull)".into(),
+        "frailty(invgauss) requires dist(exponential) or dist(weibull)".into(),
       ));
     }
     if command.cluster_variable.is_some() && command.distribution != StregDistribution::Exponential
@@ -214,7 +214,12 @@ impl Session {
         Ok(ExecutionResult::Gompertz(Box::new(result)))
       }
       StregDistribution::Exponential => {
-        let mut result = tabdat_stats::fit_exponential(
+        let fit = if command.frailty.is_some() {
+          tabdat_stats::fit_exponential_inverse_gaussian
+        } else {
+          tabdat_stats::fit_exponential
+        };
+        let mut result = fit(
           &problem,
           &command.failure_variable,
           &events,
@@ -305,7 +310,7 @@ impl Session {
     let mut names = predictors.clone();
     let timed = command.kind != PredictKind::Xb
       && !(command.kind == PredictKind::Hazard
-        && matches!(state, EstimationState::ExponentialFit(_)));
+        && matches!(state, EstimationState::ExponentialFit(s) if s.inverse_gaussian_frailty.is_none()));
     if timed {
       names.push(time_variable.clone());
     }

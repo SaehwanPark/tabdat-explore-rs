@@ -183,10 +183,13 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   Missing or nonfinite required regressors give NULL. A numerical range
   failure aborts atomically. At most 10,000 current rows, point estimates
   only. See help heckman for the Gaussian assumptions and formulas.
-- Exponential `streg` uses `xb` for log hazard and `hazard` for its
+- Ordinary exponential `streg` uses `xb` for log hazard and `hazard` for its
   exponential. Both need only current X. `cumhaz` and `survival`
   also require current nonnegative time. They return zero and one at
-  time zero. These predictions use the retained fit without a refit.
+  time zero. With `frailty(invgauss)`, `xb` remains the conditional PH index.
+  The population hazard also requires time, reaching exp(xb) at zero.
+  Cumulative hazard and survival integrate over the frailty distribution.
+  These predictions use the retained fit without a refit.
 - Native Weibull/Gompertz streg: xb (PH X beta), hazard (instantaneous hazard), cumhaz
   (cumulative hazard), survival (net exp(-H)). Timed modes require current X and
   the original time name, never event; xb requires current X only. Missing/nonfinite

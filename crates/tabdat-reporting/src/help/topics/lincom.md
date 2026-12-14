@@ -23,8 +23,8 @@ unclaimed `_cons` for the constant. Zero sampling variance fails.
 After `streg` or `stcox`, use `lincom expression` for an affine
 combination of PH coefficients with normal inference. Include `intercept`
 for a fitted constant. Additional covariance coordinates are `lnshape`
-for Weibull, `lnfrailty` for its optional log frailty variance and `gamma`
-for Gompertz. The fitted covariance includes their cross terms.
+for Weibull, `lnfrailty` for the optional log frailty variance in an
+exponential or Weibull fit and `gamma` for Gompertz. The fitted covariance includes their cross terms.
 
 Use `lincom ui + 0.5 * rr_ui + 0.1 * dr_ui, hr` when moving UI receipt
 from 0 to 1 at replacement 0.5 and disregard 0.1. Supply a nonzero change

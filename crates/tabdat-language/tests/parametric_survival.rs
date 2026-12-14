@@ -5,6 +5,7 @@ fn explicit_and_declared_rate_only_and_source_coefficient_forms() {
     "streg t, failure(d) dist(exponential)",
     "streg, dist(exponential)",
     "streg, DIST(EXPONENTIAL) ROBUST",
+    "streg, dist(exponential) frailty(invgauss)",
   ] {
     match parse_command(line).unwrap() {
       Command::Streg { command } => {
@@ -42,7 +43,7 @@ fn reject_missing_predictors_for_other_families_or_empty_indices_and_malformed_s
     "streg, dist(exponential) noconstant",
     "streg t, failure(d) noconstant dist(exponential)",
     "streg x, dist(exponential) robust cluster(id)",
-    "streg x, dist(exponential) frailty(invgauss)",
+    "streg x, dist(exponential) frailty(gamma)",
     "streg x, dist(exponential) nohr(y)",
     "streg x, dist(exponential) nohr nohr",
     "stcox x, nohr nohr",
@@ -56,6 +57,8 @@ fn reject_missing_predictors_for_other_families_or_empty_indices_and_malformed_s
 fn hr_is_an_optional_serde_field_for_explicit_and_declared_ph_fits_only() {
   for line in [
     "streg x z, dist(weibull) frailty(invgauss)",
+    "streg x, dist(exponential) frailty(invgauss) cluster(site)",
+    "streg t x, failure(d) dist(exponential) frailty(invgauss) robust noconstant",
     "streg t x, failure(event) dist(gompertz) noconstant",
     "streg x, dist(exponential) cluster(g)",
     "stcox x z, robust",

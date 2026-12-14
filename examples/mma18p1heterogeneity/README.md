@@ -56,4 +56,6 @@ printed precision. JSON and text produce byte-identical CSVs and SVGs.
 Synthetic controls cover tied events and censors, terminal zero survival,
 invalid residuals, and preservation of an occupied output. The
 [exponential-gamma workflow](exponential_gamma.md) separately covers
-Figure 18.3 and its Table 18.1 column.
+Figure 18.3 and its Table 18.1 column. For [Tables 18.1 and 18.2](duration_models.md)
+start with the original Stata data and compare all four specifications,
+including the omitted exponential inverse-Gaussian fit.

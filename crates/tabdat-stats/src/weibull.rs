@@ -13,7 +13,7 @@ use crate::{EstimationProblem, EstimationSample, StatsError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-mod frailty;
+use crate::inverse_gaussian as frailty;
 
 pub const MAX_WEIBULL_OBSERVATIONS: usize = 10_000;
 pub const MAX_WEIBULL_PARAMETERS: usize = 64;
@@ -50,18 +50,8 @@ pub struct WeibullShape {
   pub confidence_upper: Option<f64>,
 }
 
-/// Mean-one inverse-Gaussian frailty with one independent draw per spell.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct WeibullFrailty {
-  pub variance: f64,
-  pub log_variance: f64,
-  pub standard_error: f64,
-  pub log_standard_error: f64,
-  pub confidence_lower: Option<f64>,
-  pub confidence_upper: Option<f64>,
-  /// The nuisance variance in the same-sample predictor-only null restriction.
-  pub null_variance: f64,
-}
+/// Compatibility name for the shared inverse-Gaussian variance report.
+pub type WeibullFrailty = crate::InverseGaussianFrailty;
 
 /// Shared rank-aware coefficient-only chi-square contract, without family refit.
 pub type WeibullOmnibusWald = BinaryOmnibusWald;
@@ -390,9 +380,9 @@ fn fit_weibull_model(
       &x,
       &log_time,
       events,
-      log_scale,
+      frailty::Baseline::Weibull { log_scale },
       options.max_iterations,
-      &ordinary,
+      (&ordinary.theta, ordinary.evaluation.log_likelihood),
       problem.include_intercept,
     )?
     .ok_or_else(|| {
@@ -539,9 +529,12 @@ fn fit_weibull_model(
       &null_x,
       &log_time,
       events,
-      log_scale,
+      frailty::Baseline::Weibull { log_scale },
       options.max_iterations,
-      &ordinary_null,
+      (
+        &ordinary_null.theta,
+        ordinary_null.evaluation.log_likelihood,
+      ),
       problem.include_intercept,
     )? {
       Some(solution) => {
@@ -559,26 +552,7 @@ fn fit_weibull_model(
   };
   let frailty_result = log_variance
     .map(|log_variance| {
-      let estimate = inference("lnfrailty".into(), log_variance, covariance[k + 1][k + 1])?;
-      let variance = log_variance.exp();
-      let standard_error = variance * estimate.standard_error;
-      if !standard_error.is_finite() {
-        return Err(failed("unrepresentable frailty variance standard error"));
-      }
-      let interval = estimate
-        .confidence_lower
-        .zip(estimate.confidence_upper)
-        .map(|(lo, hi)| (lo.exp(), hi.exp()))
-        .filter(|(lo, hi)| *lo > 0.0 && hi.is_finite());
-      Ok(WeibullFrailty {
-        variance,
-        log_variance,
-        standard_error,
-        log_standard_error: estimate.standard_error,
-        confidence_lower: interval.map(|(lo, _)| lo),
-        confidence_upper: interval.map(|(_, hi)| hi),
-        null_variance,
-      })
+      WeibullFrailty::report(log_variance, covariance[k + 1][k + 1], null_variance)
     })
     .transpose()?;
   // Optimize the normalized objective: its omitted constant is parameter-free,
