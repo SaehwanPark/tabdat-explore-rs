@@ -187,7 +187,7 @@ without changing any locator.
 | Table 20.5 | 673 | Validated | Compare Poisson and NB2 estimates under model-based and robust uncertainty on 20,186 person-years. [Evidence](../../examples/mma20p1count/README.md) |
 | Table 20.6 | 674 | In progress | Observed and fitted frequencies match the revised program. Printed NB2 probabilities differ. [Evidence](../../examples/mma20p1count/README.md) |
 | Table 21.1 | 699 | Context | Mapping from assumptions to linear panel estimators. |
-| Table 21.2 | 710 | In progress | Reconcile the compact PSID comparison, identifying every coefficient, variance estimate and bootstrap target. [Evidence](../../examples/mma21p1panel/inventory.md) |
+| Table 21.2 | 710 | Validated | Refit six PSID designs and 3,000 whole-person resamples. Check 72 numeric entries and six blanks. Five full-sample results and four bootstrap SEs differ from print. [Evidence](../../examples/mma21p1panel/compact.md) |
 | Figure 21.1 | 712 | Validated | Check 5,320 pooled observations, OLS, LOWESS and all 253 distinct smoother endpoints against the authors’ drawing. [Evidence](../../examples/lowess-ties/README.md) |
 | Figure 21.2 | 713 | Validated | Compare 532 person means and 269 smoother endpoints. The largest tie range is 0.002252. [Evidence](../../examples/lowess-ties/README.md) |
 | Figure 21.3 | 713 | Validated | Check the recentered within series and 284 smoother endpoints. Keep its auxiliary OLS variance separate from fixed effects. [Evidence](../../examples/lowess-ties/README.md) |

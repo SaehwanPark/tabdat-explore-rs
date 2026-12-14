@@ -996,8 +996,7 @@ fn singular_cluster_wald_is_explicitly_unavailable_in_json_and_text_without_losi
   }
 }
 
-#[test]
-fn mom_comparisons_align_all_cohorts_and_leave_initial_differences_blank() {
+fn interleaved_mom() -> String {
   let mut csv = String::from("source_row,id,year,lnhr,lnwg\n");
   for t in (0..10).rev() {
     for id in (1..=532).rev() {
@@ -1008,6 +1007,12 @@ fn mom_comparisons_align_all_cohorts_and_leave_initial_differences_blank() {
       csv.push_str(&format!("{source},{id},{},{y},{x}\n", 1979 + t));
     }
   }
+  csv
+}
+
+#[test]
+fn mom_comparisons_align_all_cohorts_and_leave_initial_differences_blank() {
+  let csv = interleaved_mom();
   let dir = TestDir::new();
   fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
   let out = run(&dir, "comparisons.td", true);
@@ -1367,4 +1372,95 @@ fn manual_matrices_use_mean_rows_then_whole_people_with_fixed_weights() {
   }
   assert!(rows.next().is_none() && entries.next().is_none());
   assert_eq!(fs::read_to_string(dir.path().join("MOM.csv")).unwrap(), csv);
+}
+
+#[test]
+fn compact_panel_uses_the_two_requested_axes_and_preserves_the_fit_basis() {
+  let dir = TestDir::new();
+  let csv = interleaved_mom();
+  fs::write(dir.path().join("MOM.csv"), &csv).unwrap();
+  let output = run(&dir, "compact_fits.td", true);
+  assert!(
+    output.status.success(),
+    "{}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let events: Vec<Value> = std::str::from_utf8(&output.stdout)
+    .unwrap()
+    .lines()
+    .map(|line| serde_json::from_str(line).unwrap())
+    .collect();
+  let tables: Vec<_> = events
+    .iter()
+    .filter_map(|event| {
+      let data = &event["data"];
+      data.get("coefficient_table").map(|_| data)
+    })
+    .collect();
+  assert_eq!(tables.len(), 2);
+  for (table, name) in tables.iter().zip(["model_terms", "sandwich_terms"]) {
+    assert_eq!(table["coefficient_table"]["source"], name);
+    assert_eq!(table["coefficient_table"]["row_count"], 12);
+  }
+  let compact = &events.last().unwrap()["data"]["rows"];
+  let close = |value: &Value, target: &Value| {
+    assert!(
+      (value.as_f64().unwrap() - target.as_f64().unwrap()).abs() < 1e-10,
+      "{value} {target}"
+    );
+  };
+  for (i, name) in ["pols", "bextreg", "within", "fd", "gls", "ml"]
+    .iter()
+    .enumerate()
+  {
+    let m = &tables[0]["models"][i];
+    let r = &tables[1]["models"][i];
+    let row = &compact[i];
+    assert_eq!(m["name"], *name);
+    assert_eq!(row[0], *name);
+    close(&row[1], &m["coefficients"][0]["value"]);
+    close(&row[2], &m["coefficients"][1]["value"]);
+    close(&row[2], &r["coefficients"][1]["value"]);
+    close(&row[3], &r["coefficients"][1]["standard_error"]);
+    close(&row[4], &m["coefficients"][1]["standard_error"]);
+    let basis = match i {
+      1 | 2 => &m["linear_panel_statistics"],
+      4 | 5 => r,
+      _ => m,
+    };
+    close(&row[5], &basis["r_squared"]);
+    close(&row[6], &basis["root_mse"]);
+    let ss = &basis["linear_sums_of_squares"];
+    if i == 1 || i == 2 {
+      close(&row[7], &basis["residual_sum_of_squares"]);
+      close(&row[8], &basis["total_sum_of_squares"]);
+    } else {
+      close(&row[7], &ss["residual"]);
+      close(&row[8], &ss["total"]);
+    }
+    for field in 9..=11 {
+      assert_eq!(row[field].is_null(), i == 1 || i == 3);
+    }
+    assert_eq!(row[12], [5320, 532, 5320, 4788, 5320, 5320][i]);
+    assert_eq!(m["observation_count"], if i == 3 { 4788 } else { 5320 });
+  }
+  assert_eq!(fs::read_to_string(dir.path().join("MOM.csv")).unwrap(), csv);
+}
+
+#[test]
+fn compact_panel_stops_on_incomplete_or_nonunique_keys_before_any_refits() {
+  let csv = interleaved_mom();
+  let duplicate = csv.replacen(",532,1988,", ",531,1988,", 1);
+  assert_ne!(csv, duplicate);
+  for bad in [
+    duplicate,
+    csv.lines().take(5320).collect::<Vec<_>>().join("\n"),
+  ] {
+    let dir = TestDir::new();
+    fs::write(dir.path().join("MOM.csv"), &bad).unwrap();
+    let output = run(&dir, "compact.td", true);
+    assert!(!output.status.success());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("EstimateTableResult"));
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+  }
 }

@@ -7,6 +7,11 @@ pp.709–714, Table21.2 and Figures21.1–21.4; its overview says Table21.1 but
 its executable section labels and final display say Table21.2. Companion
 programs and illustrations not represented here remain required to inventory.
 
+The [compact reconciliation](compact.md) joins the six regressions,
+fixed-transform person sandwich SEs and paired whole-person bootstrap.
+The four differing historical resampling cells and five other printed
+differences are tracked separately from validation of these calculations.
+
 ## Slice contract
 
 This documentation slice splits the family-level ledger into independently

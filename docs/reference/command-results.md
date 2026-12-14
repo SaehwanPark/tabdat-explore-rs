@@ -389,7 +389,7 @@ See the [calendar examples](../../examples/mma21p1panel/calendar.md).
 session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, two-step IV GMM, logit, probit, lower Gaussian Tobit, joint ML and corrected two-step Heckman, Poisson, NB2,
 ordinary or Gaussian explicit-formula NLS, model-based or unit-clustered linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
-or Poisson GEE inference. `estimates table NAME [NAME ...] [, criteria]`
+or Poisson GEE inference. `estimates table NAME [NAME ...] [, criteria | into(TABLE)]`
 returns the explicitly requested columns in that order; `estimates drop NAME
 [NAME ...]` removes reports only. Names are case-sensitive ASCII identifiers of
 1–32 bytes. At most 32 stored reports, 64 coefficients per report, 1–8 unique
@@ -478,6 +478,36 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   `independent_log_likelihood`, `independence_lr_chi_square` and
   `independence_lr_p_value` for the one-df test of independence.
   The fit allows 66 parameters. Saving requires at most 64.
+
+  `into(TABLE)` also publishes a fresh inactive DuckDB table in the
+  current session. Only this variant adds `coefficient_table` (dataset
+  metadata, with `source` equal to the target name) to `EstimateTableResult`.
+  It requires Data and has read/write effects. Names follow `sql into`
+  identifier rules with case-sensitive lookup. Existing names, unknown
+  reports, duplicate requests or write errors leave the registry, relation,
+  labels and current estimator unchanged. A later `use TABLE` activates
+  the result. The report and the saved rows have independent lifetimes.
+
+  The table contains one row per `models[i].coefficients[j]` in that order.
+  Absent terms have no row. Missing optional values are SQL NULL.
+  The normalized intercept outside the clustered FE coefficient axis,
+  secondary Heckman blocks, sample indices, ancillary detail outside the
+  main vector and covariance matrices remain in the full report only.
+
+  | SQL type | Columns in the projection |
+  | --- | --- |
+  | BIGINT | `model_index`, `coefficient_index` (both zero-based), `cluster_count`, `observation_count`, `inference_df`, `residual_df`, `ss_count` |
+  | VARCHAR | `model`, `estimator`, `outcome`, `covariance`, `reference_distribution`, `cluster_variable`, `term`, `ss_basis` |
+  | DOUBLE | `estimate`, `standard_error`, `statistic`, `p_value`, `r_squared`, `root_mse`, `total_ss`, `residual_ss` |
+
+  `ss_basis` is `linear` for retained equation sums, `within` for unit
+  deviations or `between` for equally weighted person means. `ss_count`
+  counts the corresponding rows, which can differ from `observation_count`.
+  Both columns are NULL when sums are unavailable. Within and Between
+  R² and root MSE use the corresponding design. The other rows use the
+  top-level report fields and leave pseudo-R² in the full report.
+  [Table 21.2](../../examples/mma21p1panel/compact.md) joins two projections
+  by model position. Use `criteria` in a separate request.
 
   `criteria` opts into an ordered `criteria` array in `EstimateTableResult`.
   It is absent for existing table calls. Each element supplies `name`,
