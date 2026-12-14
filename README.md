@@ -139,6 +139,27 @@ editing and session-local history; Ctrl-C cancels pending input, not an executin
 command. Errors normally return to the interactive prompt; use batch/script
 modes when command failures must determine the process exit code.
 
+### Multiline queries
+
+Enter `sql """` in a session and close the query with another `"""`.
+Put an optional `into name` on the closing line. After `use data.csv`
+from the example above, try
+
+```text
+sql """
+SELECT x, y
+FROM active
+WHERE y IS NOT NULL
+ORDER BY x, y
+""" into complete
+count
+```
+
+The editor shows `...>` while waiting and records the complete command as
+one history entry. Ctrl-C discards pending input. Piped lines use the same
+SQL grouping without prompts. An unfinished query at end of input produces
+one error. Use `run` or `-f` for script directives and source locations.
+
 ## Batch, scripts and JSON
 
 ```sh

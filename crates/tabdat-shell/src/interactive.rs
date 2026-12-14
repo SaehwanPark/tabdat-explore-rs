@@ -10,7 +10,25 @@ const WELCOME: &str = "TabDat — type help or ? for core workflows; exit to qui
 enum InputEvent {
   Line(String),
   Interrupted,
+  UnclosedSql,
   Eof,
+}
+
+/// Keep pending SQL local to one read. Cancellation or an I/O error
+/// discards the whole buffer before any command can reach the session.
+fn read_statement(mut next: impl FnMut(bool) -> io::Result<InputEvent>) -> io::Result<InputEvent> {
+  let mut sql = tabdat_language::script::SqlCommandBuffer::default();
+  loop {
+    match next(sql.is_pending())? {
+      InputEvent::Line(line) => {
+        if let Some(command) = sql.push_line(&line) {
+          return Ok(InputEvent::Line(command));
+        }
+      }
+      InputEvent::Eof if sql.is_pending() => return Ok(InputEvent::UnclosedSql),
+      other => return Ok(other),
+    }
+  }
 }
 
 fn run_session_with_input(
@@ -34,6 +52,15 @@ fn run_session_with_input(
         writeln!(output, "Input cancelled.")?;
         output.flush()?;
         continue;
+      }
+      InputEvent::UnclosedSql => {
+        writeln!(
+          errors,
+          "Error: {}",
+          tabdat_language::script::UNCLOSED_SQL.escape_debug()
+        )?;
+        errors.flush()?;
+        return Ok(());
       }
       InputEvent::Eof => {
         if prompt {
@@ -122,12 +149,19 @@ fn run_session(
 ) -> io::Result<()> {
   run_session_with_input(
     |_| {
-      let mut line = String::new();
-      if input.read_line(&mut line)? == 0 {
-        Ok(InputEvent::Eof)
-      } else {
+      read_statement(|_| {
+        let mut line = String::new();
+        if input.read_line(&mut line)? == 0 {
+          return Ok(InputEvent::Eof);
+        }
+        if line.ends_with('\n') {
+          line.pop();
+          if line.ends_with('\r') {
+            line.pop();
+          }
+        }
         Ok(InputEvent::Line(line))
-      }
+      })
     },
     output,
     errors,
@@ -160,24 +194,28 @@ fn run_editor_session(output: &mut impl Write, errors: &mut impl Write) -> io::R
             .map_or(&[], |dataset| dataset.columns.as_slice()),
         );
       }
-      match editor.readline("tabdat> ") {
-        Ok(line) => {
-          let text = line.trim();
-          if !text.is_empty() && !text.starts_with('#') {
-            editor
-              .add_history_entry(line.as_str())
-              .map_err(io::Error::other)?;
+      let event = read_statement(|continuation| {
+        let prompt = if continuation { "   ...> " } else { "tabdat> " };
+        match editor.readline(prompt) {
+          Ok(line) => Ok(InputEvent::Line(line)),
+          Err(ReadlineError::Interrupted) => Ok(InputEvent::Interrupted),
+          #[cfg(unix)]
+          Err(ReadlineError::Signal(rustyline::error::Signal::Interrupt)) => {
+            Ok(InputEvent::Interrupted)
           }
-          Ok(InputEvent::Line(line))
+          Err(ReadlineError::Eof) => Ok(InputEvent::Eof),
+          Err(error) => Err(io::Error::other(error)),
         }
-        Err(ReadlineError::Interrupted) => Ok(InputEvent::Interrupted),
-        #[cfg(unix)]
-        Err(ReadlineError::Signal(rustyline::error::Signal::Interrupt)) => {
-          Ok(InputEvent::Interrupted)
+      })?;
+      if let InputEvent::Line(line) = &event {
+        let text = line.trim();
+        if !text.is_empty() && !text.starts_with('#') {
+          editor
+            .add_history_entry(line.as_str())
+            .map_err(io::Error::other)?;
         }
-        Err(ReadlineError::Eof) => Ok(InputEvent::Eof),
-        Err(error) => Err(io::Error::other(error)),
       }
+      Ok(event)
     },
     output,
     errors,
@@ -245,6 +283,75 @@ mod tests {
     .unwrap();
     assert!(output.is_empty());
     assert!(errors.is_empty());
+  }
+
+  #[test]
+  fn interrupted_sql_preserves_data_and_the_retained_model() {
+    let nonce = std::time::SystemTime::now()
+      .duration_since(std::time::UNIX_EPOCH)
+      .unwrap()
+      .as_nanos();
+    let csv = std::env::temp_dir().join(format!(
+      "tabdat-cancel-sql-{}-{nonce}.csv",
+      std::process::id()
+    ));
+    std::fs::write(&csv, "x,y\n0,1\n1,2\n2,4\n3,6\n").unwrap();
+    let mut input = [
+      (false, InputEvent::Line(format!("use {}", csv.display()))),
+      (false, InputEvent::Line("regress y x".into())),
+      (false, InputEvent::Line("sql \"\"\"".into())),
+      (
+        true,
+        InputEvent::Line("SELECT * FROM active WHERE FALSE".into()),
+      ),
+      (true, InputEvent::Line("drop x".into())),
+      (true, InputEvent::Interrupted),
+      (false, InputEvent::Line("predict fitted".into())),
+      (false, InputEvent::Line("count".into())),
+      (false, InputEvent::Eof),
+    ]
+    .into_iter();
+    let mut output = Vec::new();
+    let mut errors = Vec::new();
+    run_session_with_input(
+      |_| {
+        read_statement(|continuation| {
+          let (expected, event) = input.next().unwrap();
+          assert_eq!(continuation, expected);
+          Ok(event)
+        })
+      },
+      &mut output,
+      &mut errors,
+      false,
+    )
+    .unwrap();
+    std::fs::remove_file(csv).unwrap();
+    assert!(errors.is_empty());
+    assert!(
+      String::from_utf8(output)
+        .unwrap()
+        .ends_with("Input cancelled.\nPredicted: 4 rows, 3 columns\n4 rows\n")
+    );
+  }
+
+  #[test]
+  fn sql_input_keeps_a_single_history_entry_and_propagates_read_errors() {
+    let mut lines = ["sql \"\"\"", "select x", "from active", "\"\"\" into q"].into_iter();
+    let InputEvent::Line(full) =
+      read_statement(|_| Ok(InputEvent::Line(lines.next().unwrap().into()))).unwrap()
+    else {
+      panic!()
+    };
+    assert_eq!(full, "sql \"\"\"\nselect x\nfrom active\n\"\"\" into q");
+    let result = read_statement(|more| {
+      if more {
+        Err(io::Error::other("input failed"))
+      } else {
+        Ok(InputEvent::Line("sql \"\"\"".into()))
+      }
+    });
+    assert!(matches!(result,Err(e) if e.to_string()=="input failed"));
   }
 
   #[test]

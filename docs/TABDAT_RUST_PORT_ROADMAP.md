@@ -128,8 +128,9 @@ example inventories are authoritative for which bounded slices already exist.
 - Protect ordered script effects, source-classified errors, output-failure stopping
   and stable structured results. Add language features when a real replication
   requires them.
-- Improve completion, history, multiline editing and cancellation when analysis
-  friction demonstrates the need.
+- [Multiline SQL](../README.md#multiline-queries) shares command grouping across
+  scripts, the editor and piped lines. Ctrl-C cancels pending terminal input.
+  Improve completion and editing when real analyses expose friction.
 - Use the [performance harness](performance/core-workflow.md) for measurements.
   Packaging, licensing and platform claims require named-platform evidence.
 - MCP transport, remote/lazy engines, spatial modeling, regularization and extra

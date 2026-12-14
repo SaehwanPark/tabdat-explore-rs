@@ -48,6 +48,7 @@ fn interactive_help_aliases_topics_and_errors_preserve_session_data() {
   assert!(output.status.success());
   let stdout = String::from_utf8(output.stdout).unwrap();
   assert_eq!(stdout.matches("Interactive core workflow\n").count(), 2);
+  assert!(stdout.contains("to start a multiline query"));
   assert!(stdout.contains("Load local eager CSV/Parquet/Stata: use <path>"));
   assert!(stdout.contains(
     "local use/run paths, bare use/append/join registered names, and basic bare/backtick EDA variable lists"
@@ -550,5 +551,55 @@ fn eof_executes_the_final_unterminated_line_and_io_errors_are_fatal() {
     String::from_utf8(output.stderr)
       .unwrap()
       .contains("interactive I/O failed")
+  );
+}
+
+#[test]
+fn piped_sql_keeps_line_comments_blank_lines_crlf_and_destination() {
+  let fixture = Fixture::new();
+  let command=b"use data.csv\r\nSqL \"\"\"\r\nSELECT x, -- keep the next line\r\n\r\nx*3 AS z\r\nFROM active ORDER BY x DESC\r\n\"\"\" into saved\r\nsql SELECT x,z FROM active ORDER BY x DESC\r\ncount\r\nexit\r\n";
+  let out = run(&fixture, command);
+  assert!(out.status.success());
+  assert!(
+    out.stderr.is_empty(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let stdout = String::from_utf8(out.stdout).unwrap();
+  assert!(
+    stdout.contains("Created and activated table \"saved\": 2 rows, 2 columns"),
+    "{stdout}"
+  );
+  assert!(stdout.contains("x\tz\n3\t9\n1\t3\n"), "{stdout}");
+  assert!(stdout.ends_with("2 rows\n"));
+  assert!(!stdout.contains("tabdat>") && !stdout.contains("...>"));
+}
+
+#[test]
+fn unfinished_sql_is_one_error_and_never_runs_its_lines_as_commands() {
+  let fixture = Fixture::new();
+  let out = run(
+    &fixture,
+    b"use data.csv\nsql \"\"\"\nSELECT 1\nexport never.csv\ncount\nexit\n",
+  );
+  assert!(out.status.success());
+  let errors = String::from_utf8(out.stderr).unwrap();
+  assert_eq!(errors.lines().count(), 1, "{errors}");
+  assert!(errors.contains("sql multiline query is missing closing"));
+  assert!(!fixture.0.join("never.csv").exists());
+  assert_eq!(String::from_utf8(out.stdout).unwrap().lines().count(), 1);
+}
+
+#[test]
+fn closed_invalid_sql_recovers_and_one_line_queries_still_execute_immediately() {
+  let fixture = Fixture::new();
+  let out=run(&fixture,b"use data.csv\nsql \"\"\"\nSELECT absent FROM active\n\"\"\" into broken\nsql \"\"\"SELECT count(*) AS n FROM active\"\"\"\ncount\nexit\n");
+  assert!(out.status.success());
+  let errors = String::from_utf8(out.stderr).unwrap();
+  assert_eq!(errors.matches("Error:").count(), 1, "{errors}");
+  let stdout = String::from_utf8(out.stdout).unwrap();
+  assert!(
+    stdout.ends_with("n\n2\n(1 rows shown)\n2 rows\n"),
+    "{stdout}"
   );
 }
