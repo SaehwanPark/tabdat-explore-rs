@@ -67,13 +67,12 @@ and analytic score optimized with `optim`, then Newton refinement and
 two-width central differences of that score for observed information. `check_reference.py` verifies all
 source fingerprints and cells, exact sample positions, both JSON estimator
 results, all 38×38 joint covariance entries, the author log-likelihood/scale/
-correlation benchmark, and all ten source-row point projections. The R and Rust
-optimizers stop at slightly different points. The largest ML coefficient
-difference is below 2.12e−7 and the largest ML prediction difference
-below 3.04e−7. The checker uses a 1e−6 point tolerance for those quantities
-and 5e−9 for full covariance entries. Probit, OLS, and explicit two-step quantities use tighter
-1e-8 gates. These are explicit optimizer/reference tolerances, not author-data
-rounding applied to the Rust result.
+correlation benchmark, and all ten source-row point projections. Rust uses [analytic observed
+information](reports.md#joint-information) for the Newton corrections
+and covariance. The largest ML coefficient and prediction differences
+were below 4.84e−12 and 7.67e−12. The checker allows 1e−9 for ML points
+and 2e−10 for full covariance entries. Probit, OLS and explicit two-step
+points use 1e−8. Author-data rounding is checked separately.
 
 ## Reading the estimates
 

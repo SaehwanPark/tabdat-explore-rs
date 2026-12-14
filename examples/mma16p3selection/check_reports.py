@@ -54,18 +54,18 @@ def independent(saved,criteria,ref):
     # Compare small probability tails relatively. z amplifies the
     # coefficient differences when a reported SE is small.
     joint = name=="heckmle"
-    near(c["value"],row["value"],1e-6 if joint else 1e-8)
-    near(c["standard_error"],row["standard_error"],1e-8)
-    near(c["statistic"],row["statistic"],5e-6 if joint else 1e-8)
-    near(c["p_value"],row["p_value"],0,5e-5 if joint else 1e-8)
+    near(c["value"],row["value"],1e-9 if joint else 1e-8)
+    near(c["standard_error"],row["standard_error"],1e-9 if joint else 1e-8)
+    near(c["statistic"],row["statistic"],1e-8)
+    near(c["p_value"],row["p_value"],0,1e-8)
   assert len(seen)==111
   extra = saved["heckmle"]["limited_outcome"]
   for row in baseline.read_csv(ref/"parameters.csv"):
     key = row["name"]
-    near(extra[key],row["value"],1e-6)
-    near(extra[key+"_standard_error"],row["standard_error"],1e-8)
+    near(extra[key],row["value"],1e-9)
+    near(extra[key+"_standard_error"],row["standard_error"],1e-9)
     for actual,side in zip(extra[key+"_confidence_interval"],["lower","upper"],strict=True):
-      near(actual,row[side],1e-6)
+      near(actual,row[side],1e-9)
   lr, = baseline.read_csv(ref/"independence.csv")
   near(extra["independent_log_likelihood"],lr["independent"],1e-7)
   near(extra["independence_lr_chi_square"],lr["lr"],1e-7)

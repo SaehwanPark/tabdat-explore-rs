@@ -11,7 +11,7 @@ heckman y x1, selectdep(d) select(z1 z2) noconstant
 ```
 
 At least one outcome and one selection predictor are required. `d` is numeric
-exact0/1:1 means the outcome is observed/selected. `noconstant` removes the
+and must equal 0 or 1. A value of 1 means the outcome is observed/selected. `noconstant` removes the
 intercept from both equations. Robust and cluster covariance, weights, factors,
 general tests and prediction uncertainty are unavailable.
 For `twostep`, `estimates store NAME` saves both stages for `estimates table`.
@@ -36,10 +36,12 @@ not mutate data or labels; a failed fit clears stale estimation state.
 The joint model is `d = 1[z'a + u > 0]`, `y* = x'b + v`, with standard-normal
 u, Gaussian v with scale sigma, and correlation rho. Maximum likelihood uses
 the full observed-data likelihood and a deterministic start from the explicit
-two-step estimator. A result is returned only after strict optimizer convergence
-and positive-definite full observed information. No rho clipping, ridge, or
-pseudoinverse is used. At most10,000 eligible rows,32 parameters per equation,
-66 joint parameters, and200,000,000 bounded likelihood-work units are accepted.
+two-step estimator. BFGS locates a solution. Newton refinement uses analytic
+observed information, which must be positive definite. The final maximum
+scaled mean score and relative Newton correction must both be at most 1e-11.
+No rho clipping, ridge or pseudoinverse is used. Limits are 10,000 eligible
+rows, 32 parameters per equation, 66 joint parameters and 200,000,000
+likelihood-work units including curvature and line searches.
 
 Selection and outcome designs may differ. An excluded selection predictor is
 an assumption, not an automatic validity test. If none is present,
@@ -50,10 +52,10 @@ describe latent-mean associations, not causal effects.
 
 Maximum likelihood reports the full joint inverse observed-information
 covariance in `[outcome coefficients, selection coefficients, lnsigma, athrho]`
-order, asymptotic-normal95 intervals, transformed sigma/rho intervals, the
+order, asymptotic normal 95% intervals, transformed sigma/rho intervals, the
 delta-method uncertainty for lambda=rho*sigma, and the one-df LR test of
 rho=0 against the same-sample independent-equations model. ML covariance uses
-correction1 and includes cross-equation terms.
+a correction factor of 1 and includes cross-equation terms.
 
 The explicit `twostep` option fits a probit on all eligible units, then OLS on
 selected units with the generated inverse Mills regressor. Its probit and
@@ -81,7 +83,7 @@ expenditure this way.
 
 Current y/d are unnecessary. Each prediction requires only the relevant
 outcome and/or selection regressors; missing/nonfinite required regressors
-produce NULL. Predictions are point-only and limited to10,000 current rows.
+produce NULL. Predictions are point-only and limited to 10,000 current rows.
 Nonrepresented numerical values, missing/non-numeric columns, invalid targets,
 or unsupported options fail before publishing a column and preserve the owned
 fit, data and labels.

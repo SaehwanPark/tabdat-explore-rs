@@ -172,31 +172,33 @@ def main(directory: Path) -> None:
     close(float(two_step["rho"]), quantity(gates, "heckman_twostep_rho"), 1e-8, "two-step rho")
     require(two_step["joint_log_likelihood"] is None, "two-step must not report joint ML likelihood")
 
-    compare_vector(ml["estimates"]["outcome"], gates, "heckman_ml_outcome_value", "heckman_ml_outcome_standard_error", 1e-6)
-    compare_vector(ml["estimates"]["selection"], gates, "heckman_ml_selection_value", "heckman_ml_selection_standard_error", 1e-6)
+    compare_vector(ml["estimates"]["outcome"], gates, "heckman_ml_outcome_value", "heckman_ml_outcome_standard_error", 1e-9)
+    compare_vector(ml["estimates"]["selection"], gates, "heckman_ml_selection_value", "heckman_ml_selection_standard_error", 1e-9)
     dimension = 38
-    covariance_checks = compare_matrix(ml["covariance_matrix"], gates, "heckman_ml_covariance", dimension, 5e-9)
+    covariance_checks = compare_matrix(ml["covariance_matrix"], gates, "heckman_ml_covariance", dimension, 2e-10)
     parameter_names = ml["covariance_parameter_names"]
     require(len(parameter_names) == dimension, "ML covariance parameter count")
     require(parameter_names[-2:] == ["lnsigma", "athrho"], "ML covariance ancillary order")
-    close(float(ml["estimates"]["ancillary"][0]["value"]), quantity(gates, "heckman_ml_lnsigma"), 1e-6, "ML lnsigma")
-    close(float(ml["estimates"]["ancillary"][1]["value"]), quantity(gates, "heckman_ml_athrho"), 1e-6, "ML atanh(rho)")
+    close(float(ml["estimates"]["ancillary"][0]["value"]), quantity(gates, "heckman_ml_lnsigma"), 1e-9, "ML lnsigma")
+    close(float(ml["estimates"]["ancillary"][1]["value"]), quantity(gates, "heckman_ml_athrho"), 1e-9, "ML atanh(rho)")
     close(float(ml["likelihood"]["joint"]), quantity(gates, "heckman_ml_loglikelihood"), 1e-7, "joint log likelihood")
     close(float(ml["likelihood"]["independent"]), quantity(gates, "heckman_ml_independent_loglikelihood"), 1e-7, "independence log likelihood")
     close(float(ml["likelihood"]["independence_lr_chi_square"]), quantity(gates, "heckman_ml_independence_lr"), 1e-7, "independence LR")
-    close(float(ml["sigma"]["value"]), quantity(gates, "heckman_ml_sigma"), 1e-6, "ML sigma")
-    close(float(ml["rho"]["value"]), quantity(gates, "heckman_ml_rho"), 1e-6, "ML rho")
-    close(float(ml["lambda"]["value"]), quantity(gates, "heckman_ml_lambda"), 1e-6, "ML lambda")
+    close(float(ml["sigma"]["value"]), quantity(gates, "heckman_ml_sigma"), 1e-9, "ML sigma")
+    close(float(ml["rho"]["value"]), quantity(gates, "heckman_ml_rho"), 1e-9, "ML rho")
+    close(float(ml["lambda"]["value"]), quantity(gates, "heckman_ml_lambda"), 1e-9, "ML lambda")
     require(ml["covariance"] == "model_based_joint_observed_information", "ML covariance label")
     require(ml["identification_warning"] is not None, "no-exclusion warning")
     require(ml["optimizer"]["converged"] is True, "ML convergence")
+    for key in ("max_abs_scaled_score", "max_abs_scaled_step"):
+        require(0 <= ml["optimizer"][key] <= 1e-11, f"ML final {key}")
 
     for native_row, reference_row in zip(native_predictions, reference_predictions, strict=True):
         require(native_row["source_row"] == reference_row["source_row"], "prediction source-row order")
         for field in ["DMED", "MED", "LNMED"]:
             require((native_row[field] == "") == (reference_row[field] == ""), f"prediction source missingness {field}")
         for native_name, reference_name in PREDICTIONS.items():
-            close(float(native_row[native_name]), float(reference_row[reference_name]), 1e-6, f"prediction {native_name} row {native_row['source_row']}")
+            close(float(native_row[native_name]), float(reference_row[reference_name]), 1e-9 if native_name.startswith("ml_") else 1e-8, f"prediction {native_name} row {native_row['source_row']}")
 
     text = (directory / "native.txt").read_text(encoding="utf-8")
     for marker in [
