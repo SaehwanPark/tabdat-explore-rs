@@ -124,5 +124,24 @@ intervals, exhaust a risk set before new entries and test cluster rank.
 To check a failure, set `replace start = stop` before fitting. The fit
 rejects the first retained zero-length interval and clears stale estimates.
 Invalid intervals during prediction fail before any column is written.
-This example has no strata, weights, Efron ties, simultaneous bands or
-proportional-hazards adequacy test.
+This example has no strata, weights, Efron ties or simultaneous bands.
+
+## Check proportional hazards
+
+Use [ph.td](ph.td) with the same `observations.csv` for a separate
+model-based fit. The explicit `id(id)` verifies the histories. This
+diagnostic does not use the clustered covariance from `heart.td`.
+
+```sh
+ref="$ex/../mma17p4duration"
+"$bin" --json -f "$ex/ph.td" > ph.json
+Rscript "$ref/ph_reference.R" observations.csv ph_reference.csv
+python3 -B "$ref/check_ph.py" ph.json ph_reference.csv
+```
+
+For analysis time the global χ²(4) is 4.685239 with p = 0.3211.
+Log time, exit midranks and the Kaplan–Meier transform give p = 0.7145,
+0.6123 and 0.4825. These tests do not detect a trend in the coefficients
+on the chosen scales. Other time dependence may still be present.
+All 20 global and per-slope tests agree with R survival and direct
+risk-set calculations to the [documented tolerances](../mma17p4duration/ph.md).

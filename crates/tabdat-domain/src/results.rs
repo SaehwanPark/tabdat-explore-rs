@@ -1417,6 +1417,7 @@ pub enum ExecutionResult {
   OrdinalLogit(Box<tabdat_stats::OrdinalLogitResult>),
   OrdinalLogitMarginalEffects(Box<tabdat_stats::OrdinalLogitMarginalEffects>),
   ProportionalOddsTest(Box<tabdat_stats::ProportionalOddsTest>),
+  CoxPhTest(Box<tabdat_stats::CoxPhTest>),
   ConditionalLogit(Box<tabdat_stats::ConditionalLogitResult>),
   ConditionalLogitMarginalEffects(Box<tabdat_stats::ConditionalLogitMarginalEffects>),
   NonNormalizedNestedLogit(Box<tabdat_stats::NonNormalizedNestedLogitResult>),

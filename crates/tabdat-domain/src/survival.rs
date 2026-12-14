@@ -1,6 +1,7 @@
 //! Survival declarations belong to a single active table. Store roles only,
 //! so a later fit must establish its own complete sample and current support.
 use serde::{Deserialize, Serialize};
+pub use tabdat_stats::CoxTimeScale;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SurvivalDeclaration {

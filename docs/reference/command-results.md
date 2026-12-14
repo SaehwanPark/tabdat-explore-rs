@@ -2079,6 +2079,24 @@ and endpoints. There is no jump SE, adjusted-curve inference or simultaneous
 band. The [strike example](../../examples/mma17p1km/baseline.md) checks all
 three estimands on their distinct scales.
 
+## Proportional hazards checks
+
+`estat phtest [, detail log | rank | km]` after a model-based Cox fit
+returns `CoxPhTestResult`. The optional `detail` flag is independent of
+the choice of one transform. `time_scale` is `identity` by default or
+`log`, `rank` or `km`. The `method` is `breslow_time_interaction_score`
+and `reference_distribution` is `asymptotic_chi_square`. The global
+`statistic`, `degrees_of_freedom` and upper-tail `p_value` are accompanied
+by `observation_count`, `failure_count` and `distinct_failure_times`.
+`terms` appears only with `detail`, in predictor order. Each entry has
+`name`, `statistic` and `p_value` for one degree of freedom.
+
+The test uses stored information from the original risk sets. It
+requires slopes, multiple failure times and identifiable interactions
+for the selected transformation. It rejects robust and clustered fits.
+Success and failure preserve the table and estimates. See the
+[calculation and numerical evidence](../../examples/mma17p4duration/ph.md).
+
 ## Survival contrasts and joint tests
 
 After `streg` or `stcox`, `lincom` reports a `LincomResult` using an

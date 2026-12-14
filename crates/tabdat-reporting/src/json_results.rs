@@ -221,6 +221,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::Margins
             | EstatSubcommand::MarginsAtMeans
             | EstatSubcommand::MultinomialIia { .. }
+            | EstatSubcommand::PhTest { .. }
             | EstatSubcommand::ProportionalOdds
             | EstatSubcommand::Overdispersion
             | EstatSubcommand::OverdispersionNb1
@@ -1496,6 +1497,12 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       }),
       "OrdinalLogitResult",
     ),
+    ExecutionResult::CoxPhTest(r) => {
+      let mut data = json!(r);
+      data["method"] = json!("breslow_time_interaction_score");
+      data["reference_distribution"] = json!("asymptotic_chi_square");
+      (data, "CoxPhTestResult")
+    }
     ExecutionResult::ProportionalOddsTest(result) => (
       json!({
         "estimator":"ologit","test":"rao_score_test","null":"equal_slopes_across_cutpoints",
@@ -1799,6 +1806,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let mut data = serde_json::to_value(result).expect("finite Cox result");
       let object = data.as_object_mut().expect("Cox result object");
       for key in [
+        "ph_diagnostics",
         "fitted_xb",
         "fitted_cumulative_hazard",
         "fitted_survival",

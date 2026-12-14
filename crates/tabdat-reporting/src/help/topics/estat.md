@@ -1,5 +1,12 @@
 # estat
 
+After a model-based `stcox` with predictors, use `estat phtest` for a
+global score test of constant coefficients. `estat phtest, detail`
+adds a one-df test per predictor with no multiplicity correction.
+The default time function is analysis time. Choose one of `log`, `rank`
+or `km` for log time, midranks of all exit times, or one minus the
+Kaplan–Meier estimate just before each failure. See `help stcox`.
+
 How to invoke:
 `estat bayes` (after `bayes: regress`, `bayes: logit` or `bayes: sureg`, see `help bayes_prefix`)
 `estat dml` (after `dml linear`, counts, split and held-out errors)
