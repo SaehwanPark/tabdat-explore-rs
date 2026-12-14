@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod lpoly;
 pub mod script;
 mod stcox;
 mod tabulate;
@@ -171,6 +172,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "predict",
       "xtlogit",
       "lowess",
+      "lpoly",
       "mkspline",
       "did",
       "drdid",
@@ -318,6 +320,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "predict",
       "xtlogit",
       "lowess",
+      "lpoly",
       "mkspline",
       "did",
       "drdid",
@@ -454,6 +457,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "xtabond" => parse_xtabond_command(body),
     "xtlogit" => parse_xtlogit_command(body),
     "lowess" => parse_lowess_command(body),
+    "lpoly" => lpoly::parse(body),
     "mkspline" => parse_mkspline_command(body),
     "did" => parse_did_command(body),
     "drdid" => parse_drdid_command(body),

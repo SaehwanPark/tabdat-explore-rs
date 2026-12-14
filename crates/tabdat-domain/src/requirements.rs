@@ -84,6 +84,7 @@ impl Command {
       | Self::XtAbond { .. }
       | Self::XtLogit { .. }
       | Self::Lowess { .. }
+      | Self::Lpoly { .. }
       | Self::Mkspline { .. }
       | Self::Did { .. }
       | Self::DrDid { .. }

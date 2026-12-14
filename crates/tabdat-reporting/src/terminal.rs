@@ -4086,6 +4086,29 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.above_last,
       dataset_outcome("Generated", &result.dataset)
     ),
+    ExecutionResult::Lpoly(result) => format!(
+      "Local polynomial regression of {:?} on {:?}, degree {}\nEpanechnikov (epan2), half-width {}, evaluated at {:?}\nTraining rows {} of {}, evaluated {}, fitted {}, HC1 available for {}\nPositive weights per evaluation {} to {}, empty windows {}, deficient rank {}\nGenerated {}\nPointwise HC1 conditions on the design and bandwidth. Smoothing bias is uncorrected. Previous fit unchanged.\n{}",
+      result.command.outcome,
+      result.command.predictor,
+      result.command.degree,
+      result.bandwidth,
+      result
+        .command
+        .at
+        .as_ref()
+        .unwrap_or(&result.command.predictor),
+      result.sample.retained_indices.len(),
+      result.sample.total_observations,
+      result.evaluation_rows,
+      result.fitted_rows,
+      result.se_rows,
+      result.min_neighbors,
+      result.max_neighbors,
+      result.empty_windows,
+      result.singular_windows,
+      result.command.targets().join(" "),
+      dataset_outcome("Generated", &result.dataset)
+    ),
     ExecutionResult::Lowess(result) => format!(
       "Centered-rank LOWESS (nonrobust local linear / tricube)\nOutcome {:?}; predictor {:?}; generated {:?}\nRetained {} / {}; excluded {}\nBandwidth fraction {}; half-window {}; coincident-X local means {}\nStable numeric-X / eligible input tie order; shrinking endpoint rank windows.\nTied-X fits may differ and depend on input order.\nTraining-row smoother only: no inference or out-of-sample model; previous estimation state unchanged.\n{}",
       result.outcome,

@@ -86,6 +86,7 @@ impl Command {
       Command::XtAbond { .. } => "xtabond",
       Command::XtLogit { .. } => "xtlogit",
       Command::Lowess { .. } => "lowess",
+      Command::Lpoly { .. } => "lpoly",
       Command::Mkspline { .. } => "mkspline",
       Command::Did { .. } => "did",
       Command::DrDid { .. } => "drdid",
@@ -223,7 +224,7 @@ impl Command {
       Command::XtReg { .. } => &[CommandEffect::Read],
       Command::XtAbond { .. } => &[CommandEffect::Read],
       Command::XtLogit { .. } => &[CommandEffect::Read],
-      Command::Lowess { .. } | Command::Mkspline { .. } => {
+      Command::Lowess { .. } | Command::Lpoly { .. } | Command::Mkspline { .. } => {
         &[CommandEffect::Read, CommandEffect::Write]
       }
       Command::Did { .. } => &[CommandEffect::Read],

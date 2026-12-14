@@ -58,6 +58,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "line",
   "logit",
   "lowess",
+  "lpoly",
   "maxscore",
   "mi",
   "missing",
@@ -365,6 +366,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
       name: "lowess".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Write],
+      name: "lpoly".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1530,6 +1535,22 @@ fn get_command_schema(
         .map(|name| OptionDescriptor { name: name.into(), required: true })
         .collect(),
       syntax: "mkspline stub = variable, cubic knots(values)".into(),
+    }),
+    "lpoly" => Ok(CommandSchemaResult {
+      arguments: ["y_variable", "x_variable"]
+        .into_iter()
+        .map(|name| ArgumentDescriptor { name: name.into(), required: true })
+        .collect(),
+      help_topic,
+      name: "lpoly".into(),
+      options: ["bwidth", "kernel", "generate", "degree", "at", "se", "slope", "slopese", "neighbors"]
+        .into_iter()
+        .map(|name| OptionDescriptor {
+          name: name.into(),
+          required: matches!(name, "bwidth" | "kernel" | "generate"),
+        })
+        .collect(),
+      syntax: "lpoly y x, bwidth(h) kernel(epan2) generate(name) [degree(0|1) at(grid) se(name) slope(name) slopese(name) neighbors(name)]".into(),
     }),
     "lowess" => Ok(CommandSchemaResult {
       arguments: vec![

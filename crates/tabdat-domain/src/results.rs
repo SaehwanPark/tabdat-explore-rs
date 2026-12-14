@@ -1162,6 +1162,22 @@ pub struct MksplineResult {
   pub above_last: u64,
 }
 
+/// Training sample and counts over the independently selected evaluation rows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LpolyResult {
+  pub dataset: DatasetInfo,
+  pub command: crate::LpolyCommand,
+  pub bandwidth: f64,
+  pub sample: tabdat_stats::EstimationSample,
+  pub evaluation_rows: usize,
+  pub fitted_rows: usize,
+  pub se_rows: usize,
+  pub empty_windows: usize,
+  pub singular_windows: usize,
+  pub min_neighbors: usize,
+  pub max_neighbors: usize,
+}
+
 /// Current-row smoother provenance; values live in the appended dataset column.
 /// No inferential model is installed and any prior estimation state is unchanged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1285,6 +1301,7 @@ pub enum ExecutionResult {
   Generate(GenerateResult),
   /// Appends a nonrobust centred-rank current-row smoother, not an inference model.
   Lowess(Box<LowessResult>),
+  Lpoly(Box<LpolyResult>),
   /// Published columns from a fixed restricted cubic basis.
   Mkspline(Box<MksplineResult>),
   /// Replaces values in an existing column in the active dataset.
