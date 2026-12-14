@@ -134,6 +134,7 @@ mod iv_overid;
 mod iv_overid_score;
 pub mod least_squares;
 mod linear_prediction;
+mod local_polynomial;
 mod lowess;
 pub mod matching;
 pub mod matrix;
@@ -322,6 +323,9 @@ pub use least_squares::{
   fit_least_squares_with_options, predict_linear_response,
 };
 pub use linear_prediction::{LinearIndexInference, LinearIndexPrediction};
+pub use local_polynomial::{
+  LocalPolynomialPoint, MAX_LOCAL_PAIRS, MAX_LOCAL_ROWS, local_polynomial,
+};
 pub use lowess::{LowessSmoothing, MAX_LOWESS_OBSERVATIONS, MAX_LOWESS_WORK, smooth_lowess};
 pub use matrix::{
   covariance_matrix, f_distribution_survival_probability, invert, mean, multiply, multiply_vector,

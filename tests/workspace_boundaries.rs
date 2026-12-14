@@ -150,6 +150,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"hurdle","effects":["read"]},
     {"name":"ivprobit","effects":["read"]},
     {"name":"line","effects":["read","plot"]},
+    {"name":"lpoly","effects":["read","write"]},
     {"name":"maxscore","effects":["read"]},
     {"name":"mi","effects":["read","write"]},
     {"name":"mkspline","effects":["read","write"]},

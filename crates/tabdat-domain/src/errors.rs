@@ -563,6 +563,8 @@ pub enum RuntimeError {
   NlFailed(String),
   /// Unsupported current-row LOWESS request, numeric failure or publication failure.
   LowessFailed(String),
+  /// Invalid local regression request or publication failure.
+  LpolyFailed(String),
   /// Invalid spline specification or failed publication.
   MksplineFailed(String),
   /// Unsupported or numerically unavailable fixed-lower Gaussian truncation fit.
@@ -1350,6 +1352,7 @@ impl fmt::Display for RuntimeError {
       Self::StcifFailed(message) => write!(formatter, "stcif: {message}"),
       Self::NlFailed(message) => write!(formatter, "nl: {message}"),
       Self::MksplineFailed(message) => write!(formatter, "mkspline: {message}"),
+      Self::LpolyFailed(message) => write!(formatter, "lpoly: {message}"),
       Self::LowessFailed(message) => write!(formatter, "lowess: {message}"),
       Self::TruncregFailed(message) => write!(formatter, "truncreg: {message}"),
       Self::HeckmanFailed(message) => write!(formatter, "heckman: {message}"),

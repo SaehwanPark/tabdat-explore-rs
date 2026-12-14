@@ -180,6 +180,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Qreg { .. }
     | Command::Nl { .. }
     | Command::Lowess { .. }
+    | Command::Lpoly { .. }
     | Command::Mkspline { .. }
     | Command::Predict { .. }
     | Command::Lincom { .. }
@@ -771,6 +772,26 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "estimation_state": "unchanged",
       }),
       "MksplineResult",
+    ),
+    ExecutionResult::Lpoly(result) => (
+      json!({
+        "dataset": dataset_info_data(&result.dataset),
+        "outcome": result.command.outcome, "predictor": result.command.predictor,
+        "at": result.command.at.as_ref().unwrap_or(&result.command.predictor),
+        "generated": result.command.targets(),
+        "target_variable": result.command.target,
+        "se": result.command.se, "slope": result.command.slope,
+        "slopese": result.command.slope_se, "neighbors": result.command.neighbors,
+        "degree": result.command.degree, "bandwidth": result.bandwidth,
+        "kernel": "epan2", "support": "abs(x-at) < bandwidth",
+        "sample": result.sample, "observation_count": result.sample.retained_indices.len(),
+        "evaluation_rows": result.evaluation_rows, "fitted_rows": result.fitted_rows,
+        "se_rows": result.se_rows, "empty_windows": result.empty_windows,
+        "singular_windows": result.singular_windows,
+        "min_neighbors": result.min_neighbors, "max_neighbors": result.max_neighbors,
+        "covariance": "local_hc1", "bias_correction": false, "estimation_state": "unchanged",
+      }),
+      "LpolyResult",
     ),
     ExecutionResult::Lowess(result) => (
       json!({

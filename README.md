@@ -69,6 +69,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Does a straight line fit the wage data?](examples/mma09p1np/spline.md)
   Build a restricted cubic spline, test curvature jointly and reuse the fit
   on a finer grid of schooling values.
+- [How does the local wage slope vary?](examples/mma09p1np/local.md)
+  Estimate a local line, its slope and HC1 uncertainty at each grade. Plot
+  local means and inspect how many observations support each estimate.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.

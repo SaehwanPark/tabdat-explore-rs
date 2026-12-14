@@ -51,6 +51,7 @@ mod iv_probit;
 mod labels;
 mod linear_prediction;
 mod lowess;
+mod lpoly;
 mod nb2;
 mod nls;
 mod panel;
@@ -321,6 +322,7 @@ impl Session {
       Command::MaximumScore { command } => self.execute_maximum_score(&command),
       Command::Nl { command } => self.execute_nls(&command),
       Command::Lowess { command } => self.execute_lowess(&command),
+      Command::Lpoly { command } => self.execute_lpoly(&command),
       Command::Mkspline { command } => self.execute_mkspline(&command),
       Command::Predict { command } => self.execute_predict(&command),
       Command::Lincom { command } => self.execute_lincom(&command),

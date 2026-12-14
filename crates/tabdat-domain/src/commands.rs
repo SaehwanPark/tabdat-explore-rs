@@ -212,6 +212,8 @@ pub enum Command {
   XtLogit { command: XtLogitCommand },
   /// Fit a locally weighted regression smoother (execution is deferred).
   Lowess { command: LowessCommand },
+  /// Evaluate local polynomials at fixed predictor coordinates.
+  Lpoly { command: LpolyCommand },
   /// Append a restricted cubic basis at fixed knots without fitting a model.
   Mkspline { command: MksplineCommand },
   /// Fit a common-adoption two-way fixed-effects difference-in-differences model.
@@ -1641,6 +1643,61 @@ impl MksplineCommand {
     let mut chars = stub.chars();
     chars.next().is_some_and(|c| c.is_alphabetic() || c == '_')
       && chars.all(|c| c.is_alphanumeric() || c == '_')
+  }
+}
+
+/// Local constant or linear regression with the conventional Epanechnikov kernel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LpolyCommand {
+  pub outcome: String,
+  pub predictor: String,
+  pub at: Option<String>,
+  pub bandwidth: String,
+  pub degree: u8,
+  pub target: String,
+  pub se: Option<String>,
+  pub slope: Option<String>,
+  pub slope_se: Option<String>,
+  pub neighbors: Option<String>,
+}
+
+impl LpolyCommand {
+  pub fn targets(&self) -> Vec<&str> {
+    [
+      Some(self.target.as_str()),
+      self.se.as_deref(),
+      self.slope.as_deref(),
+      self.slope_se.as_deref(),
+      self.neighbors.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+  }
+
+  /// Parsed and serialized commands obey the same option and target rules.
+  pub fn checked_bandwidth(&self) -> Result<f64, &'static str> {
+    if self.degree > 1
+      || (self.slope.is_some() && self.degree != 1)
+      || (self.slope_se.is_some() && self.slope.is_none())
+    {
+      return Err("degree must be 0 or 1, slope requires degree(1) and slopese requires slope");
+    }
+    let targets = self.targets();
+    if targets.iter().enumerate().any(|(i, name)| {
+      name.is_empty()
+        || targets[..i]
+          .iter()
+          .any(|prior| prior.eq_ignore_ascii_case(name))
+    }) {
+      return Err("each output must have a distinct, nonempty name");
+    }
+    self
+      .bandwidth
+      .parse::<f64>()
+      .ok()
+      .filter(|h| h.is_finite() && *h > 0.)
+      .ok_or("bwidth must be positive and finite")
   }
 }
 

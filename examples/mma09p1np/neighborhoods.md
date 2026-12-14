@@ -24,5 +24,9 @@ python3 examples/mma09p1np/verify_neighborhoods.py \
   target/debug/tabdat-explore-rs author-files neighborhoods-audit
 ```
 
+[The native local regression workflow](local.md) checks all 100 kernel
+means against this SQL composition. It adds local slopes, standard errors
+and plots of the number of observations contributing to each estimate.
+
 The CSV replay and SVGs are byte-identical in text and JSON mode. A
 pre-existing first CSV is preserved and the other outputs are skipped.
