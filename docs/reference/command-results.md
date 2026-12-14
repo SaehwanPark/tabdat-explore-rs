@@ -1014,8 +1014,8 @@ joint inverse observed-information `covariance_matrix` and its named parameter
 order, joint and same-sample independent likelihoods, the one-df `rho=0` LR,
 transformed `sigma`/`rho` and delta-method `lambda` inference, and optimizer
 convergence diagnostics. Covariance order is `[outcome coefficients, selection
-coefficients, lnsigma, athrho]`; the correction is1 and coefficient inference is
-asymptotic normal95. The JSON `identification_warning` is set when there is no
+coefficients, lnsigma, athrho]`; the correction is 1. Coefficient intervals use
+the asymptotic normal 95% quantiles. The JSON `identification_warning` is set when there is no
 excluded selection predictor; exclusion validity remains a user assumption.
 Both batch and script JSON execution support the bare ML result.
 
@@ -1026,6 +1026,17 @@ rejects robust/cluster covariance, weights, factor expansions and unsupported
 prediction options; it does not clip `rho` or use a pseudoinverse. Limits are
 10,000 eligible rows, 32 parameters per equation, 66 joint parameters, and
 200,000,000 bounded likelihood-work units.
+
+BFGS is followed by up to four safeguarded Newton corrections within
+the total iteration limit. At the accepted point, `optimizer.max_abs_scaled_score`
+is the largest absolute component of the gradient of the **mean** log
+likelihood in scaled coordinates. `max_abs_scaled_step` is the largest
+remaining Newton correction in those coordinates divided componentwise by
+one plus the absolute coordinate. Both must be at most 1e-11. The
+covariance uses the analytic observed information of the **summed** log
+likelihood at that same point. One joint score and information pass
+costs 1 + k score evaluations for k joint parameters. Line searches count
+against the same 512-evaluation budget.
 
 Current `predict` supports point-only `xb`, `pr`, `mills`, `ycond` and
 `yexpected`: `x'b`, `Phi(z'gamma)`, `phi/Phi`,

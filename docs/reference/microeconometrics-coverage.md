@@ -1146,9 +1146,12 @@ an analytic score, and finite-differences that score for the observed
 information. The source audit checks exact ordered sample positions, all 1,444
 joint covariance entries, the other fit covariance matrices, likelihood and
 transformed-parameter gates, and all ten point predictions on every source row.
-Rust and R joint fits agree with the printed author ML points; the independent
-optimizer tolerance after an independent score refinement is 1e−6 for ML points and predictions and 5e−9 for covariance
-entries. No tolerance was widened to absorb the source's ASCII rounding.
+Rust computes the joint observed information analytically. An off-optimum
+check compares every entry at four correlations and unequal scales with
+numerical score derivatives. The RAND fit and the independent R optimization
+agree within 1e−9 for ML points and predictions and 2e−10 for covariance
+entries. Neither tolerance includes the source's ASCII rounding. The printed
+ML benchmarks are checked separately.
 
 Interpretation remains bounded: there is no exclusion restriction, so Gaussian
 functional-form identification may be weak; estimates are latent-mean

@@ -62,6 +62,31 @@ excluded predictor. Both identification by functional form and the
 assumption of independent observations within this household dataset
 deserve scrutiny. The reported coefficients describe associations.
 
+## Joint information
+
+For a selected row write `e = (y − x′β)/σ`, `t = atanh(ρ)` and
+`a = cosh(t) z′γ + sinh(t) e`. Its log-likelihood contribution is
+`−log σ + log φ(e) + log Φ(a)`. With `m = φ(a)/Φ(a)` and `δ = m(m+a)`,
+the negative Hessian is
+
+```text
+de de′ + δ da da′ + e d²e − m d²a.
+```
+
+Here `de` and `da` are column gradients in the scaled optimizer
+coordinates. This expression includes the mixed log-scale and correlation
+derivatives. An unselected row contributes `log Φ(−z′γ)`, hence curvature
+only in the selection equation. The implementation sums one triangle
+with compensated addition. In the far left tail it retains the small
+remainder in the Mills continued fraction to evaluate `m+a`.
+
+After BFGS the analytic information gives both a possible improving
+Newton step and an accuracy check. A fit requires positive-definite
+information, scaled mean score and relative remaining step at most
+1e−11, and finite inverse information. The matrix is inverted at the
+accepted point on the sum scale and transformed back to the reported
+parameter units. A failed check leaves no new model.
+
 ## Independent evidence
 
 With the local source directory above, run the end-to-end check.
@@ -87,11 +112,13 @@ The printed sum of the two likelihoods agrees separately. The checker
 requires exact copies of saved samples, estimates and matrices, equal
 CSV bytes across text and JSON, and independent agreement for 55,740
 predictions. The largest ML coefficient, prediction and covariance
-differences were 2.12e−7, 3.04e−7 and 5.93e−10 or less. Absolute limits
-are 1e−6 for ML points, predictions and transformed bounds, 5e−9 for
-its matrix and 1e−8 for SEs. Division by small SEs and steep normal
-tails motivate 5e−6 absolute for ML z and 5e−5 relative for ML p.
-Other coefficient checks use 1e−8 with relative comparison for p.
+differences were below 4.84e−12, 7.67e−12 and 7.29e−12. The checker
+allows absolute errors of 1e−9 for ML points, SEs, projections and
+transformed bounds and 2e−10 for matrix entries. The margin covers
+numerical differentiation and summation order in the independent fit.
+Division by small SEs and steep normal tails motivate 1e−8 absolute
+for test statistics and 1e−8 relative for p. Other coefficient checks
+use 1e−8.
 The independent likelihood and doubled criteria allow 1e−7 and 2e−7
 absolute respectively. Source rounding never enlarges those bounds.
 
