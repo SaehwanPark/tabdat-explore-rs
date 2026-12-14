@@ -497,3 +497,49 @@ fn ordering_scaling_and_explicit_failures() {
   bad = p.clone().with_intercept(false);
   assert!(fit_gaussian_gee(&bad, "commune", &Default::default()).is_err());
 }
+
+#[test]
+fn adjusted_sandwich_recomputes_full_covariance_intervals_and_joint_test() {
+  let root = fixture("positive");
+  let (p, _) = problem(&root);
+  let fit = fit_gaussian_gee(&p, "commune", &Default::default()).unwrap();
+  let raw = &fit.sandwich;
+  assert!(raw.group_adjustment.is_none());
+  assert_eq!(fit.group_count, 48);
+  let adjusted = raw.with_group_adjustment(fit.group_count).unwrap();
+  assert_eq!(adjusted.group_adjustment, Some(48. / 47.));
+  assert_eq!(adjusted.wald_df, 6);
+  let units = rows(&root.join("units.csv"));
+  for (i, c) in adjusted.coefficients.iter().enumerate() {
+    assert_eq!(c.value, raw.coefficients[i].value);
+    for (j, d) in adjusted.coefficients.iter().enumerate() {
+      let a = format!("influence_{}", c.name);
+      let b = format!("influence_{}", d.name);
+      let v = units
+        .iter()
+        .map(|r| r[&a].parse::<f64>().unwrap() * r[&b].parse::<f64>().unwrap())
+        .sum::<f64>()
+        * 48.
+        / 47.;
+      assert!((adjusted.covariance[i][j] - v).abs() < 1e-11);
+    }
+  }
+  // R crossprod(influence)*48/47 with pnorm, qnorm and the six-slope
+  // quadratic form + pchisq. Use relative tolerance for very small tails.
+  let c = &adjusted.coefficients[0];
+  close(c.standard_error, 0.1969513426149089, "se");
+  close(c.statistic, 4.822833436646214, "z");
+  close(c.p_value, 1.415331553630435e-6, "p_value");
+  close(c.confidence_lower, 0.5638459823235169, "lo");
+  close(c.confidence_upper, 1.335881058787577, "hi");
+  close(adjusted.wald_statistic, 294.5214893235461, "wald");
+  close(adjusted.wald_p_value, 1.220431217642639e-60, "wald_p_value");
+  assert!(adjusted.with_group_adjustment(48).is_err());
+  assert!(raw.with_group_adjustment(1).is_err());
+  let mut broken = raw.clone();
+  broken.covariance[0].clear();
+  assert!(broken.with_group_adjustment(48).is_err());
+  let mut overflow = raw.clone();
+  overflow.covariance[0][0] = f64::MAX;
+  assert!(overflow.with_group_adjustment(48).is_err());
+}

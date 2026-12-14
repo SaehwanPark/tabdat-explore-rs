@@ -189,3 +189,105 @@ fn pooled_pivot_example_exposes_different_score_periods_without_losing_predictio
   }
   assert_eq!(exports[0], exports[1]);
 }
+
+#[test]
+fn p4_reports_adjust_each_unit_sandwich_and_preserve_exports_and_failure_boundaries() {
+  let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/mma21p1panel/gee_p4.td");
+  let run_p4 = |d: &Path, mode: &str| {
+    tabdat_bin()
+      .current_dir(d)
+      .args([mode, "-f"])
+      .arg(&script)
+      .output()
+      .unwrap()
+  };
+  let file = "panel_gee_p4_predictions.csv";
+  let mut exports = vec![];
+  for mode in ["--json", "--text"] {
+    let d = TestDir::new();
+    fs::write(d.path().join("MOM.csv"), INPUT).unwrap();
+    let output = run_p4(d.path(), mode);
+    assert!(
+      output.status.success(),
+      "{}",
+      String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    if mode == "--json" {
+      let events: Vec<Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+      let fits = events
+        .iter()
+        .filter(|e| {
+          e["result_type"]
+            .as_str()
+            .unwrap()
+            .ends_with("GaussianGeeResult")
+        })
+        .map(|e| &e["data"])
+        .collect::<Vec<_>>();
+      assert_eq!(fits.len(), 4);
+      let models = events
+        .iter()
+        .filter(|e| e["result_type"] == "EstimateTableResult")
+        .flat_map(|e| e["data"]["models"].as_array().unwrap())
+        .collect::<Vec<_>>();
+      assert_eq!(models.len(), 8);
+      for (i, name) in ["ind", "exch", "ar1", "unstr"].iter().enumerate() {
+        let b = fits[i];
+        let w = models[2 * i];
+        let a = models[2 * i + 1];
+        assert_eq!(w["name"], *name);
+        assert_eq!(a["name"], format!("{name}rob"));
+        assert_eq!(a["covariance"], "unit_sandwich_G_over_G_minus_1");
+        assert_eq!(a["covariance"], b["sandwich_covariance"]);
+        assert_eq!(b["covariance_correction"], 32. / 31.);
+        assert_eq!(b["sandwich"]["group_adjustment"], 32. / 31.);
+        assert_eq!(a["panel"]["sandwich_adjustment"], 32. / 31.);
+        assert!(w["panel"].get("sandwich_adjustment").is_none());
+        assert_eq!(a["covariance_matrix"], b["sandwich"]["covariance"]);
+        assert_eq!(w["covariance_matrix"], b["working"]["covariance"]);
+        assert_eq!(a["sample"], w["sample"]);
+        assert_eq!(a["observation_count"], 320);
+      }
+    } else {
+      assert_eq!(
+        text
+          .matches("Unit sandwich covariance uses G/(G-1)")
+          .count(),
+        4
+      );
+      assert_eq!(
+        text
+          .matches("GEE sandwich multiplier\tNA\t1.032258\tNA\t1.032258")
+          .count(),
+        2
+      );
+      assert!(!text.contains("is uncorrected"));
+    }
+    let csv = fs::read_to_string(d.path().join(file)).unwrap();
+    assert_eq!(csv.lines().count(), 321);
+    exports.push(csv);
+    fs::write(d.path().join(file), "existing").unwrap();
+    assert!(!run_p4(d.path(), mode).status.success());
+    assert_eq!(fs::read_to_string(d.path().join(file)).unwrap(), "existing");
+  }
+  assert_eq!(exports[0], exports[1]);
+  for input in [
+    INPUT.trim_end().rsplit_once('\n').unwrap().0.to_owned(),
+    INPUT.replacen(",57,", ",,", 1),
+  ] {
+    let d = TestDir::new();
+    fs::write(d.path().join("MOM.csv"), input).unwrap();
+    let out = run_p4(d.path(), "--json");
+    assert!(!out.status.success());
+    assert!(
+      !String::from_utf8(out.stdout)
+        .unwrap()
+        .contains("GaussianGeeResult")
+    );
+    assert!(!d.path().join(file).exists());
+  }
+}

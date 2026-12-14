@@ -50,7 +50,8 @@ With pooled moments the working interval for the wage slope excludes zero.
 The raw unit-sandwich interval runs from −0.00717 to 0.18917, with p = 0.06924.
 The estimated marginal association is sensitive to the covariance assumption.
 These are descriptive population-averaged regressions. The separately
-calculated G/(G−1) comparison uses the same coefficients.
+calculated G/(G−1) comparison uses the same coefficients. The [P4 script](gee_p4.md)
+requests that correction directly with `sandwich(adjusted)`.
 
 ## Which observations matter?
 

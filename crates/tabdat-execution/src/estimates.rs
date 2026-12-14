@@ -852,6 +852,7 @@ fn snapshot(
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           pooled_pivot: None,
+          sandwich_adjustment: None,
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
           group_count: result.effects.len(),
@@ -933,6 +934,7 @@ fn snapshot(
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           pooled_pivot: None,
+          sandwich_adjustment: None,
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(state.time_variable.clone()),
           group_count: result.group_count,
@@ -1021,9 +1023,15 @@ fn snapshot(
         GaussianGeeReportCovariance::Sandwich if log.is_some() => {
           (&result.sandwich, "group_scores_G_over_G_minus_1", true)
         }
-        GaussianGeeReportCovariance::Sandwich => {
-          (&result.sandwich, "unit_sandwich_uncorrected", true)
-        }
+        GaussianGeeReportCovariance::Sandwich => (
+          &result.sandwich,
+          if result.sandwich.group_adjustment.is_some() {
+            "unit_sandwich_G_over_G_minus_1"
+          } else {
+            "unit_sandwich_uncorrected"
+          },
+          true,
+        ),
       };
       if inference.coefficients.first().map(|c| c.name.as_str()) != Some("_cons") {
         return Err(failure(
@@ -1060,6 +1068,7 @@ fn snapshot(
         }),
         panel: Some(PanelEstimateProvenance {
           pooled_pivot: None,
+          sandwich_adjustment: inference.group_adjustment,
           entity_variable: result.entity_variable.clone(),
           time_variable: None,
           group_count: result.group_count,
@@ -1129,9 +1138,15 @@ fn snapshot(
       let selected = selection.ok_or_else(|| failure("Gaussian GEE has two covariance inferences; use estimates store NAME, covariance(working) or covariance(sandwich)"))?;
       let (inference, covariance, clustered) = match selected {
         GaussianGeeReportCovariance::Working => (&result.working, working_label, false),
-        GaussianGeeReportCovariance::Sandwich => {
-          (&result.sandwich, "unit_sandwich_uncorrected", true)
-        }
+        GaussianGeeReportCovariance::Sandwich => (
+          &result.sandwich,
+          if result.sandwich.group_adjustment.is_some() {
+            "unit_sandwich_G_over_G_minus_1"
+          } else {
+            "unit_sandwich_uncorrected"
+          },
+          true,
+        ),
       };
       if inference.coefficients.first().map(|c| c.name.as_str()) != Some("_cons") {
         return Err(failure(
@@ -1161,6 +1176,7 @@ fn snapshot(
         gaussian_log_gee: None,
         panel: Some(PanelEstimateProvenance {
           pooled_pivot: result.pooled_pivot.clone(),
+          sandwich_adjustment: inference.group_adjustment,
           entity_variable: result.entity_variable.clone(),
           time_variable: Some(result.time_variable.clone()),
           group_count: result.group_count,

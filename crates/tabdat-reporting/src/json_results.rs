@@ -995,8 +995,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let metadata = json!({
         "estimator":if independent { "gaussian_identity_independent_gee" } else { "gaussian_identity_exchangeable_gee" },"include_intercept":true,
         "scale":"pearson_rss_over_n","correlation":if independent { "fixed_identity" } else { "ordered_pair_weighted_pearson" },
-        "working_covariance":if independent { "rss_over_n_times_inverse_x_prime_x" } else { "inverse_gee_bread" },"sandwich_covariance":"uncorrected_unit_sandwich",
-        "covariance_correction":1.0,"independent_unit":"group","reference_distribution":"asymptotic_standard_normal",
+        "working_covariance":if independent { "rss_over_n_times_inverse_x_prime_x" } else { "inverse_gee_bread" },"sandwich_covariance":if r.sandwich.group_adjustment.is_some() { "unit_sandwich_G_over_G_minus_1" } else { "uncorrected_unit_sandwich" },
+        "covariance_correction":r.sandwich.group_adjustment.unwrap_or(1.0),"independent_unit":"group","reference_distribution":"asymptotic_standard_normal",
         "joint_test_reference":"asymptotic_chi_square","confidence_level":95,
         "missingness":"joint_finite_outcome_predictors_and_group",
         "prediction_scope":"population_marginal_mean_identity_link","converged":true
@@ -1050,8 +1050,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       let metadata = json!({
         "estimator":estimator,"include_intercept":true,
         "scale":scale,"correlation":correlation,
-        "working_covariance":"scale_times_inverse_gee_bread","sandwich_covariance":"uncorrected_panel_cluster_sandwich",
-        "covariance_correction":1.0,"independent_unit":"entity","reference_distribution":"asymptotic_standard_normal",
+        "working_covariance":"scale_times_inverse_gee_bread","sandwich_covariance":if r.sandwich.group_adjustment.is_some() { "unit_sandwich_G_over_G_minus_1" } else { "uncorrected_panel_cluster_sandwich" },
+        "covariance_correction":r.sandwich.group_adjustment.unwrap_or(1.0),"independent_unit":"entity","reference_distribution":"asymptotic_standard_normal",
         "joint_test_reference":"asymptotic_chi_square","confidence_level":95,
         "missingness":"complete_finite_outcome_predictors_entity_and_time",
         "prediction_scope":"population_marginal_mean_identity_link","converged":true

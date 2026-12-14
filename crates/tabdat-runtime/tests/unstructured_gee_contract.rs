@@ -414,3 +414,95 @@ fn pooled_pivot_snapshots_and_predictions_survive_refits_and_collapsed_weights()
   assert_eq!(saved["fitted"].covariance, "working_gaussian_pooled_pivot");
   assert_eq!(saved["raw"].covariance, "unit_sandwich_uncorrected");
 }
+
+#[test]
+fn group_adjustment_does_not_change_working_fits_and_follows_saved_covariance() {
+  let fixture = Fixture::new();
+  let mut s = Session::new();
+  run(
+    &mut s,
+    &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+  );
+  let specs = [
+    "corr(independent)",
+    "corr(exchangeable)",
+    "corr(ar1) time(year)",
+    "corr(unstructured) time(year)",
+    "corr(unstructured) time(year) moments(pooledpivot)",
+  ];
+  for (i, spec) in specs.iter().enumerate() {
+    let command = format!("xtgee y x, family(gaussian) link(identity) id(id) {spec}");
+    let fit = |s: &mut Session, suffix: &str| {
+      let (working, sandwich, means) = match run(s, &format!("{command}{suffix}")) {
+        ExecutionResult::GaussianGee(r) => (r.working, r.sandwich, r.fitted_means),
+        ExecutionResult::GaussianGeeAr1(r) => (r.fit.working, r.fit.sandwich, r.fit.fitted_means),
+        ExecutionResult::GaussianGeeUnstructured(r) => (r.working, r.sandwich, r.fitted_means),
+        _ => panic!(),
+      };
+      (working, sandwich, means)
+    };
+    let (working, raw, means) = fit(&mut s, "");
+    assert!(raw.group_adjustment.is_none());
+    run(
+      &mut s,
+      &format!("estimates store raw{i}, covariance(sandwich)"),
+    );
+    let (same, adj, predicted) = fit(&mut s, " sandwich(adjusted)");
+    assert_eq!(working, same);
+    assert_eq!(means, predicted);
+    assert_eq!(adj, raw.with_group_adjustment(80).unwrap());
+    let before = s.state().estimation;
+    run(
+      &mut s,
+      &format!("estimates store adj{i}, covariance(sandwich)"),
+    );
+    run(
+      &mut s,
+      &format!("estimates store work{i}, covariance(working)"),
+    );
+    assert_eq!(before, s.state().estimation);
+    rejected(
+      &mut s,
+      &format!("estimates store adj{i}, covariance(working)"),
+      "already",
+    );
+    let saved = s.state().stored_estimates;
+    let a = &saved[&format!("adj{i}")];
+    let r = &saved[&format!("raw{i}")];
+    let w = &saved[&format!("work{i}")];
+    assert_eq!(a.covariance, "unit_sandwich_G_over_G_minus_1");
+    assert_eq!(
+      a.panel.as_ref().unwrap().sandwich_adjustment,
+      Some(80. / 79.)
+    );
+    assert_eq!(r.covariance, "unit_sandwich_uncorrected");
+    assert!(r.panel.as_ref().unwrap().sandwich_adjustment.is_none());
+    assert!(w.panel.as_ref().unwrap().sandwich_adjustment.is_none());
+    assert_eq!(a.covariance_matrix, adj.covariance);
+    assert_eq!(r.covariance_matrix, raw.covariance);
+    assert_eq!(w.covariance_matrix, working.covariance);
+    assert_eq!(a.cluster_count, Some(80));
+    assert!(a.df_residual.is_none() && a.inference_degrees_of_freedom.is_none());
+    assert_eq!(a.sample, w.sample);
+    assert_eq!(a.sample, r.sample);
+  }
+  rejected(
+    &mut s,
+    "xtgee y x, family(gaussian) link(identity) corr(ar1) id(id) time(bad) sandwich(adjusted)",
+    "unknown time",
+  );
+  for spec in [
+    "family(poisson) link(log) corr(exchangeable)",
+    "family(gaussian) link(log) corr(independent)",
+  ] {
+    let mut cmd = parse_command(&format!("xtgee y x, id(id) {spec}")).unwrap();
+    match &mut cmd {
+      tabdat_domain::Command::XtGeePoisson { command }
+      | tabdat_domain::Command::XtGeeGaussianLog { command } => command.adjusted_sandwich = true,
+      _ => panic!(),
+    }
+    let before = s.state();
+    assert!(s.execute(cmd).is_err());
+    assert_eq!(before, s.state());
+  }
+}

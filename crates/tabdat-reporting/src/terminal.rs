@@ -5,6 +5,16 @@ use tabdat_domain::{
   XtSumResult,
 };
 
+fn gee_covariance_note(adjustment: Option<f64>, raw: &str) -> String {
+  match adjustment {
+    Some(factor) => format!(
+      "Working covariance unchanged. Unit sandwich covariance uses G/(G-1) = {}. Normal 95% intervals and chi-square slope tests.",
+      inference_number(factor)
+    ),
+    None => raw.to_owned(),
+  }
+}
+
 fn nls_expression(model: &tabdat_domain::NlsModel, node: &tabdat_domain::NlsExpression) -> String {
   use tabdat_domain::NlsExpression::*;
   match node {
@@ -3221,7 +3231,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       if r.correlation == tabdat_stats::GaussianGeeCorrelation::Independent =>
     {
       format!(
-        "Gaussian identity-link independent GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\nWorking covariance is RSS/N times inverse X'X; group-score sandwich is uncorrected; normal95 coefficient inference; no finite-sample correction.\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+        "Gaussian identity-link independent GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\n{sandwich_note}\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
         r.outcome.escape_debug(),
         r.observation_count,
         r.group_count,
@@ -3237,11 +3247,15 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         r.sandwich.wald_df,
         inference_number(r.sandwich.wald_statistic),
         logit_number(r.sandwich.wald_p_value),
-        logit_estimates(&r.sandwich.coefficients)
+        logit_estimates(&r.sandwich.coefficients),
+        sandwich_note = gee_covariance_note(
+          r.sandwich.group_adjustment,
+          "Working covariance is RSS/N times inverse X'X; group-score sandwich is uncorrected; normal95 coefficient inference; no finite-sample correction."
+        )
       )
     }
     ExecutionResult::GaussianGee(r) => format!(
-      "Gaussian identity-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\nWorking and uncorrected group sandwich covariance; normal95 coefficient inference; no finite-sample correction.\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+      "Gaussian identity-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
       r.outcome.escape_debug(),
       r.observation_count,
       r.group_count,
@@ -3260,7 +3274,11 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       r.sandwich.wald_df,
       inference_number(r.sandwich.wald_statistic),
       logit_number(r.sandwich.wald_p_value),
-      logit_estimates(&r.sandwich.coefficients)
+      logit_estimates(&r.sandwich.coefficients),
+      sandwich_note = gee_covariance_note(
+        r.sandwich.group_adjustment,
+        "Working and uncorrected group sandwich covariance; normal95 coefficient inference; no finite-sample correction."
+      )
     ),
     ExecutionResult::GaussianGeeUnstructured(_) | ExecutionResult::GaussianGeeAr1(_) => {
       let (r, label, scale, correlation) = match result {
@@ -3280,7 +3298,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         _ => unreachable!(),
       };
       format!(
-        "Gaussian identity-link {label} GEE (population averaged)\nOutcome: {}; N = {}; entities = {}; balanced T = {}\nTime variable: {}; periods: {:?}; Pearson scale RSS/{scale} = {}\n{correlation}\nWorking and uncorrected panel-cluster sandwich covariance; normal95 coefficient inference; no finite-sample correction.\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPanel-cluster sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not entity effects.\n",
+        "Gaussian identity-link {label} GEE (population averaged)\nOutcome: {}; N = {}; entities = {}; balanced T = {}\nTime variable: {}; periods: {:?}; Pearson scale RSS/{scale} = {}\n{correlation}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPanel-cluster sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not entity effects.\n",
         r.outcome.escape_debug(),
         r.observation_count,
         r.group_count,
@@ -3297,7 +3315,11 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         r.sandwich.wald_df,
         inference_number(r.sandwich.wald_statistic),
         logit_number(r.sandwich.wald_p_value),
-        logit_estimates(&r.sandwich.coefficients)
+        logit_estimates(&r.sandwich.coefficients),
+        sandwich_note = gee_covariance_note(
+          r.sandwich.group_adjustment,
+          "Working and uncorrected panel-cluster sandwich covariance; normal95 coefficient inference; no finite-sample correction."
+        )
       )
     }
     ExecutionResult::NormalPoisson(r) => {

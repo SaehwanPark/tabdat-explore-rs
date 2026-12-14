@@ -71,7 +71,9 @@ leave R-squared and residual df unavailable.
 
 Gaussian and Poisson GEE retain both inference variants, so **plain store is an
 error**. Choose `covariance(working)` for working inference or
-`covariance(sandwich)` for the unit sandwich. Gaussian identity-link GEE uses an uncorrected unit sandwich (multiplier 1).
+`covariance(sandwich)` for the unit sandwich. Gaussian identity-link GEE uses an uncorrected unit sandwich (multiplier 1) by default.
+Fitting with `sandwich(adjusted)` multiplies that matrix by G/(G−1). The
+stored sandwich retains that choice and the table identifies the multiplier.
 Gaussian log-link GEE uses working scale RSS/N. Poisson GEE uses fixed working
 scale 1. Both log links use group sandwich correction G/(G−1).
 Each uses asymptotic normal z. This selector is invalid for other estimators. It does not refit GEE, force positive working correlation or select

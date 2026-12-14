@@ -2803,6 +2803,21 @@ and atomic rank/zero-scale failures have focused contracts. The period-
 standardized unstructured variant below remains a separate estimator and
 evidence item.
 
+### MMA-PANEL four Gaussian working structures with adjusted reports
+
+**P4-LOAD and P4-REPORT, MMA §21.5.5.** [Run the two comparisons](../../examples/mma21p1panel/gee_p4.md)
+on 532 complete persons × 10 years. Use `sandwich(adjusted)` to multiply
+the full unit-score covariance by 532/531. The working choice, slopes and
+marginal predictions stay fixed. Independent, exchangeable, AR(1) and pooled
+unstructured adjusted wage SEs are 0.029268, 0.051543, 0.037176 and 0.050134.
+The last score gives 1983 zero weight. R checks eight full matrices, normal
+inference and Wald tests, plus 42,560 prediction cells. Both tables match
+40 printed numbers and 56 blanks. Source summaries match 40 fields and
+detailed reports match 116 of 120. A separate binary32 input QR calculation
+reconciles two independent slope entries and two interval endpoints.
+Incomplete keys or source fields fail before estimation. The final logged
+unstructured update and the historical resampling issues remain separate.
+
 ### MMA-PANEL pooled unstructured sensitivity
 
 **P4-UNSTRUCT, MMA §21.5.5.** [Pooled positive pivots](../../examples/mma21p1panel/pooled_pivot.md)

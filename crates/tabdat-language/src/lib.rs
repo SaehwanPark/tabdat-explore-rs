@@ -3786,7 +3786,7 @@ fn parse_category_code(value: &UseOptionValue, context: &str) -> Result<i64, Par
 }
 
 fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
+  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] [sandwich(adjusted) for Gaussian identity] or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
   let Some(i) = first_unquoted_comma(body) else {
     return Err(ParseError::new(syntax));
   };
@@ -3803,7 +3803,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
   for option in &options {
     if !matches!(
       option.name.as_str(),
-      "family" | "link" | "corr" | "id" | "time" | "moments"
+      "family" | "link" | "corr" | "id" | "time" | "moments" | "sandwich"
     ) {
       return Err(ParseError::new(format!(
         "xtgee unsupported option: {}",
@@ -3860,6 +3860,22 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
       ));
     }
   };
+  let adjusted_sandwich = match parse_identifier_option("xtgee", &options, "sandwich")? {
+    None => false,
+    Some(method)
+      if !poisson
+        && values[1] == "identity"
+        && method.len() == 1
+        && method[0].eq_ignore_ascii_case("adjusted") =>
+    {
+      true
+    }
+    _ => {
+      return Err(ParseError::new(
+        "xtgee sandwich(adjusted) requires family(gaussian) link(identity)",
+      ));
+    }
+  };
   let command = XtGeeCommand {
     outcome: parts.arguments[0].text.clone(),
     predictors: parts.arguments[1..]
@@ -3870,6 +3886,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
     independent,
     ar1: values[2] == "ar1",
     pooled_pivot,
+    adjusted_sandwich,
     time_variable,
   };
   Ok(if poisson {

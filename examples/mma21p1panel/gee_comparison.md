@@ -32,7 +32,8 @@ the named snapshots are available for later table comparisons. An existing
 destination causes the export to fail with its contents intact. The fit,
 prediction and report steps occur before the export.
 
-See the [pooled-pivot comparison](pooled_pivot.md) to change the unstructured
+Use the [P4 tables](gee_p4.md) for the two historical comparison layouts
+with the adjusted person sandwich. See the [pooled-pivot comparison](pooled_pivot.md) to change the unstructured
 moment convention and inspect the periods carrying score weight.
 
 ## Reproduce and verify

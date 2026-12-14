@@ -205,3 +205,36 @@ fn pooled_pivot_requires_explicit_unstructured_gaussian_time_design() {
     assert!(parse_command(&request).is_err(), "{request}");
   }
 }
+
+#[test]
+fn group_adjustment_is_explicit_and_only_for_identity_gee() {
+  for spec in [
+    "corr(independent)",
+    "corr(exchangeable)",
+    "corr(ar1) time(t)",
+    "corr(unstructured) time(t)",
+    "corr(unstructured) time(t) moments(pooledpivot)",
+  ] {
+    let base = format!("xtgee y x, family(gaussian) link(identity) id(i) {spec}");
+    for (option, adjusted) in [("", false), (" sandwich(Adjusted)", true)] {
+      let Command::XtGee { command } = parse_command(&format!("{base}{option}")).unwrap() else {
+        panic!()
+      };
+      assert_eq!(command.adjusted_sandwich, adjusted);
+    }
+  }
+  for spec in [
+    "family(poisson) link(log) corr(exchangeable) sandwich(adjusted)",
+    "family(gaussian) link(log) corr(independent) sandwich(adjusted)",
+    "family(gaussian) link(identity) corr(independent) sandwich()",
+    "family(gaussian) link(identity) corr(independent) sandwich",
+    "family(gaussian) link(identity) corr(exchangeable) sandwich(cr1)",
+    "family(gaussian) link(identity) corr(ar1) time(t) sandwich(adjusted raw)",
+    "family(gaussian) link(identity) corr(unstructured) time(t) sandwich(adjusted) sandwich(adjusted)",
+  ] {
+    assert!(
+      parse_command(&format!("xtgee y x, id(i) {spec}")).is_err(),
+      "{spec}"
+    );
+  }
+}
