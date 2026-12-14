@@ -434,7 +434,7 @@ fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
 
 // log P(Y=y | mu=y). The Stirling correction avoids cancellation of terms
 // of size y*log(y) when the log probability itself is only O(log(y)).
-fn saturated_log_probability(y: f64) -> f64 {
+pub(crate) fn saturated_log_probability(y: f64) -> f64 {
   if y == 0.0 {
     return 0.0;
   }

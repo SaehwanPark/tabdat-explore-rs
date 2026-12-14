@@ -71,7 +71,7 @@ odds, SE, t, p and interval entries plus two adjusted F and two p-values
 in Stata **SVY estimation**, example 2, to half the last printed unit.
 The two probit fits and the predictions extend that example.
 
-The [independent R code](binary_reference.R) fits `survey::svyglm` with
+The [independent R code](glm_reference.R) fits `survey::svyglm` with
 a quasibinomial family, restarting from the converged solution five times
 to align the last working weights with the final coefficients. It compares
 `vcov` with `svyrecvar` applied to directly computed score influences.

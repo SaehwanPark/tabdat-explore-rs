@@ -11,6 +11,38 @@ pub struct LinearIndexPrediction {
   pub interval: Option<(f64, f64)>,
 }
 
+impl LinearIndexPrediction {
+  /// Map a log-mean estimate, its delta SE and optional link limits to
+  /// the positive mean scale. Never publish a clipped infinite endpoint.
+  pub fn exp_mean(self) -> Result<Self, StatsError> {
+    let exp = |x: f64| {
+      let mean = x.exp();
+      if mean > 0. && mean.is_finite() {
+        Ok(mean)
+      } else {
+        Err(failed(
+          "count mean or interval endpoint outside the representable range",
+        ))
+      }
+    };
+    let estimate = exp(self.estimate)?;
+    let standard_error = self.standard_error * estimate;
+    if !(standard_error.is_finite() && standard_error >= 0.) {
+      return Err(failed("invalid count mean standard error"));
+    }
+    let interval = if let Some((lo, hi)) = self.interval {
+      Some((exp(lo)?, exp(hi)?))
+    } else {
+      None
+    };
+    Ok(Self {
+      estimate,
+      standard_error,
+      interval,
+    })
+  }
+}
+
 #[derive(Debug, Clone)]
 pub struct LinearIndexInference {
   coefficients: Vec<f64>,

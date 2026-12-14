@@ -1,5 +1,5 @@
 # Run in the survey fixture directory, using R with survey.
-source("../../../../../examples/nhanes-survey/binary_reference.R")
+source("../../../../../examples/nhanes-survey/glm_reference.R")
 i <- 1:96
 h <- (i-1)%/%24 + 1
 u <- (i-1)%/%8 %% 3 + 1
