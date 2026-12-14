@@ -6765,6 +6765,7 @@ fn parse_predict_options(
           | "firststage"
           | "class"
           | "n"
+          | "mu"
           | "mean"
           | "median"
           | "mills"
@@ -6817,6 +6818,7 @@ fn parse_predict_options(
         | "firststage"
         | "class"
         | "n"
+        | "mu"
         | "mean"
         | "median"
         | "mills"
@@ -6856,7 +6858,7 @@ fn parse_predict_options(
       )));
     }
   }
-  for name in ["prcond", "firststage", "hazjump"] {
+  for name in ["prcond", "firststage", "hazjump", "mu"] {
     if options.iter().filter(|opt| opt.name == name).count() > 1 {
       return Err(ParseError::new(format!(
         "predict option {name} may only be supplied once"
@@ -6880,6 +6882,7 @@ fn parse_predict_options(
         | "firststage"
         | "class"
         | "n"
+        | "mu"
         | "mean"
         | "median"
         | "mills"
@@ -6927,6 +6930,8 @@ fn parse_predict_options(
       "predict option median cannot be combined with another prediction kind"
     } else if kinds_present.contains(&"mean") {
       "predict option mean cannot be combined with another prediction kind"
+    } else if kinds_present.contains(&"mu") {
+      "predict option mu cannot be combined with another prediction kind"
     } else if kinds_present.contains(&"n") {
       "predict option n cannot be combined with another prediction kind"
     } else if kinds_present.contains(&"pearson") || kinds_present.contains(&"deviance") {
@@ -6998,6 +7003,7 @@ fn parse_predict_options(
       _ if options.iter().any(|option| option.name == "prcond") => {
         PredictKind::IvConditionalPrStandardError
       }
+      _ if kinds_present.contains(&"mu") => PredictKind::FittedCountMeanStandardError,
       _ if kinds_present.contains(&"xb") => PredictKind::LinearIndexStandardError,
       _ if kinds_present.contains(&"cumhaz") => PredictKind::CoxCumulativeHazardStandardError,
       _ if kinds_present.contains(&"survival") => PredictKind::CoxSurvivalStandardError,
@@ -7057,6 +7063,8 @@ fn parse_predict_options(
     PredictKind::SelectionSigma
   } else if options.iter().any(|opt| opt.name == "n") {
     PredictKind::MeanCount
+  } else if options.iter().any(|opt| opt.name == "mu") {
+    PredictKind::FittedCountMean
   } else if options.iter().any(|opt| opt.name == "spatial_lag") {
     PredictKind::SpatialLag
   } else if options.iter().any(|opt| opt.name == "posterior_predictive") {
@@ -7186,7 +7194,12 @@ fn parse_predict_options(
       | PredictKind::CountPmfVariable
       | PredictKind::CountCdfVariable
   );
-  let count_mean_kind = kind == PredictKind::MeanCount;
+  let count_mean_kind = matches!(kind, PredictKind::MeanCount | PredictKind::FittedCountMean);
+  if interval && kind == PredictKind::FittedCountMeanStandardError {
+    return Err(ParseError::new(
+      "predict mu interval cannot be combined with se",
+    ));
+  }
   let count_probability_se = matches!(
     kind,
     PredictKind::CountPmfStandardError(_)

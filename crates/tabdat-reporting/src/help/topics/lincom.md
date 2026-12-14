@@ -11,11 +11,11 @@ After `sureg`, use `outcome__variable` or `outcome__intercept`.
 For example, `lincom y1__x1 - y2__x2` compares two slopes using the full
 system covariance and an asymptotic standard-normal reference.
 
-After `svy: regress`, `svy: logit`, `svy: logistic` or `svy: probit`, use `intercept` or `_cons` for the constant.
+After `svy: regress`, `svy: logit`, `svy: logistic`, `svy: probit` or `svy: poisson`, use `intercept` or `_cons` for the constant.
 Pointwise t inference uses design df (PSUs minus strata). For age and its
 square age2, `lincom age + 80 * age2` estimates the slope at age 40.
 Binary contrasts use coefficients on the linear index scale, including
-log odds after `svy: logistic`.
+log odds after `svy: logistic`. Survey Poisson contrasts use the log mean.
 
 After `did`, use `did_interaction` and any fitted control names.
 The absorbed effects are excluded. Unit CR1 uses G−1 degrees of freedom.

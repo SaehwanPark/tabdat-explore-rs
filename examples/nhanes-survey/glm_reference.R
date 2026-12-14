@@ -8,9 +8,11 @@ write_ref <- function(file, data) {
 }
 
 reference <- function(original, domain, formula, link, key, variables, contrast, restrictions) {
+  counts <- link == "poisson"
+  family_spec <- if (counts) quasipoisson("log") else quasibinomial(link)
   model <- if (is.null(domain)) original else original[domain,]
   refit <- function(start=NULL) {
-    svyglm(formula, design=model, family=quasibinomial(link), start=start,
+    svyglm(formula, design=model, family=family_spec, start=start,
       control=glm.control(epsilon=1e-14,maxit=60))
   }
   fit <- refit()
@@ -23,9 +25,10 @@ reference <- function(original, domain, formula, link, key, variables, contrast,
   weight <- weights(model)
   eta <- as.numeric(predict(fit,type="link",se.fit=FALSE))
   mu <- fitted(fit)
-  derivative <- if (link=="logit") mu*(1-mu) else dnorm(eta)
-  score <- x * (weight*(y-mu)*derivative/(mu*(1-mu)))
-  info <- crossprod(x,x * (weight*derivative^2/(mu*(1-mu))))
+  derivative <- family_spec$mu.eta(eta)
+  variance <- family_spec$variance(mu)
+  score <- x * (weight*(y-mu)*derivative/variance)
+  info <- crossprod(x,x * (weight*derivative^2/variance))
   effects <- score %*% solve(info)
   check <- svyrecvar(effects,model$cluster,model$strata,model$fpc)
   gap <- max(abs(V-check)/(1+abs(V)))
@@ -49,11 +52,16 @@ reference <- function(original, domain, formula, link, key, variables, contrast,
     Fstat <- W*denom/(q*df)
     c(W=W,F=Fstat,p=pf(Fstat,q,denom,lower.tail=FALSE),q=q,denom=denom)
   }
+  logs <- if (counts) dpois(y,mu,log=TRUE) else dbinom(y,1,mu,log=TRUE)
   tests <- data.frame(n=nrow(original),population=sum(weights(original)),
     members=nrow(model),size=sum(weight),df,estimate=est,standard_error=se,statistic=est/se,
     p_value=2*pt(-abs(est/se),df),ci_lower=est-critical*se,ci_upper=est+critical*se,
-    logscore=weighted.mean(dbinom(y,1,mu,log=TRUE),weight),
+    logscore=weighted.mean(logs,weight),
     t(wald(seq_along(b)[-1])),t(setNames(wald(restrictions),paste0("test_",c("W","F","p","q","denom")))))
+  if (counts) {
+    tests$mean_deviance <- weighted.mean(family_spec$dev.resids(y,mu,rep(1,length(y))),weight)
+    tests$mean_squared_pearson <- weighted.mean((y-mu)^2/mu,weight)
+  }
   write_ref(paste0(key,"_tests"),tests)
   ok <- complete.cases(variables[all.vars(formula)[-1]])
   pr <- predict(fit, newdata=variables[ok,,drop=FALSE], type="link", se.fit=TRUE)
@@ -64,6 +72,7 @@ reference <- function(original, domain, formula, link, key, variables, contrast,
   predicted <- data.frame(xb=linear,xb_se=ss,xb_lower=linear-critical*ss,
     xb_upper=linear+critical*ss,pr=inv(linear),pr_se=delta(linear)*ss,
     pr_lower=inv(linear-critical*ss),pr_upper=inv(linear+critical*ss))
+  if (counts) names(predicted) <- sub("^pr","mu",names(predicted))
   out <- predicted[rep(NA_integer_,nrow(variables)),]
   out[ok,] <- predicted
   names(out) <- paste0(key,"_",names(out))

@@ -1455,6 +1455,9 @@ pub enum PredictKind {
   MultinomialXb(i64),
   /// Conditional mean exp(xb), requested by `n` after Poisson or NB2.
   MeanCount,
+  /// Fitted log-link count mean. Its interval quantifies parameter uncertainty.
+  FittedCountMean,
+  FittedCountMeanStandardError,
   /// Conditional mean given a positive response after hurdle.
   HurdlePositiveMean,
   /// Distributional P(Y=k) after Poisson/NB2, k=0..100000.

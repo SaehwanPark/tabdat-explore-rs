@@ -692,7 +692,11 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
           "linear_index"
         });
         data["information"] = json!("expected_fisher");
-        (data, "SurveyBinaryResult")
+        if glm.model == tabdat_domain::SurveyGlm::Poisson {
+          (data, "SurveyCountResult")
+        } else {
+          (data, "SurveyBinaryResult")
+        }
       } else {
         (data, "SurveyRegressionResult")
       }

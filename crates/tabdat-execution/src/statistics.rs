@@ -1936,6 +1936,14 @@ impl Session {
     if self.survey_regression().is_some() {
       return self.execute_linear_prediction_inference(command);
     }
+    if matches!(
+      command.kind,
+      PredictKind::FittedCountMean | PredictKind::FittedCountMeanStandardError
+    ) {
+      return Err(RuntimeError::LinearPredictionFailed {
+        message: "mu requires a survey Poisson fit".into(),
+      });
+    }
     // Binary fits already own the diagnostics for unsupported index
     // uncertainty. Keep those requests on the binary prediction path.
     if (command.kind == PredictKind::LinearIndexStandardError

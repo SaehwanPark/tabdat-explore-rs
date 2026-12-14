@@ -61,21 +61,21 @@ example="$repo/examples/nhanes-survey"
 curl -fsSLO https://www.stata-press.com/data/r19/nhanes2d.dta
 "$repo/target/release/tabdat-explore-rs" --json -f "$example/binary.td" > binary.jsonl
 Rscript "$example/binary_replay.R"
-python3 "$example/check_binary.py"
+python3 -B "$example/check_binary.py"
 ```
 
-Only the [reference](binary_replay.R) and [checker](check_binary.py)
+Only the [reference](binary_replay.R) and [checker](check_binary.py) with [shared comparisons](check_glm.py)
 require R (survey 4.5, readstata13 0.11.0) and Python 3.10+. The checker
 pins SHA-256, order and sample membership. It verifies the 54 displayed
 odds, SE, t, p and interval entries plus two adjusted F and two p-values
 in Stata **SVY estimation**, example 2, to half the last printed unit.
 The two probit fits and the predictions extend that example.
 
-The [independent R code](binary_reference.R) fits `survey::svyglm` with
+The [independent R code](glm_reference.R) fits `survey::svyglm` with
 a quasibinomial family, restarting from the converged solution five times
 to align the last working weights with the final coefficients. It compares
 `vcov` with `svyrecvar` applied to directly computed score influences.
-The largest difference divided by `1 + abs(reference)` is below 6.3e−13.
+The largest difference divided by `1 + abs(reference)` is below 6.6e−13.
 Design t inference uses 31 degrees of freedom. R's default residual df
 would differ. For q slopes and d design df, adjusted F is
 `(d−q+1)W/(qd)` on q and d−q+1 df.

@@ -14,6 +14,8 @@ For a fitted age profile, continue with the
 [survey regression example](regression.md) and its own NHANES II extract.
 For a binary response, [estimate odds ratios and probabilities](binary.md)
 using the same data as the summaries below.
+For a count outcome, [model the number of other household members](poisson.md)
+and keep the ten PSUs without rural respondents in the rural domain variance.
 
 ## Run
 

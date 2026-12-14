@@ -1,4 +1,4 @@
-//! Binary links for probability-weighted Fisher scoring. Evaluate both tails
+//! Links for probability-weighted Fisher scoring. Evaluate both binary tails
 //! explicitly so that nearly certain observations retain small, nonzero scores.
 use super::{SurveyGlm, finite, invalid};
 use crate::{
@@ -17,15 +17,17 @@ fn logistic(eta: f64) -> f64 {
 
 impl SurveyGlm {
   pub(super) fn intercept(self, mean: f64) -> Result<f64, StatsError> {
-    if !(0. < mean && mean < 1.) {
-      return Err(invalid(
+    match self {
+      Self::Poisson if mean > 0. => finite(mean.ln()),
+      Self::Poisson => Err(invalid(
+        "survey Poisson requires a positive count in the estimation domain",
+      )),
+      _ if !(0. < mean && mean < 1.) => Err(invalid(
         "survey binary fit requires both 0 and 1 in the estimation domain",
-      ));
+      )),
+      Self::Logit | Self::Logistic => Ok(mean.ln() - (-mean).ln_1p()),
+      Self::Probit => Ok(normal_quantile(mean)),
     }
-    Ok(match self {
-      Self::Logit | Self::Logistic => mean.ln() - (-mean).ln_1p(),
-      Self::Probit => normal_quantile(mean),
-    })
   }
 
   /// Log probability, score with respect to eta, expected information.
@@ -35,6 +37,12 @@ impl SurveyGlm {
     let z = sign * eta;
     let a = z.abs();
     match self {
+      Self::Poisson => {
+        let mu = eta.exp();
+        let log =
+          crate::poisson::saturated_log_probability(y) - crate::poisson::deviance_part(y, mu, eta);
+        (log, y - mu, mu)
+      }
       Self::Logit | Self::Logistic => {
         let e = (-a).exp();
         let q = if z < 0. { 1. } else { e } / (1. + e);
@@ -69,14 +77,11 @@ impl SurveyGlm {
     self,
     index: LinearIndexPrediction,
   ) -> Result<LinearIndexPrediction, StatsError> {
-    let inv = |x| match self {
-      Self::Logit | Self::Logistic => logistic(x),
-      Self::Probit => normal_cdf(x),
-    };
     let eta = finite(index.estimate)?;
-    let derivative = match self {
-      Self::Logit | Self::Logistic => logistic(eta) * logistic(-eta),
-      Self::Probit => normal_pdf(eta),
+    let (inv, derivative): (fn(f64) -> f64, f64) = match self {
+      Self::Logit | Self::Logistic => (logistic, logistic(eta) * logistic(-eta)),
+      Self::Probit => (normal_cdf, normal_pdf(eta)),
+      Self::Poisson => return Err(invalid("survey Poisson predicts a count mean, use mu")),
     };
     let interval = if let Some((lo, hi)) = index.interval {
       Some((finite(inv(finite(lo)?))?, finite(inv(finite(hi)?))?))

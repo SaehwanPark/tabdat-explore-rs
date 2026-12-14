@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 After `sureg`, use `equation(outcome)` to select an equation. The first
 is the default. Use `xb`, `stdp`, `xb se`, `xb interval [level(95)]` or
@@ -255,6 +255,12 @@ Data and model notes:
   predicting again.
 - Terminal/--text confirms dataset dimensions. CLI-v1 `PredictionResult` contains
   dataset metadata, not vectors; inspect with head/tail or save/export values.
+
+After `svy: poisson`, `mu` gives the fitted count mean. Use `mu se` for
+its delta-method standard error or `mu interval [level(95)]` for confidence
+limits on this mean. The limits exponentiate the pointwise design t
+limits for `xb`. `n` alone is an alias for the point mean. Future-count
+`n interval` is unavailable after survey Poisson. `xb` is the default.
 
 After `svy: logit`, `svy: logistic` or `svy: probit`, use `pr` for a
 probability, `pr se` for its delta-method standard error or `pr interval`

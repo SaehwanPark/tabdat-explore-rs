@@ -83,3 +83,31 @@ Use `xb` (default), `stdp`, `xb se`, `pr` or `pr se` on current rows.
 The `interval` option with `xb` or `pr` accepts `level(95)`. Probability
 limits transform the design t interval for the index. Use `subpop()`
 for domains. Quote column names such as `if` or `in` with backticks.
+
+## Poisson regression
+
+`svy [, subpop(indicator)]: poisson outcome predictor [predictors]`
+
+```text
+generate others = houssiz - 1
+svy: poisson others age female rural
+test age female
+lincom 10 * age
+predict fitted, mu interval
+predict uncertainty, mu se
+svy, subpop(rural): poisson others age female
+```
+
+Use integer counts from 0 through 100,000 with at least one positive
+count among the complete members. Supply 1 to 31 numeric predictors.
+The fit adds a constant. Offsets and exposures are unavailable here.
+
+Coefficients, contrasts and tests use the log conditional mean. Use `mu`
+or `n` for a point mean. `mu se` uses the delta method and `mu interval`
+exponentiates design t limits for the index at the current predictors.
+The interval measures uncertainty in the mean. The default is `xb`.
+Index options include `stdp`, `xb se` and `xb interval`.
+
+Weighted mean deviance and mean squared Pearson residual summarize
+in-sample discrepancies. They have no reference p-values and leave
+the design covariance unchanged.

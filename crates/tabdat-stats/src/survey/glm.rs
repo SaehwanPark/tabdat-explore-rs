@@ -16,6 +16,14 @@ pub enum SurveyGlm {
   Logit,
   Logistic,
   Probit,
+  Poisson,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurveyCountDiagnostics {
+  /// Descriptive weighted means over the estimation domain.
+  pub mean_deviance: f64,
+  pub mean_squared_pearson: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,6 +36,8 @@ pub struct SurveyGlmDiagnostics {
   pub slope_test: Option<SurveyWald>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub odds_ratios: Option<Vec<SurveyOddsRatio>>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub count: Option<SurveyCountDiagnostics>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +89,14 @@ impl Sample {
         return Err(invalid("survey weight underflow during normalization"));
       }
       let outcome = columns[0][i];
-      if outcome != 0. && outcome != 1. {
+      if model == SurveyGlm::Poisson {
+        if !(0. ..=crate::MAX_COUNT_POINT_CUTOFF as f64).contains(&outcome) || outcome.fract() != 0.
+        {
+          return Err(invalid(
+            "survey Poisson requires exact integer outcomes in 0..100000",
+          ));
+        }
+      } else if outcome != 0. && outcome != 1. {
         return Err(invalid(
           "expected a 0/1 survey outcome in the estimation domain",
         ));
@@ -133,9 +150,8 @@ impl Sample {
     let n = self.x.len();
     let p = self.scales.len();
     let mut beta = vec![0.; p];
-    beta[0] = self
-      .model
-      .intercept(dot(&self.y, &self.weights) / sum(self.weights.iter().copied()))?;
+    let mean = dot(&self.y, &self.weights) / sum(self.weights.iter().copied());
+    beta[0] = self.model.intercept(mean)?;
     let mut weighted = vec![vec![0.; p]; n];
     let mut response = vec![0.; n];
     let mut scores = vec![0.; n];
@@ -150,9 +166,11 @@ impl Sample {
       let mut max_margin = f64::NEG_INFINITY;
       for i in 0..n {
         eta[i] = finite(dot(&self.x[i], &beta))?;
-        let margin = (2. * self.y[i] - 1.) * eta[i];
-        min_margin = min_margin.min(margin);
-        max_margin = max_margin.max(margin);
+        if self.model != SurveyGlm::Poisson {
+          let margin = (2. * self.y[i] - 1.) * eta[i];
+          min_margin = min_margin.min(margin);
+          max_margin = max_margin.max(margin);
+        }
         let (log, score, info) = self.model.evaluate(self.y[i], eta[i]);
         let w = self.weights[i];
         let root = finite((w * info).sqrt())?;
@@ -175,6 +193,25 @@ impl Sample {
       }
       let log_score = finite(sum(logs.iter().copied()))?;
       let qr = qr_decompose_with_response(&weighted, &response)?;
+      // Keep the QR rank check, even when the intercept alone fits every
+      // count exactly. exp(log(y)) roundoff would create artificial t ratios.
+      if iteration == 0
+        && self.model == SurveyGlm::Poisson
+        && self.y.iter().all(|&y| y == self.y[0])
+      {
+        beta[0] = self.y[0].ln();
+        return Ok(Solution {
+          beta,
+          influence: vec![vec![0.; design_n]; p],
+          iterations: 0,
+          mean_log_score: crate::poisson::saturated_log_probability(self.y[0]),
+          count: Some(SurveyCountDiagnostics {
+            mean_deviance: 0.,
+            mean_squared_pearson: 0.,
+          }),
+          max_score: 0.,
+        });
+      }
       let delta = solve_upper_triangular(&qr.r, &qr.qty)?;
       let mut max_change = 0_f64;
       for (step, x) in changes.iter_mut().zip(&self.x) {
@@ -189,7 +226,8 @@ impl Sample {
           let s = sum(scores.iter().zip(&self.x).map(|(g, x)| g * x[j])) / n as f64;
           max_score = max_score.max(finite(s)?.abs());
         }
-        if max_score <= 1e-12 {
+        // For counts the score grows with the unit of the outcome.
+        if max_score <= 1e-12 * mean.max(1.) {
           let bread = xtx_inverse_from_r(&qr.r)?;
           let mut influence = vec![vec![0.; design_n]; p];
           let mut v = vec![0.; p];
@@ -202,12 +240,30 @@ impl Sample {
               col[i] = *a;
             }
           }
+          let count = if self.model == SurveyGlm::Poisson {
+            let mean_deviance = sum((0..n).map(|i| {
+              self.weights[i] * 2. * crate::poisson::deviance_part(self.y[i], eta[i].exp(), eta[i])
+            }))
+              / n as f64;
+            let mean_squared_pearson = sum((0..n).map(|i| {
+              let mu = eta[i].exp();
+              self.weights[i] * (self.y[i] - mu).powi(2) / mu
+            }))
+              / n as f64;
+            Some(SurveyCountDiagnostics {
+              mean_deviance: finite(mean_deviance)?,
+              mean_squared_pearson: finite(mean_squared_pearson)?,
+            })
+          } else {
+            None
+          };
           self.original_units(&mut beta)?;
           return Ok(Solution {
             beta,
             influence,
             iterations: iteration,
             mean_log_score: log_score / n as f64,
+            count,
             max_score,
           });
         }
@@ -248,6 +304,7 @@ struct Solution {
   influence: Vec<Vec<f64>>,
   iterations: usize,
   mean_log_score: f64,
+  count: Option<SurveyCountDiagnostics>,
   max_score: f64,
 }
 
@@ -312,6 +369,7 @@ impl SurveyDesign {
       iterations: solved.iterations,
       mean_log_score: solved.mean_log_score,
       max_score: solved.max_score,
+      count: solved.count,
       slope_test: slope_test(&fit),
       odds_ratios: (model == SurveyGlm::Logistic)
         .then(|| odds_ratios(&fit))

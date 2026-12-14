@@ -56,8 +56,8 @@ A survey declaration belongs to the active relation, like panel keys.
 use. `tabdat-stats` receives owned probability weights and opaque stratum
 and PSU identifiers. It computes the one-stage linearized covariance without
 depending on DuckDB. Survey summaries preserve the current estimator.
-Survey linear and binary regressions install an owned survey fit with its original declaration,
-sample and design degrees of freedom. Its linearized covariance feeds
+Survey linear, binary and Poisson regressions install an owned fit with its
+original declaration, sample and design degrees of freedom. Its linearized covariance feeds
 contrasts, adjusted Wald tests and the shared linear prediction routine
 independently of the analytic-weight and cluster conventions. A survey GLM
 retains its link and fit diagnostics. Logistic odds ratios are a display

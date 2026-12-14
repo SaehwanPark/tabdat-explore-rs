@@ -1,4 +1,4 @@
-source(file.path(dirname(sub("^--file=", "", grep("^--file=",commandArgs(),value=TRUE)[1])), "binary_reference.R"))
+source(file.path(dirname(sub("^--file=", "", grep("^--file=",commandArgs(),value=TRUE)[1])), "glm_reference.R"))
 d <- readstata13::read.dta13("nhanes2d.dta", convert.factors=FALSE)
 stopifnot(nrow(d)==10351, sum(d$female)==5436, sum(d$finalwgt)==117157513,
           !anyNA(d[c("highbp","height","weight","age","female")]))

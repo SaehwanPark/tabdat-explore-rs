@@ -1167,6 +1167,7 @@ fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> S
     Some(SurveyGlm::Logistic) => "logistic regression",
     Some(SurveyGlm::Logit) => "logit regression",
     Some(SurveyGlm::Probit) => "probit regression",
+    Some(SurveyGlm::Poisson) => "Poisson regression",
     None => "linear regression",
   };
   let mut out = format!(
@@ -1201,6 +1202,15 @@ fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> S
       number(glm.mean_log_score)
     )
     .unwrap();
+    if let Some(count) = &glm.count {
+      writeln!(
+        out,
+        "Weighted mean deviance = {}, mean squared Pearson residual = {}",
+        number(count.mean_deviance),
+        number(count.mean_squared_pearson)
+      )
+      .unwrap();
+    }
     if let Some(wald) = &glm.slope_test {
       writeln!(
         out,

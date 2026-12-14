@@ -29,8 +29,13 @@ fn compare(actual: &[f64], expected: &[f64]) {
   }
 }
 
-fn data(sub: bool) -> Vec<Vec<f64>> {
-  include_str!("fixtures/survey/binary_sample.csv")
+fn data(sub: bool, link: SurveyGlm) -> Vec<Vec<f64>> {
+  let bytes = if link == SurveyGlm::Poisson {
+    include_str!("fixtures/survey/count_sample.csv")
+  } else {
+    include_str!("fixtures/survey/binary_sample.csv")
+  };
+  bytes
     .lines()
     .skip(1)
     .map(numbers)
@@ -54,7 +59,7 @@ fn fit(d: &[Vec<f64>], sub: bool, link: SurveyGlm) -> SurveyRegression {
 }
 
 fn check(sub: bool, link: SurveyGlm, terms: &str, tests: &str) {
-  let d = data(sub);
+  let d = data(sub, link);
   let fit = fit(&d, sub, link);
   assert_eq!(fit.parameter_names(), ["intercept", "a", "b"]);
   assert_eq!(fit.domain_psus, if sub { 8 } else { 12 });
@@ -88,7 +93,7 @@ fn check(sub: bool, link: SurveyGlm, terms: &str, tests: &str) {
   let joint = glm.slope_test.as_ref().unwrap();
   let a = &joint.test;
   let single = fit.test(&[vec![0., 1., 0.]], &[0.]).unwrap();
-  let actual = [
+  let mut actual = vec![
     fit.summary.observation_count as f64,
     fit.summary.population_size,
     fit.domain_count as f64,
@@ -112,6 +117,10 @@ fn check(sub: bool, link: SurveyGlm, terms: &str, tests: &str) {
     single.df_num as f64,
     single.df_denom as f64,
   ];
+  assert_eq!(glm.count.is_some(), link == SurveyGlm::Poisson);
+  if let Some(count) = &glm.count {
+    actual.extend([count.mean_deviance, count.mean_squared_pearson]);
+  }
   compare(&actual, &numbers(tests.lines().nth(1).unwrap()));
 }
 
@@ -135,7 +144,7 @@ fn survey_glm_matches_r_coefficients_covariance_design_tests_and_odds() {
 
 #[test]
 fn logit_and_logistic_agree_under_changes_in_order_predictor_units_and_weights() {
-  let mut sample = data(true);
+  let mut sample = data(true, SurveyGlm::Logistic);
   let report = fit(&sample, true, SurveyGlm::Logistic);
   sample.reverse();
   for row in &mut sample {
@@ -229,4 +238,110 @@ fn too_few_design_df_for_joint_test_retains_fit_and_tail_probability_se() {
     assert_eq!(prediction.estimate, 1.);
     assert!(prediction.standard_error > 0. && prediction.interval.unwrap().0 > 0.);
   }
+}
+
+#[test]
+fn survey_poisson_matches_r_coefficients_covariance_wald_and_weighted_residuals() {
+  check(
+    false,
+    SurveyGlm::Poisson,
+    include_str!("fixtures/survey/count_full_terms.csv"),
+    include_str!("fixtures/survey/count_full_tests.csv"),
+  );
+  check(
+    true,
+    SurveyGlm::Poisson,
+    include_str!("fixtures/survey/count_sub_terms.csv"),
+    include_str!("fixtures/survey/count_sub_tests.csv"),
+  );
+}
+
+#[test]
+fn survey_poisson_ignores_excluded_nonmembers_and_is_invariant_to_weight_units() {
+  let mut d = data(true, SurveyGlm::Poisson);
+  let a = fit(&d, true, SurveyGlm::Poisson);
+  for r in &mut d {
+    r[3] *= 1e140;
+    if r[4] == 0. {
+      r[7] = -1.;
+      r[6] = f64::INFINITY;
+    }
+  }
+  d.reverse();
+  let b = fit(&d, true, SurveyGlm::Poisson);
+  for i in 0..3 {
+    close(a.coefficients[i].value, b.coefficients[i].value);
+    compare(&a.covariance_matrix[i], &b.covariance_matrix[i]);
+  }
+  let ca = a.glm.unwrap();
+  let cb = b.glm.unwrap();
+  close(ca.mean_log_score, cb.mean_log_score);
+  close(
+    ca.count.unwrap().mean_deviance,
+    cb.count.unwrap().mean_deviance,
+  );
+}
+
+#[test]
+fn count_rejects_invalid_outcome_zero_only_groups_and_unrepresentable_current_means() {
+  let units = (0..6).map(|i| i.to_string()).collect::<Vec<_>>();
+  let survey = SurveyDesign::new(vec![1.; 6], &units, None).unwrap();
+  let fit = |y| {
+    survey.fit_glm(
+      SurveyGlm::Poisson,
+      &["x".into()],
+      &[y, vec![0., 0., 0., 1., 1., 1.]],
+      &[true; 6],
+    )
+  };
+  for invalid in [
+    vec![0.; 6],
+    vec![0., 0., 0., 1., 2., 3.],
+    vec![0., 1., 2., 0., 0., 0.],
+  ] {
+    assert!(fit(invalid).is_err());
+  }
+  for v in [-1., 0.25, 100001., f64::NAN, f64::INFINITY] {
+    assert!(fit(vec![0., 1., v, 2., 3., 4.]).is_err());
+  }
+  // Both groups can have a positive mean without a single zero count.
+  let full = fit(vec![100000.; 6]).unwrap();
+  close(full.coefficients[0].value, 100000_f64.ln());
+  close(full.coefficients[1].value, 0.);
+  for b in &full.coefficients {
+    assert_eq!(
+      (b.standard_error, b.statistic, b.p_value),
+      (Some(0.), None, None)
+    );
+  }
+  let glm = full.glm.unwrap();
+  assert_eq!(glm.max_score, 0.);
+  assert!(glm.slope_test.is_none());
+  let diagnostics = glm.count.unwrap();
+  assert_eq!(
+    (diagnostics.mean_deviance, diagnostics.mean_squared_pearson),
+    (0., 0.)
+  );
+  let rank_deficient = survey.fit_glm(
+    SurveyGlm::Poisson,
+    &["x".into()],
+    &[vec![5.; 6], vec![1.; 6]],
+    &[true; 6],
+  );
+  assert!(rank_deficient.is_err());
+  let mut index = LinearIndexPrediction {
+    estimate: 0.,
+    standard_error: 1.,
+    interval: None,
+  };
+  assert_eq!(index.exp_mean().unwrap().estimate, 1.);
+  assert!(SurveyGlm::Poisson.probability(index).is_err());
+  for v in [900., -900., f64::INFINITY, f64::NAN] {
+    index.interval = Some((0., v));
+    assert!(index.exp_mean().is_err());
+  }
+  index.interval = None;
+  index.estimate = 709.;
+  index.standard_error = 1e5;
+  assert!(index.exp_mean().is_err());
 }
