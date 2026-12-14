@@ -4,11 +4,12 @@ use tabdat_domain::RuntimeError;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputFormat {
   Parquet,
+  Stata,
   Csv,
 }
 
 /// Validate format/replacement and create parents before backend persistence.
-/// This retains the existing save/export contract (not atomic file publication).
+/// Each backend is responsible for how it publishes the completed file.
 pub fn prepare_output_path(
   path: &Path,
   replace: bool,
@@ -16,15 +17,24 @@ pub fn prepare_output_path(
 ) -> Result<(), RuntimeError> {
   let extension = match format {
     OutputFormat::Parquet => "parquet",
+    OutputFormat::Stata => "dta",
     OutputFormat::Csv => "csv",
   };
   let error = |stage| {
     let path = path.to_owned();
     match (format, stage) {
-      (OutputFormat::Parquet, OutputStage::Format) => RuntimeError::SaveUnsupportedFormat { path },
-      (OutputFormat::Parquet, OutputStage::Exists) => RuntimeError::SaveTargetExists { path },
-      (OutputFormat::Parquet, OutputStage::NotFile) => RuntimeError::SaveTargetNotAFile { path },
-      (OutputFormat::Parquet, OutputStage::Parent) => RuntimeError::SaveParentFailed { path },
+      (OutputFormat::Parquet | OutputFormat::Stata, OutputStage::Format) => {
+        RuntimeError::SaveUnsupportedFormat { path }
+      }
+      (OutputFormat::Parquet | OutputFormat::Stata, OutputStage::Exists) => {
+        RuntimeError::SaveTargetExists { path }
+      }
+      (OutputFormat::Parquet | OutputFormat::Stata, OutputStage::NotFile) => {
+        RuntimeError::SaveTargetNotAFile { path }
+      }
+      (OutputFormat::Parquet | OutputFormat::Stata, OutputStage::Parent) => {
+        RuntimeError::SaveParentFailed { path }
+      }
       (OutputFormat::Csv, OutputStage::Format) => RuntimeError::ExportUnsupportedFormat { path },
       (OutputFormat::Csv, OutputStage::Exists) => RuntimeError::ExportTargetExists { path },
       (OutputFormat::Csv, OutputStage::NotFile) => RuntimeError::ExportTargetNotAFile { path },

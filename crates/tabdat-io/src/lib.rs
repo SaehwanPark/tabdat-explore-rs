@@ -7,9 +7,11 @@ mod staging;
 mod tuning_report;
 pub use tuning_report::publish_tuning_report;
 mod stata_input;
+mod stata_output;
 pub use output::{OutputFormat, prepare_output_path, publish_parquet};
 pub use plot::{publish_svg, validate_svg_path};
 pub use stata_input::{StataColumn, StataInput, StataStorage};
+pub use stata_output::publish_stata;
 
 use std::path::{Path, PathBuf};
 use tabdat_domain::{RuntimeError, ScriptError};
