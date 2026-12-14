@@ -53,6 +53,8 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::Svyset { .. }
+    | Command::Svy { .. }
     | Command::BayesPrefix { .. }
     | Command::Lasso { .. }
     | Command::Ridge { .. }
@@ -651,6 +653,20 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         json!("valid_instruments_homoskedastic_errors_exact_F_requires_conditional_normality");
       (data, "AndersonRubinResult")
     }
+    ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),
+    ExecutionResult::Svy(result) => {
+      let mut data = json!(result.estimates);
+      data["design"] = json!(result.design);
+      data["variables"] = json!(result.variables);
+      data["subpopulation"] = json!(result.subpopulation);
+      data["domain_indices"] = json!(result.domain_indices);
+      data["sample"] = json!(result.sample);
+      data["variance"] = json!("taylor_linearized_with_replacement");
+      data["ci_level"] = json!(95.0);
+      data["ci_distribution"] = json!("student_t");
+      data["estimation_state"] = json!("unchanged");
+      (data, "SvyResult")
+    }
     ExecutionResult::Panel(result) => {
       let action = match result.action {
         tabdat_domain::PanelAction::Clear => "clear",
@@ -691,6 +707,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "dataset": result.dataset.as_ref().map(|dataset| {
           let mut data=dataset_info_data(dataset);
           data["panel_metadata"]=json!(result.panel_metadata);
+          if let Some(design) = &result.survey_metadata {
+            data["survey_metadata"] = json!(design);
+          }
           data
         }),
         "active_table_name": result.active_table_name,

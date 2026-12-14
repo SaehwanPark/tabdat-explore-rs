@@ -98,6 +98,8 @@ pub const COMMAND_NAMES: &[&str] = &[
   "stcox",
   "streg",
   "summarize",
+  "svy",
+  "svyset",
   "tabulate",
   "tail",
   "test",
@@ -531,6 +533,14 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "summarize".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "svy".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read, CommandEffect::Control],
+      name: "svyset".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2248,6 +2258,26 @@ fn get_command_schema(
         },
       ],
       syntax: "streg time vars, failure(var) dist(name) [frailty(invgauss)]".to_string(),
+    }),
+    "svy" => Ok(CommandSchemaResult {
+      arguments: ["statistic", "variables"]
+        .into_iter()
+        .map(|name| ArgumentDescriptor {name:name.into(), required:true})
+        .collect(),
+      help_topic,
+      name: "svy".into(),
+      options: vec![OptionDescriptor {name:"subpop".into(), required:false}],
+      syntax: "svy [, subpop(indicator)]: mean|total variable [variables]".into(),
+    }),
+    "svyset" => Ok(CommandSchemaResult {
+      arguments: vec![ArgumentDescriptor { name:"psu".into(), required:false }],
+      help_topic,
+      name: "svyset".into(),
+      options: ["pweight", "strata", "clear"]
+        .into_iter()
+        .map(|name| OptionDescriptor {name:name.into(), required:false})
+        .collect(),
+      syntax: "svyset [psu [pweight=weight] [, strata(group)]] | svyset, clear".into(),
     }),
     "summarize" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

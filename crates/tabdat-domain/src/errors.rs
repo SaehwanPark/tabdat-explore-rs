@@ -186,6 +186,8 @@ pub enum RuntimeError {
   PsBalanceFailed { message: String },
   PsMatchFailed { message: String },
   PanelFailed(String),
+  /// Invalid survey design or analysis.
+  SurveyFailed(String),
   XtDataFailed(String),
   XtLogitFailed(String),
   TreatmentFailed {command:&'static str, message:String},
@@ -845,6 +847,7 @@ impl fmt::Display for RuntimeError {
       Self::CorrelateFailed{message}=> write!(formatter,"correlate {message}"),
       Self::PsMatchFailed { message } => write!(formatter, "psmatch {message}"),
       Self::PsBalanceFailed { message } => write!(formatter, "psbalance {message}"),
+      Self::SurveyFailed(message) => write!(formatter, "survey: {message}"),
       Self::PanelFailed(message) => write!(formatter,"panel: {message}"),
       Self::TreatmentFailed{command,message} => write!(formatter,"{command}: {message}"),
       Self::XtLogitFailed(message) => write!(formatter,"xtlogit: {message}"),

@@ -51,6 +51,12 @@ unsafe-free dependency graph. No native solver handle or FFI is introduced.
    Approved FFI wrappers own foreign handles and resource cleanup; do not
    expose raw native state to domain code. Initialize heavy capabilities lazily.
 
+A survey declaration belongs to the active relation, like panel keys.
+`tabdat-execution` owns the column names per table and revalidates them on
+use. `tabdat-stats` receives owned probability weights and opaque stratum
+and PSU identifiers. It computes the one-stage linearized covariance without
+depending on DuckDB. Survey summaries preserve the current estimator.
+
 ## Data and execution flow
 
 ```text

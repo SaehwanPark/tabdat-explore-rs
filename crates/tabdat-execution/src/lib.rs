@@ -67,6 +67,7 @@ mod statistics;
 mod stcif;
 mod stcox;
 mod streg;
+mod survey;
 mod tobit;
 mod transforms;
 mod truncreg;
@@ -86,6 +87,7 @@ pub struct Session {
   named_tables: HashMap<String, DatasetInfo>,
   label_metadata: LabelMetadata,
   panels: BTreeMap<Option<String>, PanelMetadata>,
+  surveys: BTreeMap<Option<String>, SurveySpecification>,
   estimation: Option<EstimationState>,
   stored_estimates: BTreeMap<String, EstimateSnapshot>,
 }
@@ -100,6 +102,7 @@ impl Session {
       named_tables: HashMap::new(),
       label_metadata: LabelMetadata::default(),
       panels: BTreeMap::new(),
+      surveys: BTreeMap::new(),
       estimation: None,
       stored_estimates: BTreeMap::new(),
     }
@@ -211,6 +214,8 @@ impl Session {
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),
+      Command::Svyset { command } => self.execute_svyset(command),
+      Command::Svy { command } => self.execute_svy(command),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
       Command::Cvlasso { .. } | Command::Cvridge { .. } | Command::Cvelasticnet { .. } => {
@@ -369,6 +374,12 @@ impl Session {
         .collect(),
       labels: self.label_metadata.clone(),
       panel: self.active_panel().cloned(),
+      survey: self.active_survey().cloned(),
+      named_surveys: self
+        .surveys
+        .iter()
+        .filter_map(|(k, v)| k.as_ref().map(|key| (key.clone(), v.clone())))
+        .collect(),
       named_panels: self
         .panels
         .iter()

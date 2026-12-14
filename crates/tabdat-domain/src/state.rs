@@ -505,6 +505,10 @@ pub struct ExecutionState {
   pub panel: Option<PanelMetadata>,
   #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
   pub named_panels: BTreeMap<String, PanelMetadata>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub survey: Option<crate::SurveySpecification>,
+  #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+  pub named_surveys: BTreeMap<String, crate::SurveySpecification>,
   pub last_operation: Option<String>,
   pub last_materialization_reason: Option<MaterializationReason>,
   pub estimation: Option<EstimationState>,

@@ -84,6 +84,7 @@ impl Command {
       | Self::XtAbond { .. }
       | Self::XtLogit { .. }
       | Self::Lowess { .. }
+      | Self::Svy { .. }
       | Self::Lpoly { .. }
       | Self::Mkspline { .. }
       | Self::Did { .. }
@@ -169,6 +170,7 @@ impl Command {
       | Self::Append { .. }
       | Self::Reshape { .. }
       | Self::Panel { .. }
+      | Self::Svyset { .. }
       | Self::XtData { .. }
       | Self::PsBalance { .. }
       | Self::PsMatch { .. }
