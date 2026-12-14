@@ -63,8 +63,11 @@ finite sample. Partially missing/all-missing/singleton, state and export/forgery
 controls are included. See the
 [Table 24.3 comparison](../mma24p1olscluster/summary.md) for the age, injury
 and expenditure differences on two samples.
-The named pooled comparison below checks the author log. Printed Table 24.6
-reconciliation remains open.
+[Check the printed Table 24.6 columns](visit_models.md) by running all five
+fits on each of two samples directly from the DTA. The first segment explains
+the pooled coefficients. The full sample explains the printed sizes and all
+54 signed test statistics in the companion log. The printed cluster and panel
+statistics still differ.
 
 ## Source, design and execution
 
@@ -181,9 +184,8 @@ printed final digit. The clustered ACTDAYS SE is the unresolved exception: R on
 the DTA gives `0.0190493502655971`, just `2.655971e-10` above the rounding
 boundary for the log's `.0190493`. This historical last-digit discrepancy is
 not counted as a match and its cause is not established; no canonical ASCII/R
-tolerance was relaxed. The author program itself says book Table 24.6 differs
-in its second significant digit despite equal sample size; no book-table parity
-is claimed. To repeat the DTA investigation in a fresh work directory:
+tolerance was relaxed. [Table 24.6](visit_models.md) compares the two sample
+rules separately. To repeat the DTA investigation, use a fresh work directory.
 
 ```sh
 Rscript "$repo/examples/mma24p2poiscluster/dta_reference.R" /path/to/vietnam_ex2.dta dta.csv
