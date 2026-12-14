@@ -1,0 +1,364 @@
+use tabdat_stats::{
+  CoxBaselineCurve, CoxOptions, CoxPredictionKind::*, CoxProblem, CoxSampling, EstimationSample,
+  cox_predict_interval, cox_predict_row, fit_cox_intervals, fit_cox_with_kp,
+};
+
+macro_rules! csv {
+  ($name:literal) => {
+    include_str!(concat!("fixtures/cox_intervals/", $name, ".csv"))
+  };
+}
+
+fn rows(text: &str, skip: usize) -> Vec<Vec<f64>> {
+  text
+    .lines()
+    .skip(1)
+    .map(|line| {
+      line
+        .split(',')
+        .skip(skip)
+        .map(|s| s.parse().unwrap())
+        .collect()
+    })
+    .collect()
+}
+
+fn example(cluster: bool) -> (CoxProblem, Vec<f64>) {
+  let data = rows(csv!("observations"), 0);
+  let n = data.len();
+  let p = CoxProblem {
+    time_variable: "stop".into(),
+    failure_variable: "event".into(),
+    predictor_names: vec!["x".into(), "z".into()],
+    time: data.iter().map(|r| r[1]).collect(),
+    events: data.iter().map(|r| r[2]).collect(),
+    design_matrix: data.iter().map(|r| r[4..].to_vec()).collect(),
+    sample: Some(
+      EstimationSample::new(
+        (0..n).collect(),
+        n,
+        0,
+        None,
+        cluster.then(|| data.iter().map(|r| r[3].to_string()).collect()),
+      )
+      .unwrap(),
+    ),
+  };
+  (p, data.iter().map(|r| r[0]).collect())
+}
+
+fn check(x: f64, y: f64) {
+  // Separate Newton stopping rules and 1e-14 absolute KP root tolerance.
+  assert!((x - y).abs() < 1e-9 * (1. + y.abs()), "{x} vs {y}");
+}
+
+#[test]
+fn counting_process_breslow_and_grouped_martingale_covariance_match_survival() {
+  for (covariance, summary, robust, cluster) in [
+    (csv!("model"), csv!("model_summary"), false, false),
+    (csv!("robust"), csv!("robust_summary"), true, false),
+    (csv!("cluster"), csv!("cluster_summary"), false, true),
+  ] {
+    let (p, a) = example(cluster);
+    let design = CoxSampling {
+      entry: Some(("start", &a)),
+      cluster_variable: cluster.then_some("id"),
+    };
+    let fit = fit_cox_intervals(
+      &p,
+      &CoxOptions {
+        robust,
+        ..Default::default()
+      },
+      true,
+      design,
+    )
+    .unwrap();
+    assert_eq!(fit.observation_count, 72);
+    assert_eq!(fit.failure_count, 30);
+    assert_eq!(fit.cluster_count, cluster.then_some(36));
+    assert_eq!(fit.robust, robust || cluster);
+    check(
+      fit.covariance_correction,
+      if cluster {
+        36. / 35.
+      } else if robust {
+        72. / 71.
+      } else {
+        1.
+      },
+    );
+    let reference = rows(summary, 0);
+    let r = &reference[0];
+    check(fit.null_log_likelihood, r[4]);
+    check(fit.log_likelihood, r[5]);
+    check(fit.likelihood_ratio, r[6]);
+    if fit.robust {
+      assert_eq!(fit.likelihood_ratio_p_value, None);
+    } else {
+      check(fit.likelihood_ratio_p_value.unwrap(), r[7]);
+    }
+    check(fit.omnibus_wald.statistic.unwrap(), r[8]);
+    check(fit.omnibus_wald.p_value.unwrap(), r[9]);
+    let mut compared = 0;
+    for (j, row) in rows(covariance, 1).iter().enumerate() {
+      let c = &fit.coefficients[j];
+      for (i, x) in [
+        fit.baseline_reference_values[j],
+        c.value,
+        c.standard_error,
+        c.statistic.unwrap(),
+        c.p_value.unwrap(),
+        c.confidence_lower.unwrap(),
+        c.confidence_upper.unwrap(),
+        fit.covariance_matrix[j][0],
+        fit.covariance_matrix[j][1],
+      ]
+      .iter()
+      .enumerate()
+      {
+        check(*x, row[i]);
+        compared += 1;
+      }
+    }
+    assert_eq!(fit.baseline.len(), 12);
+    for (j, row) in rows(csv!("baseline"), 0).iter().enumerate() {
+      let knot = &fit.baseline[j];
+      let kp = &fit.kp_baseline.as_ref().unwrap()[j];
+      for (i, x) in [
+        knot.time,
+        knot.risk_count as f64,
+        knot.event_count as f64,
+        knot.increment.unwrap(),
+        knot.cumulative_hazard.unwrap(),
+        knot.survival,
+        kp.survival,
+      ]
+      .iter()
+      .enumerate()
+      {
+        check(*x, row[i]);
+        compared += 1;
+      }
+    }
+    for (i, row) in rows(csv!("predictions"), 1).iter().enumerate() {
+      let predicted =
+        |kind| cox_predict_interval(&fit, &p.design_matrix[i], a[i], p.time[i], kind).unwrap();
+      for (j, kind) in [Xb, CumulativeHazard, Survival, KpSurvival, HazardJump]
+        .iter()
+        .enumerate()
+      {
+        check(predicted(*kind), row[j]);
+        compared += 1;
+      }
+      check(fit.fitted_cumulative_hazard[i], row[1]);
+      check(fit.fitted_martingale[i], row[5]);
+      compared += 2;
+    }
+    assert_eq!(compared, 606);
+    assert!(cox_predict_row(&fit, &p.design_matrix[0], Some(4.), Survival).is_err());
+  }
+}
+
+fn base(time: &[f64], events: &[f64]) -> CoxProblem {
+  CoxProblem {
+    time_variable: "t".into(),
+    failure_variable: "d".into(),
+    predictor_names: vec![],
+    time: time.to_vec(),
+    events: events.to_vec(),
+    design_matrix: vec![vec![]; time.len()],
+    sample: None,
+  }
+}
+
+#[test]
+fn exhausted_risk_set_retains_zero_origin_curve_but_new_subjects_can_survive() {
+  let p = base(&[1., 2., 2., 3., 4.], &[1., 1., 0., 0., 1.]);
+  let a = [0., 1., 1., 1.5, 2.];
+  let fit = fit_cox_intervals(
+    &p,
+    &CoxOptions::default(),
+    true,
+    CoxSampling {
+      entry: Some(("a", &a)),
+      cluster_variable: None,
+    },
+  )
+  .unwrap();
+  assert_eq!(
+    fit
+      .baseline
+      .iter()
+      .map(|k| k.risk_count)
+      .collect::<Vec<_>>(),
+    [1, 3, 1]
+  );
+  assert!(
+    fit
+      .kp_baseline
+      .as_ref()
+      .unwrap()
+      .iter()
+      .all(|k| k.survival == 0.)
+  );
+  let q = |a, t, kind| cox_predict_interval(&fit, &[], a, t, kind).unwrap();
+  check(q(1., 2., KpSurvival), 2. / 3.);
+  check(q(1., 2., CumulativeHazard), 1. / 3.);
+  check(q(1., 2., Survival), (-1_f64 / 3.).exp());
+  assert_eq!(q(0., 2., KpSurvival), 0.);
+  assert_eq!(q(2., 3., Survival), 1.);
+  assert_eq!(q(2., 3., CumulativeHazard), 0.);
+  assert_eq!(q(2., 4., KpSurvival), 0.);
+  let km = CoxBaselineCurve::new(&fit, KpSurvival, 95.).unwrap();
+  let h = CoxBaselineCurve::new(&fit, CumulativeHazard, 95.).unwrap();
+  let s = CoxBaselineCurve::new(&fit, Survival, 95.).unwrap();
+  assert_eq!(km.at(2.).unwrap().standard_error, None);
+  assert_eq!(km.between(0., 2.).unwrap().lower, None);
+  check(
+    km.between(1., 2.).unwrap().standard_error.unwrap(),
+    2. / 3. / 6_f64.sqrt(),
+  );
+  check(h.between(1., 2.).unwrap().standard_error.unwrap(), 1. / 3.);
+  check(
+    s.between(1., 2.).unwrap().standard_error.unwrap(),
+    (-1_f64 / 3.).exp() / 3.,
+  );
+  assert_eq!(km.between(2., 3.).unwrap().lower, Some(1.));
+  assert!(km.between(3., 3.).is_err());
+  assert!(cox_predict_interval(&fit, &[], 3., 2., Survival).is_err());
+}
+
+#[test]
+fn zero_entry_identity_split_spells_and_cluster_rank() {
+  let (mut p, _) = example(false);
+  let a = vec![0.; p.time.len()];
+  let opts = CoxOptions::default();
+  let zero = fit_cox_intervals(
+    &p,
+    &opts,
+    true,
+    CoxSampling {
+      entry: Some(("a", &a)),
+      cluster_variable: None,
+    },
+  )
+  .unwrap();
+  let legacy = fit_cox_with_kp(&p, &opts).unwrap();
+  assert_eq!(zero.baseline, legacy.baseline);
+  assert_eq!(zero.coefficients, legacy.coefficients);
+  for i in 0..p.time.len() {
+    for k in [KpSurvival, CumulativeHazard, Survival] {
+      check(
+        cox_predict_interval(&zero, &p.design_matrix[i], 0., p.time[i], k).unwrap(),
+        cox_predict_row(&legacy, &p.design_matrix[i], Some(p.time[i]), k).unwrap(),
+      );
+    }
+  }
+  let n = p.time.len();
+  let names = (0..n).map(|i| format!("g{i}")).collect::<Vec<_>>();
+  let grouped = CoxSampling {
+    entry: None,
+    cluster_variable: Some("id"),
+  };
+  p.sample.as_mut().unwrap().cluster_groups = Some(names.clone());
+  let unsplit = fit_cox_intervals(&p, &opts, false, grouped).unwrap();
+  let mut starts = vec![0.; n];
+  for i in 0..n {
+    starts.push(p.time[i] / 2.);
+    p.time.push(p.time[i]);
+    p.time[i] /= 2.;
+    p.events.push(p.events[i]);
+    p.events[i] = 0.;
+    p.design_matrix.push(p.design_matrix[i].clone());
+  }
+  p.sample = Some(
+    EstimationSample::new(
+      (0..2 * n).collect(),
+      2 * n,
+      0,
+      None,
+      Some([names.clone(), names].concat()),
+    )
+    .unwrap(),
+  );
+  let spec = CoxSampling {
+    entry: Some(("start", &starts)),
+    ..grouped
+  };
+  let split = fit_cox_intervals(&p, &opts, false, spec).unwrap();
+  check(split.log_likelihood, unsplit.log_likelihood);
+  for j in 0..2 {
+    check(split.coefficients[j].value, unsplit.coefficients[j].value);
+    for l in 0..2 {
+      check(
+        split.covariance_matrix[j][l],
+        unsplit.covariance_matrix[j][l],
+      );
+    }
+  }
+  p.sample.as_mut().unwrap().cluster_groups =
+    Some((0..2 * n).map(|i| (i % 2).to_string()).collect());
+  let rank = fit_cox_intervals(&p, &opts, false, spec).unwrap();
+  assert_eq!(
+    rank.omnibus_wald.unavailable_reason.as_deref(),
+    Some("insufficient_cluster_rank")
+  );
+}
+
+#[test]
+fn reject_invalid_intervals_inconsistent_group_options_and_excessive_work() {
+  let opts = CoxOptions::default();
+  let (mut p, mut start) = example(true);
+  let spec = |p: &CoxProblem, a: &[f64], o: &CoxOptions| {
+    fit_cox_intervals(
+      p,
+      o,
+      false,
+      CoxSampling {
+        entry: Some(("s", a)),
+        cluster_variable: Some("id"),
+      },
+    )
+  };
+  assert!(spec(&p, &start[1..], &opts).is_err());
+  assert!(
+    spec(
+      &p,
+      &start,
+      &CoxOptions {
+        robust: true,
+        ..Default::default()
+      }
+    )
+    .is_err()
+  );
+  for input in [p.time[0], -0.1, f64::NAN, f64::INFINITY] {
+    start[0] = input;
+    assert!(spec(&p, &start, &opts).is_err());
+  }
+  start[0] = 0.;
+  p.sample.as_mut().unwrap().cluster_groups = Some(vec!["one".into(); start.len()]);
+  assert!(spec(&p, &start, &opts).is_err());
+  p.sample = None;
+  assert!(spec(&p, &start, &opts).is_err());
+  let big = base(
+    &(1..=4500).map(|i| i as f64).collect::<Vec<_>>(),
+    &vec![1.; 4500],
+  );
+  let times = vec![0.5; 4500];
+  assert!(
+    fit_cox_intervals(
+      &big,
+      &opts,
+      false,
+      CoxSampling {
+        entry: Some(("a", &times)),
+        cluster_variable: None
+      }
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("20000000")
+  );
+}

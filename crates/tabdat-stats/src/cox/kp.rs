@@ -7,6 +7,10 @@ use crate::StatsError;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxKpBaselineStep {
   pub time: f64,
+  /// Log of the local negative-log survival increment, retained for
+  /// conditional start-stop predictions. None at all-failure knots.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub log_hazard_increment: Option<f64>,
   /// Absent at a terminal all-failure risk set, where survival is exactly zero.
   pub log_negative_log_survival: Option<f64>,
   pub survival: f64,
@@ -82,7 +86,9 @@ pub(super) fn baseline(
   events: &[f64],
   eta: &[f64],
   order: &[usize],
+  entry: Option<&[f64]>,
 ) -> Result<Vec<CoxKpBaselineStep>, StatsError> {
+  let delayed = entry.filter(|a| a.iter().any(|&v| v > 0.));
   let mut increments = Vec::new();
   let mut log_risk_mass = f64::NEG_INFINITY;
   let mut failures = Vec::new();
@@ -94,6 +100,9 @@ pub(super) fn baseline(
       start -= 1;
     }
     failures.clear();
+    if delayed.is_some() {
+      log_risk_mass = f64::NEG_INFINITY;
+    }
     for &row in &order[start..end] {
       if events[row] == 1.0 {
         failures.push(eta[row]);
@@ -102,6 +111,13 @@ pub(super) fn baseline(
       }
     }
     if !failures.is_empty() {
+      if let Some(entry) = delayed {
+        for &i in &order[end..] {
+          if entry[i] < exit_time {
+            log_risk_mass = log_add(log_risk_mass, eta[i]);
+          }
+        }
+      }
       let increment = if log_risk_mass == f64::NEG_INFINITY {
         None
       } else {
@@ -115,12 +131,17 @@ pub(super) fn baseline(
     end = start;
   }
 
+  // With delayed entry a depleted risk set can be followed by new
+  // subjects. Origin survival stays zero. Local factors remain usable.
+  let mut depleted = false;
   let mut cumulative = f64::NEG_INFINITY;
   increments
     .into_iter()
     .rev()
     .map(|(time, increment)| {
-      let log_negative_log_survival = if let Some(increment) = increment {
+      let log_negative_log_survival = if let Some(increment) = increment
+        && !depleted
+      {
         cumulative = log_add(cumulative, increment);
         if !cumulative.is_finite() {
           return Err(failed(
@@ -129,10 +150,12 @@ pub(super) fn baseline(
         }
         Some(cumulative)
       } else {
+        depleted = true;
         None
       };
       Ok(CoxKpBaselineStep {
         time,
+        log_hazard_increment: entry.and(increment),
         log_negative_log_survival,
         survival: log_negative_log_survival.map_or(0.0, survival),
       })

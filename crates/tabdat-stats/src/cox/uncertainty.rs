@@ -32,6 +32,12 @@ impl CoxBaselineEstimate {
 #[derive(Debug, Clone)]
 pub struct CoxBaselineCurve {
   steps: Vec<(f64, CoxBaselineEstimate)>,
+  // For start-stop predictions, sum the increments over (entry, exit].
+  // Do not subtract nearly equal cumulative variances or divide by a
+  // product-limit curve that might already be zero at the entry time.
+  intervals: Option<Vec<(usize, usize)>>,
+  kind: CoxPredictionKind,
+  z: f64,
 }
 
 impl CoxBaselineCurve {
@@ -85,7 +91,9 @@ impl CoxBaselineCurve {
         if k.time != knot.time {
           return Err(invalid("misaligned retained product-limit baseline"));
         }
-        if knot.event_count == knot.risk_count {
+        if knot.event_count == knot.risk_count
+          || (fit.entry_variable.is_some() && k.log_negative_log_survival.is_none())
+        {
           // Greenwood's denominator vanishes. Preserve the observed zero.
           CoxBaselineEstimate {
             value: 0.0,
@@ -129,7 +137,62 @@ impl CoxBaselineCurve {
       };
       steps.push((knot.time, estimate));
     }
-    Ok(Self { steps })
+    let intervals = fit.entry_variable.as_ref().map(|_| {
+      fit
+        .baseline
+        .iter()
+        .map(|s| (s.risk_count, s.event_count))
+        .collect()
+    });
+    Ok(Self {
+      steps,
+      intervals,
+      kind,
+      z,
+    })
+  }
+
+  /// Pointwise uncertainty conditional on reaching the current entry.
+  pub fn between(&self, entry: f64, exit: f64) -> Result<CoxBaselineEstimate, StatsError> {
+    super::interval::validate_interval(entry, exit)?;
+    let knots = self
+      .intervals
+      .as_deref()
+      .ok_or_else(|| invalid("interval inference requires stcox with enter()"))?;
+    let first = self.steps.partition_point(|(t, _)| *t <= entry) - 1;
+    let end = self.steps.partition_point(|(t, _)| *t <= exit) - 1;
+    if first == end {
+      return Ok(self.steps[0].1);
+    }
+    let (mut h, mut variance) = (0., 0.);
+    for &(n, d) in &knots[first..end] {
+      let (n, d) = (n as f64, d as f64);
+      if self.kind == CoxPredictionKind::KpSurvival {
+        if d == n {
+          return Ok(CoxBaselineEstimate {
+            value: 0.,
+            standard_error: None,
+            lower: None,
+            upper: None,
+          });
+        }
+        h -= (-d / n).ln_1p();
+        variance += d / (n * (n - d));
+      } else {
+        h += d / n;
+        variance += d / (n * n);
+      }
+    }
+    let se = variance.sqrt();
+    let half = self.z * se / h;
+    let low = h.ln() - half;
+    let high = h.ln() + half;
+    if self.kind == CoxPredictionKind::CumulativeHazard {
+      CoxBaselineEstimate::bounded(h, se, low.exp(), high.exp())
+    } else {
+      let s = (-h).exp();
+      CoxBaselineEstimate::bounded(s, s * se, survival(high), survival(low))
+    }
   }
 
   /// The time-zero step covers any current time before the first failure.

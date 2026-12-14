@@ -164,7 +164,7 @@ fn cox_full_efficient_row_scores_match_r_not_naive_martingale_meat() {
     .collect();
   let mut order: Vec<usize> = (0..400).collect();
   order.sort_by(|&i, &j| p.time[i].total_cmp(&p.time[j]));
-  let (e, steps) = evaluate(&z, &p.time, &p.events, &order, &beta, true).unwrap();
+  let (e, steps) = evaluate(&z, &p.time, &p.events, &order, &beta, true, None).unwrap();
   let (_, steps) = baseline(steps).unwrap();
   let (_, expected) = csv(SCORES);
   let mut wrong_difference = 0.0;
@@ -197,15 +197,15 @@ fn cox_score_information_finite_differences_and_dynamic_late_risks() {
   let d = vec![1.0, 0.0, 1.0, 0.0, 1.0, 1.0];
   let order = vec![0, 1, 2, 3, 4, 5];
   let theta = vec![0.2, -0.3];
-  let e = evaluate(&z, &t, &d, &order, &theta, false).unwrap().0;
+  let e = evaluate(&z, &t, &d, &order, &theta, false, None).unwrap().0;
   let h = 1e-5;
   for j in 0..2 {
     let mut plus = theta.clone();
     let mut minus = theta.clone();
     plus[j] += h;
     minus[j] -= h;
-    let a = evaluate(&z, &t, &d, &order, &plus, false).unwrap().0;
-    let b = evaluate(&z, &t, &d, &order, &minus, false).unwrap().0;
+    let a = evaluate(&z, &t, &d, &order, &plus, false, None).unwrap().0;
+    let b = evaluate(&z, &t, &d, &order, &minus, false, None).unwrap().0;
     assert!(((a.log_likelihood - b.log_likelihood) / (2.0 * h) - e.score[j]).abs() < 1e-8);
     for l in 0..2 {
       assert!(((a.score[l] - b.score[l]) / (2.0 * h) + e.information[l][j]).abs() < 1e-8);
@@ -219,6 +219,7 @@ fn cox_score_information_finite_differences_and_dynamic_late_risks() {
     &[0, 1, 2, 3],
     &[1000.0],
     true,
+    None,
   )
   .unwrap();
   close(e.log_likelihood, -2.0 * 2.0_f64.ln(), "adaptive risk LL");
