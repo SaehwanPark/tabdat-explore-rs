@@ -71,6 +71,51 @@ null after other families, including FE; its existing fields are unchanged.
 Within-FE sample/DF/normalization metadata is in the preceding `FixedEffectsResult`. Status is not an automatic refit/stale flag and
 does not invent covariance, operation or materialization tracking. See `help status`.
 
+## Stratified survey designs
+
+`svyset psu [pweight=weight], strata(group)` declares a table's one-stage
+design. The brackets around `pweight=weight` are literal. Omitting the comma
+and `strata(group)` gives a single stratum. `svyset` inspects the declaration
+and `svyset, clear` removes it. Read/control result `SvysetResult` contains
+`design` (PSU, weight and optional stratum column names) and `summary`.
+Both are null when undeclared. Summary fields include `observation_count`,
+`population_size` (sum of weights), `strata`, `psus`, `design_df` and the
+minimum and maximum PSU counts per stratum.
+
+`status` reports `dataset.survey_metadata` only while declared. The names
+belong to the current unnamed table or a specific registered table. A new
+load or materialized relation starts undeclared. Renaming follows the column,
+removing a design column clears the declaration, and reopening a named table
+restores its settings. Weight edits are revalidated on use. A failed declaration
+leaves the existing one in place. Declarations stay in memory and require
+explicit setup on DTA input. Each row must have finite positive numeric weight
+and observed, nonempty identifiers. PSU identity is nested inside stratum.
+Each sampled stratum must retain at least two PSUs.
+
+`svy: mean variables` and `svy: total variables` read the current design and
+return `SvyResult` without installing or clearing a model. The optional form
+`svy, subpop(indicator): mean variables` or its `total` counterpart requires a
+complete numeric 0/1 indicator. Nonmembers remain with zero contribution.
+Members with a missing or nonfinite analysis variable drop listwise.
+The post-exclusion design is checked again.
+
+- `design`, `statistic`, `variables` and `subpopulation` identify the analysis.
+  `sample` holds the zero-based retained indices and original weights.
+  `summary` describes those retained rows. `domain_indices` is null without
+  a subpopulation and otherwise lists contributing original indices.
+  `domain_count`, `domain_size` and `domain_psus` count contributing rows,
+  their weight sum and represented PSUs.
+- `estimates`, `standard_errors`, `lower`, `upper` and both axes of
+  `covariance_matrix` follow variable order. A total uses the original
+  weight scale. A mean divides by `domain_size`. The variance is
+  `taylor_linearized_with_replacement`. Sum influences within PSU and center
+  within each stratum, using m/(m−1) for m PSUs. `ci_level=95` and
+  `ci_distribution=student_t` use PSUs minus strata. Limits are unclipped.
+- The cap is 250,000 current rows, 32 distinct numeric variables and 2,000,000
+  analysis cells. Empty domains and unrepresentable arithmetic fail explicitly.
+  No finite population correction, multistage sampling, replicate weights or
+  singleton adjustment. See the [NHANES II audit](../../examples/nhanes-survey/README.md).
+
 ## Panel declarations and transforms
 
 `panel id time`, `panel` and `panel clear` return `PanelResult`. Its

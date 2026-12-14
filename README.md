@@ -88,6 +88,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Compare structural and conditional probabilities](examples/mma04linear/iv_probit.md)
   for the same binary event. `ivprobit` fits one continuous endogenous
   regressor with a single excluded instrument and joint inference.
+- [Estimate survey means and population totals](examples/nhanes-survey/README.md)
+  with probability weights, strata and primary sampling units. Keep the
+  design intact when estimating a subpopulation mean and its uncertainty.
 - [Model the share of people visiting a pharmacy](examples/mma24p2poiscluster/fractional.md)
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two
