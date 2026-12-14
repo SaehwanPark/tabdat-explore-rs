@@ -213,7 +213,7 @@ pub enum Command {
   Lowess { command: LowessCommand },
   /// Fit a common-adoption two-way fixed-effects difference-in-differences model.
   Did { command: DidCommand },
-  /// Fit a doubly robust difference-in-differences model (execution is deferred).
+  /// Fit a paired two-period difference-in-differences model.
   DrDid { command: DrDidCommand },
   /// Fit a double machine learning model (execution is deferred).
   Dml { command: DmlCommand },
@@ -1631,8 +1631,7 @@ pub enum DrDidMethod {
   Aipw,
 }
 
-/// The parser-only `drdid` doubly robust difference-in-differences estimator form retained
-/// for a later statistical runtime slice.
+/// Two-period panel ATT with optional paired bootstrap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrDidCommand {
   /// The dependent variable.
@@ -1645,7 +1644,7 @@ pub struct DrDidCommand {
   pub post_variable: String,
   /// Estimation method.
   pub method: DrDidMethod,
-  /// Request robust covariance in the eventual runtime.
+  /// Preserve the requested covariance label with unit influence inference.
   pub robust: bool,
   /// Number of bootstrap replications.
   pub bootstrap: Option<i64>,

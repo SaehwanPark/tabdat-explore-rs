@@ -341,6 +341,61 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn drdid_report(r: &tabdat_stats::DrDidResult) -> String {
+  let mut output = format!(
+    "Two-period panel DID ({}) for {}\n{} paired units ({} treated and {} controls), {} rows used, {} rows excluded\n",
+    format!("{:?}", r.method).to_ascii_uppercase(),
+    r.outcome.escape_debug(),
+    r.group_count,
+    r.treated_units,
+    r.control_units,
+    r.observation_count,
+    r.sample.dropped_observations,
+  );
+  if !r.covariates.is_empty() {
+    writeln!(
+      output,
+      "Baseline controls  {}",
+      r.covariates.join(", ").escape_debug()
+    )
+    .unwrap();
+  }
+  if r.dropped_covariate_units > 0 {
+    writeln!(
+      output,
+      "Dropped {} units with missing baseline covariates",
+      r.dropped_covariate_units
+    )
+    .unwrap();
+  }
+  if let Some(boot) = &r.bootstrap {
+    writeln!(output,"Paired bootstrap ({} refits, seed {}), IQR scale, normal z, absolute-deviation CI\nUnit influence SE = {}, refit SD = {}",
+      boot.replications,boot.seed,r.analytic.standard_error,boot.standard_deviation).unwrap();
+  } else {
+    output.push_str("Unit influence SE with normal inference\n");
+  }
+  output.push_str(&normal_estimates(&r.coefficients));
+  if let Some(p) = &r.overlap {
+    writeln!(
+      output,
+      "Effective controls = {:.2}, largest weight share = {:.2}%, {} trimmed at PS >= 0.995",
+      p.effective_controls,
+      100. * p.largest_control_share,
+      p.trimmed_controls
+    )
+    .unwrap();
+    if p.extreme_scores || p.trimmed_controls != 0 {
+      output.push_str(
+        "Warning. Check overlap and sensitivity to extreme propensities with estat drdid.\n",
+      );
+    }
+  }
+  output.push_str(
+    "Causal interpretation requires conditional parallel trends, overlap and no anticipation.\n",
+  );
+  output
+}
+
 fn did_report(r: &tabdat_stats::DidResult) -> String {
   use tabdat_stats::CovarianceType;
   let covariance = match &r.covariance.covariance_type {
@@ -5027,6 +5082,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),

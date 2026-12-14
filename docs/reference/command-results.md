@@ -800,6 +800,43 @@ each retained period. A failed fit clears stale estimation.
   declaration. It omits absorbed effects. Failed predictions preserve data
   and estimation. See the [independent comparison](../../examples/mma25p1treatment/did.md).
 
+## Paired treatment adjustment
+
+`drdid y [covariates], treat(d) post(t) [method(or|ipw|aipw) robust bootstrap(n) seed(n)]`
+returns CLI-v1 `DrDidRegressionResult`. Declare a two-period panel first.
+The treatment indicator denotes group membership at both dates.
+Use distinct roles except that a binary time key can double as post.
+
+- `method` defaults to `aipw`. The fitted panel keys, outcome, treatment,
+  post and baseline covariates identify the design. `candidate_group_count`
+  includes incomplete units. `group_count` counts retained pairs and
+  `observation_count` counts both rows per pair. `treated_units`,
+  `control_units`, `dropped_covariate_units`, `sample` and `notes` describe
+  the selection. The CLI omits unit identifiers and individual influences.
+- The only element of `coefficients` is `ATT`. It includes `value`,
+  `standard_error`, normal `statistic`, two-sided `p_value`, and 95%
+  endpoints also available as `lci` and `uci`. Zero scale leaves the test
+  and endpoints null. `analytic` always contains the unit influence result.
+  Legacy `covariance` values `nonrobust` and `robust` both refer to
+  `covariance_method` of `paired_unit_influence`. The assumption of
+  independent sampling applies at the person level.
+- With `bootstrap` the covariance label is `bootstrap` and
+  `covariance_method` is `paired_refit_iqr`. `bootstrap` then contains
+  `replications`, `seed`, `rng`, ordered `estimates`, `mean`, sample
+  `standard_deviation`, IQR-based `standard_error` and `radius`. The
+  primary interval adds and subtracts this absolute-deviation radius.
+  With 2–5,000 draws the limit is 100 million units × parameters squared
+  across draws, counting the intercept. A single fit permits 20 million.
+  Inputs also obey limits of 100,000 rows and 32 covariates.
+- `overlap` is null for OR. Weighted methods include logit `iterations`,
+  propensity `minimum`, `maximum`, `mean`, `trim_level`, `trimmed_controls`,
+  `control_weight_sum`, `effective_controls`, `largest_control_share` and
+  `extreme_scores`. Controls at or above 0.995 have zero odds weight.
+  `estat drdid` returns a two-column `TableResult` with three rows for OR
+  and eleven for IPW or AIPW. Treat the common-support row as an
+  extreme-score warning only. See the [worked example](../../examples/mma25p1treatment/drdid.md).
+  Hypothesis, prediction and storage commands are unsupported for this fit.
+
 ## Resampled matching comparisons
 
 [`bootstrap y treatment xvars, model(psmatch)`](../commands/psmatch.md#iid-resampling)

@@ -1,6 +1,7 @@
 # estat
 
 How to invoke:
+`estat drdid` (after `drdid`, paired counts and propensity weight diagnostics)
 `estat did` (after `did`, four cell counts, means, changes and fitted contrast)
 `estat vif`
 `estat hettest [, rhs iid|fstat]` (see `help hettest` for OLS assumptions)

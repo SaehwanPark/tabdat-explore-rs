@@ -62,6 +62,8 @@ Chapter 25 analyses, nor a general treatment-effects command.
 The [native panel DID example](did.md) fits the same earnings contrast
 with person and time effects. It compares three covariance choices
 and explains the small difference from the stacked cluster correction.
+The [adjusted comparison](drdid.md) fits outcome regression, IPW and AIPW
+on the same pairs and examines how concentrated the weights are.
 
 [`paired.td`](paired.td) completes the two time-comparison point estimates in
 Table 25.4 using two records per person, ordered by source ordinal and 1975
