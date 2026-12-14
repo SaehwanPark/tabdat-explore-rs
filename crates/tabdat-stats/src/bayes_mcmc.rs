@@ -2,6 +2,8 @@
 //! chain, retained iteration and original-unit parameter axes, in order.
 mod design;
 mod gaussian;
+mod logit;
+pub use logit::fit_bayes_logit;
 mod prediction;
 pub use prediction::BayesianPrediction;
 
