@@ -379,6 +379,32 @@ impl DuckDbBackend {
     rules: &[RecodeRule],
     target: &RecodeTarget,
   ) -> Result<DatasetInfo, DataError> {
+    self
+      .recode_columns_checked(dataset, variables, rules, target, None)
+      .map_err(|_| DataError)
+  }
+
+  pub fn recode_columns_checked(
+    &mut self,
+    dataset: &DatasetInfo,
+    variables: &[String],
+    rules: &[RecodeRule],
+    target: &RecodeTarget,
+    panel: Option<&PanelMetadata>,
+  ) -> Result<DatasetInfo, RuntimeError> {
+    let staged = self
+      .stage_recode_columns(dataset, variables, rules, target)
+      .map_err(|_| RuntimeError::RecodeFailed)?;
+    self.publish_checked(staged, panel, RuntimeError::RecodeFailed)
+  }
+
+  fn stage_recode_columns(
+    &mut self,
+    dataset: &DatasetInfo,
+    variables: &[String],
+    rules: &[RecodeRule],
+    target: &RecodeTarget,
+  ) -> Result<DatasetInfo, DataError> {
     self.drop_staging();
 
     let generated = match target {
@@ -466,7 +492,7 @@ impl DuckDbBackend {
         return Err(DataError);
       }
     };
-    if row_count != dataset.row_count || self.publish_staging().is_err() {
+    if row_count != dataset.row_count {
       self.drop_staging();
       return Err(DataError);
     }
@@ -740,6 +766,34 @@ impl DuckDbBackend {
     expression: &AssertExpression,
     condition: Option<&AssertExpression>,
   ) -> Result<DatasetInfo, DataError> {
+    self
+      .replace_column_checked(dataset, variable, target_type, expression, condition, None)
+      .map_err(|_| DataError)
+  }
+
+  pub fn replace_column_checked(
+    &mut self,
+    dataset: &DatasetInfo,
+    variable: &str,
+    target_type: &str,
+    expression: &AssertExpression,
+    condition: Option<&AssertExpression>,
+    panel: Option<&PanelMetadata>,
+  ) -> Result<DatasetInfo, RuntimeError> {
+    let staged = self
+      .stage_replace_column(dataset, variable, target_type, expression, condition)
+      .map_err(|_| RuntimeError::ReplaceFailed)?;
+    self.publish_checked(staged, panel, RuntimeError::ReplaceFailed)
+  }
+
+  fn stage_replace_column(
+    &mut self,
+    dataset: &DatasetInfo,
+    variable: &str,
+    target_type: &str,
+    expression: &AssertExpression,
+    condition: Option<&AssertExpression>,
+  ) -> Result<DatasetInfo, DataError> {
     self.drop_staging();
     let expression_sql = if matches!(expression, AssertExpression::Null) {
       format!("CAST(NULL AS {target_type})")
@@ -792,7 +846,7 @@ impl DuckDbBackend {
         return Err(DataError);
       }
     };
-    if self.publish_staging().is_err() {
+    if row_count != dataset.row_count {
       self.drop_staging();
       return Err(DataError);
     }
