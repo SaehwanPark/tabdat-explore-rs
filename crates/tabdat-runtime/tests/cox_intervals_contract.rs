@@ -475,3 +475,56 @@ fn efron_after_stset_uses_fractional_exposure_only_at_the_interval_exit() {
   run(&mut s, "replace start = stop if x > 0");
   fail(&mut s, "predict bad, martingale");
 }
+
+#[test]
+fn exactp_retains_conditional_inference_and_predicts_breslow_exposure() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *,(id+start)%2 AS g FROM active""" into strata"#,
+  );
+  run(&mut s, "stset stop, failure(event) enter(start)");
+  let ExecutionResult::Cox(fit) = run(&mut s, "stcox x z, exactp strata(g) kp hr") else {
+    panic!()
+  };
+  assert_eq!(fit.ties, tabdat_stats::CoxTies::Exactp);
+  assert!(fit.hazard_ratios.is_some() && fit.ph_diagnostics.is_none());
+  let saved = s.state().estimation;
+  assert!(parse_command("stcox x z, exactp robust").is_err());
+  let ExecutionResult::CoxPhTest(ph) = run(&mut s, "estat phtest, km detail") else {
+    panic!()
+  };
+  assert_eq!(ph.ties, fit.ties);
+  check(ph.statistic, 1.609_994_660_817_609);
+  let ExecutionResult::HazardContrast(h) = run(&mut s, "lincom x, hr") else {
+    panic!()
+  };
+  assert!(h.conditional_on_failure_count && !h.conditional_on_frailty);
+  check(
+    h.hazard_ratio.value.unwrap(),
+    fit.coefficients[0].value.exp(),
+  );
+  run(&mut s, "predict h, cumhaz");
+  run(&mut s, "predict m, martingale");
+  let reference = include_str!("../../tabdat-stats/tests/fixtures/cox_intervals/exactp/points.csv");
+  let rows = values(&mut s);
+  assert_eq!(rows.len(), 72);
+  for (row, line) in rows.iter().zip(reference.lines().skip(1)) {
+    let cells = line.split(',').collect::<Vec<_>>();
+    check(number(&row[7]), cells[3].parse().unwrap());
+    check(number(&row[8]), cells[7].parse().unwrap());
+  }
+  fail(&mut s, "predict h, martingale");
+  assert_eq!(s.state().estimation, saved);
+  let before = run(&mut s, "datasignature");
+  let Command::Stcox { mut command } =
+    parse_command("stcox stop x, failure(event) exactp").unwrap()
+  else {
+    panic!()
+  };
+  command.efron = true;
+  assert!(s.execute(Command::Stcox { command }).is_err());
+  assert!(s.state().estimation.is_none());
+  assert_eq!(before, run(&mut s, "datasignature"));
+  run(&mut s, "stcox x z, strata(g) exactp");
+}

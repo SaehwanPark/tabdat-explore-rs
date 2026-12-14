@@ -31,7 +31,8 @@ from 0 to 1 at replacement 0.5 and disregard 0.1. Supply a nonzero change
 in slope columns only. No offset, intercept or ancillary weights. The
 result includes the log ratio, ratio, delta SE, 95% limits and two-sided
 normal test of HR = 1. With frailty it conditions on a fixed frailty value.
-See examples/mma17p4duration/ui_contrasts.md. The active model and sample
+After `stcox ..., exactp` the ratio compares conditional failure odds
+within a risk set. See examples/mma17p4duration/ui_contrasts.md. The active model and sample
 are reused, even if current data change. Singular contrasts fail.
 
 After `bayes: regress`, `bayes: logit` or `bayes: sureg`, use the displayed

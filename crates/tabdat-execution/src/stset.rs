@@ -255,6 +255,7 @@ impl Session {
     let all = d.failure_variable.is_none();
     let explicit = StcoxCommand {
       efron: c.efron,
+      exactp: c.exactp,
       strata_variable: c.strata_variable,
       time_variable: d.time_variable,
       failure_variable: d.failure_variable.unwrap_or_else(|| "(all exits)".into()),

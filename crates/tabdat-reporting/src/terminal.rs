@@ -1,5 +1,7 @@
 use std::fmt::Write;
 
+use crate::parametric::RatioScale;
+
 use tabdat_domain::{
   CellValue, DatasetInfo, ExecutionResult, SummaryRow, XtDesCountDistribution, XtDesResult,
   XtSumResult,
@@ -207,14 +209,18 @@ fn cell(value: &CellValue) -> String {
 fn ph_table(
   coefficients: &[tabdat_stats::NormalEstimate],
   ratios: Option<&[tabdat_stats::HazardRatio]>,
-  frailty: bool,
+  scale: RatioScale,
 ) -> String {
   if let Some(rows) = ratios {
-    return crate::parametric::ratio_table(rows, frailty);
+    return crate::parametric::ratio_table(rows, scale);
   }
-  let mut table = String::from(
-    "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
-  );
+  let label = if matches!(scale, RatioScale::ConditionalOdds) {
+    "Log odds coefficient"
+  } else {
+    "PH coefficient"
+  };
+  let mut table =
+    format!("Variable\t{label}\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n");
   for c in coefficients {
     writeln!(
       table,
@@ -5675,7 +5681,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::Cox(r) => {
-      let table = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), false);
+      let exact = r.ties == tabdat_stats::CoxTies::Exactp;
+      let scale = if exact { RatioScale::ConditionalOdds } else { RatioScale::Hazard };
+      let table = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), scale);
       let mut baseline = String::new();
       let mut append = |level: Option<&tabdat_stats::CoxStratum>| {
         let (center, steps, kp) = if let Some(level) = level {
@@ -5740,9 +5748,10 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           append(Some(level));
         }
         format!(
-          "Stratified by {}   {} strata   Separate baselines and common slopes\nHazard ratios compare profiles within a stratum.\n",
+          "Stratified by {}   {} strata   Separate baselines and common slopes\n{} compare profiles within a stratum.\n",
           s.variable.escape_debug(),
-          s.levels.len()
+          s.levels.len(),
+          if exact { "Conditional odds ratios" } else { "Hazard ratios" }
         )
       } else {
         append(None);
@@ -5771,12 +5780,14 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       } else {
         "inverse partial-likelihood observed information".into()
       };
-      let ties = if r.ties.is_breslow() {
-        "Breslow"
+      let ties = crate::parametric::cox_ties(r.ties);
+      let jumps = if exact { "Breslow" } else { ties };
+      let explanation = if exact {
+        "Exactp conditions on the number of failures in each risk set. Exponentiated slopes compare conditional failure odds. Predictions and martingale residuals use Breslow exposure at the exactp coefficients.\n"
       } else {
-        "Efron"
+        ""
       };
-      let convention = if !r.ties.is_breslow() {
+      let convention = if r.ties == tabdat_stats::CoxTies::Efron {
         if r.entry_variable.is_some() {
           "cumhaz and survival use full Efron steps in (entry, exit]. At a tied failure, martingale uses fractional exposure for the last step."
         } else {
@@ -5788,7 +5799,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         "xb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation."
       };
       format!(
-        "Cox proportional hazards ({ties} ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{strata}{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the {ties} increment at an exact failure time and zero elsewhere. {ties} jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
+        "Cox proportional hazards ({ties} ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{explanation}{strata}{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the {jumps} increment at an exact failure time and zero elsewhere. {jumps} jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
         r.time_variable.escape_debug(),
         r.failure_variable.escape_debug(),
         r.observation_count,
@@ -5831,7 +5842,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Exponential(r) => crate::parametric::exponential(r),
     ExecutionResult::Gompertz(r) => {
-      let coefficients = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), false);
+      let coefficients = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), RatioScale::Hazard);
       format!(
         "Gompertz proportional-hazards maximum likelihood (entry-zero, single spell)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nDensity log likelihood = {}; Stata-normalized log likelihood = {}\nSame-sample refitted null density log likelihood = {}; normalized = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nFull joint PH beta/natural-gamma covariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}Gamma = {}; SE = {}; z(gamma=0) = {}; p-value = {}; natural normal95 interval = [{}, {}]\nGamma=0 tests exponential within this family, not overall model adequacy. Negative gamma implies positive survival mass at infinity, not identified causal cure.\nNA = unavailable or unrepresentable; zero SE does not imply exact inference.\nxb is X beta (not X beta+gamma*time); hazard/cumhaz/survival use current time and X, including time0 h=exp(xb), H0/S1. Net survival is NOT all-cause joblessness survival or competing-risk incidence; associations are NOT causal effects.\n",
         r.time_variable.escape_debug(),
@@ -5882,7 +5893,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       let coefficients = ph_table(
         &r.coefficients,
         r.hazard_ratios.as_deref(),
-        r.inverse_gaussian_frailty.is_some(),
+        RatioScale::hazard(r.inverse_gaussian_frailty.is_some()),
       );
       let has_frailty = r.inverse_gaussian_frailty.is_some();
       let frailty_note = if has_frailty {

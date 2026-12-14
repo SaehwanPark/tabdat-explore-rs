@@ -5,7 +5,9 @@ global score test of constant coefficients. `estat phtest, detail`
 adds a one-df test per predictor with no multiplicity correction.
 The default time function is analysis time. Choose one of `log`, `rank`
 or `km` for log time, midranks of all exit times, or one minus the
-Kaplan–Meier estimate just before each failure. See `help stcox`.
+Kaplan–Meier estimate just before each failure. With `exactp` the
+score and information condition on each risk set's failure count.
+See `help stcox`.
 
 How to invoke:
 `estat bayes` (after `bayes: regress`, `bayes: logit` or `bayes: sureg`, see `help bayes_prefix`)

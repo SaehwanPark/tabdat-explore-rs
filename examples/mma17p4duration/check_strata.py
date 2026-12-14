@@ -12,7 +12,8 @@ def rows(path):
 
 
 def audit(source, log, output, reference, ties="breslow"):
-  assert ties in ("breslow", "efron")
+  assert ties in ("breslow", "efron", "exactp")
+  exactp = ties == "exactp"
   efron = ties == "efron"
 
   def ref(name):
@@ -34,7 +35,7 @@ def audit(source, log, output, reference, ties="breslow"):
   n = len(data)
   event_count, k, knot_count = {3343: (1073, 39, 45), 400: (120, 39, 50), 172: (75, 3, 64)}[n]
   key = "transplant" if n == 172 else "ui"
-  pooled = efron and key == "ui"
+  pooled = (efron or exactp) and key == "ui"
   if pooled:
     k, knot_count = 40, (24 if n == 3343 else 28)
   second = "cluster" if n == 172 else "robust"
@@ -44,8 +45,8 @@ def audit(source, log, output, reference, ties="breslow"):
   def results(name):
     return [e["data"] for e in events if e["result_type"] == name]
 
-  model, sandwich = results("CoxResult")
-  for method, fit in (("model", model), (second, sandwich)):
+  methods = ["model"] if exactp else ["model", second]
+  for method, fit in zip(methods, results("CoxResult"), strict=True):
     summary, = ref(method+"_summary")
     expected = ref(method)
     assert fit["predictors"] == [row["term"] for row in expected]
@@ -64,6 +65,12 @@ def audit(source, log, output, reference, ties="breslow"):
       levels = fit["strata"]["levels"]
     if efron:
       assert fit["martingale_exposure"] == "fractional_at_current_tied_failure_full_otherwise"
+    if exactp:
+      assert fit["conditional_on_failure_count"] and not fit["robust"]
+      assert fit["log_likelihood_convention"] == "exact_conditional_partial_likelihood_given_failure_count"
+      assert fit["baseline_method"] == "breslow_at_exactp_coefficients"
+      assert fit["martingale_exposure"] == "full_breslow_at_exactp_coefficients"
+      assert fit["exponentiated_slope"] == "conditional_failure_odds_ratio_within_risk_set"
     units = int(summary["G"])
     if method == "cluster":
       assert fit["cluster_count"] == units == 103
@@ -86,7 +93,7 @@ def audit(source, log, output, reference, ties="breslow"):
         check(c[name], r[field], field == "p")
       for j, v in enumerate(cov):
         check(v, r[f"X{j+1}"])
-      if method != "model":
+      if method != "model" or exactp:
         ratio = fit["hazard_ratios"][i]
         assert fit["hazard_ratio_scale"].startswith("one_unit_at" if pooled else "one_unit_within_stratum")
         for name, field in (("value", "b"), ("confidence_lower", "lo"), ("confidence_upper", "hi")):
@@ -128,9 +135,10 @@ def audit(source, log, output, reference, ties="breslow"):
       check(term["p_value"], r["p"], True)
   assert not ph
   if key == "ui":
-    b = ref("robust")
+    b = ref("model" if exactp else "robust")
     weights = [{2: 1, 3: .5, 4: .1}] if pooled else [{0: .1}, {0: .1, 2: .1}]
     for w, result in zip(weights, results("HazardContrastResult"), strict=True):
+      assert result.get("conditional_on_failure_count", False) == exactp
       beta = sum(w[j]*float(b[j]["b"]) for j in w)
       se = math.sqrt(sum(w[j]*w[l]*float(b[j][f"X{l+1}"]) for j in w for l in w))
       h = result["hazard_ratio"]

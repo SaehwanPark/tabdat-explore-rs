@@ -519,14 +519,26 @@ fn efron_fractional_exposures_match_individual_and_clustered_scores_and_ph_tests
   check_stratified_intervals(tabdat_stats::CoxTies::Efron);
 }
 
+#[test]
+fn exactp_ph_information_matches_enumerated_subsets_and_r_survival() {
+  check_stratified_intervals(tabdat_stats::CoxTies::Exactp);
+}
+
 fn check_stratified_intervals(ties: tabdat_stats::CoxTies) {
-  use tabdat_stats::{CoxTimeScale, fit_cox_with_ties};
+  use tabdat_stats::{CoxTies, CoxTimeScale, fit_cox_with_ties};
   macro_rules! fixture {
+    (sandwich $name:literal) => {
+      match ties {
+        CoxTies::Breslow => include_str!(concat!("fixtures/cox_intervals/strata/", $name, ".csv")),
+        CoxTies::Efron => include_str!(concat!("fixtures/cox_intervals/efron/", $name, ".csv")),
+        CoxTies::Exactp => "", // rejected before any sandwich comparisons
+      }
+    };
     ($name:literal) => {
-      if ties.is_breslow() {
-        include_str!(concat!("fixtures/cox_intervals/strata/", $name, ".csv"))
-      } else {
-        include_str!(concat!("fixtures/cox_intervals/efron/", $name, ".csv"))
+      match ties {
+        CoxTies::Breslow => include_str!(concat!("fixtures/cox_intervals/strata/", $name, ".csv")),
+        CoxTies::Efron => include_str!(concat!("fixtures/cox_intervals/efron/", $name, ".csv")),
+        CoxTies::Exactp => include_str!(concat!("fixtures/cox_intervals/exactp/", $name, ".csv")),
       }
     };
   }
@@ -541,10 +553,15 @@ fn check_stratified_intervals(ties: tabdat_stats::CoxTies) {
   assert_eq!((points.len(), knots.len()), (72, 18));
   for (covariance, summary, robust, cluster) in [
     (fixture!("model"), fixture!("model_summary"), false, false),
-    (fixture!("robust"), fixture!("robust_summary"), true, false),
     (
-      fixture!("cluster"),
-      fixture!("cluster_summary"),
+      fixture!(sandwich "robust"),
+      fixture!(sandwich "robust_summary"),
+      true,
+      false,
+    ),
+    (
+      fixture!(sandwich "cluster"),
+      fixture!(sandwich "cluster_summary"),
       false,
       true,
     ),
@@ -558,7 +575,17 @@ fn check_stratified_intervals(ties: tabdat_stats::CoxTies) {
       robust,
       ..Default::default()
     };
-    let fit = fit_cox_with_ties(&p, &opt, true, sampling, Some(("g", &labels)), ties).unwrap();
+    let fit = fit_cox_with_ties(&p, &opt, true, sampling, Some(("g", &labels)), ties);
+    if ties == CoxTies::Exactp && (robust || cluster) {
+      assert!(
+        fit
+          .unwrap_err()
+          .to_string()
+          .contains("exactp requires model-based")
+      );
+      continue;
+    }
+    let fit = fit.unwrap();
     assert!(fit.has_product_limit());
     assert!(
       fit.baseline.is_empty()
@@ -647,7 +674,7 @@ fn check_stratified_intervals(ties: tabdat_stats::CoxTies) {
         check(knot.cumulative_hazard.unwrap(), row[5]);
         check(knot.survival, row[6]);
         check(kp.survival, row[7]);
-        if !ties.is_breslow() && knot.event_count > 1 {
+        if ties == CoxTies::Efron && knot.event_count > 1 {
           check(knot.log_failure_increment.unwrap().exp(), row[8]);
         } else {
           assert!(knot.log_failure_increment.is_none());
@@ -832,7 +859,7 @@ fn tied_baseline_and_effective_exposure_are_distinct_even_without_slopes() {
 }
 
 #[test]
-fn efron_is_identical_without_tied_failures_and_finite_at_full_depletion() {
+fn efron_and_exactp_equal_breslow_without_ties_and_efron_is_finite_at_full_depletion() {
   use tabdat_stats::{CoxTies, fit_cox_with_ties};
   let (mut p, _) = example(false);
   for (i, t) in p.time.iter_mut().enumerate() {
@@ -851,6 +878,19 @@ fn efron_is_identical_without_tied_failures_and_finite_at_full_depletion() {
   };
   let a = fit_cox_with_kp(&p, &Default::default()).unwrap();
   let b = efron(&p);
+  let exact = fit_cox_with_ties(
+    &p,
+    &Default::default(),
+    true,
+    Default::default(),
+    None,
+    CoxTies::Exactp,
+  )
+  .unwrap();
+  assert_eq!(exact.coefficients, a.coefficients);
+  assert_eq!(exact.log_likelihood, a.log_likelihood);
+  assert_eq!(exact.covariance_matrix, a.covariance_matrix);
+  assert_eq!(exact.baseline, a.baseline);
   assert_eq!(a.coefficients, b.coefficients);
   assert_eq!(a.covariance_matrix, b.covariance_matrix);
   assert_eq!(a.baseline, b.baseline);
@@ -869,4 +909,64 @@ fn efron_is_identical_without_tied_failures_and_finite_at_full_depletion() {
     fit.null_log_likelihood,
     -(1..=200).map(|j| (j as f64).ln()).sum::<f64>(),
   );
+}
+
+#[test]
+fn exactp_uniform_subsets_exceed_double_range_and_complete_depletion_is_uninformative() {
+  use tabdat_stats::{CoxTies, fit_cox_with_ties};
+  let exact = |p: &CoxProblem| {
+    fit_cox_with_ties(
+      p,
+      &Default::default(),
+      true,
+      Default::default(),
+      None,
+      CoxTies::Exactp,
+    )
+  };
+  let mut p = base(&[1.; 3343], &[0.; 3343]);
+  p.events[..294].fill(1.);
+  let fit = exact(&p).unwrap();
+  // log(math.comb(3343,294)) with Python's exact integer binomial.
+  assert!((fit.log_likelihood + 991.6874945402118).abs() < 1e-12);
+  assert_eq!(fit.null_log_likelihood, fit.log_likelihood);
+  let h = CoxBaselineCurve::new(&fit, CumulativeHazard, 95.)
+    .unwrap()
+    .at(1.)
+    .unwrap();
+  check(h.value, 294. / 3343.);
+  check(h.standard_error.unwrap(), 294_f64.sqrt() / 3343.);
+  check(fit.fitted_martingale[0], 1. - h.value);
+  check(fit.fitted_martingale[294], -h.value);
+  let mut p = base(&[1.; 5], &[1.; 5]);
+  let fit = exact(&p).unwrap();
+  assert_eq!(fit.log_likelihood, 0.);
+  check(fit.baseline[0].increment.unwrap(), 1.);
+  check(fit.kp_baseline.unwrap()[0].survival, 0.);
+  p.predictor_names.push("x".into());
+  p.design_matrix = (0..5).map(|i| vec![i as f64]).collect();
+  assert!(exact(&p).unwrap_err().to_string().contains("singular"));
+}
+
+#[test]
+fn exactp_limits_both_the_number_of_states_and_the_cost_of_covariance_updates() {
+  use tabdat_stats::{CoxTies, fit_cox_with_ties};
+  for (n, k, d) in [(4_000, 1, 1_300), (1_000, 64, 500)] {
+    let mut p = base(&vec![1.; n], &vec![0.; n]);
+    p.events[..d].fill(1.);
+    p.predictor_names = (0..k).map(|j| format!("x{j}")).collect();
+    p.design_matrix = (0..n)
+      .map(|i| (0..k).map(|j| f64::from(i == j)).collect())
+      .collect();
+    let err = fit_cox_with_ties(
+      &p,
+      &Default::default(),
+      false,
+      Default::default(),
+      None,
+      CoxTies::Exactp,
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("exactp exceeds"), "{err}");
+  }
 }

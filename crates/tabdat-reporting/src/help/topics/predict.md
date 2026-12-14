@@ -208,7 +208,10 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   jumps. `xb` needs only current X. `martingale` subtracts the current
   integrated hazard from the current binary event. With Efron ties a
   failing row receives fractional exposure at a tied exit. `cumhaz`,
-  `survival` and `hazjump` use full steps. A model fitted with
+  `survival` and `hazjump` use full steps. For `exactp`, use Breslow
+  steps at the conditional slopes. The resulting `martingale` is an
+  exposure residual. `kpsurvival` uses the separate product limit.
+  A model fitted with
   all exits as failures always uses 1 for this event. Other modes do not
   need the event. With `enter(start)`, use current entry and exit for
   cumulative hazards, both survival modes and martingales. Include failure

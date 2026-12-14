@@ -13,11 +13,14 @@ impl Session {
     // Executed fit attempts clear stale inference, not data or labels. Parse errors
     // never reach this boundary and therefore cannot invalidate an existing fit.
     self.estimation = None;
+    if command.efron && command.exactp {
+      return Err(cox_error("choose one Cox tie method".into()));
+    }
     if command.hazard_ratios && command.predictors.is_empty() {
       return Err(cox_error("hr requires at least one predictor".into()));
     }
     if command.predictors.len() > tabdat_stats::MAX_COX_PARAMETERS {
-      return Err(cox_error("at most64 Cox predictors are supported".into()));
+      return Err(cox_error("at most 64 Cox predictors are supported".into()));
     }
     let dataset = self
       .active_dataset
@@ -202,7 +205,9 @@ impl Session {
         .strata_variable
         .as_deref()
         .map(|name| (name, strata.as_slice())),
-      if command.efron {
+      if command.exactp {
+        tabdat_stats::CoxTies::Exactp
+      } else if command.efron {
         tabdat_stats::CoxTies::Efron
       } else {
         tabdat_stats::CoxTies::Breslow

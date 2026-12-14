@@ -1,4 +1,4 @@
-//! Cox PH with Breslow or Efron ties, optional delayed entry, strata and clustered inference.
+//! Cox PH with Breslow, Efron or exact conditional ties and optional delayed entry and strata.
 //! No intercept: the unspecified baseline absorbs every constant design direction.
 #![allow(clippy::needless_range_loop)]
 
@@ -19,6 +19,7 @@ mod strata;
 use strata::Group;
 pub use strata::{CoxBaseline, CoxStrata, CoxStratum};
 mod efron;
+mod exact;
 pub use efron::CoxTies;
 mod ph;
 pub use ph::{CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxTimeScale};
@@ -263,8 +264,22 @@ fn evaluate_collect(
   let mut information = vec![vec![0.0; k]; k];
   let mut ic = information.clone();
   let mut all_steps = Vec::new();
+  let conditional = out.ties == CoxTies::Exactp;
+  let uniform = theta.iter().all(|&b| b == 0.);
+  let mut work = 0;
   for group in groups {
     let order = &group.order;
+    let mut subsets = if conditional && entry.is_none() {
+      exact::table(
+        exact::degree(order, time, events),
+        order.len(),
+        k,
+        uniform,
+        &mut work,
+      )?
+    } else {
+      None
+    };
     let (mut s0, mut s0c, mut maximum) = (0.0, 0.0, f64::NEG_INFINITY);
     let mut s1 = vec![0.0; k];
     let mut s1c = s1.clone();
@@ -283,7 +298,7 @@ fn evaluate_collect(
         .iter()
         .filter(|&&i| events[i] == 1.0)
         .count();
-      let risk_end = if entry.is_some() {
+      let risk_end = if let Some(start_times) = entry {
         if d == 0 {
           end = start;
           continue;
@@ -299,6 +314,15 @@ fn evaluate_collect(
         for row in s2.iter_mut().chain(&mut s2c) {
           row.fill(0.);
         }
+        if conditional {
+          // Rebuild on the active interval sample. No subset can contain
+          // an observation whose entry is exactly this failure time.
+          let n = order[start..]
+            .iter()
+            .filter(|&&i| start_times[i] < t)
+            .count();
+          subsets = exact::table(if d == n { 0 } else { d }, n, k, uniform, &mut work)?;
+        }
         order.len()
       } else {
         end
@@ -306,6 +330,9 @@ fn evaluate_collect(
       for &i in &order[start..risk_end] {
         if entry.is_some_and(|start| start[i] >= t) {
           continue;
+        }
+        if let Some(table) = &mut subsets {
+          table.push(&z[i], eta[i], 1., false);
         }
         if eta[i] > maximum {
           let factor = (maximum - eta[i]).exp();
@@ -341,6 +368,58 @@ fn evaluate_collect(
             .copied()
             .filter(|&i| events[i] == 1.)
         };
+        if conditional && d > 1 {
+          let mean = s1.iter().map(|s| s / s0).collect::<Vec<_>>();
+          // Complete depletion identifies no contrast. It still contributes
+          // a prediction knot, even for a stratum with no informative ties.
+          if d < risk_count {
+            let m = subsets.as_ref().map(|table| table.get(d));
+            debug_assert_eq!(m.is_none(), uniform);
+            let log_denominator =
+              m.map_or_else(|| exact::log_choose(risk_count, d), |v| v.log_denominator);
+            add_compensated(&mut ll, &mut llc, -log_denominator);
+            for j in 0..k {
+              for l in 0..=j {
+                // At beta=0 sample d rows without replacement. Otherwise
+                // use the covariance of the weighted subset sum directly.
+                let contribution = m.map_or_else(
+                  || {
+                    d as f64 * (risk_count - d) as f64 / (risk_count - 1) as f64
+                      * (s2[j][l] / s0 - mean[j] * mean[l])
+                  },
+                  |v| v.covariance(j, l),
+                );
+                add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
+                if let Some(ph) = &mut out.ph {
+                  ph.information(j, l, contribution);
+                }
+              }
+            }
+            for i in failures() {
+              add_compensated(&mut ll, &mut llc, eta[i]);
+              for j in 0..k {
+                let expected = m.map_or(mean[j], |v| v.gradient[j] / d as f64);
+                let residual = z[i][j] - expected;
+                add_compensated(&mut score[j], &mut sc[j], residual);
+                if let Some(ph) = &mut out.ph {
+                  ph.score(j, residual);
+                }
+              }
+            }
+          }
+          if out.retain {
+            steps.push(RiskStep {
+              time: t,
+              risk_count,
+              event_count: d,
+              log_increment: (d as f64).ln() - (maximum + s0.ln()),
+              mean,
+              failure: None,
+            });
+          }
+          end = start;
+          continue;
+        }
         let mut tied = (out.ties == CoxTies::Efron && d > 1)
           .then(|| efron::Tied::new(z, &eta, failures(), maximum));
         let repeats = if tied.is_some() { d } else { 1 };
@@ -601,6 +680,11 @@ pub fn fit_cox_with_ties(
     .map(|(_, v)| v)
     .filter(|v| v.iter().any(|&t| t > 0.));
   let use_sandwich = options.robust || cluster_count.is_some();
+  if ties == CoxTies::Exactp && use_sandwich {
+    return Err(invalid(
+      "exactp requires model-based inference without robust or cluster()",
+    ));
+  }
   if let Some(s) = &problem.sample {
     if s.weights.is_some() {
       return Err(invalid("only unweighted Cox fits are implemented"));
