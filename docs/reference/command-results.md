@@ -2856,6 +2856,39 @@ still reject as before. Other auxiliary failures remain execution errors. This c
 the former valid-fit diagnostic failure, so subsequent script/batch commands can proceed
 (MIG-0011). JSON null does not distinguish unavailable/infinite cells. See `help estat`.
 
+## Conditional panel logit results
+
+`xtlogit y xvars, fe [robust]` returns CLI-v1 `XtLogitRegressionResult`.
+It requires `panel id time` and stores the exact conditional fit. Data include
+`outcome`, `predictors`, `id_variable`, `time_variable`, `estimator` =
+`conditional_fixed_effects_logit` and `include_intercept` = false.
+
+- `sample.total_observations` counts candidates. `complete_observations`
+  and `complete_groups` count finite joint rows and their units. `all_zero_groups`
+  and `all_one_groups` count excluded units. `observation_count`, `group_count`
+  and `event_count` describe informative rows, units and ones. Thus
+  `sample.dropped_observations` includes both incomplete and constant-unit
+  exclusions. CLI-v1 omits row indices and unit labels. See
+  [MIG-0027](../migration/decisions.md) for the earlier Python count.
+- `covariance` is `nonrobust` or `robust` and agrees with the `robust`
+  flag. `covariance_method` is `inverse_conditional_information` or
+  `unit_score_sandwich_g_over_g_minus_1`, with `covariance_multiplier`
+  1 or G/(G−1). `covariance_parameter_names` orders the rows and columns
+  of `covariance_matrix`. `coefficients` entries have `name`, `value`,
+  `standard_error`, `statistic`, `p_value`, `confidence_lower` and
+  `confidence_upper`. The last four are nullable when inference is
+  undefined. The reference is standard normal with 95% intervals.
+- `log_likelihood` and `null_log_likelihood` condition on the event totals.
+  `iterations`, `max_abs_scaled_score` and `max_abs_scaled_newton_step`
+  report solver checks. A failed new fit clears estimation.
+- `predict v, xb` gives the slope index on current predictors. `pr` and
+  `residuals` require matching declared keys and complete current rows,
+  conditioning on the observed ones after current joint exclusions.
+  Prediction failure preserves estimation and appends no column.
+
+See the [MOM extension](../../examples/mma21p1panel/panel_logit.md)
+for constraints and verification.
+
 ## Between regression results
 
 `xtreg y xvars, be id(unit) time(year) [robust]` returns CLI-v1
