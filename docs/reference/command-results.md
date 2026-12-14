@@ -2079,6 +2079,29 @@ and endpoints. There is no jump SE, adjusted-curve inference or simultaneous
 band. The [strike example](../../examples/mma17p1km/baseline.md) checks all
 three estimands on their distinct scales.
 
+## Survival contrasts and joint tests
+
+After `streg` or `stcox`, `lincom` reports a `LincomResult` using an
+asymptotic normal reference and 95% confidence limits. `test` returns
+`TestResult` with a joint chi-squared statistic and one degree of freedom
+per independent restriction. Both use the retained covariance, including
+all ancillary cross terms. A fitted intercept is `intercept` and can also
+be addressed as `_cons` unless that name belongs to a predictor. Weibull
+adds `lnshape` and optional `lnfrailty`. Gompertz adds `gamma` on the
+natural scale. A clustered covariance requires fewer restrictions than
+groups. Singular restriction systems and zero-variance combinations fail.
+
+`lincom expression, hr` sets the optional `hazard_ratio` command flag.
+It compares two PH profiles at fixed time by specifying differences in
+slope columns. It requires at least one nonzero weight, with zero offset,
+intercept and ancillary weights. `HazardContrastResult` reports
+`log_hazard_ratio` and `hazard_ratio` with estimate, standard error,
+95% limits, expression name and shared z and p-value. The log-scale test
+uses `null_hazard_ratio` equal to one. `conditional_on_frailty` is true
+for an inverse-Gaussian frailty fit. Each unrepresentable ratio-scale
+quantity is null independently. These commands leave data and model
+untouched on success and failure. See [UI comparisons](../../examples/mma17p4duration/ui_contrasts.md).
+
 ## Hazard ratios
 
 On `streg` and `stcox` with predictors, `hr` displays hazard ratios.
@@ -2182,7 +2205,7 @@ atomically. Failed new runtime fits clear stale inference, not data/labels.
 
 Weibull clustering is unavailable. Weights,
 other entry/censoring/truncation, frailty/Cox, prediction uncertainty, mean/pr/n/
-residual semantics, generic tests/margins and named-model storage are not installed.
+residual semantics, margins and named-model storage are not installed.
 Net cause-specific survival is NOT all-cause survival or competing-risk incidence;
 conditional UI projections are observational, not causal. See the
 [exact Table17.8 workflow/evidence](../../examples/mma17p4duration/weibull.md).
@@ -2224,7 +2247,7 @@ time0 is valid: h=exp(xb),H0/S1. Negative complete finite time errors. `xb` is
 X beta only, not X beta+gamma*time; event is never needed for scoring. A finite
 represented log H can yield valid survival0 even if H itself overflows. No Gompertz
 clustering, weights/other entry/censoring, frailty, prediction
-uncertainty, generic tests/margins or named survival storage. Net survival and
+uncertainty, margins or named survival storage. Net survival and
 conditional UI projections are not all-cause incidence/causal effects. See the
 [exact Table17.8 workflow/evidence](../../examples/mma17p4duration/gompertz.md).
 
