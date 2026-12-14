@@ -79,11 +79,8 @@ impl Session {
     // Match established new-fit behavior: a failed attempt clears stale inference.
     self.estimation = None;
     let error = |message| RuntimeError::QregFailed { message };
-    if command.robust {
-      return Err(error(
-        "only IID-location-error inference is installed; robust/cluster inference is unsupported"
-          .into(),
-      ));
+    if command.robust && command.cluster_variable.is_some() {
+      return Err(error("cannot combine robust and cluster".into()));
     }
     let tau = command
       .quantile
@@ -96,12 +93,23 @@ impl Session {
       estimator: RegressEstimator::Ols,
       weight_variable: None,
       robust: false,
-      cluster_variable: None,
+      cluster_variable: command.cluster_variable.clone(),
     };
     let problem = self
-      .prepare_regression_problem(&regression, None, false)
-      .map_err(|e| error(e.to_string()))?;
-    let result = tabdat_stats::fit_quantile_iid(&problem, tau).map_err(|e| error(e.to_string()))?;
+      .prepare_regression_problem(&regression, None, command.cluster_variable.is_some())
+      .map_err(|e| match e {
+        RuntimeError::BootstrapFailed(message) => error(message),
+        other => error(other.to_string()),
+      })?;
+    let mode = if let Some(key) = command.cluster_variable.as_deref() {
+      tabdat_stats::QuantileCovariance::Cluster(key)
+    } else if command.robust {
+      tabdat_stats::QuantileCovariance::Robust
+    } else {
+      tabdat_stats::QuantileCovariance::Iid
+    };
+    let result =
+      tabdat_stats::fit_quantile(&problem, tau, mode).map_err(|e| error(e.to_string()))?;
     self.estimation = Some(EstimationState::QuantileFit(Box::new(result.clone())));
     Ok(ExecutionResult::Quantile(Box::new(result)))
   }

@@ -102,7 +102,7 @@ fn failed_new_fit_clears_inference_but_preserves_data_and_labels() {
   let f = Fixture::new(false);
   let mut s = f.load();
   for command in [
-    "qreg y x z, robust",
+    "qreg y x z, cluster(absent)",
     "qreg y x z, quantile(0.01)",
     "qreg y missing",
     "qreg y x x",

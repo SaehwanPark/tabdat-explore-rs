@@ -8,6 +8,24 @@ use crate::{EstimationProblem, EstimationSample, StatsError};
 use clarabel::{algebra::CscMatrix, solver::*};
 use serde::{Deserialize, Serialize};
 
+mod sandwich;
+pub use sandwich::QuantileSandwichDetails;
+
+/// Analytic covariance for an unweighted linear conditional quantile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuantileCovariance<'a> {
+  Iid,
+  Robust,
+  Cluster(&'a str),
+}
+
+struct Inference {
+  covariance: Vec<Vec<f64>>,
+  sparsity: f64,
+  sparsity_observation_count: usize,
+  sandwich: Option<QuantileSandwichDetails>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuantileCoefficient {
   pub name: String,
@@ -35,6 +53,8 @@ pub struct QuantileResult {
   pub sparsity: f64,
   pub sparsity_observation_count: usize,
   pub bandwidth_probability: f64,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub sandwich: Option<QuantileSandwichDetails>,
   pub solver_iterations: u32,
   pub relative_duality_gap: f64,
   pub max_score_violation: f64,
@@ -64,16 +84,14 @@ struct PointFit {
   design_inverse: Vec<Vec<f64>>,
 }
 
-// Dual LP: max y'u, X'u=0, tau-1 <= u <= tau. Only K equality rows couple
-// observations. Pure-Rust sparse QDLDL avoids native LP/BLAS/Python dependencies.
-fn point_fit_attempt(
-  x: &[Vec<f64>],
-  y: &[f64],
-  tau: f64,
-  intercept: bool,
-  tolerance: f64,
-) -> Result<PointFit, StatsError> {
-  let n = y.len();
+struct ScaledDesign {
+  rows: Vec<Vec<f64>>,
+  centers: Vec<f64>,
+  scales: Vec<f64>,
+}
+
+fn scale_design(x: &[Vec<f64>], intercept: bool) -> Result<ScaledDesign, StatsError> {
+  let n = x.len();
   let k = x[0].len();
   let offset = usize::from(intercept);
   let mut centers = vec![0.0; k];
@@ -90,6 +108,45 @@ fn point_fit_attempt(
       return Err(invalid("rank-deficient or unrepresentable design"));
     }
   }
+  let scaled: Vec<Vec<f64>> = x
+    .iter()
+    .map(|r| (0..k).map(|j| (r[j] - centers[j]) / scales[j]).collect())
+    .collect();
+  Ok(ScaledDesign {
+    rows: scaled,
+    centers,
+    scales,
+  })
+}
+
+fn basis_transform(centers: &[f64], scales: &[f64], intercept: bool) -> Vec<Vec<f64>> {
+  let k = scales.len();
+  let mut transform = vec![vec![0.0; k]; k];
+  for j in 0..k {
+    transform[j][j] = 1.0 / scales[j];
+    if intercept && j > 0 {
+      transform[0][j] = -centers[j] / scales[j];
+    }
+  }
+  transform
+}
+
+// Dual LP: max y'u, X'u=0, tau-1 <= u <= tau. Only K equality rows couple
+// observations. Pure-Rust sparse QDLDL avoids native LP/BLAS/Python dependencies.
+fn point_fit_attempt(
+  x: &[Vec<f64>],
+  y: &[f64],
+  tau: f64,
+  intercept: bool,
+  tolerance: f64,
+) -> Result<PointFit, StatsError> {
+  let n = y.len();
+  let k = x[0].len();
+  let ScaledDesign {
+    rows: scaled,
+    centers,
+    scales,
+  } = scale_design(x, intercept)?;
   let center_y = if intercept {
     sum(y.iter().map(|v| v / n as f64))
   } else {
@@ -101,10 +158,6 @@ fn point_fit_attempt(
       "positive representable response variation is required",
     ));
   }
-  let scaled: Vec<Vec<f64>> = x
-    .iter()
-    .map(|r| (0..k).map(|j| (r[j] - centers[j]) / scales[j]).collect())
-    .collect();
   let response: Vec<_> = y.iter().map(|v| (v - center_y) / scale_y).collect();
   let qr = qr_decompose_with_response(&scaled, &response)?;
   let mut pointers = Vec::with_capacity(n + 1);
@@ -254,13 +307,7 @@ fn point_fit_attempt(
   // If X_scaled = X_original * T, then inv(X'X) = T inv(Xs'Xs) T'.
   // Keep this calculation in scaled coordinates until the final unit transform.
   let inverse = xtx_inverse_from_r(&qr.r)?;
-  let mut transform = vec![vec![0.0; k]; k];
-  for j in 0..k {
-    transform[j][j] = 1.0 / scales[j];
-    if intercept && j > 0 {
-      transform[0][j] = -centers[j] / scales[j];
-    }
-  }
+  let transform = basis_transform(&centers, &scales, intercept);
   let mut design_inverse = vec![vec![0.0; k]; k];
   for i in 0..k {
     for j in 0..=i {
@@ -351,20 +398,17 @@ pub fn fit_quantile_iid(
   problem: &EstimationProblem,
   tau: f64,
 ) -> Result<QuantileResult, StatsError> {
-  let design = quantile_design(problem, tau, false)?;
-  let n = problem.observation_count();
-  let k = problem.parameter_count();
-  let point = point_fit(&design, &problem.response, tau, problem.include_intercept)?;
-  let residuals: Vec<_> = design
-    .iter()
-    .zip(&problem.response)
-    .map(|(r, y)| y - sum(r.iter().zip(&point.coefficients).map(|(x, b)| x * b)))
-    .collect();
-  let z = normal_quantile(tau);
-  let z95 = normal_quantile(0.975);
-  let bandwidth = (n as f64).powf(-1.0 / 3.0)
-    * z95.powf(2.0 / 3.0)
-    * (1.5 * normal_pdf(z).powi(2) / (2.0 * z * z + 1.0)).cbrt();
+  fit_quantile(problem, tau, QuantileCovariance::Iid)
+}
+
+fn iid_inference(
+  point: &PointFit,
+  residuals: &[f64],
+  tau: f64,
+  bandwidth: f64,
+) -> Result<Inference, StatsError> {
+  let n = residuals.len();
+  let k = point.coefficients.len();
   let h = (k + 1).max((n as f64 * bandwidth).ceil() as usize);
   let pz = residuals
     .iter()
@@ -375,7 +419,7 @@ pub fn fit_quantile_iid(
       "insufficient nonzero residuals for IID sparsity estimation",
     ));
   }
-  let mut nearest = residuals.clone();
+  let mut nearest = residuals.to_vec();
   nearest.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
   let mut local = nearest[pz..pz + h + 1].to_vec();
   local.sort_by(f64::total_cmp);
@@ -392,6 +436,43 @@ pub fn fit_quantile_iid(
     .iter()
     .map(|r| r.iter().map(|v| v * scale).collect())
     .collect();
+  Ok(Inference {
+    covariance,
+    sparsity,
+    sparsity_observation_count: h + 1,
+    sandwich: None,
+  })
+}
+
+/// All modes use the same point estimator and asymptotic normal tails.
+/// Cluster covariance requires sample identifiers aligned with the design rows.
+pub fn fit_quantile(
+  problem: &EstimationProblem,
+  tau: f64,
+  mode: QuantileCovariance<'_>,
+) -> Result<QuantileResult, StatsError> {
+  let design = quantile_design(problem, tau, matches!(mode, QuantileCovariance::Cluster(_)))?;
+  let n = problem.observation_count();
+  let point = point_fit(&design, &problem.response, tau, problem.include_intercept)?;
+  let residuals: Vec<_> = design
+    .iter()
+    .zip(&problem.response)
+    .map(|(r, y)| y - sum(r.iter().zip(&point.coefficients).map(|(x, b)| x * b)))
+    .collect();
+  let z = normal_quantile(tau);
+  let z95 = normal_quantile(0.975);
+  let bandwidth = (n as f64).powf(-1.0 / 3.0)
+    * z95.powf(2.0 / 3.0)
+    * (1.5 * normal_pdf(z).powi(2) / (2.0 * z * z + 1.0)).cbrt();
+  let Inference {
+    covariance,
+    sparsity,
+    sparsity_observation_count,
+    sandwich,
+  } = match mode {
+    QuantileCovariance::Iid => iid_inference(&point, &residuals, tau, bandwidth)?,
+    _ => sandwich::estimate(problem, &design, &residuals, tau, bandwidth, mode)?,
+  };
   let names = problem.parameter_names();
   let coefficients: Vec<_> = point
     .coefficients
@@ -426,7 +507,11 @@ pub fn fit_quantile_iid(
         || b.standard_error <= 0.0
     })
   {
-    return Err(invalid("IID inference overflowed or is degenerate"));
+    return Err(invalid(if sandwich.is_some() {
+      "sandwich inference overflowed or is degenerate"
+    } else {
+      "IID inference overflowed or is degenerate"
+    }));
   }
   let loss = check_loss(residuals.into_iter(), tau);
   let null = if problem.include_intercept {
@@ -459,8 +544,9 @@ pub fn fit_quantile_iid(
     null_check_loss: null,
     pseudo_r_squared: pseudo,
     sparsity,
-    sparsity_observation_count: h + 1,
+    sparsity_observation_count,
     bandwidth_probability: bandwidth,
+    sandwich,
     solver_iterations: point.iterations,
     relative_duality_gap: point.gap,
     max_score_violation: point.score,

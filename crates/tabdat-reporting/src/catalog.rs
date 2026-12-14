@@ -1718,7 +1718,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -1741,7 +1741,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "qreg y x [, quantile(val)]".to_string(),
+      syntax: "qreg y xvars [, quantile(value) robust | cluster(unit) noconstant]".to_string(),
     }),
     "maxscore" => Ok(CommandSchemaResult {
       arguments: vec![

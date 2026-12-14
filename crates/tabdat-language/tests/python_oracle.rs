@@ -26,6 +26,15 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
+    // Native qreg adds one-way cluster sandwich covariance.
+    if input == "qreg y x, cluster(group)" {
+      let Ok(tabdat_domain::Command::Qreg { command }) = result else {
+        panic!("single cluster key should be accepted")
+      };
+      assert_eq!(command.cluster_variable.as_deref(), Some("group"));
+      assert!(!command.robust);
+      continue;
+    }
     if input == "count if age > 18" {
       assert!(matches!(
         result,

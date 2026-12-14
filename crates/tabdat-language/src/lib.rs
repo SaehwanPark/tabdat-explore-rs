@@ -4748,7 +4748,12 @@ fn parse_qreg_command(body: &str) -> Result<Command, ParseError> {
 
   let mut unsupported = options
     .iter()
-    .filter(|option| !matches!(option.name.as_str(), "quantile" | "robust" | "noconstant"))
+    .filter(|option| {
+      !matches!(
+        option.name.as_str(),
+        "quantile" | "robust" | "cluster" | "noconstant"
+      )
+    })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -4812,6 +4817,27 @@ fn parse_qreg_command(body: &str) -> Result<Command, ParseError> {
     .map(|argument| argument.text.clone())
     .collect();
   let robust = options.iter().any(|option| option.name == "robust");
+  if options
+    .iter()
+    .filter(|option| option.name == "robust")
+    .count()
+    > 1
+  {
+    return Err(ParseError::new(
+      "qreg option robust may only be supplied once",
+    ));
+  }
+  let cluster_values = parse_identifier_option("qreg", &options, "cluster")?;
+  if cluster_values
+    .as_ref()
+    .is_some_and(|values| values.len() != 1)
+  {
+    return Err(ParseError::new("qreg option cluster expects one variable"));
+  }
+  let cluster_variable = cluster_values.and_then(|mut values| values.pop());
+  if robust && cluster_variable.is_some() {
+    return Err(ParseError::new("qreg cannot combine robust and cluster"));
+  }
   let include_intercept = !options.iter().any(|option| option.name == "noconstant");
 
   Ok(Command::Qreg {
@@ -4820,6 +4846,7 @@ fn parse_qreg_command(body: &str) -> Result<Command, ParseError> {
       predictors,
       quantile,
       robust,
+      cluster_variable,
       include_intercept,
     },
   })
@@ -15204,6 +15231,7 @@ mod tests {
           predictors: vec!["x1".to_owned(), "x2".to_owned()],
           quantile: "0.5".to_owned(),
           robust: false,
+          cluster_variable: None,
           include_intercept: true,
         },
       }
@@ -15216,6 +15244,7 @@ mod tests {
           predictors: vec!["x1".to_owned()],
           quantile: "0.25".to_owned(),
           robust: false,
+          cluster_variable: None,
           include_intercept: true,
         },
       }
@@ -15228,6 +15257,7 @@ mod tests {
           predictors: vec!["x1".to_owned()],
           quantile: "0.75".to_owned(),
           robust: false,
+          cluster_variable: None,
           include_intercept: true,
         },
       }
@@ -15240,6 +15270,7 @@ mod tests {
           predictors: vec!["x1".to_owned()],
           quantile: "0.5".to_owned(),
           robust: true,
+          cluster_variable: None,
           include_intercept: true,
         },
       }
@@ -15252,6 +15283,7 @@ mod tests {
           predictors: vec!["x1".to_owned()],
           quantile: "0.5".to_owned(),
           robust: false,
+          cluster_variable: None,
           include_intercept: false,
         },
       }
@@ -15264,9 +15296,33 @@ mod tests {
           predictors: vec!["x var".to_owned()],
           quantile: "0.1".to_owned(),
           robust: true,
+          cluster_variable: None,
           include_intercept: false,
         },
       }
+    );
+  }
+
+  #[test]
+  fn qreg_cluster_is_one_explicit_alternative_to_independent_scores() {
+    let Command::Qreg { command } =
+      parse_command("qreg y x z, cluster(unit) noconstant quantile(.75)").unwrap()
+    else {
+      panic!("expected qreg")
+    };
+    assert_eq!(command.cluster_variable.as_deref(), Some("unit"));
+    assert_eq!(command.quantile, ".75");
+    assert!(!command.robust);
+    assert!(!command.include_intercept);
+    let mut json = serde_json::to_value(&command).unwrap();
+    json.as_object_mut().unwrap().remove("cluster_variable");
+    let legacy: QregCommand = serde_json::from_value(json).unwrap();
+    assert_eq!(legacy.cluster_variable, None);
+    assert!(
+      serde_json::to_value(legacy)
+        .unwrap()
+        .get("cluster_variable")
+        .is_none()
     );
   }
 
@@ -15277,9 +15333,23 @@ mod tests {
       ("qreg y", "qreg expects syntax: qreg <y> <xvars>"),
       ("qreg y x if y > 0", "qreg expects syntax: qreg <y> <xvars>"),
       ("qreg y x = 1", "qreg expects syntax: qreg <y> <xvars>"),
+      ("qreg y x, weight(group)", "qreg unsupported option: weight"),
+      ("qreg y x, cluster", "qreg option cluster expects variables"),
       (
-        "qreg y x, cluster(group)",
-        "qreg unsupported option: cluster",
+        "qreg y x, cluster(a b)",
+        "qreg option cluster expects one variable",
+      ),
+      (
+        "qreg y x, robust robust",
+        "qreg option robust may only be supplied once",
+      ),
+      (
+        "qreg y x, cluster(a) cluster(b)",
+        "qreg option cluster may only be supplied once",
+      ),
+      (
+        "qreg y x, cluster(group) robust",
+        "qreg cannot combine robust and cluster",
       ),
       (
         "qreg y x, quantile()",
