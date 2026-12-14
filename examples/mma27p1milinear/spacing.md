@@ -62,8 +62,8 @@ computed separately.
 | --- | --- | ---: | ---: |
 | linear1 | 27.2 | 0.040487 | 0.005445 |
 | linear2 | 27.3 | 0.042558 | 0.012679 |
-| linear3 | 27.4 heading, 10% | 0.028156 | 0.005685 |
-| linear4 | 27.4 text and program, 25% | 0.037039 | 0.011309 |
+| linear3 | 27.4 original heading, 10% | 0.028156 | 0.005685 |
+| linear4 | 27.4 corrected, 25% | 0.037039 | 0.011309 |
 | logit1 | 27.5 | 0.041381 | 0.012974 |
 | logit2 | Additional | 0.040220 | 0.023392 |
 | logit3 | Additional | 0.028485 | 0.010889 |
@@ -93,9 +93,9 @@ The bounds need not be jointly attainable.
 
 The public programs warn that the book used different data seeds. Against
 the 2005 printing, the following are mean absolute differences over 12
-cells per column here (three parameters times four spacings). Use the
-case-4 interpretation for Table 27.4, with case 3 shown as a sensitivity
-check. None of the 60 primary estimates agree at three decimals. Twelve
+cells per column here (three parameters times four spacings). The
+[authors' correction for Table 27.4](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
+specifies case 4 (25%). Case 3 checks sensitivity to the earlier heading. None of the 60 primary estimates agree at three decimals. Twelve
 of 60 SEs do. Use the independent calculations below to assess numerical accuracy.
 
 | Table | Input | Estimate | SE |

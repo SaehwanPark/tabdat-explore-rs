@@ -42,9 +42,10 @@ previously published files remain.
 | 3 | 0.36 | 100 | 812 | 813 | 395 | Additional run |
 | 4 | 0.36 | 250 | 564 | 572 | 395 | 27.4 and 27.6 |
 
-Table 27.4's heading says 10%. The paragraph on p. 937 and the executable
-case for that table use **25%**. Case 3 lets you evaluate the heading as
-well. The programs' introductory 35% comment for case 4 disagrees with the
+Use **25%** for Table 27.4. The [authors' correction for p. 937](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
+on November 6, 2006 resolves the heading in favor of the text and the
+executed program. Case 3 checks the original 10% heading as a sensitivity
+analysis. The programs' introductory 35% comment for case 4 disagrees with the
 executed calls and exports. Both low-correlation cases remain available.
 
 The [KISS32 recurrence](https://www.stata.com/manuals14/fn.pdf#page=81)
