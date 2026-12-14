@@ -1,5 +1,8 @@
 //! One-stage, with-replacement Taylor linearization for stratified PSUs.
 //! IDs are opaque. The same PSU name in different strata identifies different units.
+mod binary;
+mod glm;
+pub use glm::{SurveyGlm, SurveyGlmDiagnostics, SurveyOddsRatio, SurveyWald};
 mod regression;
 pub use regression::SurveyRegression;
 

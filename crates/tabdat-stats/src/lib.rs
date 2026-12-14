@@ -399,8 +399,9 @@ pub use sureg::{
   fit_sur, validate_sur_design,
 };
 pub use survey::{
-  MAX_SURVEY_CELLS, MAX_SURVEY_COLUMNS, MAX_SURVEY_ROWS, SurveyDesign, SurveyEstimates,
-  SurveyRegression, SurveyStatistic, SurveySummary,
+  MAX_SURVEY_CELLS, MAX_SURVEY_COLUMNS, MAX_SURVEY_ROWS, SurveyDesign, SurveyEstimates, SurveyGlm,
+  SurveyGlmDiagnostics, SurveyOddsRatio, SurveyRegression, SurveyStatistic, SurveySummary,
+  SurveyWald,
 };
 pub use tobit::{
   TobitEstimate, TobitMarginalEffects, TobitOptions, TobitResult, TobitScale, fit_tobit,
