@@ -5194,10 +5194,10 @@ assumptions are in help bootstrap.
 
 ## Quantile slope plot
 
-`qregplot y xvars, coefficient(x) quantiles(values) seed(integer) [reps(200) noconstant] saving("file.svg") noopen [title("text")]`
+`qregplot y xvars, coefficient(x) quantiles(values) seed(integer) [reps(200) noconstant cluster(unit) simultaneous] saving("file.svg") noopen [title("text")]`
 returns CLI-v1 `QuantileSlopePlotResult` in batch and script execution. The
 read-only command calculates one selected slope from the ordered joint
-complete-finite current sample, the common IID row-pairs bootstrap, and an OLS
+complete-finite current sample, common row or group pairs draws and an OLS
 reference on the same sample/design. It does not change active data, labels,
 named reports or retained fit. Estimation/rendering finish before filesystem
 effects. Publication writes a complete sibling stage and then uses an atomic
@@ -5206,7 +5206,7 @@ replaced. The destination filesystem must support local hard links. Stage
 cleanup is best effort after filesystem or crash failures; this is not a
 crash-durability guarantee, and parent directories may be created after render.
 
-`data.analysis` reports `outcome`, ordered `coefficient`, normalized
+By default `data.analysis` reports `outcome`, ordered `coefficient`, normalized
 `quantiles`, `observation_count`, `replications`, the exact decimal-text `seed`,
 versioned `rng`, `confidence_level: 95`,
 `reference_distribution: "asymptotic_standard_normal"`, `critical_value: 1.96`,
@@ -5218,14 +5218,36 @@ versioned `rng`, `confidence_level: 95`,
 `lower`/`upper` endpoints. `data.path`, `format`, `width` and `height` describe
 the SVG artifact.
 
+`cluster(unit)` resamples G whole groups in first-seen complete-case
+order. Missing keys also exclude rows from the OLS reference. The
+`estimator` becomes `whole_cluster_pairs_bootstrap_quantile_slope_bands`,
+`covariance_convention` becomes `common_whole_cluster_pairs_b_minus_1`,
+and `cluster_variable`, `cluster_count`, `cluster_sizes` and
+`replicate_observation_counts` accompany the fit. At least three groups
+are required. Apply the row and work bounds to G times the largest
+group size. Inference presumes many independent groups.
+
+With `simultaneous`, `simultaneous_coverage` and `approximate_inference`
+are true. `coverage_scope` is `one_slope_on_requested_grid`. For
+`band_method` of `simultaneous_grid_sup_t_type1` and
+`reference_distribution` of `bootstrap_max_absolute_standardized_deviation`,
+compute the largest absolute standardized deviation from the original
+coefficient in each shared draw using that quantile's B−1 bootstrap SE.
+`critical_value` is the order statistic at one-based `critical_value_rank`
+of ceil(.95 B). Multiply it by each SE to get the half-width. The SVG
+marks every evaluated point. Between-grid positions, other slopes and
+OLS are outside the family. Unresolved variation or a zero critical value
+fails before publication. Both options work together or separately.
+See the [commune comparison](../../examples/mma04p2qreg/bands.md).
+
 Quantiles must contain 2–19 strictly increasing values from .05 through .95;
 replications are 2–5000 (default 200). The underlying fit requires N>K,
 N≤10,000, K≤32 and N×K²≤10,000,000; the joint bootstrap also bounds
 N×K²×Q×(B+1) at 100,000,000, where K includes the intercept. Predictors are
 unweighted numeric columns, and `coefficient()` must select one listed
-predictor. Robust, clustered, factor, interaction, weighted and survey variants
+predictor. Robust score, factor, interaction, weighted and survey variants
 are unsupported. The bootstrap SE is the square root of a diagonal in the joint
-common-draw covariance with B−1 denominator. The figure uses the author's fixed
+common-draw covariance with B−1 denominator. The default uses the author's fixed
 `estimate ± 1.96 × SE` pointwise normal-approximation rule; it does not claim
 simultaneous coverage or a survey-design interpretation. See
 `help qregplot` and the [MMA Figure 4.1 workflow](../../examples/mma04p2qreg/figure_4_1.md)

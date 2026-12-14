@@ -9,6 +9,8 @@ using the Chapter 24 source file with commune keys.
 confidence limits for one fitted quantile at a time.
 [Fit quantiles together](joint.md) to test whether slopes agree and
 estimate how the conditional interquartile spread changes with spending.
+[Compare simultaneous slope bands](bands.md) on fixed quantile grids
+with household or commune resampling.
 
 This native workflow covers the .1/.5/.9 fits from Cameron–Trivedi (2005)
 §4.6.4 pp. 88–90, author [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do)
