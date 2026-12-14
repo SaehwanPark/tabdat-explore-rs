@@ -59,6 +59,9 @@ Greenwood uncertainty is then undefined. The confidence envelope stops at
 the pre-jump value, and the survival estimate drops to zero. Cumulative
 hazard and its limits remain finite.
 
+See [equality tests](tests.md) for a log-rank test of the worker curves
+with optional comparisons within strata.
+
 ## Reproduce all six files
 
 Build `cargo build --locked --release` at the repository root. Start in a
