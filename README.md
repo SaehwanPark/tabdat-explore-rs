@@ -247,6 +247,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)
   with the same predictors under Gaussian and Poisson working models.
+  [R&D and patent counts over six years](examples/mma23p1pannonlin/distributed_lags.md)
+  distinguishes a sum of elasticities from a joint test of the lag coefficients.
   [Whole-firm bootstrap tables](examples/mma23p1pannonlin/bootstrap_matrices.md)
   report uncertainty for four patent models. [Whole-commune resampling](examples/mma24p2poiscluster/individual_bootstrap_ratios.md)
   compares three Poisson models for pharmacy visits. [Household expenditure](examples/mma24p1olscluster/household_bootstrap_ratios.md)

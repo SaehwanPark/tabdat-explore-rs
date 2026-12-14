@@ -288,7 +288,7 @@ fn affine_gamma_rejects_incomplete_reordered_or_damaged_joint_inference() {
   let v = &fit.covariance;
   let expected = v[1][1] + v[k - 1][k - 1] / 16. - 0.5 * v[1][k - 1];
   assert!((contrast.standard_error.powi(2) - expected).abs() < 1e-12);
-  for i in 0..9 {
+  for i in 0..10 {
     let mut bad = fit.clone();
     match i {
       0 => bad.covariance_parameter_names.swap(0, 1),
@@ -303,6 +303,14 @@ fn affine_gamma_rejects_incomplete_reordered_or_damaged_joint_inference() {
       5 => bad.ln_alpha.standard_error *= 1.01,
       6 => bad.covariance[0][0] = f64::NAN,
       7 => bad.coefficients[0].value = f64::INFINITY,
+      8 => {
+        // A negative eigenvalue despite valid individual correlations.
+        for (a, b, r) in [(0, 1, 0.9), (0, 2, 0.9), (1, 2, -0.9)] {
+          let value = r * v[a][a].sqrt() * v[b][b].sqrt();
+          bad.covariance[a][b] = value;
+          bad.covariance[b][a] = value;
+        }
+      }
       _ => {
         bad.ln_alpha.name = "lnsigma2".into();
         bad.covariance_parameter_names[k - 1] = "lnsigma2".into();

@@ -67,6 +67,9 @@ impl<'a> PanelPoissonInference<'a> {
     if predictors.is_empty() || matrix.len() != k || matrix.iter().any(|row| row.len() != k) {
       return Err(invalid());
     }
+    // An interior fit supplies inverse information on every coordinate.
+    // Pairwise correlations in [-1, 1] alone cannot certify that matrix.
+    let mut correlation = vec![vec![0.0; k]; k];
     let mut values = Vec::with_capacity(k);
     for (i, term) in self.terms().enumerate() {
       let sd = matrix[i][i].sqrt();
@@ -77,16 +80,22 @@ impl<'a> PanelPoissonInference<'a> {
       {
         return Err(invalid());
       }
+      correlation[i][i] = 1.0;
       for (j, row) in matrix[..i].iter().enumerate() {
         let other = row[j].sqrt();
         let x = matrix[i][j] / sd / other;
         let y = row[i] / sd / other;
-        if !x.is_finite() || !y.is_finite() || x.abs() > 1. + 1e-10 || (x - y).abs() > 1e-10 {
+        if !x.is_finite() || !y.is_finite() || (x - y).abs() > 1e-10 {
           return Err(invalid());
         }
+        let midpoint = x.midpoint(y);
+        correlation[i][j] = midpoint;
+        correlation[j][i] = midpoint;
       }
       values.push(term.value);
     }
+    crate::matrix::scaled_cholesky(&correlation, "panel Poisson covariance")
+      .map_err(|_| invalid())?;
     Ok((values, matrix))
   }
 

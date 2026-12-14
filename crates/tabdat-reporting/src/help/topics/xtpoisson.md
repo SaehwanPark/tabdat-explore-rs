@@ -100,6 +100,19 @@ numerically distinguish the boundary, not as a significance cutoff. Boundary,
 rank, quadrature, unrepresentable inference or convergence failure is an error;
 use `poisson` explicitly if a zero-variance model is appropriate.
 
+## Linear combinations and tests
+
+With the last successful fit, `lincom x + lag1 + lag2` estimates the sum on
+the log scale and `test lag1 lag2` tests whether both lag coefficients are
+zero. The first uses a normal z reference and a 95% interval. The second
+uses Wald chi-square. Both use the full fitted covariance and survive
+changes to the active rows.
+
+Use slopes only after FE. After RE, `_cons` and `lnalpha` (gamma) or
+`lnsigma2` (normal) are also available. For example, `test lnalpha` tests
+a gamma variance of one. The boundary test of zero variance is reported
+separately with the fit.
+
 ## Named comparisons
 
 `estimates store NAME` copies the model-based fit, exact sample positions and
@@ -125,7 +138,7 @@ normal prediction needs no quadrature/176 multiplier and checks marginal log
 means[-700,700]. It never refits.
 
 No robust/cluster/survey covariance, weights/offsets, factor syntax,
-posterior effects/uncertainty, generic margins/test/lincom, automatic bootstrap
+posterior effects/uncertainty, generic margins, automatic bootstrap
 or general Stata compatibility is claimed. See the Chapter24 individual FE/RE
 workflows for exact samples and independent reference evidence. Existing
 Chapter23 scalar SQL compositions remain separate supported workflows.
