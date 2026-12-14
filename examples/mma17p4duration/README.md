@@ -14,7 +14,8 @@ four slope tables against the author log and independent R estimates.
 related coefficients and their joint covariance.
 The [Cox diagnostics](ph.md) find evidence against constant slopes.
 [Separate the baseline hazards by UI receipt](strata.md) to investigate
-within-group associations.
+within-group associations. [Check sensitivity to Efron ties](efron.md)
+on the original 40-slope specification.
 
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time

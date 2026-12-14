@@ -434,13 +434,14 @@ fn efron_current_martingales_change_with_the_event_but_full_curves_do_not() {
   run(&mut s, "drop d");
   run(&mut s, "predict h2, cumhaz");
   let rows = values(&mut s);
-  for i in 0..3 {
-    check(number(&rows[i][1]), 0.45);
-    check(number(&rows[i][4]), if i < 2 { 0.675 } else { -0.45 });
-    check(number(&rows[i][5]), (0.04_f64 + 0.0625).sqrt());
-    check(number(&rows[i][6]), 0.6);
-    check(number(&rows[i][7]), -0.45);
-    check(number(&rows[i][8]), 0.45);
+  assert_eq!(rows.len(), 5);
+  for (i, row) in rows.iter().enumerate().take(3) {
+    check(number(&row[1]), 0.45);
+    check(number(&row[4]), if i < 2 { 0.675 } else { -0.45 });
+    check(number(&row[5]), (0.04_f64 + 0.0625).sqrt());
+    check(number(&row[6]), 0.6);
+    check(number(&row[7]), -0.45);
+    check(number(&row[8]), 0.45);
   }
   fail(&mut s, "predict invalid, martingale");
   assert_eq!(s.state().estimation, saved);

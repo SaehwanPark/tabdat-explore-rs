@@ -1999,13 +1999,27 @@ fail. The command preserves the retained model and data. See the
 
 ## Cox baseline predictions
 
-`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [robust | cluster(group)] [kp]`
-uses Breslow ties. Entry defaults to zero with independent single spells. The joint finite sample must have positive times,
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp]`
+uses Breslow ties by default. Entry defaults to zero with independent single spells. The joint finite sample must have positive times,
 exact binary events and at least one failure. Each failure knot includes censors
 at that time in its risk set. The `CoxResult` owns the reference means and
 baseline from this fit. `kp` also retains product-limit steps. The
 [adjusted example](../../examples/mma17p4duration/cox.md) documents partial
 likelihood, scale, convergence and model-based and robust slope inference.
+
+### Tied failures
+
+`breslow` explicitly requests the default. With `efron`, both Cox forms
+set the optional command flag `efron`. The result uses `estimator=stcox_efron`,
+`ties=efron`, `log_likelihood_convention=efron_tied_partial_likelihood_not_duration_density`
+and `martingale_exposure=fractional_at_current_tied_failure_full_otherwise`.
+At each tied event time, `log_failure_increment` records the log of the
+effective jump for a failing row. All other rows use the full increment.
+`cumhaz`, `survival` and `hazjump` always use the full curve, independently
+of event status. `kp` uses the product-limit equation at the estimated
+coefficients. The selected method applies within each stratum and to the
+zero-slope null, score tests and covariance. See the
+[formulas and reference calculations](../../examples/mma17p4duration/efron.md).
 
 ### Stratified Cox fits
 
@@ -2066,7 +2080,8 @@ to 20 million each. A failed fit clears stale estimates.
 ### Current observations
 
 `predict out, martingale` returns the current event indicator minus
-the fitted cumulative hazard. It requires the current event to be exactly
+the fitted cumulative hazard at effective exposure, including the tied
+exit adjustment for an Efron failure. It requires the current event to be exactly
 zero or one. Clustering alone does not require the key for scoring.
 
 With `enter(start)`, `prediction_time_convention` is
@@ -2079,7 +2094,7 @@ If all at risk fail, origin survival remains zero. Local factors allow a
 later interval to have positive conditional survival. Zero-length and
 reversed prediction intervals fail atomically. See the [Stanford example](../../examples/heart-cox/README.md).
 
-`predict out, hazjump` reports the reference Breslow increment multiplied by
+`predict out, hazjump` reports the reference increment under the selected tie rule multiplied by
 exp((current X − reference means)β) at an exact failure knot. Elsewhere it
 is zero. This differs from the instantaneous `hazard` of a parametric fit.
 `cumhaz` accumulates the fitted increments through the current time, `survival`
@@ -2114,7 +2129,8 @@ three estimands on their distinct scales.
 returns `CoxPhTestResult`. The optional `detail` flag is independent of
 the choice of one transform. `time_scale` is `identity` by default or
 `log`, `rank` or `km`. The `method` is `breslow_time_interaction_score`
-and `reference_distribution` is `asymptotic_chi_square`. The global
+or `efron_time_interaction_score` with `ties=efron` for an Efron fit.
+The `reference_distribution` is `asymptotic_chi_square`. The global
 `statistic`, `degrees_of_freedom` and upper-tail `p_value` are accompanied
 by `observation_count`, `failure_count` and `distinct_failure_times`.
 `terms` appears only with `detail`, in predictor order. Each entry has
