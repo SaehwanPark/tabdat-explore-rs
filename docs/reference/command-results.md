@@ -804,7 +804,21 @@ mutating data; no ridge/pseudoinverse fallback is presented as an identified fit
 `predict newvar, pr outcome(code)` or `xb outcome(code)` appends scalar current-X
 probabilities/base-relative indices (base index0). Current outcomes are unused;
 missing/nonfinite predictors yield NULL. Invalid categories/targets/schemas or
-nonfinite arithmetic fail without publishing a column. `estat margins` returns
+nonfinite arithmetic fail without publishing a column.
+
+On either selected outcome request, `se` writes the standalone standard
+error. `stdp outcome(code)` is an alias for `xb outcome(code) se`.
+`interval [level(95)]` writes the point and the `_lower` and `_upper`
+columns atomically. The CLI-v1 result stays `PredictionResult`. The
+base index, its standard error and both index limits are zero. Other
+indices use their base-relative linear contrast and a normal reference.
+All probability SEs use the full joint covariance. Each probability
+interval inverts a normal interval for log odds against all remaining
+outcomes, including when the category of interest is the base. The
+[worked designs](../../examples/mma15p1mnl/probability_limits.md) show
+the distinction. These are pointwise limits conditional on current X.
+
+`estat margins` returns
 `MultinomialMarginalEffectsResult`, one continuous derivative/normal95 delta
 inference row per category/predictor, using retained X and the full joint
 covariance. Metadata explicitly mark conditional-on-observed-X uncertainty.
@@ -925,7 +939,13 @@ probabilities in current row order. Current outcomes are not read; new group IDs
 are allowed, but every set must contain exactly the retained alternative universe.
 One missing/nonfinite predictor yields NULL for the entire set, never a smaller
 normalizing denominator. Structural or arithmetic failure preserves data/cache
-and publishes no column. Other prediction kinds/selectors are not implemented.
+and publishes no column. `pr se` writes a standalone delta SE.
+`pr interval [level(95)]` appends the probability and its `_lower` and
+`_upper` limits together. The row selects the alternative. The interval
+transforms a normal interval on its log odds against the other alternatives
+in the same set. The calculation uses the full fitted covariance and
+holds all current attributes fixed. Missingness applies to all columns
+for the entire set. The output stays `PredictionResult`.
 
 The original before/after price and catch scenarios are reported separately
 as finite probability changes. Weights, robust/cluster/survey inference, multiple-event

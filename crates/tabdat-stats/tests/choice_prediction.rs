@@ -154,10 +154,10 @@ fn malformed_or_indefinite_retained_covariance_and_bad_inputs_fail_explicitly() 
 fn conditional_inference_is_invariant_to_predictor_units() {
   let mut fit = fit_conditional_logit(&long(), &Default::default()).unwrap();
   let factors = [1e-90, 1e90];
-  for i in 0..2 {
-    fit.coefficients[i].value /= factors[i];
-    for j in 0..2 {
-      fit.covariance[i][j] /= factors[i] * factors[j];
+  for (i, &a) in factors.iter().enumerate() {
+    fit.coefficients[i].value /= a;
+    for (j, &b) in factors.iter().enumerate() {
+      fit.covariance[i][j] /= a * b;
     }
   }
   let design = [vec![0., 0.], vec![factors[0], 0.], vec![0., factors[1]]];

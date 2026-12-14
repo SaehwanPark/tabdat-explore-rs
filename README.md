@@ -235,6 +235,9 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [Fishing-mode frequency charts](examples/mma15p1mnl/bar.md) show
   why an income-only multinomial logit predicts just two of four
   observed categories as most likely. `bar` shows counts and shares.
+  [Compare predicted probabilities and uncertainty](examples/mma15p1mnl/probability_limits.md)
+  across the income, price and catch, and combined models. `mlogit` and
+  `clogit` support pointwise probability intervals and standard errors.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
   [censored and truncated mean overlays](examples/mma16p1tobit/figure.md),
   and [discrete or continuous histograms with

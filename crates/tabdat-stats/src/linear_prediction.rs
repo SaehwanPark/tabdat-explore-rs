@@ -201,8 +201,8 @@ impl LinearIndexInference {
   ) -> Result<Self, StatsError> {
     let fit = Self::normal(vec![0.; k], covariance.to_vec(), level)?;
     let r = &fit.correlations;
-    for i in 0..k {
-      if (0..i).any(|j| (r[i][j] - r[j][i]).abs() > 1e-10) {
+    for (i, row) in r.iter().enumerate() {
+      if (0..i).any(|j| (row[j] - r[j][i]).abs() > 1e-10) {
         return Err(failed("asymmetric choice covariance"));
       }
     }
