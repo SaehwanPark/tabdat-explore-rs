@@ -215,7 +215,13 @@ fn summary(
   constant: bool,
 ) -> Result<(), String> {
   let name = label(&e.name)?;
-  write!(svg,r##"<text x="38" y="{}" font-size="18" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,12)?).unwrap();
+  // Keep short qualified intercept names readable in the existing gutter.
+  let (font_size, limit) = if e.name.chars().count() > 12 {
+    (15, 14)
+  } else {
+    (18, 12)
+  };
+  write!(svg,r##"<text x="38" y="{}" font-size="{font_size}" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,limit)?).unwrap();
   for (i, (caption, val)) in [
     ("Mean", Some(e.mean)),
     ("SD", Some(e.sd)),

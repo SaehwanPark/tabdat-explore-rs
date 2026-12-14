@@ -72,6 +72,8 @@ fn paired_script_reports_the_prior_and_joint_posterior_without_raw_draws() {
     let svg = fs::read_to_string(dir.path().join(file)).unwrap();
     assert!(svg.contains("Paired Gaussian regression"));
     assert!(svg.contains("sigma12"));
+    assert!(svg.contains("<title>y1__intercept</title>y1__intercept</text>"));
+    assert!(svg.contains("<title>y2__intercept</title>y2__intercept</text>"));
     assert!(svg.contains("y2__x2"));
   }
   for (i, file) in [(12, "first.parquet"), (13, "second.parquet")] {
