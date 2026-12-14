@@ -85,6 +85,10 @@ pub use gaussian_imputation::{
   impute_joint_gaussian, impute_joint_gaussian_with_diagnostics,
 };
 pub mod condition;
+mod control_function;
+pub use control_function::{
+  ControlFunctionCovariance, ControlFunctionResult, fit_control_function,
+};
 pub mod correlation;
 mod gompertz;
 mod heckman;
