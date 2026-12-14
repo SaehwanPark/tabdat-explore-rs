@@ -221,7 +221,11 @@ impl Session {
         command: "generate",
       })?
       .clone();
-    if dataset.columns.iter().any(|column| column.name == variable) {
+    if dataset
+      .columns
+      .iter()
+      .any(|column| column.name.eq_ignore_ascii_case(&variable))
+    {
       return Err(RuntimeError::GenerateTargetExists { variable });
     }
 
@@ -233,26 +237,10 @@ impl Session {
       return Err(RuntimeError::GenerateUnknownVariable { variables: unknown });
     }
 
-    let expression = generate_expression_to_assert(&expression)?;
-    match expression_domain(&expression, &dataset) {
-      Ok(ExpressionDomain::Numeric | ExpressionDomain::Boolean) => {}
-      Ok(_) => {
-        return Err(RuntimeError::GenerateTypeMismatch {
-          message: "generate requires a numeric expression or numeric comparison".to_owned(),
-        });
-      }
-      Err(RuntimeError::AssertTypeMismatch { message }) => {
-        return Err(RuntimeError::GenerateTypeMismatch { message });
-      }
-      Err(RuntimeError::AssertUnknownVariable { variables }) => {
-        return Err(RuntimeError::GenerateUnknownVariable { variables });
-      }
-      Err(_) => return Err(RuntimeError::GenerateFailed),
-    }
-    validate_generate_expression(&expression, &dataset)?;
+    let plan = prepare_generate_column(&dataset, &variable, &expression)?;
     let backend = self.backend.as_mut().ok_or(RuntimeError::GenerateFailed)?;
     let next_dataset = backend
-      .generate_column(&dataset, &variable, &expression)
+      .generate_column(&dataset, plan)
       .map_err(|_| RuntimeError::GenerateFailed)?;
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Generate(GenerateResult {

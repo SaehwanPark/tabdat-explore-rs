@@ -223,7 +223,7 @@ fn invalid_and_unsupported_transforms_keep_results_locations_and_later_files_unt
     "generate bad = absent + 1",
     "generate bad = 'text'",
     "generate bad = null",
-    "generate bad = log(x)",
+    "generate bad = log(x, 2)",
     "replace absent = 1",
     "replace label = 3",
     "replace y = 0 if x",
@@ -315,7 +315,7 @@ fn transform_failure_preserves_state_and_success_retains_model_with_existing_lab
   let rows = format!("{:?}", execute(&mut session, "head 10").unwrap());
   for source in [
     "generate x = 1",
-    "generate bad = log(x)",
+    "generate bad = log(x, 2)",
     "replace label = 3",
     "replace y = 0 if x",
     "replace y = absent",
@@ -345,4 +345,65 @@ fn transform_failure_preserves_state_and_success_retains_model_with_existing_lab
   assert!(labels.attachments.iter().all(|(name, _)| name != "y"));
   assert_eq!(labels.variable_labels, state.labels.variable_labels);
   assert_eq!(labels.value_sets, state.labels.value_sets);
+}
+
+#[test]
+fn generated_functions_run_in_nested_scripts_and_keep_old_fit_and_exports() {
+  let fixture = Fixture::new();
+  fs::write(
+    fixture.0.join("main.td"),
+    "use data.csv\nregress y x\nrun derive.td\npredict original\nhead 6\nexport transformed.csv\n",
+  )
+  .unwrap();
+  fs::write(fixture.0.join("derive.td"),
+    "generate log_x = ln(x)\ngenerate scale = log(100*x)\ngenerate ratio = sqrt(y-5) / exp(log_x)\n"
+  ).unwrap();
+  let result = fixture.batch(&["--json", "-f", "main.td"]);
+  assert_success(&result);
+  let rows = lines(&result.stdout);
+  assert_eq!(rows.len(), 8);
+  for (i, name) in ["log_x", "scale", "ratio"].iter().enumerate() {
+    let record = &rows[i + 2];
+    assert_eq!(record["schema_version"], 1);
+    assert_eq!(record["result_type"], "GenerateResult");
+    let data = &record["data"]["dataset"];
+    assert_eq!(data["row_count"], 6);
+    let columns = data["columns"].as_array().unwrap();
+    assert_eq!(columns.len(), 4 + i);
+    assert_eq!(columns[3 + i]["name"], *name);
+  }
+  let values = rows[6]["data"]["rows"].as_array().unwrap();
+  for (i, x) in [1.5_f64, 2.5, 3.5, 4.5, 5.5].iter().enumerate() {
+    close(&values[i][3], x.ln());
+    close(&values[i][4], (100. * x).log10());
+    assert!(values[i][6].is_number());
+  }
+  for i in [0, 4, 5] {
+    assert!(values[i][5].is_null());
+  }
+  for i in [1, 2] {
+    close(&values[i][5], 0.);
+  }
+  close(&values[3][5], 2. / 4.5);
+  assert!(
+    values[5].as_array().unwrap()[3..]
+      .iter()
+      .all(Value::is_null)
+  );
+  let export = fs::read_to_string(fixture.0.join("transformed.csv")).unwrap();
+  assert_eq!(
+    export.lines().next(),
+    Some("x,y,label,log_x,scale,ratio,original")
+  );
+  let failed = fixture.batch(&[
+    "--json",
+    "-c",
+    "use data.csv",
+    "-c",
+    "generate bad = log(x, 2)",
+    "-c",
+    "export blocked.csv",
+  ]);
+  assert_eq!(failed.status.code(), Some(1));
+  assert!(!fixture.0.join("blocked.csv").exists());
 }
