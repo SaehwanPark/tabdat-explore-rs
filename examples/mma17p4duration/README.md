@@ -3,6 +3,11 @@
 Start with [Tables 17.6 and 17.7](tables.md) to inspect the spell
 definitions, full-time failure counts and survival curves by UI status.
 
+For [native exponential regression](native_exponential.md), use
+`streg`, then `predict` to obtain the rate, cumulative hazard and
+net survival. The offset example below provides a second check on
+the full model.
+
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time
 point modes, full beta/lnshape inference, script and independent source audit.
@@ -182,6 +187,5 @@ Current root coverage reconciles376 passing tests across88 artifacts:86 unchange
 passing SHA256 identities plus the two current four-test targets rerun. Root CLI
 main is unchanged. Root all-target Clippy `-D warnings`, changed Rust formatting
 and diff checks pass. Unaffected non-root tests/doctests were not rerun; no hosted
-Actions, other-platform or release certification is claimed. Remaining native
-survival declarations, Weibull/Gompertz/Cox, survey/cluster inference, full Table17.9,
-formal adequacy checks and remaining textbook illustrations stay required.
+Actions, other-platform or release certification is claimed. This audit covers the offset example alone. For other Table 17.8 fits
+see [Weibull](weibull.md), [Gompertz](gompertz.md) and [Cox](cox.md).

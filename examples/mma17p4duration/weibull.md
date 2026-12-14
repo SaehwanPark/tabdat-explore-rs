@@ -149,7 +149,7 @@ replacement r/disregard d is exp(beta_ui+r*beta_rr_ui+d*beta_dr_ui), not merely
 exp(beta_ui). Independent-spell/model/external-censoring assumptions apply;
 no latent-cause independence is asserted. No prediction/effect intervals.
 
-Native exponential/cluster parse but explicitly fail; composed exponential is
-unchanged. No weights/survey, delayed entry/left/interval censoring/truncation,
+The separate [exponential fit](native_exponential.md) supports clustering.
+This Weibull example assumes independent spells. No weights/survey, delayed entry/left/interval censoring/truncation,
 frailty/Cox/Gompertz, generic stset/sts, margins/general tests/named-model storage,
 full hazard-ratio Table17.9 or whole-Chapter17/family/book completion claim.

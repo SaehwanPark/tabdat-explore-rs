@@ -124,7 +124,7 @@ Unweighted independent entry-zero/single-spell right censoring only: no cluster/
 survey/weights, other entry/censoring/truncation, frailty, margins/general tests,
 named survival storage, formal adequacy or point uncertainty. Net cause-specific
 survival is not all-cause joblessness survival/competing-risk incidence; UI points
-are observational, not causal. Native exponential remains unsupported; use its
-separate composition. No full Table17.9/HR uncertainty, joint table layout,
+are observational, not causal. See also the separate
+[exponential fit](native_exponential.md). No full Table17.9/HR uncertainty, joint table layout,
 whole survival/chapter/book completion or platform/release certification. GitHub
 Actions is disabled; local evidence is not CI success. Required gaps remain.
