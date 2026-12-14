@@ -173,6 +173,11 @@ pub enum Command {
   Svy { command: crate::SvyCommand },
   /// Probability-weighted regression with Taylor-linearized inference.
   SvyRegress { command: crate::SvyRegressCommand },
+  /// Probability-weighted GLM with a fixed survey design.
+  SvyGlm {
+    command: crate::SvyRegressCommand,
+    model: crate::SurveyGlm,
+  },
   /// Feasible GLS for a system of linear equations on a common sample.
   Sureg { command: crate::SuregCommand },
   /// Append within or between variables in current row order.

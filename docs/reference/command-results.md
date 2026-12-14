@@ -148,6 +148,41 @@ their original sample and covariance through later declaration changes.
   limited to 100 million rows times squared parameter count. See the
   [NHANES II regression](../../examples/nhanes-survey/regression.md).
 
+### Survey binary regression
+
+`svy [, subpop(indicator)]: logit|logistic|probit outcome predictor [predictors]`
+uses the same one-stage declaration, complete-case and predictor rules
+as survey linear regression. Serialized kind `svy_glm` carries `model`
+and a regression `command`. Use backticks for names like `if` and `in`.
+The domain indicator must be exactly 0 or 1 on every row. The complete
+domain outcomes must be exactly binary with both classes represented.
+This includes exact decimal validation before conversion to double.
+
+- `SurveyBinaryResult` keeps the survey design, indices, sample and
+  coefficient fields described above. `estimator` is `logit`, `logistic`
+  or `probit`, `information` is `expected_fisher`, `r_squared` is null,
+  `parameter_scale` is `linear_index` and `reported_scale` is
+  `linear_index` except for `odds_ratio` after `logistic`.
+- `glm` contains `model`, accepted updates `iterations`, weighted
+  `mean_log_score`, and `max_score` (maximum absolute mean score after
+  predictor centering and scaling). `slope_test` reports `chi2_statistic`
+  (the Wald quadratic), adjusted `f_statistic`, `df_num`, `df_denom` and
+  `p_value`. If design df or covariance rank is insufficient it is null.
+  The fit uses up to 60 Fisher updates and 400 million cumulative QR
+  work units (member rows times squared parameter count per solve).
+  Separation, invalid working weights or failed convergence reject the fit.
+- Only `logistic` adds `glm.odds_ratios` in parameter order. Each entry
+  contains `name`, `value`, delta-method `standard_error`, `lower` and
+  `upper`. The constant represents baseline odds. Limits exponentiate
+  coefficient t bounds. Unrepresentable odds fail with guidance to use
+  `logit`. Hypotheses and the covariance use the linear index throughout.
+- `predict` defaults to `xb` and accepts the index uncertainty options
+  above. `pr` transforms the current index to a probability. `pr se`
+  multiplies the index SE by the inverse link derivative. `pr interval`
+  transforms the design t endpoints separately, using `level(95)` by
+  default. All measure coefficient uncertainty at fixed covariates.
+  See the [NHANES II comparison](../../examples/nhanes-survey/binary.md).
+
 ## Seemingly unrelated regression
 
 `sureg (outcome predictors) (outcome predictors) [...] [, corr]` estimates
@@ -1558,7 +1593,8 @@ probit wording. Continuous `estat margins` returns
 `estat margins` keeps the established prior-logit message.
 
 See the [exact fishing-mode contract and R reference](../../examples/mma14p1binary/README.md).
-Weighted/survey/multiway binary inference and broader
+See [survey binary regression](#survey-binary-regression) for probability weights.
+Other weights, multiway binary inference and broader
 interaction semantics remain required work where applicable. The bounded Figure14.1 SVG
 workflow below does not complete broader illustration graphics.
 

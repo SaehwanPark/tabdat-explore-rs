@@ -81,7 +81,7 @@ impl Session {
     };
     // Validate against current data before installing a replacement.
     let summary = if let Some(spec) = &design {
-      let data = self.survey_data(spec, &[], None)?;
+      let data = self.survey_data(spec, &[], None, None)?;
       self
         .surveys
         .insert(self.active_table_name.clone(), spec.clone());
@@ -101,6 +101,7 @@ impl Session {
     spec: &SurveySpecification,
     variables: &[String],
     subpop: Option<&str>,
+    model: Option<SurveyGlm>,
   ) -> Result<Analysis, RuntimeError> {
     let data = self
       .active_dataset
@@ -169,15 +170,13 @@ impl Session {
             .map(|_| identifier(row, 2))
             .transpose()?;
           let member = if let Some(i) = indicator {
-            match cell_to_f64(field(row, i)?) {
-              Some(0.) => false,
-              Some(1.) => true,
-              _ => {
-                return Err(failed(
-                  "subpop requires an observed 0/1 indicator on every row",
-                ));
-              }
+            let cell = field(row, i)?;
+            if !crate::binary::exact_binary_outcome(cell) {
+              return Err(failed(
+                "subpop requires an observed 0/1 indicator on every row",
+              ));
             }
+            cell_to_f64(cell) == Some(1.)
           } else {
             true
           };
@@ -189,6 +188,11 @@ impl Session {
                 return Ok(());
               };
               *v = x;
+            }
+            if model.is_some() && !crate::binary::exact_binary_outcome(field(row, start)?) {
+              return Err(failed(
+                "survey binary outcome must be exactly 0 or 1 on complete domain rows",
+              ));
             }
           }
           for (column, value) in columns.iter_mut().zip(&values) {
@@ -227,6 +231,7 @@ impl Session {
     &self,
     variables: &[String],
     subpop: Option<&str>,
+    model: Option<SurveyGlm>,
   ) -> Result<(&SurveySpecification, Analysis), RuntimeError> {
     if self.active_dataset.is_none() {
       return Err(RuntimeError::NoActiveDataset { command: "svy" });
@@ -243,28 +248,38 @@ impl Session {
     {
       return Err(failed("specify distinct survey analysis columns"));
     }
-    Ok((spec, self.survey_data(spec, variables, subpop)?))
+    Ok((spec, self.survey_data(spec, variables, subpop, model)?))
   }
 
   pub(crate) fn execute_svyregress(
     &mut self,
     command: SvyRegressCommand,
+    model: Option<SurveyGlm>,
   ) -> Result<ExecutionResult, RuntimeError> {
     self.estimation = None;
     if command.predictors.is_empty() || command.predictors.len() >= MAX_SURVEY_COLUMNS {
       return Err(failed(
-        "svy: regress requires an outcome and 1 to 31 numeric predictors",
+        "survey regression requires an outcome and 1 to 31 numeric predictors",
       ));
     }
     let variables = std::iter::once(&command.outcome)
       .chain(&command.predictors)
       .cloned()
       .collect::<Vec<_>>();
-    let (spec, analysis) = self.survey_analysis(&variables, command.subpopulation.as_deref())?;
-    let fit = analysis
-      .design
-      .regress(&command.predictors, &analysis.columns, &analysis.members)
-      .map_err(failed)?;
+    let (spec, analysis) =
+      self.survey_analysis(&variables, command.subpopulation.as_deref(), model)?;
+    let fit = match model {
+      None => analysis
+        .design
+        .regress(&command.predictors, &analysis.columns, &analysis.members),
+      Some(link) => analysis.design.fit_glm(
+        link,
+        &command.predictors,
+        &analysis.columns,
+        &analysis.members,
+      ),
+    }
+    .map_err(failed)?;
     let result = Box::new(SurveyRegressionResult {
       design: spec.clone(),
       outcome: command.outcome,
@@ -280,7 +295,7 @@ impl Session {
 
   pub(crate) fn execute_svy(&self, command: SvyCommand) -> Result<ExecutionResult, RuntimeError> {
     let (spec, analysis) =
-      self.survey_analysis(&command.variables, command.subpopulation.as_deref())?;
+      self.survey_analysis(&command.variables, command.subpopulation.as_deref(), None)?;
     let estimates = analysis
       .design
       .estimate(command.statistic, &analysis.columns, &analysis.members)

@@ -12,6 +12,8 @@ uses the commune as a cluster. We do not impute a survey design for it.
 
 For a fitted age profile, continue with the
 [survey regression example](regression.md) and its own NHANES II extract.
+For a binary response, [estimate odds ratios and probabilities](binary.md)
+using the same data as the summaries below.
 
 ## Run
 

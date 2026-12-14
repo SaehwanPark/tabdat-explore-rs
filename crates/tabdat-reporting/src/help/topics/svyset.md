@@ -9,6 +9,7 @@ svyset psu [pweight=finalwgt], strata(strata)
 svyset
 svy: mean age
 svy: regress height age female
+svy: logistic highbp height weight age female
 svyset, clear
 ```
 

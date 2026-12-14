@@ -86,6 +86,7 @@ impl Command {
       | Self::Lowess { .. }
       | Self::Svy { .. }
       | Self::SvyRegress { .. }
+      | Self::SvyGlm { .. }
       | Self::Sureg { .. }
       | Self::Lpoly { .. }
       | Self::Mkspline { .. }

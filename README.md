@@ -101,7 +101,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   design intact when estimating a subpopulation mean and its uncertainty.
   [Fit a survey regression](examples/nhanes-survey/regression.md) with
   `svy: regress`, test a quadratic profile and predict means using the
-  original design covariance.
+  original design covariance. [Fit survey logit and probit](examples/nhanes-survey/binary.md),
+  interpret odds ratios and calculate pointwise intervals for predicted
+  probabilities over the full sample and a domain.
 - [Model the share of people visiting a pharmacy](examples/mma24p2poiscluster/fractional.md)
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two

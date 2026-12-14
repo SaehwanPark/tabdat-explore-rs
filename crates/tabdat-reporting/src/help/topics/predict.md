@@ -256,6 +256,11 @@ Data and model notes:
 - Terminal/--text confirms dataset dimensions. CLI-v1 `PredictionResult` contains
   dataset metadata, not vectors; inspect with head/tail or save/export values.
 
+After `svy: logit`, `svy: logistic` or `svy: probit`, use `pr` for a
+probability, `pr se` for its delta-method standard error or `pr interval`
+for transformed pointwise design t limits. The default is `xb`, the
+linear index. Survey binary models also accept the index options below.
+
 After `regress`, `ivregress 2sls` or `svy: regress`, use `stdp` or `xb se` for sqrt(x'Vx).
 `xb interval [level(95)]` publishes the index, _lower and _upper columns
 together using a Student t critical value with N−K degrees of freedom,

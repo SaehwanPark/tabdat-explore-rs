@@ -1162,8 +1162,15 @@ fn survey_summary(summary: &tabdat_stats::SurveySummary) -> String {
 
 fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> String {
   let fit = &result.fit;
+  use tabdat_domain::SurveyGlm;
+  let title = match fit.glm.as_ref().map(|g| g.model) {
+    Some(SurveyGlm::Logistic) => "logistic regression",
+    Some(SurveyGlm::Logit) => "logit regression",
+    Some(SurveyGlm::Probit) => "probit regression",
+    None => "linear regression",
+  };
   let mut out = format!(
-    "Survey linear regression of {}\n{}\n{}\n{} rows excluded. Taylor linearization with replacement.\n",
+    "Survey {title} of {}\n{}\n{}\n{} rows excluded. Taylor linearization with replacement.\n",
     result.outcome.escape_debug(),
     survey_roles(&result.design),
     survey_summary(&fit.summary),
@@ -1185,7 +1192,36 @@ fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> S
     }
   };
   let optional = |v: Option<f64>| v.map(number).unwrap_or_else(|| ".".to_string());
-  writeln!(out, "Weighted R-squared = {}", optional(fit.r_squared)).unwrap();
+  let odds = fit.glm.as_ref().and_then(|g| g.odds_ratios.as_ref());
+  if let Some(glm) = &fit.glm {
+    writeln!(
+      out,
+      "Fisher scoring converged in {} updates. Weighted mean log score = {}",
+      glm.iterations,
+      number(glm.mean_log_score)
+    )
+    .unwrap();
+    if let Some(wald) = &glm.slope_test {
+      writeln!(
+        out,
+        "All slopes zero, adjusted Wald F({}, {}) = {}, p = {}",
+        wald.test.df_num,
+        wald.test.df_denom,
+        number(wald.test.f_statistic),
+        number(wald.p_value)
+      )
+      .unwrap();
+    } else {
+      out.push_str(
+        "Joint slope test unavailable. Check design degrees of freedom and covariance rank.\n",
+      );
+    }
+    if odds.is_some() {
+      out.push_str("The intercept gives baseline odds. Tests and lincom use log odds.\n");
+    }
+  } else {
+    writeln!(out, "Weighted R-squared = {}", optional(fit.r_squared)).unwrap();
+  }
   let names = fit
     .coefficients
     .iter()
@@ -1200,10 +1236,26 @@ fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> S
   writeln!(
     out,
     "{:<width$} {:>11} {:>11} {:>8} {:>9} {:>11} {:>11}",
-    "Variable", "Estimate", "SE", "t", "P>|t|", "Lower 95%", "Upper 95%"
+    "Variable",
+    if odds.is_some() {
+      "Odds ratio"
+    } else {
+      "Estimate"
+    },
+    "SE",
+    "t",
+    "P>|t|",
+    "Lower 95%",
+    "Upper 95%"
   )
   .unwrap();
   for (i, b) in fit.coefficients.iter().enumerate() {
+    let (estimate, se, lower, upper) = if let Some(ratios) = odds {
+      let o = &ratios[i];
+      (o.value, Some(o.standard_error), o.lower, o.upper)
+    } else {
+      (b.value, b.standard_error, fit.lower[i], fit.upper[i])
+    };
     let t = b
       .statistic
       .map(|v| {
@@ -1228,12 +1280,12 @@ fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> S
       out,
       "{:<width$} {:>11} {:>11} {:>8} {:>9} {:>11} {:>11}",
       names[i],
-      number(b.value),
-      optional(b.standard_error),
+      number(estimate),
+      optional(se),
       t,
       p,
-      number(fit.lower[i]),
-      number(fit.upper[i])
+      number(lower),
+      number(upper)
     )
     .unwrap();
   }

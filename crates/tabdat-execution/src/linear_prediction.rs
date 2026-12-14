@@ -12,19 +12,27 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let se = command.kind == PredictKind::LinearIndexStandardError;
     let survey = match &self.estimation {
       Some(EstimationState::SurveyRegression(state)) => Some(state.as_ref()),
       _ => None,
     };
-    if (!se && command.kind != PredictKind::Xb)
+    let model = survey.and_then(|s| s.fit.glm.as_ref()).map(|g| g.model);
+    let probability = matches!(command.kind, PredictKind::Pr | PredictKind::PrStandardError);
+    let se = matches!(
+      command.kind,
+      PredictKind::LinearIndexStandardError | PredictKind::PrStandardError
+    );
+    if (probability && model.is_none())
+      || (!probability && !se && command.kind != PredictKind::Xb)
       || (se && command.interval)
       || (survey.is_none() && !se && !command.interval)
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
     {
-      return Err(failed(if survey.is_some() {
+      return Err(failed(if model.is_some() {
+        "after survey binary regression use xb or pr with se or interval [level(95)], or stdp"
+      } else if survey.is_some() {
         "after svy: regress use xb, stdp, xb se or xb interval [level(95)]"
       } else {
         "use stdp, xb se or xb interval [level(95)]"
@@ -157,6 +165,10 @@ impl Session {
             x.insert(0, 1.);
           }
           let score = fit.predict(&x).map_err(failed)?;
+          let score = match model {
+            Some(link) if probability => link.probability(score).map_err(failed)?,
+            _ => score,
+          };
           output.push(if let Some((lower, upper)) = score.interval {
             (Some(score.estimate), Some(lower), Some(upper))
           } else if se {

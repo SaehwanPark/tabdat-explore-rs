@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-pub use tabdat_stats::{MAX_SURVEY_COLUMNS, SurveyStatistic};
+pub use tabdat_stats::{MAX_SURVEY_COLUMNS, SurveyGlm, SurveyStatistic};
 
 /// Column names only. Each use rechecks identifiers, weights and PSU counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

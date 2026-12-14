@@ -23,6 +23,8 @@ pub struct SurveyRegression {
   pub upper: Vec<f64>,
   pub covariance_matrix: Vec<Vec<f64>>,
   pub r_squared: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub glm: Option<super::SurveyGlmDiagnostics>,
 }
 
 impl SurveyDesign {
@@ -34,27 +36,9 @@ impl SurveyDesign {
     columns: &[Vec<f64>],
     domain: &[bool],
   ) -> Result<SurveyRegression, StatsError> {
-    self.validate_columns(columns)?;
-    let (domain_count, domain_size, domain_psus) = self.domain_summary(domain)?;
+    let counts = self.validate_regression(predictors, columns, domain)?;
+    let (domain_count, domain_size, _) = counts;
     let p = columns.len();
-    let mut names = BTreeSet::from(["intercept".to_owned(), "_cons".to_owned()]);
-    if p < 2
-      || predictors.len() != p - 1
-      || predictors
-        .iter()
-        .any(|n| n.trim().is_empty() || !names.insert(n.to_ascii_lowercase()))
-    {
-      return Err(invalid(
-        "expected distinct numeric predictors excluding intercept and _cons",
-      ));
-    }
-    if domain_count <= p {
-      return Err(StatsError::ZeroDegreesOfFreedom {
-        observations: domain_count,
-        parameters: p,
-      });
-    }
-
     let rows: Vec<_> = (0..domain.len()).filter(|&i| domain[i]).collect();
     // Scale each variable independently. Centering in the covariance happens
     // across PSUs, never by subtracting the mean of observation-level scores.
@@ -119,7 +103,54 @@ impl SurveyDesign {
     } else {
       None
     };
-    let covariance_matrix = self.linearized_covariance(&influence)?;
+    let parameters = beta
+      .iter()
+      .zip(&scales)
+      .map(|(b, s)| (b * y_scale) / s)
+      .collect::<Vec<_>>();
+    self.regression_report(predictors, counts, &parameters, &influence, r_squared)
+  }
+
+  pub(super) fn validate_regression(
+    &self,
+    predictors: &[String],
+    columns: &[Vec<f64>],
+    domain: &[bool],
+  ) -> Result<(usize, f64, usize), StatsError> {
+    self.validate_columns(columns)?;
+    let (domain_count, domain_size, domain_psus) = self.domain_summary(domain)?;
+    let p = columns.len();
+    let mut names = BTreeSet::from(["intercept".to_owned(), "_cons".to_owned()]);
+    if p < 2
+      || predictors.len() != p - 1
+      || predictors
+        .iter()
+        .any(|n| n.trim().is_empty() || !names.insert(n.to_ascii_lowercase()))
+    {
+      return Err(invalid(
+        "expected distinct numeric predictors excluding intercept and _cons",
+      ));
+    }
+    if domain_count <= p {
+      return Err(StatsError::ZeroDegreesOfFreedom {
+        observations: domain_count,
+        parameters: p,
+      });
+    }
+
+    Ok((domain_count, domain_size, domain_psus))
+  }
+
+  pub(super) fn regression_report(
+    &self,
+    predictors: &[String],
+    (domain_count, domain_size, domain_psus): (usize, f64, usize),
+    parameters: &[f64],
+    influence: &[Vec<f64>],
+    r_squared: Option<f64>,
+  ) -> Result<SurveyRegression, StatsError> {
+    let covariance_matrix = self.linearized_covariance(influence)?;
+    let p = parameters.len();
     let df = self.summary.design_df as f64;
     let t = student_t_quantile(0.975, df);
     let mut coefficients = Vec::with_capacity(p);
@@ -129,7 +160,7 @@ impl SurveyDesign {
       .chain(predictors.iter().map(String::as_str))
       .enumerate()
     {
-      let value = finite((beta[j] * y_scale) / scales[j])?;
+      let value = finite(parameters[j])?;
       let se = finite(covariance_matrix[j][j].sqrt())?;
       let probability = if se > 0. {
         Some(finite(student_t_pvalue(finite(value / se)?, df))?)
@@ -150,6 +181,7 @@ impl SurveyDesign {
       upper,
       covariance_matrix,
       r_squared,
+      glm: None,
     })
   }
 }
