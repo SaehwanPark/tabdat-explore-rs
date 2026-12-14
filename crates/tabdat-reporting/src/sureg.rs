@@ -41,33 +41,7 @@ fn correlations(out: &mut String, result: &SuregResult, matrix: &[Vec<f64>]) {
   }
 }
 
-pub(super) fn render(result: &SuregResult) -> String {
-  let fit = &result.fit;
-  let method = if fit.iteration.is_some() {
-    "Iterated feasible GLS"
-  } else {
-    "One-step feasible GLS"
-  };
-  let mut out = format!(
-    "Seemingly unrelated regression   {method}\n{} equations   {} common observations   {} rows excluded\nInitial OLS residual covariance uses divisor N. Normal 95% intervals.\n",
-    fit.equations.len(),
-    fit.observation_count,
-    result.sample.dropped_observations
-  );
-  if let Some(it) = &fit.iteration {
-    writeln!(
-      out,
-      "{} covariance updates   Gaussian log likelihood {:.6} (initial {:.6})",
-      it.iterations, it.log_likelihood, it.initial_log_likelihood
-    )
-    .unwrap();
-    writeln!(
-      out,
-      "Max relative step {:.3e}   Max covariance change {:.3e}   Tolerance {:.0e}",
-      it.max_relative_step, it.max_covariance_change, it.tolerance
-    )
-    .unwrap();
-  }
+fn equations(out: &mut String, fit: &tabdat_domain::LinearSystemFit) {
   for eq in &fit.equations {
     writeln!(
       out,
@@ -127,6 +101,36 @@ pub(super) fn render(result: &SuregResult) -> String {
       .unwrap();
     }
   }
+}
+
+pub(super) fn render(result: &SuregResult) -> String {
+  let fit = &result.fit;
+  let method = if fit.iteration.is_some() {
+    "Iterated feasible GLS"
+  } else {
+    "One-step feasible GLS"
+  };
+  let mut out = format!(
+    "Seemingly unrelated regression   {method}\n{} equations   {} common observations   {} rows excluded\nInitial OLS residual covariance uses divisor N. Normal 95% intervals.\n",
+    fit.equations.len(),
+    fit.observation_count,
+    result.sample.dropped_observations
+  );
+  if let Some(it) = &fit.iteration {
+    writeln!(
+      out,
+      "{} covariance updates   Gaussian log likelihood {:.6} (initial {:.6})",
+      it.iterations, it.log_likelihood, it.initial_log_likelihood
+    )
+    .unwrap();
+    writeln!(
+      out,
+      "Max relative step {:.3e}   Max covariance change {:.3e}   Tolerance {:.0e}",
+      it.max_relative_step, it.max_covariance_change, it.tolerance
+    )
+    .unwrap();
+  }
+  equations(&mut out, &fit.model);
   if result.corr {
     out.push_str("\nInitial OLS residual correlations\n");
     correlations(&mut out, result, &fit.residual_correlation);
@@ -143,6 +147,67 @@ pub(super) fn render(result: &SuregResult) -> String {
       correlations(&mut out, result, &it.residual_correlation);
     }
   }
+  out.push_str("\nUse outcome__variable and outcome__intercept in lincom and test.\n");
+  out
+}
+
+fn names(variables: &[String]) -> String {
+  variables
+    .iter()
+    .map(|v| v.escape_debug().to_string())
+    .collect::<Vec<_>>()
+    .join(" ")
+}
+
+pub(super) fn render_reg3(result: &tabdat_domain::Reg3Result) -> String {
+  let fit = &result.fit;
+  let method = if fit.iteration.is_some() {
+    "Iterated three-stage least squares (3SLS)"
+  } else {
+    "Three-stage least squares (3SLS)"
+  };
+  let mut out = format!(
+    "{method}\n{} equations   {} common observations   {} rows excluded\nEndogenous   {}\nSystem instruments (plus intercept)   {}\nInitial covariance uses structural 2SLS residuals and divisor N.\n",
+    fit.model.equations.len(),
+    fit.model.observation_count,
+    result.sample.dropped_observations,
+    names(&fit.endogenous),
+    names(&fit.instruments)
+  );
+  if let Some(it) = &fit.iteration {
+    writeln!(out,"{} covariance updates   Max relative step {:.3e}   Max covariance change {:.3e}   Tolerance {:.0e}",it.iterations,it.max_relative_step,it.max_covariance_change,it.tolerance).unwrap();
+  }
+  out.push_str("\nFirst stages by equation\n");
+  let value = |x: Option<f64>| x.map(number).unwrap_or_else(|| ".".into());
+  for eq in &fit.first_stage {
+    for d in &eq.diagnostics {
+      writeln!(
+        out,
+        "  {} / {}   Excluded   {}",
+        eq.outcome.escape_debug(),
+        d.endogenous.escape_debug(),
+        names(&d.excluded_instruments)
+      )
+      .unwrap();
+      writeln!(
+        out,
+        "    Partial R-squared {}   Shea {}   F({}, {}) = {}   P {}",
+        value(d.partial_r_squared),
+        value(d.shea_partial_r_squared),
+        d.numerator_df,
+        d.denominator_df,
+        value(d.f_statistic),
+        d.p_value
+          .map(probability_label)
+          .unwrap_or_else(|| "= .".into())
+      )
+      .unwrap();
+    }
+  }
+  out.push_str(
+    "Model-based SEs and normal 95% intervals can be unreliable with weak instruments.\n",
+  );
+  equations(&mut out, &fit.model);
   out.push_str("\nUse outcome__variable and outcome__intercept in lincom and test.\n");
   out
 }

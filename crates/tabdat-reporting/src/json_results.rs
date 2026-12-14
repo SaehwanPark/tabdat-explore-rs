@@ -58,6 +58,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::SvyRegress { .. }
     | Command::SvyGlm { .. }
     | Command::Sureg { .. }
+    | Command::Reg3 { .. }
     | Command::BayesPrefix { .. }
     | Command::Lasso { .. }
     | Command::Ridge { .. }
@@ -658,6 +659,27 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (data, "AndersonRubinResult")
     }
     ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),
+    ExecutionResult::Reg3(result) => {
+      let fit = &result.fit;
+      let mut data = json!(fit);
+      data["sample"] = json!(result.sample);
+      data["parameter_names"] = json!(fit.model.parameter_names());
+      data["estimator"] = json!(if fit.iteration.is_some() {
+        "iterated_three_stage_least_squares"
+      } else {
+        "three_stage_least_squares"
+      });
+      data["covariance_divisor"] = json!(fit.model.observation_count);
+      data["residual_source"] = json!(if fit.iteration.is_some() {
+        "iterated_structural"
+      } else {
+        "two_stage_structural"
+      });
+      data["ci_distribution"] = json!("standard_normal");
+      data["ci_level"] = json!(95.);
+      data["weak_iv_robust"] = json!(false);
+      (data, "Reg3Result")
+    }
     ExecutionResult::Sureg(result) => {
       let mut data = json!(result.fit);
       data["sample"] = json!(result.sample);

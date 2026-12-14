@@ -280,6 +280,60 @@ fit and clear the previous estimate. An invalid equation, target collision
 or prediction failure preserves data and the retained model. See the
 [paired and car examples](../../examples/mma13p2bayesgibbs/sureg/README.md).
 
+## Three-stage least squares
+
+`reg3 (outcome predictors) (outcome predictors) [...] [, endog(variables) exog(instruments) ireg3]`
+uses a single complete sample and an intercept in every equation. Declare
+each numeric outcome once. Outcomes are automatically endogenous. `endog()`
+adds distinct endogenous structural predictors. All other predictors
+are common instruments, followed by any variables in `exog()` outside the
+equations. Every first stage includes a constant. At least one structural
+predictor must be endogenous. Each equation must exclude enough instruments
+and both the structural and projected designs must have full column rank.
+
+`Reg3Result` carries the following fields.
+
+- `estimator` is `three_stage_least_squares` or
+  `iterated_three_stage_least_squares`. `sample` records the common zero-based
+  indices, including the effect of missing or nonfinite extra instruments.
+  `observation_count` and `covariance_divisor` give the retained N.
+- `endogenous` lists equation outcomes then additional endogenous regressors.
+  `instruments` lists exogenous predictors in order of first occurrence
+  followed by extra instruments. The implicit intercept is omitted.
+  `first_stage` has one `outcome` and `diagnostics` array per equation. The
+  array is empty for a purely exogenous equation. Each diagnostic names
+  the `endogenous` regressor and `excluded_instruments`. It reports
+  `observation_count`, `partial_r_squared`, `shea_partial_r_squared`,
+  `f_statistic`, `numerator_df`, `denominator_df` and `p_value`. The classical
+  F test uses the number of excluded instruments and N minus full instrument
+  width. An exact projection has null F and p. `weak_iv_robust` is false.
+- `two_stage_coefficients` are the separate 2SLS estimates in joint term
+  order. `initial_residual_covariance` uses their structural residuals.
+  `residual_covariance` and `residual_correlation` give the weights' error
+  matrix and its correlations. `residual_source` is `two_stage_structural`
+  or `iterated_structural`. Use observed predictors in the residuals and
+  projected predictors in the GLS design.
+- `equations`, `parameter_names`, `coefficients`, `covariance_matrix`,
+  `lower` and `upper` follow the SUR order and shapes. The full covariance
+  uses the weighted projected design. `ci_distribution` is `standard_normal`
+  and `ci_level` is 95. RMSE and descriptive R-squared use final structural
+  residuals. `lincom`, `test` and `predict` use the same names, options and
+  reference laws as SUR. Conditional predictions need observed structural
+  predictors. They do not require excluded instruments.
+- Only `ireg3` returns `iteration` with `iterations`, `tolerance`,
+  `max_relative_step` and `max_covariance_change`. Keep projections fixed,
+  update structural residual covariance and apply the two SUR stationarity
+  checks at 1e-12. Use the same 100 updates and work bound. There is no
+  Gaussian likelihood or SUR independence test for this IV estimator.
+
+Apply the SUR system and scoring size limits. Allow up to 31 instruments
+plus the intercept and require more complete observations than instrument
+columns. First-stage work is limited to 100 million input rows times squared
+instrument width times endogenous predictor occurrences. A failed fit clears
+prior estimates. Invalid predictions preserve the data and model.
+[The Klein examples](../../examples/klein-reg3/README.md) cover both
+estimators, conventional inference, numerical limits and a rank failure.
+
 ## Panel declarations and transforms
 
 `panel id time`, `panel` and `panel clear` return `PanelResult`. Its

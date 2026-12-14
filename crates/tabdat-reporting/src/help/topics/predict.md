@@ -3,11 +3,13 @@
 Installed syntax:
 `predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
-After `sureg`, use `equation(outcome)` to select an equation. The first
+After `sureg` or `reg3`, use `equation(outcome)` to select an equation. The first
 is the default. Use `xb`, `stdp`, `xb se`, `xb interval [level(95)]` or
 `residuals`. Predictions require only that equation's current predictors.
 Residuals additionally require its current outcome. Limits use the normal
-reference for pointwise uncertainty in the fitted mean.
+reference for pointwise uncertainty in the fitted mean. After `reg3`,
+use observed structural predictors, including endogenous terms. No
+excluded instrument is needed for these conditional predictions.
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
 - After `ivprobit`, `xb` and `pr` use the structural equation. `prcond`

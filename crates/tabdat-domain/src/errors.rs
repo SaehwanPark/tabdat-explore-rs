@@ -189,6 +189,7 @@ pub enum RuntimeError {
   /// Invalid survey design or analysis.
   SurveyFailed(String),
   SuregFailed(String),
+  Reg3Failed(String),
   XtDataFailed(String),
   XtLogitFailed(String),
   TreatmentFailed {command:&'static str, message:String},
@@ -849,6 +850,7 @@ impl fmt::Display for RuntimeError {
       Self::PsMatchFailed { message } => write!(formatter, "psmatch {message}"),
       Self::PsBalanceFailed { message } => write!(formatter, "psbalance {message}"),
       Self::SuregFailed(message) => write!(formatter, "sureg: {message}"),
+      Self::Reg3Failed(message) => write!(formatter, "reg3: {message}"),
       Self::SurveyFailed(message) => write!(formatter, "survey: {message}"),
       Self::PanelFailed(message) => write!(formatter,"panel: {message}"),
       Self::TreatmentFailed{command,message} => write!(formatter,"{command}: {message}"),

@@ -1,5 +1,11 @@
 use serde::{Deserialize, Serialize};
-pub use tabdat_stats::SurEquation;
+pub use tabdat_stats::{LinearSystemFit, Reg3Spec, SurEquation};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Reg3Result {
+  pub sample: tabdat_stats::EstimationSample,
+  pub fit: tabdat_stats::Reg3Fit,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SuregCommand {

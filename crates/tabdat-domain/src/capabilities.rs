@@ -77,6 +77,7 @@ impl Command {
       Command::Reshape { .. } => "reshape",
       Command::Panel { .. } => "panel",
       Command::Sureg { .. } => "sureg",
+      Command::Reg3 { .. } => "reg3",
       Command::Svyset { .. } => "svyset",
       Command::Svy { .. } | Command::SvyRegress { .. } | Command::SvyGlm { .. } => "svy",
       Command::XtData { .. } => "xtdata",
@@ -222,7 +223,7 @@ impl Command {
       Command::Append { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Reshape { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Panel { .. } => &[CommandEffect::Control],
-      Command::Sureg { .. } => &[CommandEffect::Read],
+      Command::Sureg { .. } | Command::Reg3 { .. } => &[CommandEffect::Read],
       Command::Svyset { .. } => &[CommandEffect::Read, CommandEffect::Control],
       Command::Svy { .. } | Command::SvyRegress { .. } | Command::SvyGlm { .. } => {
         &[CommandEffect::Read]

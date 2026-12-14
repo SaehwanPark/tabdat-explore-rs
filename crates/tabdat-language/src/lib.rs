@@ -203,6 +203,9 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .unwrap_or("")
     .to_ascii_lowercase();
 
+  if first_word == "reg3" {
+    return sureg::parse_reg3(&command[4..]);
+  }
   if first_word == "sureg" {
     return sureg::parse(&command[5..]);
   }

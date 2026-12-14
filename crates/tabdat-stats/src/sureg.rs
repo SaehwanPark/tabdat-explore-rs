@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 mod iterated;
+mod reg3;
 pub use iterated::SurIteration;
+pub use reg3::{EquationFirstStage, Reg3Design, Reg3Fit, Reg3Iteration, Reg3Spec, fit_reg3};
 
 pub const MAX_SUR_ROWS: usize = 100_000;
 pub const MAX_SUR_EQUATIONS: usize = 8;
@@ -41,13 +43,19 @@ pub struct SurEquationReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SurResult {
+pub struct LinearSystemFit {
   pub observation_count: usize,
   pub equations: Vec<SurEquationReport>,
   pub coefficients: Vec<CoefficientEstimate>,
   pub lower: Vec<f64>,
   pub upper: Vec<f64>,
   pub covariance_matrix: Vec<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurResult {
+  #[serde(flatten)]
+  pub model: LinearSystemFit,
   /// First-stage OLS residual cross-products on the common sample, divided by N.
   pub residual_covariance: Vec<Vec<f64>>,
   pub residual_correlation: Vec<Vec<f64>>,
@@ -349,21 +357,55 @@ fn fit_system(
     start += width;
   }
   let system = residual_system(&stages, n)?;
-  let Solution { beta, v, iteration } = if iterated {
-    iterated::solve(rows, &mut stages, &system, p)?
+  let solution = solve_system(rows, None, &mut stages, &system, p, iterated)?;
+  let model = report_system(equations, rows, &stages, &solution)?;
+  let independence_df = m * (m - 1) / 2;
+  Ok(SurResult {
+    model,
+    residual_covariance: system.covariance,
+    residual_correlation: system.correlation,
+    iteration: solution.iteration,
+    independence_chi2: system.chi2,
+    independence_df,
+    independence_p_value: finite(chi_square_tail(system.chi2, independence_df))?,
+  })
+}
+
+// With instruments use projected regressors for GLS and the actual
+// regressors for every residual update and every equation diagnostic.
+fn solve_system(
+  rows: &[Vec<f64>],
+  projected: Option<&[Vec<f64>]>,
+  stages: &mut [Stage],
+  system: &System,
+  p: usize,
+  iterated: bool,
+) -> Result<Solution, StatsError> {
+  if iterated {
+    iterated::solve(rows, projected, stages, system, p)
   } else {
-    let (x, y) = whiten(rows, &stages, &system.lower, p);
+    let (x, y) = whiten(projected.unwrap_or(rows), stages, &system.lower, p);
     let qr = qr_decompose_with_response(&x, &y)?;
-    Solution {
+    Ok(Solution {
       beta: solve_upper_triangular(&qr.r, &qr.qty)?,
       v: xtx_inverse_from_r(&qr.r)?,
       iteration: None,
-    }
-  };
+    })
+  }
+}
+
+fn report_system(
+  equations: &[SurEquation],
+  rows: &[Vec<f64>],
+  stages: &[Stage],
+  solution: &Solution,
+) -> Result<LinearSystemFit, StatsError> {
+  let Solution { beta, v, .. } = solution;
+  let p = beta.len();
   let reports = equations
     .iter()
-    .zip(&stages)
-    .map(|(eq, stage)| equation_report(eq, stage, rows, &beta, &v))
+    .zip(stages)
+    .map(|(eq, stage)| equation_report(eq, stage, rows, beta, v))
     .collect::<Result<Vec<_>, _>>()?;
   let units = stages
     .iter()
@@ -390,24 +432,24 @@ fn fit_system(
     lower.push(finite(value - critical * se)?);
     upper.push(finite(value + critical * se)?);
   }
-  let independence_df = m * (m - 1) / 2;
-  Ok(SurResult {
-    observation_count: n,
+  Ok(LinearSystemFit {
+    observation_count: rows.len(),
     equations: reports,
     coefficients,
     lower,
     upper,
     covariance_matrix,
-    residual_covariance: system.covariance,
-    residual_correlation: system.correlation,
-    iteration,
-    independence_chi2: system.chi2,
-    independence_df,
-    independence_p_value: finite(chi_square_tail(system.chi2, independence_df))?,
   })
 }
 
-impl SurResult {
+impl std::ops::Deref for SurResult {
+  type Target = LinearSystemFit;
+  fn deref(&self) -> &Self::Target {
+    &self.model
+  }
+}
+
+impl LinearSystemFit {
   pub fn parameter_names(&self) -> Vec<String> {
     self.coefficients.iter().map(|b| b.name.clone()).collect()
   }

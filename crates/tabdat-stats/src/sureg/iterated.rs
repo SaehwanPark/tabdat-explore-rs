@@ -34,7 +34,11 @@ fn profile(stages: &[Stage], system: &System, n: usize) -> Result<f64, StatsErro
   finite(-0.5 * n as f64 * (log_det + stages.len() as f64 * (1. + std::f64::consts::TAU.ln())))
 }
 
-fn update(stage: &mut Stage, rows: &[Vec<f64>], next: &[f64]) -> Result<f64, StatsError> {
+pub(super) fn update(
+  stage: &mut Stage,
+  rows: &[Vec<f64>],
+  next: &[f64],
+) -> Result<f64, StatsError> {
   let start = stage.start;
   for (b, g) in stage.coefficients.iter_mut().zip(&next[start..]) {
     *b = finite(g * stage.rms)?;
@@ -56,11 +60,17 @@ fn update(stage: &mut Stage, rows: &[Vec<f64>], next: &[f64]) -> Result<f64, Sta
 
 pub(super) fn solve(
   rows: &[Vec<f64>],
+  projected: Option<&[Vec<f64>]>,
   stages: &mut [Stage],
   initial: &System,
   p: usize,
 ) -> Result<Solution, StatsError> {
   let n = rows.len();
+  let tolerance = if projected.is_some() {
+    1e-12
+  } else {
+    TOLERANCE
+  };
   let cost = n as u64 * stages.len() as u64 * p as u64 * p as u64;
   let mut system = initial.clone();
   let initial_log_likelihood = profile(stages, &system, n)?;
@@ -72,7 +82,7 @@ pub(super) fn solve(
         "iterated GLS work exceeds 500000000 rows times equations times squared parameters times solves",
       ));
     }
-    let (x, y) = whiten(rows, stages, &system.lower, p);
+    let (x, y) = whiten(projected.unwrap_or(rows), stages, &system.lower, p);
     let qr = qr_decompose_with_response(&x, &y)?;
     let next = solve_upper_triangular(&qr.r, &qr.qty)?;
     let beta = stages
@@ -85,13 +95,13 @@ pub(super) fn solve(
     }
     // Keep the coefficients which produced the current residual matrix.
     // This last solve checks stationarity under exactly the weights entering V.
-    if max_relative_step <= TOLERANCE && max_covariance_change <= TOLERANCE {
+    if max_relative_step <= tolerance && max_covariance_change <= tolerance {
       return Ok(Solution {
         beta,
         v: xtx_inverse_from_r(&qr.r)?,
         iteration: Some(SurIteration {
           iterations,
-          tolerance: TOLERANCE,
+          tolerance,
           max_relative_step,
           max_covariance_change,
           initial_log_likelihood,
@@ -119,7 +129,11 @@ pub(super) fn solve(
     }
     let ll = profile(stages, &updated, n)?;
     // QR, sums of squared residuals and log determinants are rounded.
-    if ll < log_likelihood - 1e-11 * (1. + log_likelihood.abs() + n as f64 * stages.len() as f64) {
+    // The Gaussian objective applies to SUR only. 3SLS is a moment
+    // estimator and has no profile likelihood convergence requirement.
+    if projected.is_none()
+      && ll < log_likelihood - 1e-11 * (1. + log_likelihood.abs() + n as f64 * stages.len() as f64)
+    {
       return Err(invalid("iterated Gaussian log likelihood decreased"));
     }
     system = updated;

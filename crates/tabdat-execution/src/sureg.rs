@@ -5,6 +5,13 @@ fn failed(error: impl ToString) -> RuntimeError {
   RuntimeError::SuregFailed(error.to_string())
 }
 
+fn reg3_error(error: RuntimeError) -> RuntimeError {
+  match error {
+    RuntimeError::SuregFailed(reason) => RuntimeError::Reg3Failed(reason),
+    other => other,
+  }
+}
+
 fn projection(data: &DatasetInfo, names: &[&str]) -> Result<String, RuntimeError> {
   let mut sql = Vec::with_capacity(names.len());
   for &name in names {
@@ -45,14 +52,24 @@ impl Session {
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "sureg" })?;
     let n = usize::try_from(data.row_count).map_err(|_| failed("too many observations"))?;
-    let p = command.validate(n).map_err(failed)?;
+    command.validate(n).map_err(failed)?;
     let names = command
       .equations
       .iter()
       .flat_map(|eq| std::iter::once(&eq.outcome).chain(&eq.predictors))
       .map(String::as_str)
       .collect::<Vec<_>>();
-    let select = projection(data, &names)?;
+    self.system_sample(data, &names, n)
+  }
+
+  fn system_sample(
+    &self,
+    data: &DatasetInfo,
+    names: &[&str],
+    n: usize,
+  ) -> Result<(Vec<Vec<f64>>, EstimationSample), RuntimeError> {
+    let p = names.len();
+    let select = projection(data, names)?;
     let mut rows = Vec::new();
     let mut retained = Vec::new();
     let mut total = 0;
@@ -82,6 +99,33 @@ impl Session {
     Ok((rows, sample))
   }
 
+  pub(crate) fn execute_reg3(
+    &mut self,
+    command: Reg3Spec,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    let data = self
+      .active_dataset
+      .as_ref()
+      .ok_or(RuntimeError::NoActiveDataset { command: "reg3" })?;
+    let n = usize::try_from(data.row_count)
+      .map_err(|_| RuntimeError::Reg3Failed("too many observations".into()))?;
+    let design = command
+      .design(n)
+      .map_err(|e| RuntimeError::Reg3Failed(e.to_string()))?;
+    let names = design
+      .columns
+      .iter()
+      .map(String::as_str)
+      .collect::<Vec<_>>();
+    let (rows, sample) = self.system_sample(data, &names, n).map_err(reg3_error)?;
+    let fit = tabdat_stats::fit_reg3(&command, &rows)
+      .map_err(|e| RuntimeError::Reg3Failed(e.to_string()))?;
+    let result = Box::new(Reg3Result { fit, sample });
+    self.estimation = Some(EstimationState::Reg3(result.clone()));
+    Ok(ExecutionResult::Reg3(result))
+  }
+
   pub(crate) fn execute_sureg(
     &mut self,
     command: SuregCommand,
@@ -108,8 +152,24 @@ impl Session {
     c: &PredictCommand,
     selected: Option<&str>,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let Some(EstimationState::Sureg(result)) = &self.estimation else {
-      return Err(failed("equation() requires a retained sureg fit"));
+    let reg3 = matches!(self.estimation, Some(EstimationState::Reg3(_)));
+    let result = self.system_prediction(c, selected);
+    if reg3 {
+      result.map_err(reg3_error)
+    } else {
+      result
+    }
+  }
+
+  fn system_prediction(
+    &mut self,
+    c: &PredictCommand,
+    selected: Option<&str>,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    let fit = match &self.estimation {
+      Some(EstimationState::Sureg(result)) => &result.fit.model,
+      Some(EstimationState::Reg3(result)) => &result.fit.model,
+      _ => return Err(failed("equation() requires a retained sureg or reg3 fit")),
     };
     let residual = c.kind == PredictKind::Residuals;
     let se = c.kind == PredictKind::LinearIndexStandardError;
@@ -119,7 +179,7 @@ impl Session {
       || c.count_cutoff_variable.is_some()
     {
       return Err(failed(
-        "use xb, stdp, xb se, xb interval or residuals after sureg",
+        "use xb, stdp, xb se, xb interval or residuals after sureg or reg3",
       ));
     }
     let level = c
@@ -135,8 +195,7 @@ impl Session {
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?;
     statistics::prediction_targets(&data, c)?;
     let index = if let Some(name) = selected {
-      result
-        .fit
+      fit
         .equations
         .iter()
         .position(|eq| eq.outcome == name)
@@ -144,9 +203,8 @@ impl Session {
     } else {
       0
     };
-    let eq = &result.fit.equations[index];
-    let score = result
-      .fit
+    let eq = &fit.equations[index];
+    let score = fit
       .prediction(index, c.interval.then_some(level))
       .map_err(failed)?;
     let p = eq.predictors.len() as u64 + 1;
