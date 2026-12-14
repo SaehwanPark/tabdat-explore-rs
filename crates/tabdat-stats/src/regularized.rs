@@ -5,7 +5,7 @@ use crate::{
   bayesian_ridge::Spectrum,
   fit_least_squares_with_options,
   panel_means::average,
-  penalized::{TrainingDesign, dot, invalid, sum},
+  penalized::{TrainingDesign, TrainingResponse, dot, invalid, sum},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -103,6 +103,115 @@ pub(crate) fn validate_problem(problem: &EstimationProblem) -> Result<(), StatsE
   Ok(())
 }
 
+pub(crate) struct Point {
+  pub slopes: Vec<f64>,
+  pub intercept: Option<f64>,
+  l1: f64,
+  l2: f64,
+  sweeps: Option<usize>,
+  kkt_error: Option<f64>,
+}
+
+/// One immutable training sample per path. Cache its moments and allocate
+/// each solver only when needed. No validation rows enter these products.
+pub(crate) struct RegularizedPath<'a> {
+  problem: &'a EstimationProblem,
+  mean: f64,
+  center: Vec<f64>,
+  spectrum: Option<Spectrum>,
+  coordinate: Option<(TrainingDesign, TrainingResponse)>,
+}
+
+impl<'a> RegularizedPath<'a> {
+  pub fn new(problem: &'a EstimationProblem) -> Result<Self, StatsError> {
+    let mean = average(problem.response.iter().copied())?;
+    let mut center = Vec::new();
+    if problem.include_intercept {
+      for j in 0..problem.predictor_names.len() {
+        center.push(average(problem.design_matrix.iter().map(|row| row[j]))?);
+      }
+    }
+    Ok(Self {
+      problem,
+      mean,
+      center,
+      spectrum: None,
+      coordinate: None,
+    })
+  }
+
+  pub fn solve(
+    &mut self,
+    estimator: RegularizedEstimator,
+    alpha: f64,
+    l1_ratio: Option<f64>,
+    work: &mut usize,
+  ) -> Result<Point, StatsError> {
+    use RegularizedEstimator::*;
+    let problem = self.problem;
+    let n = problem.observation_count();
+    if !alpha.is_finite() || alpha <= 0. {
+      return Err(invalid("alpha must be finite and positive"));
+    }
+    if (estimator == Elasticnet) != l1_ratio.is_some() {
+      return Err(invalid("incompatible regularization options"));
+    }
+    let ratio = l1_ratio.unwrap_or(if estimator == Ridge { 0. } else { 1. });
+    if !(0.0..=1.0).contains(&ratio) {
+      return Err(invalid("l1_ratio must be between 0 and 1"));
+    }
+    let l1 = alpha * ratio;
+    let l2 = if estimator == Ridge {
+      alpha / n as f64
+    } else {
+      alpha * (1. - ratio)
+    };
+    if (ratio > 0. && l1 == 0.) || (ratio < 1. && l2 == 0.) {
+      return Err(invalid("penalty underflow"));
+    }
+    let (slopes, sweeps, kkt_error) = if l1 == 0. {
+      if self.spectrum.is_none() {
+        self.spectrum = Some(Spectrum::new(problem, self.mean)?);
+      }
+      let spectrum = self.spectrum.as_ref().expect("initialized spectrum");
+      let penalty = if estimator == Ridge {
+        alpha
+      } else {
+        alpha * n as f64
+      };
+      (spectrum.ridge_slopes(problem, penalty)?, None, None)
+    } else {
+      if self.coordinate.is_none() {
+        let design = TrainingDesign::new(
+          &problem.design_matrix,
+          (0..n).collect(),
+          problem.include_intercept,
+        )?;
+        let response = design.response(&problem.response)?;
+        self.coordinate = Some((design, response));
+      }
+      let (design, response) = self.coordinate.as_ref().expect("initialized design");
+      let fit = design.solve(response, l1, l2, work)?;
+      (fit.slopes, Some(fit.sweeps), Some(fit.kkt_error))
+    };
+
+    let intercept = problem
+      .include_intercept
+      .then(|| self.mean - dot(&self.center, &slopes));
+    if intercept.is_some_and(|b| !b.is_finite()) {
+      return Err(invalid("nonfinite fitted intercept"));
+    }
+    Ok(Point {
+      slopes,
+      intercept,
+      l1,
+      l2,
+      sweeps,
+      kkt_error,
+    })
+  }
+}
+
 /// Fit one fixed penalty. Post-Lasso reports the screen and refit separately.
 /// Only the latter can carry conventional OLS or HC1 uncertainty.
 pub fn fit_regularized(
@@ -119,57 +228,30 @@ pub fn fit_regularized(
   let x = &problem.design_matrix;
   let names = &problem.predictor_names;
   let constant = problem.include_intercept;
-  if !alpha.is_finite() || alpha <= 0. {
-    return Err(invalid("alpha must be finite and positive"));
-  }
-  if (estimator == Elasticnet) != l1_ratio.is_some() || robust && estimator != Postlasso {
+  if robust && estimator != Postlasso {
     return Err(invalid("incompatible regularization options"));
   }
-  let ratio = l1_ratio.unwrap_or(if estimator == Ridge { 0. } else { 1. });
-  if !(0.0..=1.0).contains(&ratio) {
-    return Err(invalid("l1_ratio must be between 0 and 1"));
-  }
-  let l1 = alpha * ratio;
-  let l2 = if estimator == Ridge {
-    alpha / n as f64
-  } else {
-    alpha * (1. - ratio)
-  };
-  if (ratio > 0. && l1 == 0.) || (ratio < 1. && l2 == 0.) {
-    return Err(invalid("penalty underflow"));
-  }
-  let mean = average(y.iter().copied())?;
-  let (slopes, sweeps, kkt_error) = if l1 == 0. {
-    let spectrum = Spectrum::new(problem, mean)?;
-    let penalty = if estimator == Ridge {
-      alpha
-    } else {
-      alpha * n as f64
-    };
-    (spectrum.ridge_slopes(problem, penalty)?, None, None)
-  } else {
-    let training = TrainingDesign::new(x, (0..n).collect(), constant)?;
-    let mut work = 50_000_000;
-    let fit = training.elastic_net(y, l1, l2, &mut work)?;
-    (fit.slopes, Some(fit.sweeps), Some(fit.kkt_error))
-  };
+  let mut path = RegularizedPath::new(problem)?;
+  let mean = path.mean;
+  let mut work = 50_000_000;
+  let Point {
+    slopes,
+    intercept,
+    l1,
+    l2,
+    sweeps,
+    kkt_error,
+  } = path.solve(estimator, alpha, l1_ratio, &mut work)?;
+  drop(path);
   let mut coefficients = Vec::with_capacity(problem.parameter_count());
-  let intercept = if constant {
-    let mut center = Vec::with_capacity(names.len());
-    for j in 0..names.len() {
-      center.push(average(x.iter().map(|row| row[j]))?);
-    }
-    let b = mean - dot(&center, &slopes);
+  if let Some(b) = intercept {
     coefficients.push(CoefficientEstimate::new(
       &problem.intercept_name,
       b,
       None,
       None,
     ));
-    Some(b)
-  } else {
-    None
-  };
+  }
   let mut selected = Vec::new();
   let mut indices = Vec::new();
   for (j, (name, &slope)) in names.iter().zip(&slopes).enumerate() {

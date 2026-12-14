@@ -1809,7 +1809,11 @@ impl Session {
     }
     if matches!(
       self.estimation,
-      Some(EstimationState::RegularizedFit(_) | EstimationState::BayesLinearFit(_))
+      Some(
+        EstimationState::RegularizedFit(_)
+          | EstimationState::RegularizedCvFit(_)
+          | EstimationState::BayesLinearFit(_)
+      )
     ) {
       return self.execute_shrinkage_prediction(command);
     }

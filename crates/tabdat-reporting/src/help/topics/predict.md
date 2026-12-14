@@ -17,6 +17,9 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - `predict name, posterior_predictive saving("draws.parquet")` writes
   one new file and leaves the table unchanged. Omit `interval` and `std`.
   See `help bayes_prefix` for the file schema and limits.
+- After `cvlasso`, `cvridge` or `cvelasticnet`, `xb` and `residuals` use
+  the selected full-sample refit and every current predictor. Reserve
+  separate test rows when measuring generalization.
 - After `lasso`, `ridge` or `elasticnet`, `xb` uses all current candidate
   predictors even for a zero slope. After `postlasso`, it uses only
   selected predictors and the OLS refit. `residuals` also requires

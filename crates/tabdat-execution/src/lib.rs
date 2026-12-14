@@ -35,6 +35,7 @@ mod nested_logit;
 mod poisson_gee;
 mod random_effects;
 mod regularized;
+mod regularized_cv;
 mod row_conversion;
 use row_conversion::*;
 mod condition;
@@ -204,6 +205,9 @@ impl Session {
       Command::Panel { command } => self.execute_panel(command),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
+      Command::Cvlasso { .. } | Command::Cvridge { .. } | Command::Cvelasticnet { .. } => {
+        self.execute_regularized_cv(&command)
+      }
       Command::Lasso { .. }
       | Command::Ridge { .. }
       | Command::Elasticnet { .. }

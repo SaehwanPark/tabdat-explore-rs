@@ -11,10 +11,10 @@ The product is not feature complete. A compiled command type is not evidence of 
 | `tabdat-domain` | Typed commands, results/errors, metadata, session/model state and capabilities |
 | `tabdat-language` | Command, expression, tokenizer and script parsing |
 | `tabdat-stats` | Pure Rust estimation kernels, covariance and inference, seeded resampling, and hypothesis tests. Supported estimators and limits are listed in [SPEC.md](SPEC.md). |
-| `tabdat-io` | Local path/format and script I/O validation, fixed-width Stata decoding to owned values, and staged SVG publication |
+| `tabdat-io` | Local path/format and script I/O validation, fixed-width Stata decoding to owned values, and staged publication of SVG and tuning reports |
 | `tabdat-data` | DuckDB, relations, SQL generation, owned row/cell conversion and SQL scalar functions backed by the normal and Student-t routines in `tabdat-stats`. |
-| `tabdat-execution` | Session coordination, data/statistical dispatch, script execution and generated SVG artifact coordination |
-| `tabdat-reporting` | Help/catalog, bounded structured reporting, core terminal result rendering and pure owned-data scatter/line, bar, histogram, posterior diagnostic and quantile-slope SVG generation |
+| `tabdat-execution` | Session coordination, data/statistical dispatch, script execution and coordination of SVG and tuning report output |
+| `tabdat-reporting` | Help/catalog, bounded structured reporting, core terminal result rendering plain-text tuning grids and pure owned-data scatter/line, bar, histogram, posterior diagnostic and quantile-slope SVG generation |
 | `tabdat-shell` | Batch CLI, persistent session I/O; terminal editing through Rustyline's safe facade, plain piped input |
 | `tabdat-mcp` | Transport-independent typed tools; **no MCP server** |
 | `tabdat-runtime` | Compatibility re-exports and integration entry points |
@@ -85,6 +85,12 @@ terminal/JSON rendering, introduce backend dependencies into reporting, or
 mutate data/model state. The shared execution path owns publication, so batch,
 scripts and typed callers do not acquire competing artifact semantics. There is
 no renderer framework or raster/font dependency.
+
+For cross-validated linear fits, statistics owns the row permutation,
+training-only solver state, validation scores and final refit. Reporting
+formats the completed grid. I/O publishes it to the first available name
+under `artifacts/` using the same sibling file mechanism as SVG. Execution
+retains the chosen model only after successful publication.
 
 Linear model state retains ordered design terms when source variables cannot
 reconstruct the fitted columns by name alone. Execution expands those terms for

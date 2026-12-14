@@ -28,7 +28,9 @@ summaries and residuals from the positive-spender log regression.
 
 [Fixed-penalty prediction](regularized.md) uses the same positive-spending
 design on the original DTA to compare Lasso, Ridge and elastic net with
-two age units and OLS after variable selection.
+two age units and OLS after variable selection. [Cross-validation](cv.md)
+holds out site 6 before tuning and measures log spending prediction
+error there.
 
 ## Pinned source and preparation
 

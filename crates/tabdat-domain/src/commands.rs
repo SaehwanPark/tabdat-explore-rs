@@ -348,11 +348,11 @@ pub enum Command {
   Ridge { command: RidgeCommand },
   /// Fit an elastic net regularized regression model.
   Elasticnet { command: ElasticnetCommand },
-  /// Fit a cross-validated lasso model (execution is deferred).
+  /// Fit a cross-validated lasso model and write the tuning report.
   Cvlasso { command: CvlassoCommand },
-  /// Fit a cross-validated ridge model (execution is deferred).
+  /// Fit a cross-validated ridge model and write the tuning report.
   Cvridge { command: CvridgeCommand },
-  /// Fit a cross-validated elastic net model (execution is deferred).
+  /// Fit a cross-validated elastic net model and write the tuning report.
   Cvelasticnet { command: CvelasticnetCommand },
   /// Fit a Gaussian empirical Bayes ridge regression.
   Bayes { command: BayesCommand },
@@ -1235,8 +1235,7 @@ pub struct ElasticnetCommand {
   pub include_intercept: bool,
 }
 
-/// The parser-only `cvlasso` form retained for a later statistical runtime
-/// slice.
+/// Cross-validation settings for `cvlasso`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CvlassoCommand {
   /// The dependent variable.
@@ -1245,12 +1244,11 @@ pub struct CvlassoCommand {
   pub predictors: Vec<String>,
   /// Cross-validation folds (must be at least 2, default: 5).
   pub cv: i64,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether each fold and the full refit should include an intercept.
   pub include_intercept: bool,
 }
 
-/// The parser-only `cvridge` form retained for a later statistical runtime
-/// slice.
+/// Cross-validation settings for `cvridge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CvridgeCommand {
   /// The dependent variable.
@@ -1259,7 +1257,7 @@ pub struct CvridgeCommand {
   pub predictors: Vec<String>,
   /// Cross-validation folds (must be at least 2, default: 5).
   pub cv: i64,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether each fold and the full refit should include an intercept.
   pub include_intercept: bool,
 }
 
@@ -1273,8 +1271,7 @@ pub enum CvelasticnetL1Ratio {
   Multiple(Vec<String>),
 }
 
-/// The parser-only `cvelasticnet` form retained for a later statistical runtime
-/// slice.
+/// Cross-validation settings for `cvelasticnet`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CvelasticnetCommand {
   /// The dependent variable.
@@ -1285,7 +1282,7 @@ pub struct CvelasticnetCommand {
   pub cv: i64,
   /// Elastic net mixing parameter or candidate list, retained as string spellings.
   pub l1_ratio: CvelasticnetL1Ratio,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether each fold and the full refit should include an intercept.
   pub include_intercept: bool,
 }
 

@@ -805,7 +805,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -824,7 +824,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "cvelasticnet model y x".to_string(),
+      syntax: "cvelasticnet linear y x1 x2 [, cv(k) l1_ratio(r1 r2 ...) noconstant]".to_string(),
     }),
     "cvlasso" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -838,7 +838,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -853,7 +853,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "cvlasso model y x".to_string(),
+      syntax: "cvlasso linear y x1 x2 [, cv(k) noconstant]".to_string(),
     }),
     "cvridge" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -867,7 +867,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -882,7 +882,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "cvridge model y x".to_string(),
+      syntax: "cvridge linear y x1 x2 [, cv(k) noconstant]".to_string(),
     }),
     "datasignature" => Ok(CommandSchemaResult {
       arguments: vec![],

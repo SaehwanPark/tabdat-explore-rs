@@ -5425,6 +5425,27 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       draws
     ),
     ExecutionResult::BayesLinear(result) => bayesian_ridge_report(result),
+    ExecutionResult::RegularizedCv {
+      result,
+      report_path,
+    } => {
+      let best = &result.grid[result.selected_index];
+      let mix = best
+        .l1_ratio
+        .map(|r| format!(", l1_ratio = {r}"))
+        .unwrap_or_default();
+      format!(
+        "{}  {} folds, seed {}, {} candidates\nSelected alpha = {}{mix}\nMean validation MSE = {:.8e}\nTuning report  {}\n\nFull-sample refit\n{}",
+        result.estimator.name(),
+        result.cv,
+        result.seed,
+        result.grid.len(),
+        best.alpha,
+        best.mean_mse,
+        report_path.display(),
+        regularized_report(&result.fit)
+      )
+    }
     ExecutionResult::Regularized(result) => regularized_report(result),
     ExecutionResult::Dml(result) => dml_report(result),
     ExecutionResult::DrDid(result) => drdid_report(result),

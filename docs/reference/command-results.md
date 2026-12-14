@@ -850,6 +850,48 @@ All models use the same complete finite rows across y and every candidate.
   N × P² ≤ 20 million for P candidate slopes. Unresolved numeric scales
   and nonconvergence fail. See [RAND spending](../../examples/mma16p3selection/regularized.md).
 
+## Cross-validated linear models
+
+| Command | Result type | Search |
+| --- | --- | --- |
+| `cvlasso linear y xvars` | `CvlassoRegressionResult` | Lasso alpha |
+| `cvridge linear y xvars` | `CvridgeRegressionResult` | Ridge alpha |
+| `cvelasticnet linear y xvars` | `CvelasticnetRegressionResult` | L1 ratio then elastic-net alpha |
+
+These results include the [fixed-penalty fields](#fixed-penalty-linear-models)
+of the selected full-sample fit. `estimator` is the CV command name.
+`predict name, xb` and `predict name, residuals` use that refit and
+all candidate columns. The stored R² is in-sample. None of these
+commands reports coefficient inference.
+
+- `cv` defaults to 5. The range is 2 through the smaller of N and 20.
+  `shuffle="pcg64"`, `seed=42` and `fold_sizes` describe a permutation
+  of the complete rows in input order shared across all candidates.
+  First assign N divided by K rounded down to each fold. Allocate one
+  additional observation to each of the first N mod K folds. Predict
+  each validation fold from the other K−1 folds. Estimate intercepts
+  from training rows only, or use `noconstant` throughout.
+- `grid` keeps the supplied `l1_ratio` order (1 to 16 values in [0,1],
+  default 0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1). For Lasso and Ridge this
+  field is null. Each search uses `alpha` in the order 0.0001, 0.001,
+  0.01, 0.1, 1, 10, 100 and 1000. Ridge penalizes unscaled training RSS.
+- Every entry contains `fold_mse` and their unweighted `mean_mse`.
+  `selected_index` points to the first minimum, starting at zero.
+  `selected_alpha`, `selected_l1_ratio` and top-level `mean_mse` repeat
+  the winning values. A separate test cohort is needed for evaluation
+  after tuning, as in the [RAND example](../../examples/mma16p3selection/cv.md).
+- `report_path` is relative to the process working directory. The text
+  grid and coefficients go to `artifacts/tuning_report_COMMAND-Y-X1-X2.txt`
+  with identifier punctuation outside `-_` replaced by underscores and
+  long stems shortened on a UTF-8 boundary. Collisions use suffixes
+  `-2` through `-10000`. The parent must be a real directory on a local
+  filesystem supporting hard links. The command creates it if absent.
+- Fixed-penalty limits apply. Training requires N × P² × (K−1) ≤ 120
+  million, validation N × P × grid length ≤ 150 million and coordinate
+  sweeps across the grid times P² ≤ 100 million. A failed candidate,
+  refit or report write clears active estimation and preserves the
+  table and named estimates.
+
 ## Direct Bayesian ridge
 
 `bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]` returns
