@@ -104,6 +104,7 @@ impl Command {
       | Self::Nbreg { .. }
       | Self::Zip { .. }
       | Self::Zinb { .. }
+      | Self::Clad { .. }
       | Self::Tobit { .. }
       | Self::Truncreg { .. }
       | Self::Heckman { .. }

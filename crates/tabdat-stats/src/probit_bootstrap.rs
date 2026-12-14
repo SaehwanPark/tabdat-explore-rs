@@ -3,7 +3,8 @@
 use rand_xoshiro::{Xoshiro256PlusPlus, rand_core::SeedableRng};
 
 use crate::{
-  EstimationProblem, MAX_BOOTSTRAP_REPLICATIONS, StatsError, bootstrap::draw_index,
+  EstimationProblem, MAX_BOOTSTRAP_REPLICATIONS, StatsError,
+  bootstrap::{draw_index, percentile_type_two},
   fit_binary_probit, normal_cdf, normal_quantile, student_t_quantile,
 };
 
@@ -71,20 +72,6 @@ fn fit(rows: &[[f64; 2]]) -> Result<[f64; 3], StatsError> {
     ));
   }
   Ok(estimates)
-}
-
-fn percentile_type_two(values: &[f64], probability: f64) -> f64 {
-  let rank = probability * values.len() as f64;
-  let boundary = rank.floor() as usize;
-  if boundary == 0 {
-    values[0]
-  } else if boundary >= values.len() {
-    values[values.len() - 1]
-  } else if rank.fract() == 0.0 {
-    values[boundary - 1].midpoint(values[boundary])
-  } else {
-    values[boundary]
-  }
 }
 
 fn adjusted_probability(bias: f64, acceleration: f64, nominal: f64) -> Result<f64, StatsError> {

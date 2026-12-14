@@ -1889,6 +1889,73 @@ fn quantile_slope_plot(result: &tabdat_domain::QuantileSlopePlotResult) -> Strin
   output
 }
 
+fn clad_report(r: &tabdat_stats::CladResult) -> String {
+  let dropped = r.sample.as_ref().map_or(0, |s| s.dropped_observations);
+  let boundary = if r.drop_boundary { "drop" } else { "keep" };
+  let mut out = format!(
+    "Lower-censored LAD (local iterative fit) of {} on {}\nLower limit = {}. Boundary rule = {boundary}.\nComplete N = {}, excluded = {}, censored = {}, final LAD rows = {}\n",
+    r.outcome.escape_debug(),
+    r.predictor.escape_debug(),
+    r.lower_limit,
+    r.observation_count,
+    dropped,
+    r.censored_count,
+    r.final_observation_count
+  );
+  writeln!(out, "Pass\tN\tAt limit\tTrimmed\tIntercept\tSlope").unwrap();
+  for (i, p) in r.passes.iter().enumerate() {
+    writeln!(
+      out,
+      "{}\t{}\t{}\t{}\t{}\t{}",
+      i + 1,
+      p.observation_count,
+      p.boundary_count,
+      p.trimmed_count,
+      p.intercept,
+      p.slope
+    )
+    .unwrap();
+  }
+  writeln!(
+    out,
+    "Final LAD pseudo R2 = {}. Full censored absolute loss = {}.",
+    optional_inference(r.final_pseudo_r_squared),
+    r.fitted.absolute_loss
+  )
+  .unwrap();
+  writeln!(out,"IID pairs B = {}, seed = {}. 95% intervals use t({}), type-2 percentiles and bias correction (BC).",r.replications,r.seed,r.symmetric_df).unwrap();
+  for c in &r.coefficients {
+    writeln!(
+      out,
+      "{}\tEstimate = {}\tBias = {}\tSE = {}",
+      c.name.escape_debug(),
+      c.estimate,
+      c.bias,
+      c.standard_error
+    )
+    .unwrap();
+    writeln!(
+      out,
+      "  Symmetric [{}, {}]  Percentile [{}, {}]",
+      c.symmetric_interval[0],
+      c.symmetric_interval[1],
+      c.percentile_interval[0],
+      c.percentile_interval[1]
+    )
+    .unwrap();
+    if let Some([l, h]) = c.bias_corrected_interval {
+      writeln!(out, "  BC [{l}, {h}]").unwrap();
+    } else {
+      out.push_str("  BC unavailable (no interior fraction below the estimate).\n");
+    }
+  }
+  if let Some(other) = &r.better_pair_line {
+    writeln!(out,"Warning: a competing line through two observations has lower full loss {} (intercept {}, slope {}).",other.absolute_loss,other.intercept,other.slope).unwrap();
+  }
+  out.push_str("Trimming can stop at a local solution. Intervals describe this fitting rule. Use predict target, median for the clipped median.\n");
+  out
+}
+
 fn cluster_bootstrap_report(result: &tabdat_domain::ClusterBootstrapOlsResult) -> String {
   let text = bootstrap_report(&result.bootstrap, true);
   format!(
@@ -2082,6 +2149,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.stored_count
     ),
     ExecutionResult::EstimateTable(result) => crate::estimate_table::render_estimate_table(result),
+    ExecutionResult::Clad(result) => clad_report(result),
     ExecutionResult::Quantile(result) => {
       let mut text = format!(
         "Conditional quantile regression: {} at tau={}\nN = {}; check loss = {}; pseudo R2 = {}\nIID location errors assumed; Hall-Sheather residual-spacing covariance, asymptotic normal 95% intervals.\n",

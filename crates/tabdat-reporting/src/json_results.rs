@@ -148,6 +148,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Truncreg { .. }
     | Command::Poisson { .. }
     | Command::Nbreg { .. }
+    | Command::Clad { .. }
     | Command::Qreg { .. }
     | Command::Nl { .. }
     | Command::Lowess { .. }
@@ -259,6 +260,19 @@ fn bootstrap_json(result: &tabdat_domain::BootstrapOlsResult) -> Value {
 /// execution by [`supports_batch_command`].
 pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
   let (data, result_type) = match result {
+    ExecutionResult::Clad(result) => {
+      let mut data = serde_json::to_value(result).expect("finite CLAD result");
+      data["estimator"] = json!("local_iteratively_trimmed_lower_censored_lad");
+      data["rng"] = json!(tabdat_stats::BOOTSTRAP_RNG);
+      data["seed"] = json!(result.seed.to_string());
+      data["confidence_level"] = json!(95);
+      data["include_intercept"] = json!(true);
+      data["covariance"] = json!("iid_pairs_b_minus_1");
+      data["interval_method"] = json!("symmetric_t_b_minus_1_percentile_and_bc_type_2");
+      data["index_base"] = json!(0);
+      data["index_population"] = json!("ordered_complete_cases");
+      (data, "CladResult")
+    }
     ExecutionResult::Quantile(result) => {
       let mut data = serde_json::to_value(result).expect("finite quantile result");
       data["estimator"] = json!("linear_conditional_quantile");

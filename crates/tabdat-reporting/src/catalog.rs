@@ -11,6 +11,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "bootstrap",
   "by",
   "cfregress",
+  "clad",
   "clogit",
   "codebook",
   "collapse",
@@ -162,6 +163,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "cfregress".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "clad".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1353,6 +1358,13 @@ fn get_command_schema(
       options:vec![OptionDescriptor {name:"fe".into(),required:false},OptionDescriptor {name:"re".into(),required:false},OptionDescriptor {name:"id".into(),required:true},OptionDescriptor {name:"distribution".into(),required:false}],
       syntax:"xtpoisson y xvars, fe|re id(group) [distribution(gamma|normal) for re]".into(),
     }),
+    "clad" => Ok(CommandSchemaResult {
+      name:"clad".into(),help_topic,
+      arguments: ["depvar","predictor"].map(|name|ArgumentDescriptor{name:name.into(),required:true}).to_vec(),
+      options:[("ll",true),("seed",true),("reps",false),("dropboundary",false)]
+        .map(|(name,required)|OptionDescriptor{name:name.into(),required}).to_vec(),
+      syntax:"clad y x, ll(number) seed(integer) [reps(100) dropboundary]".into(),
+    }),
     "clogit" => Ok(CommandSchemaResult {
       arguments:vec![ArgumentDescriptor {name:"chosen".into(),required:true},ArgumentDescriptor {name:"predictors".into(),required:true}],
       help_topic,name:"clogit".into(),
@@ -1597,6 +1609,7 @@ fn get_command_schema(
         },
         OptionDescriptor { name: "outcome".to_string(), required: false },
         OptionDescriptor { name: "mean".to_string(), required: false },
+        OptionDescriptor { name: "median".to_string(), required: false },
         OptionDescriptor { name: "mills".to_string(), required: false },
         OptionDescriptor { name: "ycond".to_string(), required: false },
         OptionDescriptor { name: "yexpected".to_string(), required: false },
@@ -1610,7 +1623,7 @@ fn get_command_schema(
         OptionDescriptor { name: "interval".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

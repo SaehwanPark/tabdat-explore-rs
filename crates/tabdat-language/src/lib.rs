@@ -466,6 +466,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "nbreg" => parse_binary_or_count_response_command("nbreg", body),
     "zip" => parse_zero_inflated_count_command("zip", body),
     "zinb" => parse_zero_inflated_count_command("zinb", body),
+    "clad" => parse_clad_command(body),
     "qreg" => parse_qreg_command(body),
     "maxscore" => parse_maximum_score_command(body),
     "tobit" => parse_tobit_command(body),
@@ -4553,6 +4554,64 @@ fn parse_zero_inflated_count_command(
   }
 }
 
+fn parse_clad_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "clad expects clad y x, ll(number) seed(integer) [reps(100) dropboundary]";
+  let comma = first_unquoted_comma(body).ok_or_else(|| ParseError::new(syntax))?;
+  let parts = parse_simple_body(&body[..comma], false)?;
+  if parts.has_condition
+    || parts.has_options
+    || parts.has_assignment
+    || parts.missing_condition_expression
+    || parts.arguments.len() != 2
+    || parts.arguments[0].text == parts.arguments[1].text
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let options = parse_use_options(&body[comma + 1..])?;
+  let mut seed = None;
+  let mut replications = 100;
+  let mut limit = None;
+  let mut drop_boundary = false;
+  for option in &options {
+    if options.iter().filter(|o| o.name == option.name).count() != 1 {
+      return Err(ParseError::new(format!(
+        "clad option {} may only be supplied once",
+        option.name
+      )));
+    }
+    match (option.name.as_str(), &option.value) {
+      ("ll", UseOptionValue::Number(s)) if s.parse::<f64>().is_ok_and(f64::is_finite) => {
+        limit = Some(s.clone())
+      }
+      ("seed", UseOptionValue::Number(s)) => {
+        seed = Some(
+          s.parse::<u64>()
+            .map_err(|_| ParseError::new("clad requires an unsigned seed"))?,
+        )
+      }
+      ("reps", UseOptionValue::Number(s)) => {
+        replications = s
+          .parse::<usize>()
+          .ok()
+          .filter(|v| (2..=500).contains(v))
+          .ok_or_else(|| ParseError::new("clad reps must be an integer from 2 to 500"))?
+      }
+      ("dropboundary", UseOptionValue::Flag) => drop_boundary = true,
+      _ => return Err(ParseError::new(syntax)),
+    }
+  }
+  Ok(Command::Clad {
+    command: tabdat_domain::CladCommand {
+      outcome: parts.arguments[0].text.clone(),
+      predictor: parts.arguments[1].text.clone(),
+      lower_limit: limit.ok_or_else(|| ParseError::new("clad requires a finite ll(number)"))?,
+      seed: seed.ok_or_else(|| ParseError::new("clad requires seed(integer)"))?,
+      replications,
+      drop_boundary,
+    },
+  })
+}
+
 fn parse_qreg_command(body: &str) -> Result<Command, ParseError> {
   let syntax = "qreg expects syntax: qreg <y> <xvars>";
   let (argument_body, option_body) = match first_unquoted_comma(body) {
@@ -6421,6 +6480,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
           | "class"
           | "n"
           | "mean"
+          | "median"
           | "mills"
           | "ycond"
           | "yexpected"
@@ -6466,6 +6526,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "class"
         | "n"
         | "mean"
+        | "median"
         | "mills"
         | "ycond"
         | "yexpected"
@@ -6487,6 +6548,11 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     }
   }
 
+  if options.iter().filter(|o| o.name == "median").count() > 1 {
+    return Err(ParseError::new(
+      "predict option median may only be supplied once",
+    ));
+  }
   let mut kinds_present = Vec::new();
   for opt in &options {
     if matches!(
@@ -6503,6 +6569,7 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "class"
         | "n"
         | "mean"
+        | "median"
         | "mills"
         | "ycond"
         | "yexpected"
@@ -6537,6 +6604,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         .any(|k| matches!(*k, "mills" | "ycond" | "yexpected"))
       {
         "predict mills, ycond and yexpected cannot be combined with another prediction kind"
+      } else if kinds_present.contains(&"median") {
+        "predict option median cannot be combined with another prediction kind"
       } else if kinds_present.contains(&"mean") {
         "predict option mean cannot be combined with another prediction kind"
       } else if kinds_present.contains(&"n") {
@@ -6639,6 +6708,8 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::Survival
   } else if options.iter().any(|opt| opt.name == "kpsurvival") {
     PredictKind::KpSurvival
+  } else if options.iter().any(|opt| opt.name == "median") {
+    PredictKind::CensoredMedian
   } else if options.iter().any(|opt| opt.name == "mean") {
     PredictKind::TobitMean
   } else if options.iter().any(|opt| opt.name == "mills") {

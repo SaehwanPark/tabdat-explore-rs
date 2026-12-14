@@ -290,7 +290,9 @@ pub enum Command {
   Zip { command: ZipCommand },
   /// Fit a zero-inflated negative binomial regression model (execution is deferred).
   Zinb { command: ZinbCommand },
-  /// Fit a quantile regression model (execution is deferred).
+  /// Fit a lower-censored median by successive LAD trimming.
+  Clad { command: CladCommand },
+  /// Fit a quantile regression model.
   Qreg { command: QregCommand },
   /// Fit a bounded one-predictor binary maximum-score classifier.
   MaximumScore { command: MaximumScoreCommand },
@@ -888,6 +890,17 @@ pub struct ZinbCommand {
   pub include_intercept: bool,
 }
 
+/// A local one-slope CLAD fit with full-sample IID pairs uncertainty.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CladCommand {
+  pub outcome: String,
+  pub predictor: String,
+  pub lower_limit: String,
+  pub seed: u64,
+  pub replications: usize,
+  pub drop_boundary: bool,
+}
+
 /// Unweighted conditional quantile regression; inference options are runtime-validated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QregCommand {
@@ -1313,6 +1326,8 @@ pub enum PredictKind {
   /// Family-defined response mean (`mean`): censored/truncated Gaussian means
   /// or the explicit NLS or Gaussian log-link GEE fitted mean. Retains its legacy wire tag.
   TobitMean,
+  /// Fitted observed median max(lower limit, xb) after CLAD.
+  CensoredMedian,
   /// Selection inverse Mills ratio phi(Z gamma)/Phi(Z gamma).
   SelectionMills,
   /// E[Y*|D=1,X,Z] after Heckman two-step.

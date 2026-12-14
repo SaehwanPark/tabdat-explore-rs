@@ -94,6 +94,7 @@ pub enum EstimationFamily {
   BayesMcmc,
   Spatial,
   Quantile,
+  Clad,
   MaximumScore,
   Logit,
   Probit,
@@ -383,6 +384,13 @@ pub enum EstimationState {
   Quantile(ModelState),
   /// Installed certified conditional-quantile fit; legacy Quantile remains readable.
   QuantileFit(Box<tabdat_stats::QuantileResult>),
+  /// Prediction needs only the predictor, coefficients and censoring limit.
+  CladFit {
+    predictor: String,
+    intercept: f64,
+    slope: f64,
+    lower_limit: f64,
+  },
   /// Owned one-predictor binary maximum-score rule, with no inferential covariance.
   MaximumScoreFit(Box<crate::MaximumScoreFit>),
   Logit(Box<BinaryLogitState>),
@@ -487,6 +495,7 @@ impl EstimationState {
       Self::BayesLinear(..) => EstimationFamily::BayesLinear,
       Self::BayesMcmc(..) => EstimationFamily::BayesMcmc,
       Self::Spatial(..) => EstimationFamily::Spatial,
+      Self::CladFit { .. } => EstimationFamily::Clad,
       Self::Quantile(..) | Self::QuantileFit(..) => EstimationFamily::Quantile,
       Self::MaximumScoreFit(..) => EstimationFamily::MaximumScore,
       Self::Logit(..) => EstimationFamily::Logit,

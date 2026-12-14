@@ -496,6 +496,7 @@ pub enum RuntimeError {
   LogitFailed { message: String },
   /// Invalid/unsupported conditional-quantile request or failed numerical/IID fit.
   QregFailed { message: String },
+  CladFailed { message:String },
   /// Invalid bounded maximum-score specification, sample or fit.
   MaximumScoreFailed { message: String },
   /// Invalid/unsupported joint quantile slope plot or failed artifact publication.
@@ -1261,6 +1262,7 @@ impl fmt::Display for RuntimeError {
       Self::RandomEffectsPredictionFailed { message } => write!(formatter, "predict after xtreg random-effects failed: {message}"),
       Self::FixedEffectsFailed { message } => write!(formatter, "xtreg fe failed: {message}"),
       Self::FixedEffectsPredictionFailed { message } => write!(formatter, "predict after xtreg fe failed: {message}"),
+      Self::CladFailed {message}=>write!(formatter,"clad: {message}"),
       Self::QregFailed { message } => write!(formatter, "qreg: {message}"),
       Self::MaximumScoreFailed { message } => write!(formatter, "maxscore: {message}"),
       Self::QregPlotFailed { message } => write!(formatter, "qregplot: {message}"),

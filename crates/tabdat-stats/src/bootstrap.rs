@@ -94,6 +94,20 @@ pub(crate) fn percentile(sorted: &[f64], probability: f64) -> f64 {
   sorted[lo] + (sorted[hi] - sorted[lo]) * (h - lo as f64)
 }
 
+pub(crate) fn percentile_type_two(values: &[f64], probability: f64) -> f64 {
+  let rank = probability * values.len() as f64;
+  let boundary = rank.floor() as usize;
+  if boundary == 0 {
+    values[0]
+  } else if boundary >= values.len() {
+    values[values.len() - 1]
+  } else if rank.fract() == 0.0 {
+    values[boundary - 1].midpoint(values[boundary])
+  } else {
+    values[boundary]
+  }
+}
+
 pub(crate) fn summarize_pairs(
   names: &[String],
   original: &[f64],

@@ -138,6 +138,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
   let entries = actual["commands"].as_array_mut().unwrap();
   let expected_extensions = serde_json::json!([
     {"name":"bootstrap","effects":["read","write"]},
+    {"name":"clad","effects":["read"]},
     {"name":"clogit","effects":["read"]},
     {"name":"estimates","effects":["read","control"]},
     {"name":"line","effects":["read","plot"]},

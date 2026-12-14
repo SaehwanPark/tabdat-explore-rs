@@ -14,6 +14,7 @@ use tabdat_language::script::{
 };
 mod binary;
 mod bootstrap;
+mod clad;
 mod conditional_logit;
 mod difference_gmm;
 mod estimates;
@@ -226,6 +227,7 @@ impl Session {
       Command::XtGeeGaussianLog { command } => self.execute_xtgee_gaussian_log(&command),
       Command::XtGeePoisson { command } => self.execute_xtgee_poisson(&command),
       Command::Nbreg { command } => self.execute_nbreg(&command),
+      Command::Clad { command } => self.execute_clad(&command),
       Command::Qreg { command } => self.execute_qreg(&command),
       Command::MaximumScore { command } => self.execute_maximum_score(&command),
       Command::Nl { command } => self.execute_nls(&command),
