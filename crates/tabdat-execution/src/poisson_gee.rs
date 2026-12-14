@@ -21,9 +21,10 @@ impl Session {
     }
     self.estimation = None;
     let problem = self.prepare_gee_problem(command)?;
-    let result =
+    let mut result =
       tabdat_stats::fit_poisson_gee(&problem, &command.entity_variable, &Default::default())
         .map_err(|e| error(e.to_string()))?;
+    result.postestimation_covariance = command.covariance;
     self.estimation = Some(EstimationState::PoissonGee(Box::new(result.clone())));
     Ok(ExecutionResult::PoissonGee(Box::new(result)))
   }

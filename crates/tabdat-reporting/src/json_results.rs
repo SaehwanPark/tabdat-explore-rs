@@ -1276,7 +1276,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::GaussianLogGee(result) => {
       let r = &result.fit;
-      let data = json!({
+      let mut data = json!({
         "estimator":"gaussian_log_independent_gee", "family":"gaussian", "link":"log",
         "outcome":r.outcome, "predictors":r.predictor_names, "include_intercept":true,
         "entity_variable":r.entity_variable,"observation_count":r.observation_count,
@@ -1298,6 +1298,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "normalized_score":r.max_abs_scaled_score,"evaluation_work":result.evaluation_work,
         "relative_full_gauss_newton_step":result.relative_full_gauss_newton_step,
       });
+      if let Some(choice) = r.postestimation_covariance {
+        data["postestimation_covariance"] = json!(choice);
+      }
       (data, "GaussianLogGeeResult")
     }
     ExecutionResult::GaussianGee(r) => {

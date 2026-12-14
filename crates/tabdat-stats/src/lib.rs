@@ -88,7 +88,7 @@ pub use gamma_poisson_bootstrap::{GammaPoissonBootstrapResult, bootstrap_gamma_p
 mod gaussian_gee;
 pub use gaussian_gee::{
   GaussianGeeCorrelation, GaussianGeeInference, GaussianGeeOptions, GaussianGeeResult,
-  GaussianLogGeeResult, fit_gaussian_gee, fit_gaussian_log_gee,
+  GaussianLogGeeResult, GeeCovariance, fit_gaussian_gee, fit_gaussian_log_gee,
 };
 mod exchangeable_gaussian_gee_bootstrap;
 pub use exchangeable_gaussian_gee_bootstrap::{

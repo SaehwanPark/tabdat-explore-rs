@@ -5,6 +5,15 @@ use tabdat_domain::{
   XtSumResult,
 };
 
+fn gee_postestimation(choice: Option<tabdat_stats::GeeCovariance>) -> &'static str {
+  use tabdat_stats::GeeCovariance;
+  match choice {
+    Some(GeeCovariance::Working) => "\nPostestimation covariance = working",
+    Some(GeeCovariance::Sandwich) => "\nPostestimation covariance = sandwich",
+    None => "",
+  }
+}
+
 fn gee_covariance_note(adjustment: Option<f64>, raw: &str) -> String {
   match adjustment {
     Some(factor) => format!(
@@ -4716,7 +4725,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       },
     ),
     ExecutionResult::PoissonGee(r) => format!(
-      "Poisson log-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; balanced T = {}; zero-total groups retained = {}\nLegacy normalized-Pearson rho = {}; Pearson RSS/N normalizer = {} (not working variance scale)\nFixed working variance scale1; group sandwich correction G/(G-1) = {}; normal95/z and slope-Wald chi-square inference; no likelihood/LR.\nConverged in {} full updates; scaled score {:.3e}; expected-Fisher step {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nGroup sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nMarginal mean n, index xb and residuals only; no group effects/count probabilities. Independent groups and correct mean required for sandwich interpretation.",
+      "Poisson log-link exchangeable GEE (population averaged){}\nOutcome: {}; N = {}; groups = {}; balanced T = {}; zero-total groups retained = {}\nLegacy normalized-Pearson rho = {}; Pearson RSS/N normalizer = {} (not working variance scale)\nFixed working variance scale1; group sandwich correction G/(G-1) = {}; normal95/z and slope-Wald chi-square inference; no likelihood/LR.\nConverged in {} full updates; scaled score {:.3e}; expected-Fisher step {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nGroup sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\n{scope} Independent groups and correct mean required for sandwich interpretation.",
+      gee_postestimation(r.postestimation_covariance),
       r.outcome.escape_debug(),
       r.observation_count,
       r.group_count,
@@ -4735,12 +4745,18 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       r.sandwich.wald_df,
       inference_number(r.sandwich.wald_statistic),
       logit_number(r.sandwich.wald_p_value),
-      logit_estimates(&r.sandwich.coefficients)
+      logit_estimates(&r.sandwich.coefficients),
+      scope = if r.postestimation_covariance.is_some() {
+        "Use mu or xb for pointwise uncertainty. No group effects or count probabilities."
+      } else {
+        "Marginal mean n, index xb and residuals only; no group effects/count probabilities."
+      }
     ),
     ExecutionResult::GaussianLogGee(result) => {
       let r = &result.fit;
       format!(
-        "Gaussian log-link independent GEE (population averaged)\nOutcome {} · N = {} · excluded = {} · groups = {} · size {}..{} · singletons = {}\nWorking correlation R = I. Pearson scale RSS/N = {}. Fitted mean exp(Xb).\nGauss-Newton converged in {} updates. Normalized score {:.3e}, relative step {:.3e}.\nNormal 95% intervals. Working covariance (RSS/N) times inverse J'J.\nSlope Wald chi2({}) = {}, p = {}\n{}\nGroup-score sandwich with G/(G-1) = {}.\nSlope Wald chi2({}) = {}, p = {}\n{}\nUse predict with mean, xb or residuals. Inference assumes independent groups.\n",
+        "Gaussian log-link independent GEE (population averaged){}\nOutcome {} · N = {} · excluded = {} · groups = {} · size {}..{} · singletons = {}\nWorking correlation R = I. Pearson scale RSS/N = {}. Fitted mean exp(Xb).\nGauss-Newton converged in {} updates. Normalized score {:.3e}, relative step {:.3e}.\nNormal 95% intervals. Working covariance (RSS/N) times inverse J'J.\nSlope Wald chi2({}) = {}, p = {}\n{}\nGroup-score sandwich with G/(G-1) = {}.\nSlope Wald chi2({}) = {}, p = {}\n{}\nUse predict with mean, xb or residuals. Inference assumes independent groups.\n",
+        gee_postestimation(r.postestimation_covariance),
         r.outcome.escape_debug(),
         r.observation_count,
         r.sample.dropped_observations,
@@ -4767,7 +4783,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       if r.correlation == tabdat_stats::GaussianGeeCorrelation::Independent =>
     {
       format!(
-        "Gaussian identity-link independent GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\n{sandwich_note}\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+        "Gaussian identity-link independent GEE (population averaged){}\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; fixed working correlation is zero (R = I); within-group pair moments are not estimated.\n{sandwich_note}\nSolved by one direct QR fit; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+        gee_postestimation(r.postestimation_covariance),
         r.outcome.escape_debug(),
         r.observation_count,
         r.group_count,
@@ -4791,7 +4808,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       )
     }
     ExecutionResult::GaussianGee(r) => format!(
-      "Gaussian identity-link exchangeable GEE (population averaged)\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+      "Gaussian identity-link exchangeable GEE (population averaged){}\nOutcome: {}; N = {}; groups = {}; group size {}..{}; singletons = {}\nPearson scale RSS/N = {}; ordered-pair-weighted correlation = {}; ordered pairs = {}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nUnit-sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not group effects.\n",
+      gee_postestimation(r.postestimation_covariance),
       r.outcome.escape_debug(),
       r.observation_count,
       r.group_count,
@@ -4834,7 +4852,8 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         _ => unreachable!(),
       };
       format!(
-        "Gaussian identity-link {label} GEE (population averaged)\nOutcome: {}; N = {}; entities = {}; balanced T = {}\nTime variable: {}; periods: {:?}; Pearson scale RSS/{scale} = {}\n{correlation}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPanel-cluster sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not entity effects.\n",
+        "Gaussian identity-link {label} GEE (population averaged){}\nOutcome: {}; N = {}; entities = {}; balanced T = {}\nTime variable: {}; periods: {:?}; Pearson scale RSS/{scale} = {}\n{correlation}\n{sandwich_note}\nConverged in {} updates; inverse-bread-scaled score {:.3e}.\nWorking covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPanel-cluster sandwich covariance, slope Wald chi2({}) = {}; p = {}\n{}\nPredictions are population marginal means/index/residuals, not entity effects.\n",
+        gee_postestimation(r.postestimation_covariance),
         r.outcome.escape_debug(),
         r.observation_count,
         r.group_count,

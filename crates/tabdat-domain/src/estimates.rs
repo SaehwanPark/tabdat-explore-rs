@@ -8,14 +8,8 @@ pub const MAX_STORED_ESTIMATES: usize = 32;
 pub const MAX_COMPARISON_MODELS: usize = 8;
 pub const MAX_COMPARISON_TERMS: usize = 64;
 
-/// Both Gaussian and Poisson GEE require an explicit covariance selection.
-/// The original Rust name and command wire tag are retained for compatibility.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GaussianGeeReportCovariance {
-  Working,
-  Sandwich,
-}
+/// Legacy report type, shared with the selection for retained GEE inference.
+pub use tabdat_stats::GeeCovariance as GaussianGeeReportCovariance;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", content = "names", rename_all = "snake_case")]

@@ -44,6 +44,14 @@ impl Default for GaussianGeeOptions {
   }
 }
 
+/// Report both GEE covariance blocks. A user can select one for inference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeeCovariance {
+  Working,
+  Sandwich,
+}
+
 /// Normal and chi-square inference for one explicitly labeled covariance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GaussianGeeInference {
@@ -58,6 +66,80 @@ pub struct GaussianGeeInference {
 }
 
 impl GaussianGeeInference {
+  pub fn parameter_names(&self) -> Vec<String> {
+    self.coefficients.iter().map(|b| b.name.clone()).collect()
+  }
+
+  fn values(&self) -> Result<Vec<f64>, StatsError> {
+    let k = self.coefficients.len();
+    if k < 2
+      || self
+        .coefficients
+        .iter()
+        .map(|b| &b.name)
+        .collect::<BTreeSet<_>>()
+        .len()
+        != k
+    {
+      return Err(invalid("GEE requires distinct intercept and slope names"));
+    }
+    Ok(self.coefficients.iter().map(|b| b.value).collect())
+  }
+
+  /// Reuse one complete working or sandwich block, with its fitted correction.
+  pub fn lincom(
+    &self,
+    weights: &[f64],
+    offset: f64,
+    level: f64,
+  ) -> Result<crate::NormalLinearCombinationInferenceResult, StatsError> {
+    let contrast = crate::post_estimation::linear_combination_normal_inference(
+      &self.values()?,
+      &self.covariance,
+      weights,
+      offset,
+      level,
+    )?;
+    if contrast.standard_error == 0. {
+      return Err(StatsError::IncompatibleHypothesis(
+        "GEE contrast needs positive sampling variance".into(),
+      ));
+    }
+    Ok(contrast)
+  }
+
+  /// All supported GEE fits require more independent groups than coefficients.
+  pub fn test(
+    &self,
+    r: &[Vec<f64>],
+    rhs: &[f64],
+  ) -> Result<crate::WaldChiSquareTestResult, StatsError> {
+    if r.len() > self.coefficients.len() {
+      return Err(StatsError::IncompatibleHypothesis(
+        "too many restrictions for the GEE fit".into(),
+      ));
+    }
+    crate::post_estimation::wald_chi_square_test(&self.values()?, &self.covariance, r, rhs)
+  }
+
+  /// Check the retained design order before scoring current rows.
+  pub fn index_inference(
+    &self,
+    predictors: &[String],
+    level: Option<f64>,
+  ) -> Result<crate::LinearIndexInference, StatsError> {
+    if !self
+      .coefficients
+      .iter()
+      .skip(1)
+      .map(|b| &b.name)
+      .eq(predictors)
+    {
+      return Err(invalid("GEE predictor and coefficient names must align"));
+    }
+    crate::LinearIndexInference::normal(self.values()?, self.covariance.clone(), level)
+  }
+
   /// Recompute all normal and joint tests from a raw identity-link unit
   /// sandwich. The multiplier applies to the covariance, not the standard errors.
   pub fn with_group_adjustment(&self, groups: usize) -> Result<Self, StatsError> {
@@ -97,6 +179,9 @@ impl GaussianGeeInference {
 /// Owned marginal mean model with separate working and group-score inference.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GaussianGeeResult {
+  /// Omitted for existing fits, which expose both blocks without selecting one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub postestimation_covariance: Option<crate::GeeCovariance>,
   #[serde(
     rename = "correlation_structure",
     default,
@@ -261,6 +346,7 @@ fn fit_independent(
     return Err(failed("nonfinite fitted means"));
   }
   Ok(GaussianGeeResult {
+    postestimation_covariance: None,
     correlation: GaussianGeeCorrelation::Independent,
     outcome: problem.outcome.clone(),
     predictor_names: problem.predictor_names.clone(),
@@ -699,6 +785,7 @@ pub fn fit_gaussian_gee(
     return Err(failed("nonfinite fitted means"));
   }
   Ok(GaussianGeeResult {
+    postestimation_covariance: None,
     correlation: GaussianGeeCorrelation::Exchangeable,
     outcome: problem.outcome.clone(),
     predictor_names: problem.predictor_names.clone(),

@@ -113,6 +113,7 @@ pub(crate) fn log_gee_solution(
     evaluation_work: solution.work,
     relative_full_gauss_newton_step: solution.step,
     fit: GaussianGeeResult {
+      postestimation_covariance: None,
       correlation: GaussianGeeCorrelation::Independent,
       outcome: problem.outcome.clone(),
       predictor_names: problem.predictor_names.clone(),
