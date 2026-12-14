@@ -3027,6 +3027,38 @@ Linear JSON results reuse the supplied statistics without recalculation:
   identical sample; with one endogenous regressor it equals ordinary partial R²
   when that diagnostic is defined. Missing/non-finite diagnostic scalars are null.
   OLS results omit `first_stage`.
+- `FirstStageResult` (`estat firststage` after 2SLS) uses the retained
+  `outcome`, `exogenous`, `excluded_instruments`, `include_intercept`,
+  `observation_count` and complete `sample`. It leaves the current model
+  and data unchanged. Its `rows` are in endogenous declaration order.
+  Each includes `endogenous`, `r_squared`, `adjusted_r_squared`,
+  `partial_r_squared`, `shea_partial_r_squared`,
+  `adjusted_shea_partial_r_squared`, `f_statistic`, `p_value` and a
+  nullable `unavailable_reason`. Undefined F and p are null, including
+  perfect first stages and insufficient cluster rank.
+  Write K for `auxiliary_parameter_count` (all instruments including
+  controls and any constant), q for `numerator_df` (excluded instruments)
+  and d = N − K for `residual_df`. Adjusted Shea equals
+  1 − (1 − Shea)(N − 1)/(d + c) with c = 1 for an intercept and 0 otherwise.
+  The `test` field distinguishes the covariance choices.
+  - `nonrobust` uses `classical_excluded_instrument_partial_f`,
+    `denominator_df` d and `covariance_correction` 1.
+  - `robust` uses `hc1_excluded_instrument_wald_f`, df d and N/d.
+  - `cluster` uses `cr1_excluded_instrument_wald_f`, `cluster_variable`
+    and `cluster_group_count` G, df G − 1 and G(N − 1)/((G − 1)d).
+    Both cluster fields are null otherwise.
+  - `reference_distribution` is `f`. HC1 and CR1 use approximate Wald
+    references. The classical F is exact under homoskedastic, independent
+    normal first-stage errors conditional on the instruments.
+    `weak_iv_robust` is false.
+  - `minimum_eigenvalue_method` is `cragg_donald_f`. The classical
+    `minimum_eigenvalue` uses the smallest generalized root of the fitted
+    first-stage cross-product net of controls relative to the first-stage
+    residual cross-product, scaled by d/q. With one endogenous variable
+    it is the classical partial F. For robust, clustered, singular or
+    undefined cases it is null with a `minimum_eigenvalue_unavailable_reason`.
+    No critical values or p-value are attached to the root.
+    See [DATA66 and the two housing examples](../../examples/mma04p4ivweak/first_stage.md).
 - `WuHausmanResult` (`estat endogenous` after a nonrobust 2SLS fit):
   `test: "wu_hausman_augmented_regression_f"`, `covariance: "homoskedastic"`,
   `null_scope: "all_endogenous_joint"`,

@@ -1,18 +1,23 @@
-# Development reference for the overidentified and no-intercept synthetic tests.
-stats <- function(W,Y,Z,cluster,intercept=TRUE) {
+# R reference for postestimation and synthetic tests in iv_two_stage_least_squares.rs.
+stage_reference <- function(W,Y,Z,cluster,intercept=TRUE) {
   n <- nrow(Y)
   A <- cbind(W,Z)
   k <- ncol(A)
   q <- ncol(Z)
-  B <- solve(crossprod(A),t(A))
+  qrA <- qr(A)
+  stopifnot(qrA$rank==k, all(qrA$pivot==seq_len(k)))
+  B <- backsolve(qr.R(qrA),t(qr.Q(qrA)))
   f <- lm.fit(A,Y)
   U <- matrix(f$residuals,n)
   Fitted <- Y - U
   df <- n-k
   residual <- function(x,M) if(is.null(M) || ncol(M)==0) x else lm.fit(M,x)$residuals
-  V <- residual(Y,W)
+  V <- matrix(residual(Y,W),n)
   H <- V-U
-  mineig <- min(Re(eigen(solve(crossprod(U),crossprod(H)))$values))*df/q
+  roots <- svd(U,nu=0,nv=0)$d
+  rank <- sum(roots > max(dim(U))*.Machine$double.eps*max(roots))
+  mineig <- if (rank < ncol(Y)) NA_real_ else
+    min(Re(eigen(solve(crossprod(U),crossprod(H)))$values))*df/q
   adj <- function(x) 1-(1-x)*(n-1)/(df+as.integer(intercept))
   out <- do.call(rbind,lapply(seq_len(ncol(Y)),function(j){
     y <- Y[,j]
@@ -34,17 +39,20 @@ stats <- function(W,Y,Z,cluster,intercept=TRUE) {
       p=pf(classical,q,df,lower.tail=FALSE),hc=hc,hp=pf(hc,q,df,lower.tail=FALSE),
       cr=cr,cp=pf(cr,q,G-1,lower.tail=FALSE))
   }))
-  list(cd=mineig,cols=out)
+  list(cd=mineig,rank=rank,cols=out)
 }
 
-options(digits=16,width=164)
-i <- 1:60
-w <- sin(i/7)+i/90
-z1 <- cos(i/5)+i/70
-z2 <- sin(i/11)-cos(i/13)+i/200
-x1 <- .3+.4*w+.9*z1+.2*z2+sin(i/3)+cos(i/9)
-x2 <- -.2+.2*w-.3*z1+1.1*z2+cos(i/4)-sin(i/6)
-z3 <- sin(i/2.6)+cos(i/1.8)
-g <- (i-1)%/%5
-print(stats(cbind(1,w),cbind(x1,x2),cbind(z1,z2,z3),g))
-print(stats(NULL,cbind(x1,x2),cbind(z1,z2),g,FALSE))
+if (sys.nframe()==0L) {
+  options(digits=16,width=164)
+  i <- 1:60
+  w <- sin(i/7)+i/90
+  z1 <- cos(i/5)+i/70
+  z2 <- sin(i/11)-cos(i/13)+i/200
+  x1 <- .3+.4*w+.9*z1+.2*z2+sin(i/3)+cos(i/9)
+  x2 <- -.2+.2*w-.3*z1+1.1*z2+cos(i/4)-sin(i/6)
+  z3 <- sin(i/2.6)+cos(i/1.8)
+  g <- (i-1)%/%5
+  print(stage_reference(cbind(1,w),cbind(x1,x2),cbind(z1,z2,z3),g))
+  print(stage_reference(NULL,cbind(x1,x2),cbind(z1,z2),g,FALSE))
+  print(stage_reference(cbind(1,w),cbind(x1,x2),cbind(z1,z2),g))
+}

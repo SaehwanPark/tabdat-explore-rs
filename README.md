@@ -44,6 +44,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with fit-time samples, uncertainty and prediction exports.
   [Compare returns to schooling](examples/mma04p4ivweak/table_4_5.md)
   and inspect the three first stages and structural sums of squares.
+  [Check instrument relevance](examples/mma04p4ivweak/first_stage.md)
+  with `estat firststage` and see why a joint statistic may be unavailable.
 - [Panel Poisson comparisons](examples/mma23p1pannonlin/mixed_poisson.md)
   for conditional fixed effects, gamma and normal random effects, and GEE.
   [Compare log-link GEE fits](examples/mma23p1pannonlin/gee_comparison.md)

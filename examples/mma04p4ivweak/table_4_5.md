@@ -72,6 +72,8 @@ correlation yields 0.00640756566. The full-precision diagnostic gives
 The original program computes sections A and D of the relevance checks.
 It leaves B (minimum eigenvalue) and E (Poskitt–Skeels) uncomputed, discusses
 C for one endogenous variable and has no overidentifying restriction for F.
+The [separate minimum-eigenvalue analysis](first_stage.md) explains the
+singular residual covariance and checks an equivalent wage equation.
 A large F in either experience equation cannot establish reliable
 conventional inference on schooling. See the [separate AR projection](README.md)
 for a homoskedastic sensitivity analysis on the original CSV precision.
