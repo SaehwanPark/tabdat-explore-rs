@@ -2138,6 +2138,87 @@ fn clad_report(r: &tabdat_stats::CladResult) -> String {
   out
 }
 
+fn quantile_bootstrap_report(result: &tabdat_stats::QuantileBootstrapResult) -> String {
+  let mut text = if let Some(cluster_count) = result.cluster_count {
+    format!(
+      "Joint whole-cluster pairs-bootstrap quantiles: {}\nN = {}; clusters = {}; cluster variable = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nEach replication draws G clusters with replacement and keeps all retained cluster rows; replicate N ranges from {} to {}.\nFull joint covariance uses common cluster draws and B-1 denominator.\nAssumes independent sampled clusters with many-cluster asymptotics; not survey or few-cluster inference.\n95% marginal percentile intervals (R type7); no simultaneous coverage or marginal coefficient p-values\n",
+      result.outcome,
+      result.observation_count,
+      cluster_count,
+      result
+        .cluster_variable
+        .as_deref()
+        .unwrap_or("(unspecified)"),
+      result.quantiles,
+      result.replications,
+      result.seed,
+      result.rng,
+      result
+        .replicate_observation_counts
+        .as_ref()
+        .and_then(|counts| counts.iter().min())
+        .unwrap_or(&0),
+      result
+        .replicate_observation_counts
+        .as_ref()
+        .and_then(|counts| counts.iter().max())
+        .unwrap_or(&0),
+    )
+  } else {
+    format!(
+      "Joint IID pairs-bootstrap quantiles: {}\nN = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nFull joint covariance uses common row draws and B-1 denominator.\n95% marginal percentile intervals (R type7); no simultaneous coverage or marginal coefficient p-values\n",
+      result.outcome,
+      result.observation_count,
+      result.quantiles,
+      result.replications,
+      result.seed,
+      result.rng
+    )
+  };
+  for b in &result.coefficients {
+    let _ = writeln!(
+      text,
+      "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]",
+      b.name,
+      inference_number(b.estimate),
+      inference_number(b.bootstrap_mean),
+      inference_number(b.bias),
+      inference_number(b.standard_error),
+      inference_number(b.ci_lower),
+      inference_number(b.ci_upper)
+    );
+  }
+  if let Some(c) = &result.contrast {
+    let _ = writeln!(
+      text,
+      "Contrast {}: q{} minus q{}; difference = {}; bootstrap SE = {}",
+      c.parameter,
+      c.upper_quantile,
+      c.lower_quantile,
+      inference_number(c.estimate),
+      c.standard_error
+        .map_or_else(|| "unavailable".into(), inference_number)
+    );
+    if let Some(reason) = &c.inference_unavailable_reason {
+      let _ = writeln!(text, "Contrast normal inference unavailable: {reason}");
+    } else {
+      let _ = writeln!(
+        text,
+        "H0: difference = 0; asymptotic normal z = {}; two-sided p = {}; 95% normal CI = [{}, {}]. B-1 is the bootstrap covariance divisor, not Student-t degrees of freedom.",
+        inference_number(c.statistic.unwrap()),
+        inference_number(c.p_value.unwrap()),
+        inference_number(c.ci_lower.unwrap()),
+        inference_number(c.ci_upper.unwrap())
+      );
+    }
+  }
+  if result.cluster_count.is_none() {
+    text.push_str("IID complete-row pairs. No cluster or survey inference. ");
+  }
+  text.push_str("Failed draws stop the bootstrap. Active data and retained fit unchanged.\n");
+  text
+}
+
 fn cluster_bootstrap_report(result: &tabdat_domain::ClusterBootstrapOlsResult) -> String {
   let text = bootstrap_report(&result.bootstrap, true);
   format!(
@@ -2421,83 +2502,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       );
       text
     }
-    ExecutionResult::QuantileBootstrap(result) => {
-      let mut text = if let Some(cluster_count) = result.cluster_count {
-        format!(
-          "Joint whole-cluster pairs-bootstrap quantiles: {}\nN = {}; clusters = {}; cluster variable = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nEach replication draws G clusters with replacement and keeps all retained cluster rows; replicate N ranges from {} to {}.\nFull joint covariance uses common cluster draws and B-1 denominator.\nAssumes independent sampled clusters with many-cluster asymptotics; not survey or few-cluster inference.\n95% marginal percentile intervals (R type7); no simultaneous coverage or marginal coefficient p-values\n",
-          result.outcome,
-          result.observation_count,
-          cluster_count,
-          result
-            .cluster_variable
-            .as_deref()
-            .unwrap_or("(unspecified)"),
-          result.quantiles,
-          result.replications,
-          result.seed,
-          result.rng,
-          result
-            .replicate_observation_counts
-            .as_ref()
-            .and_then(|counts| counts.iter().min())
-            .unwrap_or(&0),
-          result
-            .replicate_observation_counts
-            .as_ref()
-            .and_then(|counts| counts.iter().max())
-            .unwrap_or(&0),
-        )
-      } else {
-        format!(
-          "Joint IID pairs-bootstrap quantiles: {}\nN = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nFull joint covariance uses common row draws and B-1 denominator.\n95% marginal percentile intervals (R type7); no simultaneous coverage or marginal coefficient p-values\n",
-          result.outcome,
-          result.observation_count,
-          result.quantiles,
-          result.replications,
-          result.seed,
-          result.rng
-        )
-      };
-      for b in &result.coefficients {
-        let _ = writeln!(
-          text,
-          "{}: estimate = {}; bootstrap mean = {}; bias = {}; SE = {}; 95% percentile CI = [{}, {}]",
-          b.name,
-          inference_number(b.estimate),
-          inference_number(b.bootstrap_mean),
-          inference_number(b.bias),
-          inference_number(b.standard_error),
-          inference_number(b.ci_lower),
-          inference_number(b.ci_upper)
-        );
-      }
-      if let Some(c) = &result.contrast {
-        let _ = writeln!(
-          text,
-          "Contrast {}: q{} minus q{}; difference = {}; bootstrap SE = {}",
-          c.parameter,
-          c.upper_quantile,
-          c.lower_quantile,
-          inference_number(c.estimate),
-          c.standard_error
-            .map_or_else(|| "unavailable".into(), inference_number)
-        );
-        if let Some(reason) = &c.inference_unavailable_reason {
-          let _ = writeln!(text, "Contrast normal inference unavailable: {reason}");
-        } else {
-          let _ = writeln!(
-            text,
-            "H0: difference = 0; asymptotic normal z = {}; two-sided p = {}; 95% normal CI = [{}, {}]. B-1 is the bootstrap covariance divisor, not Student-t degrees of freedom.",
-            inference_number(c.statistic.unwrap()),
-            inference_number(c.p_value.unwrap()),
-            inference_number(c.ci_lower.unwrap()),
-            inference_number(c.ci_upper.unwrap())
-          );
-        }
-      }
-      text.push_str("IID complete-row pairs; no cluster/survey inference. Failed draws are not discarded or retried. Data and retained fit unchanged.");
-      text
-    }
+    ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_report(result),
     ExecutionResult::Bootstrap(result) => bootstrap_report(result, false),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_report(result),
     ExecutionResult::ExchangeableGeeBootstrap(result) => exchangeable_gee_bootstrap_report(result),
@@ -2581,6 +2586,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::ClusterBootstrap(result) => cluster_bootstrap_report(result),
     ExecutionResult::BootstrapDraws(result) => {
       let mut text = match &result.report {
+        tabdat_domain::BootstrapDrawsReport::Quantile(r) => quantile_bootstrap_report(r),
         tabdat_domain::BootstrapDrawsReport::Ar1Gee(r) => ar1_gee_bootstrap_report(r),
         tabdat_domain::BootstrapDrawsReport::ExchangeableGee(r) => {
           exchangeable_gee_bootstrap_report(r)

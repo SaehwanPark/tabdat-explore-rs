@@ -1,5 +1,9 @@
 # Conditional household expenditure quantiles
 
+For the original binary precision, both figures and all 7,600 paired
+coefficient draws, use the [Stata-file workflow](original_dta.md). The
+ASCII version below retains its published text-file precision.
+
 This native workflow covers the .1/.5/.9 fits from Cameron–Trivedi (2005)
 §4.6.4 pp. 88–90, author [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do)
 block 1: log household medical expenditure on log total expenditure with an

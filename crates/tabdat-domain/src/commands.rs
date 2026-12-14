@@ -1295,6 +1295,8 @@ pub struct ExchangeableGeeBootstrapCommand {
 /// The quantile bootstrap is a report, not a retained estimator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuantileBootstrapCommand {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub draw_table: Option<String>,
   pub bootstrap: BootstrapCommand,
   pub quantiles: Vec<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -1,5 +1,13 @@
 # Joint quantile pairs bootstrap
 
+## Saving joint refits
+
+Use `coefdraws(table)` with `quantiles(...)` to keep all coefficients
+from every successful replication in their original joint order. This
+also works with `cluster(unit)` and a two-quantile `contrast(variable)`.
+Inspect the [DTA example](original_dta.md) for a 19-quantile run,
+the paired .25/.75 slope difference and its independent reference.
+
 ## Two-quantile coefficient contrast
 
 For exactly two requested quantiles, `contrast(variable)` reports one

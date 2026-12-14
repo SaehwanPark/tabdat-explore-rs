@@ -520,3 +520,132 @@ fn failed_draws_and_forged_names_never_create_an_output_table() {
   }
   run(&mut s, "sql SELECT * FROM active into draws");
 }
+
+#[test]
+fn quantile_coefdraws_preserve_unequal_cluster_sizes_terms_fits_and_paired_covariance() {
+  use tabdat_domain::{
+    BootstrapDrawsReport,
+    CellValue::{Float, SignedInteger, Text},
+  };
+  let f = Fixture::new(include_str!(
+    "../../tabdat-stats/tests/fixtures/cluster-quantile-bootstrap/inputs.csv"
+  ));
+  let mut session = f.load();
+  run(&mut session, "regress y x z");
+  run(&mut session, "estimates store original");
+  run(&mut session, "label variable z \"covariate z\"");
+  let plain = "bootstrap y x z, quantiles(.25 .75) contrast(x) cluster(group) seed(918273) reps(8)";
+  let mut before = session.state();
+  let input = run(&mut session, "head 120");
+  let ExecutionResult::QuantileBootstrap(fit) = run(&mut session, plain) else {
+    panic!()
+  };
+  let cmd = format!("{plain} coefdraws(pairs)");
+  let ExecutionResult::BootstrapDraws(saved) = run(&mut session, &cmd) else {
+    panic!()
+  };
+  let BootstrapDrawsReport::Quantile(result) = saved.report else {
+    panic!()
+  };
+  assert_eq!(result, *fit);
+  assert_eq!(result.cluster_count, Some(20));
+  assert_eq!(result.cluster_variable.as_deref(), Some("group"));
+  assert_eq!(saved.dataset.row_count, 48);
+  before.named_tables.insert("pairs".into(), saved.dataset);
+  assert_eq!(session.state(), before);
+  assert_eq!(run(&mut session, "head 120"), input);
+  assert!(
+    session
+      .execute(parse_command(&cmd).unwrap())
+      .unwrap_err()
+      .to_string()
+      .contains("already exists")
+  );
+  assert_eq!(session.state(), before);
+  run(&mut session, "predict preserved");
+  run(&mut session, "use pairs");
+  let ExecutionResult::Table(data) = run(&mut session, "sql SELECT * FROM active") else {
+    panic!()
+  };
+  assert_eq!(
+    data.headers,
+    [
+      "replicate",
+      "observation_count",
+      "coefficient_index",
+      "term",
+      "estimate"
+    ]
+  );
+  let expected =
+    include_str!("../../tabdat-stats/tests/fixtures/quantile-bootstrap/coefficients.csv")
+      .lines()
+      .filter(|s| s.starts_with("cluster,"))
+      .map(|s| s.split(',').collect::<Vec<_>>())
+      .collect::<Vec<_>>();
+  assert_eq!(data.rows.len(), 48);
+  let counts = fit.replicate_observation_counts.as_ref().unwrap();
+  assert!(counts.iter().any(|&n| n != 100));
+  let mut columns = vec![Vec::new(); 6];
+  for (i, row) in data.rows.iter().enumerate() {
+    let (b, k) = (i / 6, i % 6);
+    assert_eq!(row[0], SignedInteger((b + 1) as i128));
+    assert_eq!(row[1], SignedInteger(counts[b] as i128));
+    assert_eq!(counts[b], expected[b][2].parse::<usize>().unwrap());
+    assert_eq!(row[2], SignedInteger(k as i128));
+    assert_eq!(row[3], Text(result.covariance_parameter_names[k].clone()));
+    let Float(x) = row[4] else { panic!() };
+    // quantreg simplex and polished LP on the same whole clusters.
+    assert!((x - expected[b][3 + k].parse::<f64>().unwrap()).abs() < 1e-9);
+    columns[k].push(x);
+  }
+  for (j, left) in columns.iter().enumerate() {
+    for (k, right) in columns.iter().enumerate() {
+      let v = left
+        .iter()
+        .zip(right)
+        .map(|(l, r)| {
+          (l - fit.coefficients[j].bootstrap_mean) * (r - fit.coefficients[k].bootstrap_mean)
+        })
+        .sum::<f64>()
+        / 7.;
+      assert!((v - fit.covariance_matrix[j][k]).abs() < 1e-12);
+    }
+  }
+}
+
+#[test]
+fn quantile_coefdraws_failures_leave_no_partial_table_or_model_change() {
+  let f = Fixture::new("y,x\n1,0\n2,1\n4,2\n8,3\n16,4\n");
+  let mut session = f.load();
+  run(&mut session, "regress y x");
+  run(&mut session, "estimates store fit");
+  let state = session.state();
+  let base = "bootstrap y x, quantiles(.5) seed(1) reps(100)";
+  let Command::QuantileBootstrap { mut command } = parse_command(base).unwrap() else {
+    panic!()
+  };
+  for name in ["active", "__tabdat_internal", "bad name", ""] {
+    command.draw_table = Some(name.into());
+    assert!(
+      session
+        .execute(Command::QuantileBootstrap {
+          command: command.clone()
+        })
+        .is_err()
+    );
+    assert_eq!(session.state(), state);
+  }
+  for _ in 0..2 {
+    let err = session
+      .execute(parse_command(&format!("{base} coefdraws(partial)")).unwrap())
+      .unwrap_err();
+    assert!(
+      err
+        .to_string()
+        .contains("no draws were discarded or retried")
+    );
+    assert_eq!(session.state(), state);
+  }
+  run(&mut session, "predict still_here");
+}

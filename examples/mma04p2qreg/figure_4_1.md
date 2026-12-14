@@ -1,5 +1,8 @@
 # Figure 4.1: quantile slope bands
 
+See the [original Stata-file replay](original_dta.md) to reproduce both
+figures without ASCII rounding and inspect all paired coefficient draws.
+
 This native workflow implements the bounded Figure 4.1 analysis in the
 Cameron–Trivedi (2005) §4.6.4 author program
 [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do),

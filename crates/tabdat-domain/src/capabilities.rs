@@ -256,6 +256,9 @@ impl Command {
       Command::Sql { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Regress { .. } | Command::RegressQuery { .. } => &[CommandEffect::Read],
       Command::BootstrapDraws { .. } => &[CommandEffect::Read, CommandEffect::Write],
+      Command::QuantileBootstrap { command } if command.draw_table.is_some() => {
+        &[CommandEffect::Read, CommandEffect::Write]
+      }
       Command::Ar1GeeBootstrap { command } if command.draw_table.is_some() => {
         &[CommandEffect::Read, CommandEffect::Write]
       }

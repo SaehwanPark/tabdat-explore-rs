@@ -117,7 +117,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-IV-SIM | §4.8.8 pp.102–103, Table 4.4, `mma04p3iv.asc` | Validated for the saved 10000-row sample | [Four named columns and auxiliary regressions](../../examples/mma04linear/README.md#table-44) with R moment inversion, full covariance, t(9998), structural and first-stage predictions, 24 printed cells, 15 moment pairs and ten SVG panels. Missing z fails. The manual xhat regression has different residuals. No RNG or original matrix-layout claim. |
 | MMA-IV | pp. 110–112, schooling/weak instruments; `DATA66.dat` + dictionary | In progress — [Table 4.5 and author diagnostics](../../examples/mma04p4ivweak/table_4_5.md) and `grade76` weak-IV-robust scalar projection validated | Coefficients, classical/HC1 SEs, N, conventional first-stage F and Shea partial R² match the author output. The DATA66 `grade76` AR projection leaves `exp76` and `expsq76` unrestricted and matches independent R profiling on the retained sample; see the detailed evidence below. [First-stage extension](../../examples/mma04p4ivweak/first_stage.md) identifies singular disturbances and validates the two-equation reparameterization. Poskitt–Skeels, robust projection beyond the bounded two-endogenous/two-instrument method, and less-conservative endogenous-subvector inference remain open. Separate scalar and joint robust AR method evidence is also recorded below |
 | MMA-IV-NL2SLS | §6.5.4 pp.198–199, Table 6.4, `mma06p1nl2sls.lim/.asc/.out` and `mma06p2twostage.do/.txt` | Validated the through-origin squared-regressor illustration | The [workflow](../../examples/mma06p1nl2sls/README.md) preserves all 200 original rows and compares OLS, structurally evaluated IV and both generated-regressor calculations. The R and historical audits distinguish covariance, fitted values and R² conventions. |
-| MMA-QREG | §4.6.4 pp. 88–90, Vietnam living standards; author `mma04p2qreg.do`, original `qreg0902.asc` | Partial: native .1/.5/.9 conditional quantiles and IID-location inference/prediction; joint IID and whole-cluster pairs-bootstrap covariance/marginal percentile intervals and one two-quantile coefficient contrast; native Figure4.1 pointwise slope-band SVG | Original 5,999 rows / 5,006 finite cases; R quantreg validation, source identity and prediction audit in [workflow](../../examples/mma04p2qreg/README.md). Figure4.1 independently checks all19 slope estimates, B−1 SEs, fixed-1.96 endpoints, same-sample OLS slope, sample counts and SVG geometry. Figure4.2 SVG validates all observed/line coordinates and geometry; DTA precision and historical Stata SE/RNG differ. [Joint bootstrap method](../../examples/mma04p2qreg/bootstrap.md) documents the .25/.75 author slope comparison; synthetic clustered-method evidence is separate; neither plotted bands nor marginal percentile intervals claim simultaneous coverage |
+| MMA-QREG | §4.6.4 pp. 88–90, Vietnam living standards; author `mma04p2qreg.do`, original `qreg0902.asc` and `qreg0902.dta` | Partial: native .1/.5/.9 conditional quantiles and IID-location inference/prediction; joint IID and whole-cluster pairs-bootstrap covariance/marginal percentile intervals and one two-quantile coefficient contrast; native Figure4.1 pointwise slope-band SVG | Original 5,999 rows / 5,006 finite cases; R quantreg validation, source identity and prediction audit in [workflow](../../examples/mma04p2qreg/README.md). Figure4.1 independently checks all19 slope estimates, B−1 SEs, fixed-1.96 endpoints, same-sample OLS slope, sample counts and SVG geometry. Figure4.2 SVG validates all observed/line coordinates and geometry. [Original DTA replay](../../examples/mma04p2qreg/original_dta.md) checks 7,600 paired coefficients and both figures. Three historical joint coefficients, SEs and the slope test differ. [Joint bootstrap method](../../examples/mma04p2qreg/bootstrap.md) documents the .25/.75 author slope comparison; synthetic clustered-method evidence is separate; neither plotted bands nor marginal percentile intervals claim simultaneous coverage |
 | MMA-NONPARAM | pp. 295–297, 300, PSID; `psidf3050.dat` / `mma09p1np.do` | Partial — density and native LOWESS source adaptation validated separately | Historical tied-curve mapping remains open. The additional rank-window and kernel regressions have independent numerical evidence under the documented source-row convention. The synthetic Figures 9.5–9.7 workflow uses a separate source |
 | MMA-NONPARAM-HISTOGRAM | §9.2.1, Figure 9.1, original `psidf3050.dat` / `mma09p1np.do` | Validated native 20-bin density histogram | The [workflow](../../examples/mma09p1np/histogram.md) uses all 177 selected log wages. R validates all bin edges, counts, densities and unit area. The audit checks the actual SVG bar geometry. |
 | MMA-NONPARAM-KDE | §9.2.1 pp.295–297, Figure9.2; original psidf3050.dat / mma09p1np.do | Validated bounded native composition — conventional Epanechnikov bandwidth sensitivity | [Workflow/evidence](../../examples/mma09p1np/README.md):4856 raw records→177 positive-earner age36/nonmissing-education rows; h/2,h,2h from exact declared sample-SD/type7 plugin rule/common512-point full-support grid/CSV/SVG.4870 direct-R cells/all1536 ordinates and actual vertices/512 grid marks/48560 exact original source fields/103 author summary/plugin facts; JSON/text CSV/SVG byte-identical. Double h.5453854422894842 versus historical generated-float h.5453854164300618/printed.54538542 is independently audited, not tolerance widening. Four new actual-script/conversion controls plus24 adjacent SQL/scatter/workflow regressions pass; independent source/statistical review found no issues. No general KDE/line command, uncertainty/other kernels/LOWESS/histogram, whole-Chapter9 or platform claim |
@@ -3307,6 +3307,27 @@ Boundary robust ML and non-unit clusters remain unsupported; any extension must
 be selected against an exact illustration. General restrictions, broader
 panel diagnostics and remaining illustration outputs stay open.
 
+
+### MMA-QREG original Stata precision and ordered refits
+
+The [Stata workflow](../../examples/mma04p2qreg/original_dta.md) verifies
+all nine stored fields and the one-based source position on 5,999 records
+against an independent reader. The 5,006 complete cases include two valid
+zeros on the log medical expenditure scale. The analysis includes classical
+and HC1 OLS, three conditional quantiles with IID spacing covariance,
+predictions, a 19-quantile pairs bootstrap and both SVGs.
+
+The independent R replay on 200 shared 5,006-row samples agrees on 7,600
+ordered coefficient draws, 1,672 summaries and covariance entries, 200
+paired differences, 15,018 predictions, and the plotted geometry.
+At the printed precision 102 log numbers agree, including all six
+individual quantile coefficients and 35 of 38 joint coefficients. The
+.75 intercept and both .85 terms fall outside the last place. All six
+historical analytic SEs and all 38 bootstrap SEs differ. The squared
+.75 minus .25 slope statistic is 53.98493 with the native stream versus
+55.14 in the log. This preserves the historical discrepancy and the
+distinct sampling conventions. The separate synthetic cluster checks
+cover uneven sizes, repeated groups, table collisions and failed fits.
 
 ### MMA-QREG joint IID pairs-bootstrap method evidence
 

@@ -27,7 +27,9 @@ R quantreg `summary.rq(se="iid", hs=TRUE)` covariance. Reported z tests and 95%
 intervals use the asymptotic standard normal, with no finite-sample t correction.
 This inference assumes a common error density independent of the design; it is
 not heteroskedastic-robust, clustered, weighted or survey inference.
-Separate fits do not supply cross-quantile covariance. The optional
+Separate fits do not supply cross-quantile covariance. Use
+`bootstrap y x, quantiles(.25 .75) seed(7) coefdraws(refits)` to save
+paired coefficients for each draw. See `help bootstrap`. The optional
 `bootstrap ..., quantiles(...) contrast(variable)` report supports one
 higher-minus-lower coefficient contrast for exactly two quantiles, with shared
 IID-row or whole-cluster pairs and asymptotic normal inference; it is not a

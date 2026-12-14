@@ -5,7 +5,10 @@ use std::collections::HashMap;
 use crate::bootstrap::{draw_index, summarize_pairs};
 use crate::distributions::{normal_cdf, normal_quantile};
 use crate::quantile::{quantile_design, quantile_point_coefficients};
-use crate::{BOOTSTRAP_RNG, BootstrapCoefficient, EstimationProblem, EstimationSample, StatsError};
+use crate::{
+  BOOTSTRAP_RNG, BootstrapCoefficient, BootstrapCoefficientDraws, EstimationProblem,
+  EstimationSample, StatsError,
+};
 use rand_xoshiro::{Xoshiro256PlusPlus, rand_core::SeedableRng};
 use serde::{Deserialize, Serialize};
 
@@ -134,7 +137,8 @@ pub fn bootstrap_quantiles(
   replications: usize,
   seed: u64,
 ) -> Result<QuantileBootstrapResult, StatsError> {
-  bootstrap_quantiles_impl(problem, quantiles, replications, seed, None, false)
+  bootstrap_quantiles_impl(problem, quantiles, replications, seed, None, false, false)
+    .map(|(report, _)| report)
 }
 
 /// Request one higher-minus-lower coefficient contrast on exactly two quantiles.
@@ -153,7 +157,9 @@ pub fn bootstrap_quantiles_with_contrast(
     seed,
     Some(parameter),
     false,
+    false,
   )
+  .map(|(report, _)| report)
 }
 
 /// Whole-cluster pairs bootstrap for independent sampled clusters. Each draw
@@ -165,7 +171,8 @@ pub fn bootstrap_quantiles_clustered(
   replications: usize,
   seed: u64,
 ) -> Result<QuantileBootstrapResult, StatsError> {
-  bootstrap_quantiles_impl(problem, quantiles, replications, seed, None, true)
+  bootstrap_quantiles_impl(problem, quantiles, replications, seed, None, true, false)
+    .map(|(report, _)| report)
 }
 
 /// Whole-cluster pairs bootstrap with one higher-minus-lower coefficient
@@ -184,6 +191,30 @@ pub fn bootstrap_quantiles_clustered_with_contrast(
     seed,
     Some(parameter),
     true,
+    false,
+  )
+  .map(|(report, _)| report)
+}
+
+/// Preserve joint order before the marginal percentile sorts. Each
+/// column corresponds to the same index in covariance_parameter_names.
+/// Cluster draws keep their realized (potentially unequal) row counts.
+pub fn bootstrap_quantiles_with_draws(
+  problem: &EstimationProblem,
+  quantiles: &[f64],
+  replications: usize,
+  seed: u64,
+  contrast: Option<&str>,
+  cluster_resampling: bool,
+) -> Result<(QuantileBootstrapResult, BootstrapCoefficientDraws), StatsError> {
+  bootstrap_quantiles_impl(
+    problem,
+    quantiles,
+    replications,
+    seed,
+    contrast,
+    cluster_resampling,
+    true,
   )
 }
 
@@ -194,7 +225,8 @@ fn bootstrap_quantiles_impl(
   seed: u64,
   contrast: Option<&str>,
   cluster_resampling: bool,
-) -> Result<QuantileBootstrapResult, StatsError> {
+  retain_draws: bool,
+) -> Result<(QuantileBootstrapResult, BootstrapCoefficientDraws), StatsError> {
   if quantiles.is_empty()
     || quantiles.len() > 19
     || quantiles
@@ -320,30 +352,47 @@ fn bootstrap_quantiles_impl(
       contrast_summary(parameter, quantiles, &original, &estimates, column, k)
     })
     .transpose()?;
+  // The summary sorts each coefficient independently. Keep the paired
+  // values only when the caller requests the table.
+  let draws = BootstrapCoefficientDraws {
+    columns: if retain_draws {
+      estimates.clone()
+    } else {
+      Vec::new()
+    },
+    observation_counts: if retain_draws {
+      replicate_observation_counts.clone()
+    } else {
+      Vec::new()
+    },
+  };
   let (coefficients, covariance_matrix) = summarize_pairs(&names, &original, estimates)?;
-  Ok(QuantileBootstrapResult {
-    outcome: problem.outcome.clone(),
-    predictors: problem.predictor_names.clone(),
-    include_intercept: problem.include_intercept,
-    observation_count: n,
-    quantiles: quantiles.to_vec(),
-    replications,
-    seed,
-    rng: BOOTSTRAP_RNG.into(),
-    confidence_level: 95.0,
-    interval_method: "percentile_r_type7".into(),
-    coefficients,
-    covariance_parameter_names: names,
-    covariance_matrix,
-    sample: problem.sample.clone(),
-    cluster_variable: None,
-    cluster_count: clusters.as_ref().map(Vec::len),
-    cluster_sizes: clusters
-      .as_ref()
-      .map(|groups| groups.iter().map(Vec::len).collect()),
-    replicate_observation_counts: clusters.map(|_| replicate_observation_counts),
-    contrast,
-  })
+  Ok((
+    QuantileBootstrapResult {
+      outcome: problem.outcome.clone(),
+      predictors: problem.predictor_names.clone(),
+      include_intercept: problem.include_intercept,
+      observation_count: n,
+      quantiles: quantiles.to_vec(),
+      replications,
+      seed,
+      rng: BOOTSTRAP_RNG.into(),
+      confidence_level: 95.0,
+      interval_method: "percentile_r_type7".into(),
+      coefficients,
+      covariance_parameter_names: names,
+      covariance_matrix,
+      sample: problem.sample.clone(),
+      cluster_variable: None,
+      cluster_count: clusters.as_ref().map(Vec::len),
+      cluster_sizes: clusters
+        .as_ref()
+        .map(|groups| groups.iter().map(Vec::len).collect()),
+      replicate_observation_counts: clusters.map(|_| replicate_observation_counts),
+      contrast,
+    },
+    draws,
+  ))
 }
 
 fn cluster_rows(problem: &EstimationProblem, n: usize) -> Result<Vec<Vec<usize>>, StatsError> {

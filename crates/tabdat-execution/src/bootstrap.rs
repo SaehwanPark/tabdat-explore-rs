@@ -124,7 +124,7 @@ impl Session {
   }
 
   pub(crate) fn execute_quantile_bootstrap(
-    &self,
+    &mut self,
     command: &QuantileBootstrapCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     let r = &command.bootstrap.regression;
@@ -133,6 +133,9 @@ impl Session {
       return Err(error(
         "quantile bootstrap supports only unweighted pairs resampling".into(),
       ));
+    }
+    if let Some(table) = &command.draw_table {
+      self.check_draw_table(table)?;
     }
     let quantiles = command
       .quantiles
@@ -144,6 +147,19 @@ impl Session {
     let problem = self
       .prepare_regression_problem(r, None, clustered)
       .map_err(|e| error(e.to_string()))?;
+    if let Some(table) = &command.draw_table {
+      let (mut report, draws) = tabdat_stats::bootstrap_quantiles_with_draws(
+        &problem,
+        &quantiles,
+        command.bootstrap.replications,
+        command.bootstrap.seed,
+        command.contrast.as_deref(),
+        clustered,
+      )
+      .map_err(|e| error(e.to_string()))?;
+      report.cluster_variable = r.cluster_variable.clone();
+      return self.publish_bootstrap_draws(table, BootstrapDrawsReport::Quantile(report), draws);
+    }
     let result = match (clustered, command.contrast.as_deref()) {
       (false, Some(parameter)) => tabdat_stats::bootstrap_quantiles_with_contrast(
         &problem,
@@ -233,6 +249,7 @@ impl Session {
     draws: tabdat_stats::BootstrapCoefficientDraws,
   ) -> Result<ExecutionResult, RuntimeError> {
     let names = match &report {
+      BootstrapDrawsReport::Quantile(r) => &r.covariance_parameter_names,
       BootstrapDrawsReport::Ols(r) => &r.covariance_parameter_names,
       BootstrapDrawsReport::ClusterOls(r) => &r.bootstrap.covariance_parameter_names,
       BootstrapDrawsReport::Ar1Gee(r) => &r.covariance_parameter_names,

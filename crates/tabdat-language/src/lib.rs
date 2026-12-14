@@ -3066,9 +3066,9 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
       let gee = matches!(model.as_deref(), Some([kind]) if
         kind.eq_ignore_ascii_case("gaussian_exchangeable_gee") ||
         kind.eq_ignore_ascii_case("gaussian_ar1_gee"));
-      if (model.is_some() && !gee) || options.iter().any(|o| o.name == "quantiles") {
+      if model.is_some() && !gee {
         return Err(ParseError::new(
-          "bootstrap coefdraws() requires OLS or Gaussian exchangeable/AR(1) GEE",
+          "bootstrap coefdraws() requires OLS, quantiles or Gaussian exchangeable/AR(1) GEE",
         ));
       }
       validate_named_table_name(&names[0])?;
@@ -3327,6 +3327,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::QuantileBootstrap {
       command: tabdat_domain::QuantileBootstrapCommand {
+        draw_table,
         bootstrap: command,
         quantiles,
         contrast,
