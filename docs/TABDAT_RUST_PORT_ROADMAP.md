@@ -117,8 +117,11 @@ visible. No row is a claim of chapter or book completion.
 ## Priority 4: textbook empirical coverage
 
 The [companion-program index](reference/mma-program-inventory.md) covers the
-59 public analysis programs. The coverage ledger's inventory of individual
-illustrations remains incomplete. For every selected illustration,
+59 public analysis programs. The [figure and table register](reference/mma-illustrations.md)
+indexes all 145 numbered items in the first edition. Use
+`python3 tools/check_mma_inventory.py --open` for unresolved calculations.
+Continue identifying worked examples outside the numbered lists and checking
+remaining outputs against the original designs. For every selected illustration,
 record the edition and locator, source and provenance, preparation, estimation
 sample, design and estimand, inference/reference, post-estimation outputs,
 failure case, executable entry point and independent evidence. Mark it planned,

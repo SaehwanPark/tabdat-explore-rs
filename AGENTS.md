@@ -27,7 +27,9 @@ candidates. Consult history only for a specific question.
 
 - Textbook work — select an illustration, sample/design, independent reference
   and failure case from the [MMA ledger](docs/reference/microeconometrics-coverage.md).
-  Update evidence and gaps separately from capability claims.
+  For numbered work, find the [figure or table](docs/reference/mma-illustrations.md)
+  and keep its status aligned with the ledger. Update evidence and gaps
+  separately from capability claims.
 - Estimates or retained models — use [statistical validation](.agents/skills/tabdat-statistical-validation/SKILL.md)
   for sample, design, covariance, degrees of freedom and state. Independently
   check numerical changes and justify tolerances.

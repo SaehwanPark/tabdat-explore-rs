@@ -51,7 +51,10 @@ bounded numerical behavior, **not a validated textbook replication**.
 The [companion-program index](mma-program-inventory.md) maps all 59 unique
 analysis programs in the authors' public list to the corresponding section,
 inputs and nearest evidence. A single script can contain many unverified
-outputs. The inventory of individual textbook illustrations remains incomplete.
+outputs. The [figure and table register](mma-illustrations.md) indexes
+all 43 figures and 102 tables against the publisher's 2005 lists. It
+links bounded evidence and identifies work still needed. Unnumbered examples
+and exercises still need separate review.
 
 The [Chapter21 first-program block inventory](../../examples/mma21p1panel/inventory.md)
 splits MMA-PANEL into 20 source-pinned requirements with data/preparation,

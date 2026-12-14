@@ -23,8 +23,9 @@ For each linked workflow, check the original data and sample, design and
 estimand, covariance and reference distribution, predictions, diagnostics,
 failure cases and reproduction steps in the linked notes. The ledger ID is
 searchable in the replication ledger. Unlinked items still require primary
-evidence. This list does not inventory every figure, exercise or table in the
-printed book.
+evidence. See the [145 numbered figures and tables](mma-illustrations.md)
+for the reverse lookup by printed page. Examples without a numbered table
+or figure can still have a companion program.
 
 ## Linear and nonlinear estimation, Chapters 4–6
 
