@@ -28,17 +28,30 @@ def number(value, expected, key):
     near(value,expected,key,atol=1e-9,rtol=1e-10)
 
 
+def radius_method(b):
+  return b["method"]["kind"] in {"radius","radius_with_nearest_fallback"}
+
+
 def check_units(b, ref, prefix, *, size=N):
   expected = read_csv(ref/(prefix+"_units.csv"))
   assert b["candidate_rows"] == size and b["complete_indices"] == list(range(size))
   assert len(expected) == size
-  links = b["method"]["kind"] in {"nearest","radius"}
+  links = radius_method(b) or b["method"]["kind"] in {"nearest","nearest_first"}
+  if b["method"]["kind"]=="radius_with_nearest_fallback":
+    assert b["fallback_treated"] == sum(r["nearest_fallback"]=="1" for r in expected)
+  else:
+    assert "fallback_treated" not in b
   sides = [0,0]
   weights = [0.,0.]
   frequencies = [0.,0.]
   for j,(a,e) in enumerate(zip(b["observations"],expected,strict=True)):
     assert a["treated"] is bool(int(e["treated"])) and a["status"] == e["status"], (prefix,j)
     assert a["partners"] == int(e["partners"])
+    for field,kind in (("nearest_fallback",bool),("nearest_candidates",int)):
+      if e.get(field):
+        assert type(a[field]) is kind and a[field]==kind(int(e[field]))
+      else:
+        assert field not in a
     assert a["block"] == (int(e["block"]) if e["block"] else None)
     for key in ("weight","frequency_weight","nearest_gap","control_mean"):
       number(a[key],e[key],key)
@@ -53,16 +66,20 @@ def check_units(b, ref, prefix, *, size=N):
   assert sides == [b["pairs"],b["pairs"]]
   for s in (0,1):
     near(weights[s],1,"weight mass",atol=1e-12,rtol=0)
-    near(frequencies[s],int(b["method"]["kind"]=="radius"),"frequency mass",atol=1e-12,rtol=0)
+    near(frequencies[s],int(radius_method(b)),"frequency mass",atol=1e-12,rtol=0)
 
 
-def check_method(b, e, ref, prefix, *, initial=None, final=None):
+def check_method(b, e, ref, prefix, *, initial=None, final=None, common=True, ties=None):
   model,method = e["model"], e["method"]
   assert b["outcome"] == "re78" and b["score"] == model and b["treatment"] == "treat"
-  assert b["common_support"] is True and b["detail"] is False
+  assert b["common_support"] is common and b["detail"] is False
   expected = {"kind":method}
   if method == "radius":
     expected["radius"] = float(e["radius"])
+    if ties:
+      expected.update(kind="radius_with_nearest_fallback",ties=ties)
+  if method=="nearest" and ties=="first":
+    expected["kind"] = "nearest_first"
   if method == "kernel":
     expected["bandwidth"] = 0.06
   if method == "strata":
@@ -92,7 +109,7 @@ def check_method(b, e, ref, prefix, *, initial=None, final=None):
 
 
 def check_contrasts(b,rows):
-  radius = b["method"]["kind"]=="radius"
+  radius = radius_method(b)
   assert (b["pair_frequency"] is not None) == radius
   assert [r["law"] for r in rows] == (["equal_treated","pair_frequency"] if radius else ["equal_treated"])
   for row in rows:

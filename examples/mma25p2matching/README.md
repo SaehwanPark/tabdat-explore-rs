@@ -14,6 +14,8 @@ conflicts with both the counts and the surrounding discussion.
 Continue to [Table 25.6 matched earnings comparisons](matching.md) to see
 how support, ties and control reuse affect the observed differences.
 [Resample those comparisons](bootstrap.md) to inspect their variability.
+For [Table 25.7 and the original study](study.md), change the intercept,
+restore the supplied flags and compare the rules for empty neighborhoods.
 
 ## Reproduce
 

@@ -3,17 +3,18 @@
 # matrices independently of the native row traversal and accumulation.
 binary32 <- function(x) readBin(writeBin(x,raw(),size=4),"numeric",length(x),size=4)
 
-check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5) {
+check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5,
+    common=TRUE,fallback=FALSE,first=FALSE,prefix=NULL) {
   y <- d$re78
   t <- d$treat
   tr <- which(t==1)
   limits <- range(p[tr])
-  co <- which(t==0 & p>=limits[1] & p<=limits[2])
+  co <- which(t==0 & (!common | (p>=limits[1] & p<=limits[2])))
   delta <- abs(outer(p[tr],p[co],"-"))
   distance <- apply(delta,1,min)
   raw <- method=="radius"
   stratified <- method=="strata"
-  prefix <- paste(model,if(raw) paste0("r",round(-log10(radius))) else method,sep="_")
+  if (is.null(prefix)) prefix <- paste(model,if(raw) paste0("r",round(-log10(radius))) else method,sep="_")
   ids <- rep(NA_integer_,nrow(d))
   if (stratified) {
     full <- stratify(p,t,grid,FALSE)
@@ -32,6 +33,21 @@ check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5) {
   }
   A <- switch(method, nearest=delta==distance, radius=delta<radius,
     kernel=dnorm(delta,sd=0.06), strata=outer(ids[tr],ids[co],"=="))
+  empty <- rowSums(A)==0
+  choose <- if (method=="nearest") rep(TRUE,length(tr)) else fallback & empty
+  if (fallback || first) {
+    # Use the full distance matrix. Replace empty rows only, leaving all
+    # partners of a nonempty radius intact, even if their scores are tied.
+    minima <- delta==distance
+    stopifnot(!fallback || raw, !first || fallback || method=="nearest")
+    if (first) {
+      winner <- apply(delta,1,which.min)
+      A[choose,] <- FALSE
+      A[cbind(which(choose),winner[choose])] <- TRUE
+    } else {
+      A[choose,] <- minima[choose,,drop=FALSE]
+    }
+  }
   participated <- rowSums(A)>0
   J <- colSums(A)>0
   u <- tr[participated]
@@ -46,6 +62,14 @@ check_method <- function(d,p,model,method,save_table,radius=NA_real_,grid=5) {
   people <- data.frame(treated=t,status="outside_support",partners=0,weight=0,
     frequency_weight=if(raw) 0 else NA_real_,block=ids,nearest_gap=NA_real_,
     control_mean=NA_real_,control_indices="")
+  if (fallback) {
+    people$nearest_fallback <- NA_integer_
+    people$nearest_fallback[tr] <- as.integer(empty)
+  }
+  if (fallback || first) {
+    people$nearest_candidates <- NA_integer_
+    people$nearest_candidates[tr[choose]] <- rowSums(minima)[choose]
+  }
   people$status[c(tr,co)] <- "unmatched"
   people$status[c(u,v)] <- "matched"
   people$partners[u] <- rowSums(A>0)

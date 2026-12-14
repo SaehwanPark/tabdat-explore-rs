@@ -47,18 +47,18 @@ def rounds(value, printed):
   return abs(Decimal(str(value))-x) <= Decimal(5).scaleb(x.as_tuple().exponent-1)
 
 
-def check_rows(source, output, ref, models):
+def check_rows(source, output, ref, models, *, extra=()):
   raw = [line.split() for line in read_pinned(source,SOURCE) if line.strip()]
   actual = read_csv(output)
   expected = read_csv(ref/"rows.csv")
   assert len(raw) == len(actual) == len(expected) == N
-  assert list(actual[0]) == ["source_row", *RAW, *DERIVED, *models]
+  assert list(actual[0]) == ["source_row", *RAW, *DERIVED, *extra, *models]
   worst = 0.
   for i,(row,a,e) in enumerate(zip(raw,actual,expected,strict=True),1):
     assert a["source_row"] == e["source_row"] == str(i)
     for col,x in zip(RAW,row,strict=True):
       assert float(a[col]) == float(e[col]) == float(x), (i,col)
-    for col in DERIVED:
+    for col in (*DERIVED,*extra):
       near(float(a[col]),e[col],(i,col),atol=1e-14,rtol=1e-13)
     for col in models:
       near(float(a[col]),e[col],(i,col),atol=0)
@@ -67,14 +67,14 @@ def check_rows(source, output, ref, models):
   return expected
 
 
-def check_fit(name, fit, stored, ref, *, size=N, predictors=None, snapshot=None):
+def check_fit(name, fit, stored, ref, *, size=N, predictors=None, snapshot=None, intercept=True):
   if predictors is None:
     predictors = TERMS[name]
   if snapshot is None:
     snapshot = "dw"+name[1:]
-  terms = ["intercept", *predictors]
+  terms = ["intercept", *predictors] if intercept else predictors
   assert fit["outcome"] == "treat" and fit["predictors"] == predictors
-  assert fit["converged"] and fit["include_intercept"] and fit["estimator"] == "logit"
+  assert fit["converged"] and fit["include_intercept"] is intercept and fit["estimator"] == "logit"
   assert fit["covariance"] == "model_based_fisher_information" and fit["cluster"] is None
   assert fit["reference_distribution"] == "asymptotic_standard_normal"
   assert fit["confidence_level"] == 95 and fit["likelihood_ratio_reference_distribution"] == "asymptotic_chi_square"

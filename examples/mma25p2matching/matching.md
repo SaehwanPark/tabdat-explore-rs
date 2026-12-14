@@ -13,6 +13,9 @@ radius and kernel rows only.
 and weighting convention each one uses. Selecting the treated range
 before building the five-block grid recovers both printed stratifications.
 
+[Table 25.7](study.md) uses nearest fallback when a radius is empty.
+Here `radius()` alone drops trainees without eligible controls.
+
 The [authors' corrections for pp. 895–896](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
 affect the design and interpretation separately. The DW99 logit in
 footnote b omits the `RE74 × RE75` product and retains `RE75²` and
