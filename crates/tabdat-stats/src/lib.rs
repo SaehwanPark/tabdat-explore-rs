@@ -9,6 +9,10 @@
 
 mod between_effects;
 mod binary;
+mod panel_logit;
+pub use panel_logit::{
+  PANEL_LOGIT_MAX_PREDICTORS, PANEL_LOGIT_MAX_ROWS, PanelLogitResult, fit_panel_logit,
+};
 mod panel_means;
 pub use between_effects::{BetweenEffectsResult, fit_between_effects};
 pub use panel_means::PanelUnitMean;
