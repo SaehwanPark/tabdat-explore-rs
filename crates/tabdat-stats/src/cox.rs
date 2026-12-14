@@ -47,16 +47,7 @@ impl Default for CoxOptions {
     }
   }
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CoxEstimate {
-  pub name: String,
-  pub value: f64,
-  pub standard_error: f64,
-  pub statistic: Option<f64>,
-  pub p_value: Option<f64>,
-  pub confidence_lower: Option<f64>,
-  pub confidence_upper: Option<f64>,
-}
+pub type CoxEstimate = crate::NormalEstimate;
 /// Failure-time knots only; all same-time failures AND censors are at risk.
 /// Natural-scale NULL means unrepresentable, not a missing fitted log baseline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,6 +63,9 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  /// Optional slope display, omitted from retained fits and ordinary reports.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub hazard_ratios: Option<Vec<crate::HazardRatio>>,
   /// True for an stset declaration with no failure indicator.
   #[serde(default, skip_serializing_if = "std::ops::Not::not")]
   pub all_failures: bool,
@@ -666,6 +660,7 @@ pub fn fit_cox_intervals(
   exits.dedup();
   Ok(CoxResult {
     all_failures: false,
+    hazard_ratios: None,
     time_variable: problem.time_variable.clone(),
     failure_variable: problem.failure_variable.clone(),
     predictor_names: problem.predictor_names.clone(),

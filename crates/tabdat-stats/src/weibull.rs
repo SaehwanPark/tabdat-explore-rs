@@ -35,16 +35,7 @@ impl Default for WeibullOptions {
 }
 
 /// Fixed normal95 inference; zero/unrepresentable inference is NULL, not p=0.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct WeibullEstimate {
-  pub name: String,
-  pub value: f64,
-  pub standard_error: f64,
-  pub statistic: Option<f64>,
-  pub p_value: Option<f64>,
-  pub confidence_lower: Option<f64>,
-  pub confidence_upper: Option<f64>,
-}
+pub type WeibullEstimate = crate::NormalEstimate;
 
 /// Positive shape; log-scale normal test is shape=1, not shape=0.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,6 +68,9 @@ pub type WeibullOmnibusWald = BinaryOmnibusWald;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WeibullResult {
+  /// Optional slope display, omitted from retained fits and ordinary reports.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub hazard_ratios: Option<Vec<crate::HazardRatio>>,
   /// True for an stset declaration with no failure indicator.
   #[serde(default, skip_serializing_if = "std::ops::Not::not")]
   pub all_failures: bool,
@@ -602,6 +596,7 @@ fn fit_weibull_model(
   let omnibus = omnibus_wald(&beta, &covariance, problem.include_intercept, None);
   let mut result = WeibullResult {
     all_failures: false,
+    hazard_ratios: None,
     time_variable: problem.outcome.clone(),
     failure_variable: failure_variable.into(),
     predictor_names: problem.predictor_names.clone(),

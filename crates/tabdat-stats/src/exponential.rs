@@ -18,6 +18,9 @@ pub const MAX_EXPONENTIAL_WORK: usize = 20_000_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExponentialResult {
+  /// Optional slope display, omitted from retained fits and ordinary reports.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub hazard_ratios: Option<Vec<crate::HazardRatio>>,
   #[serde(default, skip_serializing_if = "std::ops::Not::not")]
   pub all_failures: bool,
   pub time_variable: String,
@@ -146,6 +149,7 @@ pub fn fit_exponential(
   });
   let mut result = ExponentialResult {
     all_failures: false,
+    hazard_ratios: None,
     time_variable: problem.outcome.clone(),
     failure_variable: failure_variable.into(),
     predictor_names: fit.predictor_names,
