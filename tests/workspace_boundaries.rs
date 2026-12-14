@@ -164,6 +164,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"sktest","effects":["read"]},
     {"name":"stcif","effects":["read"]},
     {"name":"stcox","effects":["read"]},
+    {"name":"sts","effects":["read","write"]},
     {"name":"stset","effects":["read","control"]},
     {"name":"sureg","effects":["read"]},
     {"name":"svy","effects":["read"]},

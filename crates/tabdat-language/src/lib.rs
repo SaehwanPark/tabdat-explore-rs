@@ -3,6 +3,7 @@
 mod lpoly;
 pub mod script;
 mod stcox;
+mod sts;
 mod stset;
 mod sureg;
 mod survey;
@@ -204,6 +205,9 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .unwrap_or("")
     .to_ascii_lowercase();
 
+  if first_word == "sts" {
+    return sts::parse(&command[3..]);
+  }
   if first_word == "stset" || first_word.starts_with("stset,") {
     return stset::parse(&command[5..]);
   }

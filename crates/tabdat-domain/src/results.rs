@@ -1277,6 +1277,8 @@ pub enum ExecutionResult {
   Panel(PanelResult),
   Svyset(Box<crate::SvysetResult>),
   Stset(Box<crate::StsetResult>),
+  StsList(Box<crate::StsListResult>),
+  StsGenerate(Box<crate::StsGenerateResult>),
   Svy(Box<crate::SvyResult>),
   SurveyRegression(Box<crate::SurveyRegressionResult>),
   Sureg(Box<crate::SuregResult>),

@@ -25,6 +25,10 @@ With `id()`, supply a nonmissing key on each complete row. Intervals of
 one subject can touch or have gaps, but cannot overlap. Recurrent events
 count separately. Without `id()`, each row represents a separate subject.
 
+Use `sts list` for the Kaplan-Meier table or `sts list, na` for the
+Nelson-Aalen cumulative hazard. `sts gen surv = s` appends the survival
+estimate at each eligible exit. See `help sts` for groups and limits.
+
 `stset` alone rechecks the current rows and reports subjects, failures,
 gaps and total time at risk. `status` shows the saved roles. `stset, clear`
 removes them. A failed declaration leaves the previous settings intact.

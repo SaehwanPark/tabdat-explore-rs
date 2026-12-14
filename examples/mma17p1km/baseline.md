@@ -7,6 +7,9 @@ The example covers Cameron and Trivedi (2005), §§17.2 and 17.5.1, pp. 574–57
 and 581–583. See [the original workflow](README.md) for the separate survival
 graph and the source's inconsistent table numbering.
 
+For the original `sts list` and `sts gen` commands, see the
+[native unadjusted curves](../mma17p2kmextra/sts.md).
+
 ## Run
 
 Build `cargo build --locked --release` from the repository root. Use a fresh

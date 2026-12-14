@@ -58,6 +58,8 @@ mod count_goodness_of_fit;
 mod count_probabilities;
 mod count_residuals;
 mod cox;
+mod survival;
+pub use survival::{ExitKind, SurvivalInterval, SurvivalStep, survival_table};
 pub mod diagnostics;
 mod distributions;
 mod kernel_density;

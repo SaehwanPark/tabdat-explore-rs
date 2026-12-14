@@ -1,5 +1,8 @@
 # Empirical exponential full-time re-employment hazard
 
+Start with [Tables 17.6 and 17.7](tables.md) to inspect the spell
+definitions, full-time failure counts and survival curves by UI status.
+
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time
 point modes, full beta/lnshape inference, script and independent source audit.

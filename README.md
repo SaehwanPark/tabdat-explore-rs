@@ -75,6 +75,11 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Declare survival times once per table](examples/mma17p2kmextra/declared.md).
   Check intervals and events with `stset`, then fit Cox or parametric
   hazards with the saved roles. Compare all-event and censored samples.
+- [List and export survival curves](examples/mma17p2kmextra/sts.md).
+  Use `sts list` to see the risk sets and `sts gen` for Kaplan–Meier
+  estimates, hazard jumps and pointwise uncertainty by group.
+- [Compare re-employment curves by UI status](examples/mma17p4duration/tables.md).
+  Reproduce Tables 17.6 and 17.7 on 3,343 spells with tied exits and censoring.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.

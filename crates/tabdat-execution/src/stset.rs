@@ -1,7 +1,13 @@
 //! Survival metadata never changes the active relation. Read current histories
 //! again before using a declaration, including after edits and row filters.
 use crate::*;
-use tabdat_stats::{EstimationSample, MAX_COX_OBSERVATIONS};
+use tabdat_stats::{EstimationSample, ExitKind, MAX_COX_OBSERVATIONS, SurvivalInterval};
+
+pub(super) struct Histories {
+  pub summary: SurvivalSummary,
+  pub intervals: Vec<SurvivalInterval>,
+  pub subjects: Vec<Vec<usize>>,
+}
 
 fn failed(message: impl ToString) -> RuntimeError {
   RuntimeError::StsetFailed(message.to_string())
@@ -83,6 +89,10 @@ impl Session {
   }
 
   fn survival_summary(&self, d: &SurvivalDeclaration) -> Result<SurvivalSummary, RuntimeError> {
+    Ok(self.histories(d)?.summary)
+  }
+
+  pub(super) fn histories(&self, d: &SurvivalDeclaration) -> Result<Histories, RuntimeError> {
     if !d.valid() {
       return Err(failed("roles require distinct nonempty variables"));
     }
@@ -116,7 +126,8 @@ impl Session {
     let mut retained = Vec::new();
     let mut total = 0;
     let mut times = Vec::new();
-    let mut histories = BTreeMap::<String, Vec<(f64, f64)>>::new();
+    let mut histories = BTreeMap::<String, Vec<usize>>::new();
+    let mut intervals = Vec::new();
     let (mut first, mut last, mut exposure, mut correction) = (f64::INFINITY, 0.0_f64, 0., 0.);
     self
       .backend
@@ -142,22 +153,30 @@ impl Session {
           if a < 0. || a >= b {
             return Err(failed(format!("row {} needs 0 <= entry < exit", index + 1)));
           }
-          match exact_integer_code(cell(2)?) {
-            Some(0) => {}
-            Some(1) => times.push(b),
+          let kind = match exact_integer_code(cell(2)?) {
+            Some(0) => ExitKind::Censor,
+            Some(1) => {
+              times.push(b);
+              ExitKind::Failure
+            }
             _ => {
               return Err(failed(format!(
                 "row {} needs an exact 0 or 1 event",
                 index + 1
               )));
             }
-          }
+          };
           if d.id_variable.is_some() {
             let id = crate::row_conversion::cluster_key(cell(3)?)
               .map_err(failed)?
               .ok_or_else(|| failed(format!("row {} needs a nonmissing subject key", index + 1)))?;
-            histories.entry(id).or_default().push((a, b));
+            histories.entry(id).or_default().push(intervals.len());
           }
+          intervals.push(SurvivalInterval {
+            entry: a,
+            exit: b,
+            kind,
+          });
           first = first.min(a);
           last = last.max(b);
           let value = (b - a) - correction;
@@ -180,12 +199,14 @@ impl Session {
       if spells.len() > 1 {
         multiple_record_subjects += 1;
       }
-      spells.sort_by(|a, b| a.0.total_cmp(&b.0));
+      spells.sort_by(|&a, &b| intervals[a].entry.total_cmp(&intervals[b].entry));
       for pair in spells.windows(2) {
-        if pair[1].0 < pair[0].1 {
+        let a = intervals[pair[1]].entry;
+        let b = intervals[pair[0]].exit;
+        if a < b {
           return Err(failed("overlapping risk intervals within a subject"));
         }
-        if pair[1].0 > pair[0].1 {
+        if a > b {
           gap_count += 1;
         }
       }
@@ -194,7 +215,7 @@ impl Session {
     times.sort_by(f64::total_cmp);
     times.dedup();
     let n = retained.len();
-    Ok(SurvivalSummary {
+    let summary = SurvivalSummary {
       sample: EstimationSample::new(retained, total, total - n, None, None).map_err(failed)?,
       observation_count: n,
       subject_count: if d.id_variable.is_some() {
@@ -209,6 +230,11 @@ impl Session {
       earliest_entry: first,
       latest_exit: last,
       time_at_risk: exposure,
+    };
+    Ok(Histories {
+      summary,
+      intervals,
+      subjects: histories.into_values().collect(),
     })
   }
 
