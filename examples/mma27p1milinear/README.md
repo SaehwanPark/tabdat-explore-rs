@@ -27,11 +27,11 @@ Classical coefficient inference otherwise uses homoskedastic nonrobust OLS,
 Student-t with `n-3` residual degrees of freedom, and an intercept.
 
 The author program explicitly states that its seed differs from the book tables.
-The published ASCII files contain only `y x1missing x2missing`, not the true
-complete predictors/errors: the original full-data column1 is unavailable here,
-and neither historical book parity nor literal original internal-data parity is
-claimed. The case4 overview says35% missing, but the executed program and
-published input use25% per predictor; the observed input is authoritative.
+The published ASCII files contain only `y x1missing x2missing`. The
+[simulation replay](replay.md) restores the complete predictors for column 1
+and checks columns 2 and 3 at the companion programs' original precision.
+The case 4 overview says 35% missing. The executed program and published
+input use 25% per predictor.
 
 ## Sample and inputs
 
@@ -130,7 +130,7 @@ source/fill/prediction fields and shared-wrong source data. Python and R are
 development-only; production has no dependency on them.
 
 The [case-1 joint-normal multiple-imputation example](normal_mi.md) reports
-separate OLS fits and pooled inference. The original full-data comparison,
-convergence diagnostics and the rest of the textbook inventory remain open.
+separate OLS fits and pooled inference. Compare those estimates with the
+[complete simulated sample](replay.md) and review the [chain diagnostics](chain_diagnostics.md).
 The [eight-case verification](imputation_cases.md) covers all published
 linear and binary-outcome inputs with native imputation.

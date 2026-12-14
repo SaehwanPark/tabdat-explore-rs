@@ -91,12 +91,16 @@ export replay_designs.csv
 use complete_designs
 sql """SELECT * FROM active WHERE case_id=1 ORDER BY source_row""" into case_1
 run replay_models.td
+export replay_case1.csv
 use complete_designs
 sql """SELECT * FROM active WHERE case_id=2 ORDER BY source_row""" into case_2
 run replay_models.td
+export replay_case2.csv
 use complete_designs
 sql """SELECT * FROM active WHERE case_id=3 ORDER BY source_row""" into case_3
 run replay_models.td
+export replay_case3.csv
 use complete_designs
 sql """SELECT * FROM active WHERE case_id=4 ORDER BY source_row""" into case_4
 run replay_models.td
+export replay_case4.csv
