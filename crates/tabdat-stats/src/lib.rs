@@ -10,7 +10,7 @@
 mod bayes_mcmc;
 pub use bayes_mcmc::{
   BAYES_MCMC_RNG, BayesMcmcEstimate, BayesMcmcMetrics, BayesMcmcOptions, BayesMcmcResult,
-  BayesPrior, BayesianPrediction, NamedBayesPrior, fit_bayes_gaussian,
+  BayesPrior, BayesianPrediction, NamedBayesPrior, fit_bayes_gaussian, fit_bayes_logit,
 };
 mod bayesian_ridge;
 pub use bayesian_ridge::{BayesianRidgeResult, PosteriorSlope, fit_bayesian_ridge};

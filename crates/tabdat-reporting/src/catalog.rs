@@ -674,7 +674,7 @@ fn get_command_schema(
         OptionDescriptor { name: "rseed".to_string(), required: false },
         OptionDescriptor { name: "prior".to_string(), required: false },
       ],
-      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]".to_string(),
+      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant]".to_string(),
     }),
     "bayesplot" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

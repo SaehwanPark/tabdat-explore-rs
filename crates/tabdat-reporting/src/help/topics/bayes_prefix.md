@@ -1,24 +1,31 @@
 # bayes_prefix
 
-`bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]`
+`bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant]`
 
-Fit a Gaussian regression by Gibbs sampling. The numbers above are defaults.
+Fit a Gaussian regression by Gibbs sampling or a Bernoulli logit by
+coordinate slice sampling. The prefix options and defaults apply to both.
 Use ordinary numeric columns. A row enters the fit only when y and every
 predictor are finite. Supply distinct predictors, excluding `Intercept` and
-`sigma`. The runtime requires positive variation, full column rank and
-non-negligible residual variation. Weights, cluster keys, robust covariance,
-factor expansion and `bayes: logit` are unavailable here.
+`sigma`. Each predictor needs positive variation. Gaussian sampling requires
+full column rank and non-negligible residual variation. Logit responses
+must be exactly 0 or 1 on complete rows. Proper priors permit separated
+or single-outcome samples. Their results can be sensitive to the prior.
+Weights, cluster keys, robust covariance and factor expansion are unavailable.
 
 ```text
 bayes, draws(2000) seed(42) prior(educ,normal(0,2)): regress wage educ exper
 estat bayes
 predict wage_pp, posterior_predictive std interval level(90)
 predict unused, posterior_predictive saving("draws.parquet")
+
+bayes, seed(1414): logit charter lnrelp
+predict probability, pr interval
+predict replicated, posterior_predictive std
 ```
 
 ## Priors and draws
 
-- Slopes default to independent normals with mean 0 and SD 2.5 sy/sx
+- Gaussian slopes default to independent normals with mean 0 and SD 2.5 sy/sx
   using population SDs in the estimation sample. With an intercept, the
   prior applies at mean predictors. Its default mean is mean y and its
   variance is (2.5 sy)² plus the sum of (mean x times prior SD)² over
@@ -27,9 +34,14 @@ predict unused, posterior_predictive saving("draws.parquet")
   a positive SD. `prior(Intercept,uniform(low,high))` needs increasing
   finite bounds. A bound on the centered intercept need not contain the
   reported intercept. `noconstant` skips centering and the intercept.
-- The residual SD has a fixed half-Student-t prior with 4 degrees of
+- The Gaussian residual SD has a fixed half-Student-t prior with 4 degrees of
   freedom and scale sy. Normal coefficients are drawn together. Any
   uniform prior selects one-at-a-time conditional Gibbs updates.
+- Logit uses independent normal priors with mean zero. The centered
+  intercept SD is 1.5 and each slope SD is 1/sx. Set custom priors as
+  above. The sampler expands a randomized interval for each conditional
+  log density, then shrinks it on rejection. Each sweep updates all
+  coefficients. No residual SD is estimated.
 - Each chain discards `burnin` sweeps (`tune` is an alias), then keeps
   every `thin`th sweep until `draws` have been retained. `seed` or
   `rseed` takes a nonnegative signed 64-bit integer. The deterministic
@@ -41,7 +53,7 @@ Posterior SD describes the draws. MCSE measures simulation error.
 Equal-tail 95% credible limits use pooled empirical quantiles.
 `estat bayes` gives rank-normalized split R-hat with folding, bulk and
 tail effective sample sizes (ESS) and MCSE for the mean and SD. One
-chain cannot report R-hat. A Gibbs sampler has no Hamiltonian divergence
+chain cannot report R-hat. Neither sampler produces a Hamiltonian divergence
 count. Both unavailable entries appear as missing. Inspect multiple chains
 and increase the run length when R-hat approaches or exceeds 1.01 or
 either ESS is below 100 per chain. Passing these checks cannot establish
@@ -50,12 +62,20 @@ convergence.
 ## Prediction
 
 `posterior_predictive` simulates one response per draw and current row
-using current predictors and the retained residual variation. The
+using current predictors. Gaussian draws include residual variation.
+Logit draws are 0 or 1. Interpolation at a jump in the empirical
+distribution can give a fractional endpoint. The
 output is the simulation mean. `interval` adds central type-7 limits
 (default 95%) and `std` adds the population SD. All new columns appear
 together. Missing or nonfinite predictors give NULL. Repeating the call
 on identical rows reproduces values. Changing physical row order changes
 which simulation stream a row receives.
+
+For logit, `predict p, pr interval level(90)` instead averages the
+conditional probabilities and reports their pointwise 90% credible
+interval on the probability scale. The same predictors give the same
+summary even if the row order changes. Omit `interval` for just the
+probability. `se`, `std` and `saving()` are unavailable with Bayesian `pr`.
 
 With `saving(path)` alone the target name is unused. A new local
 `.parquet` contains `observation_index`, `chain`, `draw` (zero-based
@@ -70,8 +90,12 @@ requires hard links on the destination filesystem.
   N times P² <= 20 million.
 - 12 to 10000 retained draws per chain, 1 to 8 chains, 0 to 20000 burn-in
   sweeps and thinning 1 to 100. At most 40000 retained draws and 200000
-  sweeps across chains. Total sweeps times P³ <= 300 million. Chains
-  times draws² times (P+1) <= 2 billion for diagnostics.
+  sweeps across chains. Chains times draws² times (P+1) <= 2 billion
+  for diagnostics.
+- Let S count all sweeps across chains, including warmup. Gaussian
+  sampling requires S × P³ <= 300 million. Logit requires S × N × P
+  <= 40 million and S × N × P² <= 400 million. Likelihood evaluations
+  consume a separate budget of 400 million row contributions.
 - At most 100000 prediction rows and 12 million simulated responses
   (2 million when saving). Responses times predictor count <= 100 million.
   Unrepresentable arithmetic or exhausted rejection sampling fails the

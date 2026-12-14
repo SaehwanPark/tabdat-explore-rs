@@ -16,6 +16,10 @@ required work. The bounded native named-report comparison does not restore fit
 caches or provide general estimates/persistence/formatting parity.
 No author data or code is redistributed here.
 
+The [Bayesian logit extension](bayes.md) uses the same design to compare
+posterior probabilities, individual simulated choices and the ordinary
+logit curve.
+
 ## Source, sample and design
 
 The authors' [program](https://cameron.econ.ucdavis.edu/mmabook/mma14p1binary.do)
