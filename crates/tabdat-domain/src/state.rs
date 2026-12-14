@@ -120,6 +120,8 @@ pub enum EstimationFamily {
   Nonlinear,
   Poisson,
   NegativeBinomial,
+  HurdlePoisson,
+  HurdleNegativeBinomial,
   ZeroInflatedPoisson,
   ZeroInflatedNegativeBinomial,
   Survival,
@@ -442,6 +444,8 @@ pub enum EstimationState {
   /// Legacy normalized placeholder, not an installed fit.
   NegativeBinomial(ModelState),
   NegativeBinomialFit(Box<NegativeBinomialFitState>),
+  /// Joint zero-truncated counts and probability of a positive response.
+  HurdleFit(Box<tabdat_stats::TwoPartCountResult>),
   /// Fully estimated joint count and inflation equations.
   ZeroInflatedFit(Box<tabdat_stats::ZeroInflatedResult>),
   ZeroInflatedPoisson(ModelState),
@@ -536,6 +540,10 @@ impl EstimationState {
       Self::NegativeBinomial(..) | Self::NegativeBinomialFit(..) => {
         EstimationFamily::NegativeBinomial
       }
+      Self::HurdleFit(result) => match result.law {
+        tabdat_stats::TwoPartCountLaw::Poisson => EstimationFamily::HurdlePoisson,
+        tabdat_stats::TwoPartCountLaw::Nb2 => EstimationFamily::HurdleNegativeBinomial,
+      },
       Self::ZeroInflatedFit(result) => match result.law {
         tabdat_stats::ZeroInflatedLaw::Poisson => EstimationFamily::ZeroInflatedPoisson,
         tabdat_stats::ZeroInflatedLaw::Nb2 => EstimationFamily::ZeroInflatedNegativeBinomial,

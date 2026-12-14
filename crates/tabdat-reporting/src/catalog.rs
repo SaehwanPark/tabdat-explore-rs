@@ -44,6 +44,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "help",
   "hettest",
   "histogram",
+  "hurdle",
   "isid",
   "ivregress",
   "join",
@@ -300,6 +301,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Plot],
       name: "histogram".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "hurdle".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1179,6 +1184,21 @@ fn get_command_schema(
       ],
       syntax: "histogram varname, saving(\"file.svg\") noopen [bins=n | discrete] [density] [kdensity]".to_string(),
     }),
+    "hurdle"=>Ok(CommandSchemaResult{
+      arguments:vec![
+        ArgumentDescriptor{name:"depvar".into(),required:true},
+        ArgumentDescriptor{name:"indepvars".into(),required:true},
+      ],
+      help_topic,name:"hurdle".into(),
+      options:vec![
+        OptionDescriptor{name:"positive".into(),required:true},
+        OptionDescriptor{name:"nb2".into(),required:false},
+        OptionDescriptor{name:"robust".into(),required:false},
+        OptionDescriptor{name:"cluster".into(),required:false},
+        OptionDescriptor{name:"noconstant".into(),required:false},
+      ],
+      syntax:"hurdle y xvars, positive(zvars) [nb2] [robust | cluster(unit)] [noconstant]".into(),
+    }),
     "isid" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
         name: "variables".to_string(),
@@ -1649,13 +1669,14 @@ fn get_command_schema(
           name: "n".to_string(),
           required: false,
         },
+        OptionDescriptor { name: "positive".to_string(), required: false },
         OptionDescriptor { name: "pmf".to_string(), required: false },
         OptionDescriptor { name: "se".to_string(), required: false },
         OptionDescriptor { name: "cdf".to_string(), required: false },
         OptionDescriptor { name: "interval".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
+      syntax: "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

@@ -264,16 +264,28 @@ impl Session {
       Command::XtGeeGaussianLog { command } => self.execute_xtgee_gaussian_log(&command),
       Command::XtGeePoisson { command } => self.execute_xtgee_poisson(&command),
       Command::Nbreg { command } => self.execute_nbreg(&command),
-      Command::Zip { command } => self.execute_zero_inflated(
-        tabdat_stats::ZeroInflatedLaw::Poisson,
+      Command::Hurdle { command } => self.execute_two_part_count(
+        count::CountFamily::Hurdle(if command.nb2 {
+          tabdat_stats::TwoPartCountLaw::Nb2
+        } else {
+          tabdat_stats::TwoPartCountLaw::Poisson
+        }),
+        &command.outcome,
+        (&command.predictors, &command.positive_predictors),
+        command.include_intercept,
+        command.robust,
+        command.cluster_variable.as_deref(),
+      ),
+      Command::Zip { command } => self.execute_two_part_count(
+        count::CountFamily::ZeroInflated(tabdat_stats::TwoPartCountLaw::Poisson),
         &command.outcome,
         (&command.predictors, &command.inflate_predictors),
         command.include_intercept,
         command.robust,
         command.cluster_variable.as_deref(),
       ),
-      Command::Zinb { command } => self.execute_zero_inflated(
-        tabdat_stats::ZeroInflatedLaw::Nb2,
+      Command::Zinb { command } => self.execute_two_part_count(
+        count::CountFamily::ZeroInflated(tabdat_stats::TwoPartCountLaw::Nb2),
         &command.outcome,
         (&command.predictors, &command.inflate_predictors),
         command.include_intercept,

@@ -1,5 +1,5 @@
 //! Log likelihood, scores and negative Hessian in the count index,
-//! inflation index and (for NB2) log alpha. The entire joint matrix is
+//! logit index and (for NB2) log alpha. The entire joint matrix is
 //! needed even when reporting a single equation.
 use super::*;
 use crate::nb2::{CountCache, log_ratio_remainder, softplus};
@@ -19,6 +19,7 @@ struct Row {
 
 struct Distribution<'a> {
   factorial: &'a [f64],
+  hurdle: bool,
   nb: Option<(f64, f64, CountCache)>,
 }
 
@@ -36,18 +37,16 @@ impl<'a> Distribution<'a> {
     };
     Some(Self {
       factorial: &design.factorial,
+      hurdle: design.hurdle,
       nb,
     })
   }
 
-  fn row(&self, y: usize, eta: f64, zeta: f64) -> Option<Row> {
-    let mu = eta.exp();
-    if !(mu > 0.0 && mu.is_finite() && zeta.is_finite()) {
-      return None;
-    }
+  // Log mass, count score and negative curvature, dispersion score and
+  // negative curvature, then the off-diagonal information.
+  fn count(&self, y: usize, eta: f64, mu: f64) -> (f64, f64, f64, f64, f64, f64) {
     let count = y as f64;
-    // Count likelihood in the same NB2 parameterization as nbreg.
-    let (log_f, s, h, sa, ha, cross) = if let Some((a, r, cache)) = &self.nb {
+    if let Some((a, r, cache)) = &self.nb {
       let total = r + mu;
       let q = mu / total;
       let ratio = softplus(eta + a);
@@ -71,11 +70,49 @@ impl<'a> Distribution<'a> {
         0.0,
         0.0,
       )
-    };
+    }
+  }
+
+  fn row(&self, y: usize, eta: f64, zeta: f64) -> Option<Row> {
     let lp = -softplus(-zeta);
     let lq = -softplus(zeta);
     let pi = lp.exp();
     let q = lq.exp();
+    if !zeta.is_finite() {
+      return None;
+    }
+    if self.hurdle && y == 0 {
+      return Some(Row {
+        ll: lq,
+        score: [0., -pi, 0.],
+        info: [[0.; 3], [0., pi * q, 0.], [0.; 3]],
+      });
+    }
+    let mu = eta.exp();
+    if !(mu > 0. && mu.is_finite()) {
+      return None;
+    }
+    let (log_f, s, h, sa, ha, cross) = self.count(y, eta, mu);
+    if self.hurdle {
+      // For positive y, log f(y) - log(1-f(0)). With w=f(0)/(1-f(0))
+      // the score is s_y+w*s_0 and the observed information is
+      // I_y+w*I_0 - w*(1+w)*s_0*s_0'. The logit gate factors separately.
+      let (lf0, s0, h0, sa0, ha0, cross0) = self.count(0, eta, mu);
+      let mass = -lf0.exp_m1();
+      let w = lf0.exp() / mass;
+      let ll = lp + log_f - mass.ln();
+      if !ll.is_finite() || !w.is_finite() {
+        return None;
+      }
+      let ix = h + w * h0 - (w * s0) * ((1. + w) * s0);
+      let ia = ha + w * ha0 - (w * sa0) * ((1. + w) * sa0);
+      let xa = cross + w * cross0 - (w * s0) * ((1. + w) * sa0);
+      return Some(Row {
+        ll,
+        score: [s + w * s0, q, sa + w * sa0],
+        info: [[ix, 0., xa], [0., pi * q, 0.], [xa, 0., ia]],
+      });
+    }
     // For an observed zero, t and w are posterior probabilities of
     // the structural and count components. Evaluate both in log space.
     let (ll, t, w) = if y == 0 {
@@ -174,28 +211,30 @@ mod tests {
       (0..10).map(|i| vec![i as f64, (i % 3) as f64]).collect(),
     )
     .unwrap();
-    for law in [ZeroInflatedLaw::Poisson, ZeroInflatedLaw::Nb2] {
-      let d = Design::new(&p, 1, law).unwrap();
-      let mut b = vec![0.13, -0.51, 0.24, 0.41];
-      if d.nb {
-        b.push(-0.53);
-      }
-      let current = d.evaluate(&b, true).unwrap();
-      let h = 1e-5;
-      for j in 0..b.len() {
-        let mut plus = b.clone();
-        let mut minus = b.clone();
-        plus[j] += h;
-        minus[j] -= h;
-        let a = d.evaluate(&plus, false).unwrap();
-        let c = d.evaluate(&minus, false).unwrap();
-        assert!(((a.ll - c.ll) / (2.0 * h) - current.gradient[j]).abs() < 1e-8);
-        for i in 0..b.len() {
-          let observed = (c.gradient[i] - a.gradient[i]) / (2.0 * h);
-          assert!(
-            (observed - current.information[i][j]).abs() < 1e-8,
-            "{law:?} ({i},{j})"
-          );
+    for hurdle in [false, true] {
+      for law in [ZeroInflatedLaw::Poisson, ZeroInflatedLaw::Nb2] {
+        let d = Design::new(&p, 1, law, hurdle).unwrap();
+        let mut b = vec![0.13, -0.51, 0.24, 0.41];
+        if d.nb {
+          b.push(-0.53);
+        }
+        let current = d.evaluate(&b, true).unwrap();
+        let h = 1e-5;
+        for j in 0..b.len() {
+          let mut plus = b.clone();
+          let mut minus = b.clone();
+          plus[j] += h;
+          minus[j] -= h;
+          let a = d.evaluate(&plus, false).unwrap();
+          let c = d.evaluate(&minus, false).unwrap();
+          assert!(((a.ll - c.ll) / (2.0 * h) - current.gradient[j]).abs() < 1e-8);
+          for i in 0..b.len() {
+            let observed = (c.gradient[i] - a.gradient[i]) / (2.0 * h);
+            assert!(
+              (observed - current.information[i][j]).abs() < 1e-8,
+              "{law:?} ({i},{j})"
+            );
+          }
         }
       }
     }

@@ -75,10 +75,23 @@ pub fn zero_inflated_predict_row(
   x: &[f64],
   z: &[f64],
 ) -> Result<ZeroInflatedPrediction, StatsError> {
+  if fit.is_hurdle() {
+    return Err(invalid("requires a zero-inflated fit"));
+  }
+  let (xb, zg) = indexes(fit, x, z)?;
+  ZeroInflatedPrediction::new(xb, zg, fit.alpha)
+}
+
+pub(super) fn indexes(
+  fit: &TwoPartCountResult,
+  x: &[f64],
+  z: &[f64],
+) -> Result<(f64, f64), StatsError> {
   let c = usize::from(fit.include_intercept);
   let k = x.len() + c;
   if x.len() != fit.predictors.len()
-    || z.len() != fit.inflate_predictors.len()
+    || z.len() != fit.gate_predictors().len()
+    || fit.inflate_predictors.is_empty() == fit.positive_predictors.is_empty()
     || fit.coefficients.len() != k + z.len() + c + usize::from(fit.law == ZeroInflatedLaw::Nb2)
     || (fit.law == ZeroInflatedLaw::Nb2) != fit.alpha.is_some()
     || x.iter().chain(z).any(|v| !v.is_finite())
@@ -96,7 +109,7 @@ pub fn zero_inflated_predict_row(
         .map(|(x, b)| x * b.value),
     )
   };
-  ZeroInflatedPrediction::new(index(0, x), index(k, z), fit.alpha)
+  Ok((index(0, x), index(k, z)))
 }
 
 #[cfg(test)]

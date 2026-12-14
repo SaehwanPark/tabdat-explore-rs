@@ -579,13 +579,16 @@ fn control_function_report(r: &tabdat_stats::ControlFunctionResult) -> String {
   text
 }
 
-fn zero_inflated_report(r: &tabdat_stats::ZeroInflatedResult) -> String {
-  let model = match r.law {
-    tabdat_stats::ZeroInflatedLaw::Poisson => "Poisson (ZIP)",
-    tabdat_stats::ZeroInflatedLaw::Nb2 => "negative binomial (ZINB2)",
+fn two_part_count_report(r: &tabdat_stats::TwoPartCountResult) -> String {
+  use tabdat_stats::TwoPartCountLaw::{Nb2, Poisson};
+  let model = match (r.is_hurdle(), r.law) {
+    (true, Poisson) => "Hurdle Poisson with logit participation",
+    (true, Nb2) => "Hurdle NB2 with logit participation",
+    (false, Poisson) => "Zero-inflated Poisson (ZIP) with logit structural zeros",
+    (false, Nb2) => "Zero-inflated negative binomial (ZINB2) with logit structural zeros",
   };
   let mut text = format!(
-    "Zero-inflated {model} with logit structural zeros\nOutcome = {}, N = {}, candidates = {}, dropped = {}\n",
+    "{model}\nOutcome = {}, N = {}, candidates = {}, dropped = {}\n",
     r.outcome.escape_debug(),
     r.observation_count,
     r.sample
@@ -641,7 +644,12 @@ fn zero_inflated_report(r: &tabdat_stats::ZeroInflatedResult) -> String {
     )
     .unwrap();
   }
-  writeln!(text,"Count coefficients model log component means. Inflation coefficients model structural-zero log odds.\nAsymptotic normal inference, 95% intervals.").unwrap();
+  if r.is_hurdle() {
+    writeln!(text,"Positive counts = {}. Count coefficients model log means before zero truncation. Positive coefficients model log odds of Y > 0.",r.observation_count-r.observed_zeros).unwrap();
+  } else {
+    writeln!(text,"Count coefficients model log component means. Inflation coefficients model structural-zero log odds.").unwrap();
+  }
+  writeln!(text, "Asymptotic normal inference, 95% intervals.").unwrap();
   text.push_str(&normal_estimates(&r.coefficients));
   text
 }
@@ -5145,7 +5153,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
-    ExecutionResult::ZeroInflated(result) => zero_inflated_report(result),
+    ExecutionResult::ZeroInflated(result) | ExecutionResult::Hurdle(result) => {
+      two_part_count_report(result)
+    }
     ExecutionResult::Nbreg(result) => nb2_report(result),
     ExecutionResult::NbregMarginalEffects(result) => format!(
       "NB2 continuous average partial effects; retained estimation N = {}\nPredictor-column derivatives beta_j*mean(mu), not discrete changes or original-variable chain rules.\nDelta-method uncertainty conditional on observed X; {}, asymptotic normal 95% intervals. Uses beta block of FULL joint beta/lnalpha covariance.\n{}{}{}{}",

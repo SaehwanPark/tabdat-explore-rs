@@ -26,7 +26,7 @@ How to invoke:
 `estat countprob [, max(10)]` (after Poisson or NB2)
 `estat countgof [, max(10)]` (after a model-based unclustered or one-way
 clustered NB2 fit)
-`estat gof` (after `zip` or `zinb`)
+`estat gof` (after `hurdle`, `zip` or `zinb`)
 `estat gof, group(10)` (after an unweighted model-based logit or probit fit)
 `estat classification [, cutoff(#)]` (after logit or probit; default cutoff 0.5)
 
@@ -92,12 +92,13 @@ Notes:
 
 ## Zero-inflated count diagnostics
 
-After `zip` or `zinb`, `estat gof` uses the retained joint sample and
+After `hurdle`, `zip` or `zinb`, `estat gof` uses the retained joint sample and
 returns the fitted log likelihood, the two-intercept null and pseudo R²
 when available, Pearson sum, AIC, BIC, optional log dispersion, N and
 observed and expected numbers of zeros. The Pearson sum has no calibrated
 reference test here. The likelihood criteria count all parameters in both
-equations, including joint log dispersion for `zinb`. See `help zip`.
+equations, including log dispersion for `zinb` and `hurdle` with `nb2`.
+See `help zip` and `help hurdle`.
 
 ## Dynamic-panel residual serial correlation
 

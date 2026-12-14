@@ -1337,7 +1337,8 @@ impl Session {
       }
     }
     if command.subcommand == EstatSubcommand::Gof
-      && let Some(EstimationState::ZeroInflatedFit(fit)) = &self.estimation
+      && let Some(EstimationState::ZeroInflatedFit(fit) | EstimationState::HurdleFit(fit)) =
+        &self.estimation
     {
       return Ok(crate::zero_inflated::goodness_of_fit(fit));
     }
@@ -1791,6 +1792,13 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.kind == PredictKind::HurdlePositiveMean
+      && !matches!(self.estimation, Some(EstimationState::HurdleFit(_)))
+    {
+      return Err(RuntimeError::HurdleFailed {
+        message: "predict positive requires a prior successful hurdle fit".into(),
+      });
+    }
     if matches!(self.estimation, Some(EstimationState::DidFit(_))) {
       return self.execute_did_prediction(command);
     }
@@ -1803,8 +1811,11 @@ impl Session {
     ) {
       return self.execute_cf_prediction(command);
     }
-    if matches!(self.estimation, Some(EstimationState::ZeroInflatedFit(_))) {
-      return self.execute_zero_inflated_prediction(command);
+    if matches!(
+      self.estimation,
+      Some(EstimationState::ZeroInflatedFit(_) | EstimationState::HurdleFit(_))
+    ) {
+      return self.execute_two_part_prediction(command);
     }
     if matches!(
       command.kind,

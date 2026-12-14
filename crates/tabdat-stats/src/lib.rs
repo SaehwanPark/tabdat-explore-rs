@@ -124,8 +124,9 @@ mod multinomial;
 mod nb2;
 mod zero_inflated;
 pub use zero_inflated::{
-  ZeroInflatedCovariance, ZeroInflatedLaw, ZeroInflatedPrediction, ZeroInflatedResult,
-  fit_zero_inflated, zero_inflated_predict_row,
+  HurdlePrediction, TwoPartCountCovariance, TwoPartCountLaw, TwoPartCountResult,
+  ZeroInflatedCovariance, ZeroInflatedLaw, ZeroInflatedPrediction, ZeroInflatedResult, fit_hurdle,
+  fit_zero_inflated, hurdle_predict_row, zero_inflated_predict_row,
 };
 mod nested_logit;
 mod nls;

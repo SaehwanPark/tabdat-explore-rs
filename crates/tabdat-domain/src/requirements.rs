@@ -101,6 +101,7 @@ impl Command {
       | Self::XtGeeGaussianLog { .. }
       | Self::XtGeePoisson { .. }
       | Self::Nbreg { .. }
+      | Self::Hurdle { .. }
       | Self::Zip { .. }
       | Self::Zinb { .. }
       | Self::Clad { .. }

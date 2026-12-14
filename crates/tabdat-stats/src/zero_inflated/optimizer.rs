@@ -21,9 +21,18 @@ impl Design {
     let mut b = vec![0.0; self.axes.len()];
     if self.intercept {
       let zero_fraction = self.y.iter().filter(|&&y| y == 0).count() as f64 / n;
-      let mean = self.y.iter().sum::<usize>() as f64 / n;
-      let pi = zero_fraction * if second { 0.12 } else { 0.75 };
-      b[0] = (mean / (1.0 - pi)).ln();
+      let mean = self.y.iter().map(|&v| v as f64).sum::<f64>() / n;
+      let pi = if self.hurdle {
+        1. - zero_fraction
+      } else {
+        zero_fraction * if second { 0.12 } else { 0.75 }
+      };
+      b[0] = if self.hurdle {
+        let positive_mean = mean / pi;
+        (positive_mean - if second { 0.2 } else { 0.9 }).ln()
+      } else {
+        (mean / (1. - pi)).ln()
+      };
       b[self.k] = pi.ln() - (-pi).ln_1p();
     } else if second {
       b[self.k] = -0.5;

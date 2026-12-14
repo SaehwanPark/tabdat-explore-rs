@@ -6561,3 +6561,40 @@ fn xtreg_between_allows_declared_keys_and_restricts_inference_to_mean_rows() {
     );
   }
 }
+
+#[test]
+fn hurdle_parses_both_count_laws_one_gate_and_a_conditional_prediction() {
+  use tabdat_language::{Command, PredictKind};
+  for (suffix, nb2) in [("", false), (" nb2", true)] {
+    let line = format!("hurdle y x w, positive(z x) noconstant cluster(id){suffix}");
+    let Command::Hurdle { command: c } = parse_command(&line).unwrap() else {
+      panic!()
+    };
+    assert_eq!(c.outcome, "y");
+    assert_eq!(c.predictors, ["x", "w"]);
+    assert_eq!(c.positive_predictors, ["z", "x"]);
+    assert_eq!(c.cluster_variable.as_deref(), Some("id"));
+    assert_eq!(c.nb2, nb2);
+    assert!(!c.include_intercept && !c.robust);
+  }
+  let Command::Predict { command } = parse_command("predict m, positive").unwrap() else {
+    panic!()
+  };
+  assert_eq!(command.kind, PredictKind::HurdlePositiveMean);
+  for bad in [
+    "hurdle y x",
+    "hurdle y x, inflate(z)",
+    "hurdle y x, positive(z) cluster(id) robust",
+    "hurdle y x, positive(z) positive(z)",
+    "hurdle y x, positive(z) nb2 nb2",
+    "hurdle y x, positive(z) nb2(1)",
+    "hurdle y x, positive(z) exposure(e)",
+    "zip y x, positive(z)",
+    "zinb y x, inflate(z) nb2",
+    "predict h, positive n",
+    "predict h, positive(2)",
+    "predict h, positive interval",
+  ] {
+    assert!(parse_command(bad).is_err(), "{bad}");
+  }
+}

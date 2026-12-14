@@ -2,7 +2,7 @@ use tabdat_stats::{
   EstimationProblem, EstimationSample,
   ZeroInflatedCovariance::{Cluster, ModelBased, Robust},
   ZeroInflatedLaw::{self, Nb2, Poisson},
-  fit_zero_inflated, zero_inflated_predict_row,
+  fit_hurdle, fit_zero_inflated, hurdle_predict_row, zero_inflated_predict_row,
 };
 
 fn sample(cluster: bool, intercept: bool) -> EstimationProblem {
@@ -54,6 +54,7 @@ fn check(actual: f64, expected: f64, key: &str) {
 }
 
 fn compare(
+  hurdle: bool,
   law: ZeroInflatedLaw,
   intercept: bool,
   reference: &str,
@@ -67,7 +68,13 @@ fn compare(
     ("cluster", Cluster("unit")),
   ] {
     let problem = sample(tag == "cluster", intercept);
-    let fit = fit_zero_inflated(&problem, 2, law, mode).unwrap();
+    let fit = if hurdle {
+      fit_hurdle(&problem, 2, law, mode)
+    } else {
+      fit_zero_inflated(&problem, 2, law, mode)
+    }
+    .unwrap();
+    assert_eq!(fit.is_hurdle(), hurdle);
     assert_eq!(fit.sample, problem.sample);
     assert_eq!(fit.observation_count, 480);
     assert_eq!(fit.include_intercept, intercept);
@@ -92,7 +99,18 @@ fn compare(
       fit.log_likelihood_null.is_some(),
       fit.pseudo_r_squared.is_some()
     );
-    let mut names = if intercept {
+    let mut names = if hurdle && intercept {
+      vec![
+        "count:intercept",
+        "count:x",
+        "count:w",
+        "positive:intercept",
+        "positive:z",
+        "positive:x",
+      ]
+    } else if hurdle {
+      vec!["count:x", "count:w", "positive:z", "positive:x"]
+    } else if intercept {
       vec![
         "count:intercept",
         "count:x",
@@ -144,24 +162,52 @@ fn compare(
     let fields: Vec<_> = line.split(',').collect();
     let i: usize = fields[0].parse().unwrap();
     let row = &problem.design_matrix[i];
-    let p = zero_inflated_predict_row(&fit, &row[..2], &row[2..]).unwrap();
-    let residual = problem.response[i] - p.mean;
-    let (pmf2, cdf2) = p.probabilities(2).unwrap();
-    let values = [
-      p.xb,
-      p.mean,
-      p.structural_zero_probability,
-      p.zero_probability,
-      pmf2,
-      cdf2,
-      residual,
-      residual / p.variance.sqrt(),
-    ];
-    assert!(p.zero_probability >= p.structural_zero_probability);
-    assert_eq!(
-      p.probabilities(0).unwrap(),
-      (p.zero_probability, p.zero_probability)
-    );
+    let values = if hurdle {
+      let p = hurdle_predict_row(&fit, &row[..2], &row[2..]).unwrap();
+      let residual = problem.response[i] - p.mean;
+      let (pmf2, cdf2) = p.probabilities(2).unwrap();
+      assert!(zero_inflated_predict_row(&fit, &row[..2], &row[2..]).is_err());
+      assert!(p.positive_mean >= 1.);
+      assert_eq!(
+        p.probabilities(0).unwrap(),
+        (p.zero_probability, p.zero_probability)
+      );
+      check(p.positive_probability + p.zero_probability, 1., "gate");
+      check(p.mean, p.positive_mean * p.positive_probability, "mean");
+      vec![
+        p.xb,
+        p.mean,
+        p.positive_probability,
+        p.positive_mean,
+        p.zero_probability,
+        pmf2,
+        cdf2,
+        residual,
+        residual / p.variance.sqrt(),
+      ]
+    } else {
+      assert!(hurdle_predict_row(&fit, &row[..2], &row[2..]).is_err());
+      let p = zero_inflated_predict_row(&fit, &row[..2], &row[2..]).unwrap();
+      let residual = problem.response[i] - p.mean;
+      let (pmf2, cdf2) = p.probabilities(2).unwrap();
+      let values = [
+        p.xb,
+        p.mean,
+        p.structural_zero_probability,
+        p.zero_probability,
+        pmf2,
+        cdf2,
+        residual,
+        residual / p.variance.sqrt(),
+      ];
+      assert!(p.zero_probability >= p.structural_zero_probability);
+      assert_eq!(
+        p.probabilities(0).unwrap(),
+        (p.zero_probability, p.zero_probability)
+      );
+      values.to_vec()
+    };
+    assert_eq!(values.len() + 1, fields.len());
     for (v, expected) in values.into_iter().zip(&fields[1..]) {
       check(v, expected.parse().unwrap(), line);
       totals.1 += 1;
@@ -175,6 +221,7 @@ fn zip_zinb_joint_scores_normal_inference_and_predictions_match_independent_r() 
   macro_rules! case {
     ($law:expr,$constant:expr,$name:literal) => {
       compare(
+        false,
         $law,
         $constant,
         include_str!(concat!("fixtures/zero_inflated/", $name, "_ref.csv")),
@@ -190,6 +237,51 @@ fn zip_zinb_joint_scores_normal_inference_and_predictions_match_independent_r() 
   ];
   assert_eq!(checks.iter().map(|p| p.0).sum::<usize>(), 802);
   assert_eq!(checks.iter().map(|p| p.1).sum::<usize>(), 320);
+}
+
+#[test]
+fn hurdle_full_inference_positive_predictions_and_zero_mass_match_independent_r() {
+  macro_rules! case {
+    ($law:expr,$constant:expr,$name:literal) => {
+      compare(
+        true,
+        $law,
+        $constant,
+        include_str!(concat!("fixtures/hurdle/", $name, "_ref.csv")),
+        include_str!(concat!("fixtures/hurdle/", $name, "_pred.csv")),
+      )
+    };
+  }
+  let checks = [
+    case!(Poisson, true, "poisson"),
+    case!(Poisson, false, "poisson_nc"),
+    case!(Nb2, true, "negbin"),
+    case!(Nb2, false, "negbin_nc"),
+  ];
+  assert_eq!(checks.iter().map(|p| p.0).sum::<usize>(), 806);
+  assert_eq!(checks.iter().map(|p| p.1).sum::<usize>(), 360);
+}
+
+#[test]
+fn hurdle_separation_binary_outcomes_and_rank_only_on_zero_rows_are_rejected() {
+  let fail = |p: &EstimationProblem| fit_hurdle(p, 2, Poisson, ModelBased).unwrap_err();
+  let mut problem = sample(false, true);
+  for y in &mut problem.response {
+    *y = f64::from(*y > 0.);
+  }
+  assert!(fail(&problem).to_string().contains("above one"));
+  let mut problem = sample(false, true);
+  for (x, &y) in problem.design_matrix.iter_mut().zip(&problem.response) {
+    if y > 0. {
+      x[0] = 0.;
+    }
+  }
+  assert!(fail(&problem).to_string().contains("rank"));
+  let mut problem = sample(false, true);
+  for (x, &y) in problem.design_matrix.iter_mut().zip(&problem.response) {
+    x[2] = f64::from(y > 0.);
+  }
+  assert!(fail(&problem).to_string().contains("interior"));
 }
 
 #[test]
