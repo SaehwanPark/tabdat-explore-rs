@@ -198,3 +198,170 @@ fn inadmissible_penalties_bad_names_and_unidentified_refits_fail() {
   .unwrap();
   assert!(fit_regularized(&tiny, Postlasso, 0.1, None, false).is_err());
 }
+
+mod cv {
+  use super::{data, values};
+  use tabdat_stats::{CvEstimator::*, EstimationProblem, fit_regularized_cv};
+
+  #[test]
+  fn independent_folds_grid_selection_and_full_refit() {
+    macro_rules! fixtures {
+      ($name:literal) => {
+        (
+          include_str!(concat!("fixtures/regularized_cv/", $name, ".csv")),
+          include_str!(concat!("fixtures/regularized_cv/", $name, "_fit.csv")),
+        )
+      };
+    }
+    let mut scores = 0;
+    let mut fitted = 0;
+    for (kind, ratios, constant, (grid, refit)) in [
+      (Cvlasso, &[][..], true, fixtures!("lasso")),
+      (Cvridge, &[], true, fixtures!("ridge")),
+      (Cvelasticnet, &[0., 0.5, 1.], true, fixtures!("elastic")),
+      (Cvelasticnet, &[0.9, 0., 0.2], false, fixtures!("origin")),
+    ] {
+      let input = data().with_intercept(constant);
+      let result = fit_regularized_cv(&input, kind, 5, ratios).unwrap();
+      assert_eq!(result.seed, 42);
+      assert_eq!(result.fold_sizes, [4, 3, 3, 3, 3]);
+      assert_eq!(result.estimator, kind);
+      assert_eq!(result.fit.sample, input.sample);
+      assert_eq!(result.fit.include_intercept, constant);
+      assert_eq!(result.grid.len(), grid.lines().count() - 1);
+      for (i, (row, line)) in result.grid.iter().zip(grid.lines().skip(1)).enumerate() {
+        let mut cols = line.split(',');
+        assert_eq!(row.alpha, cols.next().unwrap().parse::<f64>().unwrap());
+        let ratio = cols.next().unwrap();
+        assert_eq!(
+          row.l1_ratio,
+          (ratio != "NA").then(|| ratio.parse().unwrap())
+        );
+        assert_eq!(row.fold_mse.len(), 5);
+        for &value in row.fold_mse.iter().chain([&row.mean_mse]) {
+          let expected = cols.next().unwrap().parse::<f64>().unwrap();
+          // Allow the 1e-12 scaled KKT residual to propagate through
+          // squared predictions. The nearest competing means differ by >1e-6.
+          assert!(
+            (value - expected).abs() <= 2e-10 * expected.abs().max(1.),
+            "{kind:?} {i}: {value} vs {expected}"
+          );
+          scores += 1;
+        }
+        assert_eq!(
+          cols.next(),
+          Some(if i == result.selected_index { "1" } else { "0" })
+        );
+        assert!(cols.next().is_none());
+      }
+      let best = &result.grid[result.selected_index];
+      assert_eq!(result.fit.alpha, best.alpha);
+      assert_eq!(result.fit.l1_ratio, best.l1_ratio);
+      let mut actual = values(&result.fit);
+      for line in refit.lines().skip(1) {
+        let (key, number) = line.split_once(',').unwrap();
+        let expected = number.parse::<f64>().unwrap();
+        let value = actual.remove(key).unwrap();
+        assert!(
+          (value - expected).abs() <= 2e-10 * expected.abs().max(1.),
+          "{key} {value} vs {expected}"
+        );
+        fitted += 1;
+      }
+      assert!(actual.is_empty());
+    }
+    assert_eq!((scores, fitted), (384, 48));
+  }
+
+  #[test]
+  fn repeated_and_tied_candidates_keep_user_order_and_first_minimum() {
+    let mut d = data();
+    d.response.fill(4.);
+    let fit = fit_regularized_cv(&d, Cvelasticnet, 16, &[0.8, 0.1, 0.8, 0.]).unwrap();
+    assert_eq!(fit.grid.len(), 32);
+    assert!(fit.grid.iter().all(|r| r.mean_mse == 0.));
+    assert_eq!(fit.selected_index, 0);
+    assert_eq!(fit.fit.alpha, 0.0001);
+    assert_eq!(fit.fit.l1_ratio, Some(0.8));
+    assert_eq!(fit.fit.r_squared, None);
+    assert_eq!(fit.fit.penalized_intercept, Some(4.));
+    assert_eq!(
+      fit,
+      fit_regularized_cv(&d, Cvelasticnet, 16, &[0.8, 0.1, 0.8, 0.]).unwrap()
+    );
+  }
+
+  #[test]
+  fn validation_outcomes_and_outliers_never_enter_training_moments() {
+    let mut input = data();
+    let mut outlier = input.clone();
+    // First validation block includes row 6. Changing it cannot train
+    // the first fold, regardless of the new validation error.
+    for i in [6, 15, 11, 10] {
+      input.response[i] = 0.;
+      outlier.response[i] = 0.;
+    }
+    outlier.response[6] = 1_000.;
+    for kind in [Cvlasso, Cvridge] {
+      let a = fit_regularized_cv(&input, kind, 5, &[]).unwrap();
+      let b = fit_regularized_cv(&outlier, kind, 5, &[]).unwrap();
+      for (r, t) in a.grid.iter().zip(&b.grid) {
+        let mut train = input.clone();
+        train.response.clear();
+        train.design_matrix.clear();
+        for i in 0..16 {
+          if ![6, 15, 11, 10].contains(&i) {
+            train.response.push(input.response[i]);
+            train.design_matrix.push(input.design_matrix[i].clone());
+          }
+        }
+        train.sample = None;
+        let x = &input.design_matrix[6];
+        let fit =
+          tabdat_stats::fit_regularized(&train, a.fit.estimator, r.alpha, None, false).unwrap();
+        let expected = fit.penalized_intercept.unwrap()
+          + x
+            .iter()
+            .zip(fit.penalized_slopes)
+            .map(|(x, b)| x * b)
+            .sum::<f64>();
+        let actual = (1_000_000. - 4. * (t.fold_mse[0] - r.fold_mse[0])) / 2000.;
+        assert!((actual - expected).abs() < 1e-9);
+      }
+    }
+  }
+
+  #[test]
+  fn reject_malformed_grids_nonfinite_errors_and_infeasible_work() {
+    let mut d = data();
+    for k in [0, 1, 17, 21, usize::MAX] {
+      assert!(fit_regularized_cv(&d, Cvridge, k, &[]).is_err());
+    }
+    for ratios in [
+      &[][..],
+      &[-0.1],
+      &[1.1],
+      &[f64::NAN],
+      &[0.5; 17],
+      &[f64::from_bits(1)],
+    ] {
+      assert!(fit_regularized_cv(&d, Cvelasticnet, 5, ratios).is_err());
+    }
+    assert!(fit_regularized_cv(&d, Cvlasso, 5, &[1.]).is_err());
+    d.response[6] = 1e190;
+    assert!(fit_regularized_cv(&d, Cvlasso, 5, &[]).is_err());
+    let large = EstimationProblem::new(
+      "y",
+      (1..=64).map(|i| format!("x{i}")).collect(),
+      vec![0.; 2000],
+      vec![vec![0.; 64]; 2000],
+    )
+    .unwrap();
+    assert!(
+      fit_regularized_cv(&large, Cvridge, 20, &[])
+        .unwrap_err()
+        .to_string()
+        .contains("work limit")
+    );
+  }
+}

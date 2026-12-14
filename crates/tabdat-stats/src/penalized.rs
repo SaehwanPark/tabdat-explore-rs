@@ -42,6 +42,13 @@ pub(crate) struct TrainingDesign {
   gram: Vec<Vec<f64>>,
 }
 
+/// Training response projected onto the same normalized design. Reused
+/// only for penalties on this response and these rows.
+pub(crate) struct TrainingResponse {
+  center: f64,
+  xy: Vec<f64>,
+}
+
 impl TrainingDesign {
   pub fn new(x: &[Vec<f64>], rows: Vec<usize>, constant: bool) -> Result<Self, StatsError> {
     let n = rows.len();
@@ -109,7 +116,10 @@ impl TrainingDesign {
     l2: f64,
     work: &mut usize,
   ) -> Result<LassoFit, StatsError> {
-    let p = self.columns.len();
+    self.solve(&self.response(y)?, l1, l2, work)
+  }
+
+  pub fn response(&self, y: &[f64]) -> Result<TrainingResponse, StatsError> {
     let n = self.rows.len() as f64;
     let center = if self.constant {
       average(self.rows.iter().map(|&i| y[i]))?
@@ -122,6 +132,19 @@ impl TrainingDesign {
       .iter()
       .map(|c| dot(c, &response) / n)
       .collect::<Vec<_>>();
+    Ok(TrainingResponse { center, xy })
+  }
+
+  pub fn solve(
+    &self,
+    response: &TrainingResponse,
+    l1: f64,
+    l2: f64,
+    work: &mut usize,
+  ) -> Result<LassoFit, StatsError> {
+    let p = self.columns.len();
+    let xy = &response.xy;
+    let center = response.center;
     let penalty = self.scales.iter().map(|s| l1 / s).collect::<Vec<_>>();
     let quadratic = self.scales.iter().map(|s| (l2 / s) / s).collect::<Vec<_>>();
     if quadratic
