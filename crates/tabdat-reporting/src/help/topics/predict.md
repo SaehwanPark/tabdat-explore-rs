@@ -1,9 +1,13 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | mills | ycond | yexpected | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | n | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `clad`, the default or `xb` gives the latent median index.
+  `predict target, median` returns the observed median clipped from below at
+  the fitted censoring limit. Both use the current predictor alone. Missing
+  or nonfinite input gives NULL. See `help clad`.
 - Explicit-formula NLS: default/xb/mean is the nonlinear formula mean on current
   X, not a latent linear index; residuals additionally require current y. Missing
   required inputs give NULL, arithmetic failure is atomic. Parameter-only means

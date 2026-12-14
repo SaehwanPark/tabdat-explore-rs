@@ -1753,6 +1753,11 @@ impl Session {
         "predict kpsurvival requires a prior stcox ..., kp fit".into(),
       ));
     }
+    if matches!(self.estimation, Some(EstimationState::CladFit { .. }))
+      || command.kind == PredictKind::CensoredMedian
+    {
+      return self.execute_clad_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::MaximumScoreFit(_)))
       || command.kind == PredictKind::MaximumScoreClass
     {

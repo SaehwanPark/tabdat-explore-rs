@@ -13,6 +13,7 @@ mod panel_means;
 pub use between_effects::{BetweenEffectsResult, fit_between_effects};
 pub use panel_means::PanelUnitMean;
 mod bootstrap;
+mod clad;
 mod cluster_gmm;
 mod conditional_logit;
 mod conditional_poisson;
@@ -204,6 +205,7 @@ pub use bootstrap::{
   ClusterBootstrapOlsResult, MAX_BOOTSTRAP_REPLICATIONS, MAX_BOOTSTRAP_WORK, bootstrap_ols,
   bootstrap_ols_clustered, bootstrap_ols_clustered_with_draws, bootstrap_ols_with_draws,
 };
+pub use clad::{CladCoefficient, CladDraw, CladLine, CladPass, CladResult, fit_clad};
 pub use cluster_gmm::{ClusterGmmResult, fit_cluster_two_step_gmm};
 pub use conditional_logit::{
   ConditionalLogitEffect, ConditionalLogitMarginalEffects, ConditionalLogitOptions,

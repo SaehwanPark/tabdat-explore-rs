@@ -10,6 +10,7 @@ pub const AVAILABLE_HELP_TOPICS: &[&str] = &[
   "bootstrap",
   "by",
   "cfregress",
+  "clad",
   "clogit",
   "codebook",
   "collapse",
@@ -158,6 +159,7 @@ pub fn load_help_topic_text(topic: &str) -> Option<&'static str> {
     "logit" => Some(include_str!("help/topics/logit.md")),
     "maxscore" => Some(include_str!("help/topics/maxscore.md")),
     "mlogit" => Some(include_str!("help/topics/mlogit.md")),
+    "clad" => Some(include_str!("help/topics/clad.md")),
     "clogit" => Some(include_str!("help/topics/clogit.md")),
     "nlogit" => Some(include_str!("help/topics/nlogit.md")),
     "ologit" => Some(include_str!("help/topics/ologit.md")),
@@ -222,7 +224,8 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 102);
+    assert_eq!(available_help_topics().len(), 103);
+    assert!(available_help_topics().contains(&"clad"));
     assert!(available_help_topics().contains(&"ologit"));
     assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"mi"));

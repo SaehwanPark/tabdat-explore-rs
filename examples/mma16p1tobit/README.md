@@ -10,7 +10,9 @@ source/reference audit and inference/identification limits. The distinct
 original130-row R/independent audits, actual-script/failure checks, independent
 kernel/integration source reviews and passing local workspace gates (PR329). It fills
 the author's described but unexecuted truncated-MLE gap, not historical/table
-parity. CLAD, richer limited outcomes and remaining Chapter16 work stay required.
+parity. [Compare Gaussian Tobit with local CLAD](clad.md) on the
+original simulated sample in §16.9.3, p. 565. It shows how the treatment
+of boundary ties changes the fitted slope and the bootstrap.
 
 The native script/checker validates the exact
 source sample, full joint covariance, all600 point predictions and continuous
@@ -101,5 +103,5 @@ uncensoring probability and its full beta/lnsigma gradient support this audit;
 full internal fitted vectors are not dumped into the fit envelope.
 
 The native author-program extension is not a published coefficient-table replay
-or whole-chapter completion. Additional selection, two-part and CLAD
+or whole-chapter completion. Additional selection, two-part and multivariable CLAD
 workflows remain required.

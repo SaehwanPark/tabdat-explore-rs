@@ -1185,6 +1185,58 @@ uncertainty, generic tests/margins or named survival storage. Net survival and
 conditional UI projections are not all-cause incidence/causal effects. See the
 [exact Table17.8 workflow/evidence](../../examples/mma17p4duration/gompertz.md).
 
+## Local lower-censored median regression
+
+`clad y x, ll(number) seed(integer) [reps(100) dropboundary]` fits
+a single numeric predictor and intercept. The unweighted observation
+must be at or above the lower limit. Each median regression uses the
+same certified LP point solver as `qreg`. Remove fitted values below
+the limit permanently. `dropboundary` removes ties as well. The tie
+tolerance is 128 machine epsilons times the largest absolute magnitude
+among the intercept, slope contribution and limit.
+
+CLI-v1 `CladResult` includes `observation_count`, `censored_count`,
+`sample`, `drop_boundary`, `passes`, `final_observation_count` and
+`final_indices`. The sample maps complete pairs to the original rows.
+Final positions and every `draws[].indices` index the ordered complete
+pairs from zero. Repeated positions keep multiplicity. Pass records
+contain input N, boundary and removal counts, intercept and slope.
+`final_pseudo_r_squared` compares the final linear absolute loss with
+that of a constant median on those same rows. It is null when undefined.
+
+`fitted` carries both coefficients, full-sample censored `absolute_loss`
+and `above_limit_count` excluding ties. `removed_above_limit` counts
+earlier removals now strictly above the limit. The count is also
+available per draw. On the original sample only, `better_pair_line`
+reports a competing line when a valid line through two observations
+lowers the loss by more than 1e−10 in relative terms. The diagnostic
+costs at most a cubic scan over 500 rows. A null result is inconclusive.
+The fit remains local under either outcome.
+
+`seed` is a decimal string. Independent pairs draws use the same
+xoshiro256++ stream as `bootstrap` and restart trimming on every draw.
+`draws` includes the ordered positions, fitted coefficients, final N,
+number of passes, full loss and threshold counts. `covariance_matrix`
+uses the B−1 sample divisor in intercept, slope order. Coefficient
+records include bootstrap mean, bias, SE, `symmetric_interval` using
+t(B−1) and empirical type-2 `percentile_interval`. All intervals have
+nominal level 95%. The strictly lower share `below_count / B` yields
+`bias_correction` z₀ via the standard normal quantile. Numerical ties
+within 256 machine epsilons times max(|estimate|, SE) are counted in
+`tie_count`. The `adjusted_probabilities` are Φ(2z₀ + Φ⁻¹(p)) with
+p of .025 and .975. These give the type-2 `bias_corrected_interval`.
+All three BC fields are null at a lower share of zero or one.
+No acceleration or studentization is applied.
+
+Limits are 10,000 input or prediction rows, 3–500 complete pairs, 2–500
+draws, 50 passes per fit and 500,000 cumulative LAD rows. A failed
+pass or draw aborts the fit and clears prior prediction state without
+changing data or stored estimates. `predict target` or `predict target, xb`
+returns the current latent index. `predict target, median` clips that
+index at the fitted limit. Missing or nonfinite predictors yield NULL.
+No response is required. A prediction error preserves the fit and data.
+See the [worked example and limitations](../../examples/mma16p1tobit/clad.md).
+
 ## Bounded lower-censored Gaussian Tobit
 
 `tobit y xvars, ll(number) [noconstant]` fits unweighted IID homoskedastic
@@ -3249,6 +3301,10 @@ quantile. Null loss/pseudo R² are absent without an intercept (or pseudo R²
 without a positive null loss). These are not likelihood fields.
 
 Sample preparation uses the ordered joint complete-finite numeric cases.
+If the active design lacks rank for QR polishing, exact copies sharing
+both outcome and design may combine dual slack at both endpoints.
+Numerically close rows remain distinct. This leaves the LP, score,
+residual and gap checks in force on the original sample.
 QuantileFit is retained separately from legacy Quantile ModelState, so linear
 fit APIs and existing serialized command fields are unchanged. Status reports
 family quantile, with no invented linear regression metadata. Bare/current-row

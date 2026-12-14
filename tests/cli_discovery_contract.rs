@@ -60,7 +60,7 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 101);
+  assert_eq!(commands.len(), 102);
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["help_topic"], "psbalance");
   let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();
@@ -103,6 +103,7 @@ fn cli_json_lists_commands() {
   assert!(names.contains(&"summarize"));
   assert!(names.contains(&"lincom"));
   assert!(names.contains(&"line"));
+  assert!(names.contains(&"clad"));
   assert!(names.contains(&"qregplot"));
   assert!(names.contains(&"test"));
   assert!(names.contains(&"ttest"));
@@ -153,7 +154,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 101);
+  assert_eq!(commands.len(), 102);
   let balance = commands.iter().find(|c| c["name"] == "psbalance").unwrap();
   assert_eq!(balance["effects"], serde_json::json!(["read"]));
   let matching = commands.iter().find(|c| c["name"] == "psmatch").unwrap();
@@ -902,7 +903,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
+    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
   );
   assert_eq!(
     envelope["data"]["options"],
@@ -916,6 +917,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
       {"name": "pr", "required": false},
       {"name": "outcome", "required": false},
       {"name": "mean", "required": false},
+      {"name": "median", "required": false},
       {"name": "mills", "required": false},
       {"name": "ycond", "required": false},
       {"name": "yexpected", "required": false},
