@@ -198,6 +198,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   predictions, and the subsequent OLS refit. [Choose penalties on five
   sites and test at a sixth](examples/mma16p3selection/cv.md) with saved
   fold errors and a training-mean benchmark.
+- [Check the RAND doctor visit sample](examples/mma20p1count/visits.md)
+  against the authors' corrections and compare inclusive and strict tail counts.
 - [Expected doctor visits and 95% confidence limits](examples/mma20p1count/mean_intervals.md)
   compares `poisson` and `nbreg` using 5,908 person clusters. Use
   `predict fitted, mu interval` for the conditional mean or `predict future, n interval`
