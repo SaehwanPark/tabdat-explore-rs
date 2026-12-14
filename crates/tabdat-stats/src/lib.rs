@@ -58,6 +58,8 @@ mod count_goodness_of_fit;
 mod count_probabilities;
 mod count_residuals;
 mod cox;
+mod hazard_ratio;
+pub use hazard_ratio::{HazardRatio, hazard_ratios};
 mod survival;
 pub use survival::{
   ExitKind, MAX_SURVIVAL_TEST_GROUPS, RankInterval, SubjectDistribution, SurvivalDescription,

@@ -1129,6 +1129,9 @@ pub struct NlCommand {
 /// Cox PH with Breslow ties, optional start times and one-way clusters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StcoxCommand {
+  /// Display one-unit hazard ratios while retaining PH coefficients.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub hazard_ratios: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub entry_variable: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1164,6 +1167,9 @@ pub enum StregFrailty {
 /// is available for exponential fits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StregCommand {
+  /// Display one-unit hazard ratios while retaining PH coefficients.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub hazard_ratios: bool,
   /// The survival time variable.
   pub time_variable: String,
   /// Ordered predictor variables.

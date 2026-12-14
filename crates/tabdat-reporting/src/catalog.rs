@@ -2276,8 +2276,8 @@ fn get_command_schema(
       arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: false }, ArgumentDescriptor { name: "variables".to_string(), required: false }],
       help_topic,
       name: "stcox".to_string(),
-      options: ["failure","enter","robust","cluster","kp","nohr"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
-      syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp nohr] | stcox [vars] [, robust | cluster(group)] [kp nohr] (after stset)".to_string(),
+      options: ["failure","enter","robust","cluster","kp","hr","nohr"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp] [hr | nohr] | stcox [vars] [, robust | cluster(group)] [kp] [hr | nohr] (after stset)".to_string(),
     }),
     "stdescribe"|"stdes" =>Ok(CommandSchemaResult{arguments:vec![],help_topic,name:name.to_owned(),options:vec![],syntax:name.to_owned()}),
     "stsum"=>Ok(CommandSchemaResult{arguments:vec![],help_topic,name:name.to_owned(),
@@ -2307,6 +2307,7 @@ fn get_command_schema(
         },
         OptionDescriptor {name:"robust".into(), required:false},
         OptionDescriptor {name:"noconstant".into(), required:false},
+        OptionDescriptor {name:"hr".into(),required:false},
         OptionDescriptor {name:"nohr".into(), required:false},
         OptionDescriptor {name:"cluster".into(), required:false},
         OptionDescriptor {
@@ -2314,7 +2315,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "streg time [vars], failure(var) dist(exponential) [robust | cluster(group)] [nohr noconstant] | streg time vars, failure(var) dist(weibull | gompertz) [robust nohr noconstant frailty(invgauss)] | streg [vars], dist(name) [options] (after stset)".to_string(),
+      syntax: "streg time [vars], failure(var) dist(exponential) [robust | cluster(group)] [hr | nohr] [noconstant] | streg time vars, failure(var) dist(weibull | gompertz) [hr | nohr] [robust noconstant frailty(invgauss)] | streg [vars], dist(name) [options] (after stset)".to_string(),
     }),
     "sts"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false},ArgumentDescriptor{name:"group".into(),required:false}],

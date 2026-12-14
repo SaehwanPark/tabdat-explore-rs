@@ -195,6 +195,34 @@ fn cell(value: &CellValue) -> String {
   }
 }
 
+fn ph_table(
+  coefficients: &[tabdat_stats::NormalEstimate],
+  ratios: Option<&[tabdat_stats::HazardRatio]>,
+  frailty: bool,
+) -> String {
+  if let Some(rows) = ratios {
+    return crate::parametric::ratio_table(rows, frailty);
+  }
+  let mut table = String::from(
+    "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
+  );
+  for c in coefficients {
+    writeln!(
+      table,
+      "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+      c.name.escape_debug(),
+      c.value,
+      c.standard_error,
+      optional_number(c.statistic),
+      optional_number(c.p_value),
+      optional_number(c.confidence_lower),
+      optional_number(c.confidence_upper)
+    )
+    .unwrap();
+  }
+  table
+}
+
 fn optional_number(value: Option<f64>) -> String {
   value
     .map(|value| value.to_string())
@@ -5392,23 +5420,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output
     }
     ExecutionResult::Cox(r) => {
-      let mut table = String::from(
-        "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
-      );
-      for c in &r.coefficients {
-        writeln!(
-          table,
-          "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-          c.name.escape_debug(),
-          c.value,
-          c.standard_error,
-          optional_number(c.statistic),
-          optional_number(c.p_value),
-          optional_number(c.confidence_lower),
-          optional_number(c.confidence_upper)
-        )
-        .unwrap();
-      }
+      let table = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), false);
       let mut baseline =
         String::from("Baseline reference (all retained covariate means, including dummy means):\n");
       for (name, value) in r.predictor_names.iter().zip(&r.baseline_reference_values) {
@@ -5517,23 +5529,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Exponential(r) => crate::parametric::exponential(r),
     ExecutionResult::Gompertz(r) => {
-      let mut coefficients = String::from(
-        "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
-      );
-      for c in &r.coefficients {
-        writeln!(
-          coefficients,
-          "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-          c.name.escape_debug(),
-          c.value,
-          c.standard_error,
-          optional_number(c.statistic),
-          optional_number(c.p_value),
-          optional_number(c.confidence_lower),
-          optional_number(c.confidence_upper)
-        )
-        .unwrap();
-      }
+      let coefficients = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), false);
       format!(
         "Gompertz proportional-hazards maximum likelihood (entry-zero, single spell)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nDensity log likelihood = {}; Stata-normalized log likelihood = {}\nSame-sample refitted null density log likelihood = {}; normalized = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nFull joint PH beta/natural-gamma covariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}Gamma = {}; SE = {}; z(gamma=0) = {}; p-value = {}; natural normal95 interval = [{}, {}]\nGamma=0 tests exponential within this family, not overall model adequacy. Negative gamma implies positive survival mass at infinity, not identified causal cure.\nNA = unavailable or unrepresentable; zero SE does not imply exact inference.\nxb is X beta (not X beta+gamma*time); hazard/cumhaz/survival use current time and X, including time0 h=exp(xb), H0/S1. Net survival is NOT all-cause joblessness survival or competing-risk incidence; associations are NOT causal effects.\n",
         r.time_variable.escape_debug(),
@@ -5581,23 +5577,11 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       )
     }
     ExecutionResult::Weibull(r) => {
-      let mut coefficients = String::from(
-        "Variable\tPH coefficient\tStd. error\tz\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n",
+      let coefficients = ph_table(
+        &r.coefficients,
+        r.hazard_ratios.as_deref(),
+        r.inverse_gaussian_frailty.is_some(),
       );
-      for c in &r.coefficients {
-        writeln!(
-          coefficients,
-          "{}\t{}\t{}\t{}\t{}\t{}\t{}",
-          c.name.escape_debug(),
-          c.value,
-          c.standard_error,
-          optional_number(c.statistic),
-          optional_number(c.p_value),
-          optional_number(c.confidence_lower),
-          optional_number(c.confidence_upper)
-        )
-        .unwrap();
-      }
       let has_frailty = r.inverse_gaussian_frailty.is_some();
       let frailty_note = if has_frailty {
         "Unshared mean-one inverse-Gaussian frailty. Hazard, cumulative hazard and survival predictions are marginal.\n"

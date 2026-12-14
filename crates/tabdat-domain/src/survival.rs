@@ -61,6 +61,9 @@ pub struct StsetResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeclaredStcoxCommand {
+  /// Display one-unit hazard ratios while retaining PH coefficients.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub hazard_ratios: bool,
   pub predictors: Vec<String>,
   pub robust: bool,
   pub cluster_variable: Option<String>,
@@ -69,6 +72,9 @@ pub struct DeclaredStcoxCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeclaredStregCommand {
+  /// Display one-unit hazard ratios while retaining PH coefficients.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub hazard_ratios: bool,
   pub predictors: Vec<String>,
   pub distribution: crate::StregDistribution,
   pub frailty: Option<crate::StregFrailty>,

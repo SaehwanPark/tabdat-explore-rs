@@ -91,6 +91,11 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
       writeln!(out, "Wald unavailable ({reason})").unwrap();
     }
   }
+  if let Some(rows) = &r.hazard_ratios {
+    out.push_str(&ratio_table(rows, false));
+    out.push_str("Hazard is constant over time at fixed X.\n");
+    return out;
+  }
   out.push_str("\nPH coefficients   Normal inference and 95% confidence limits\n");
   writeln!(
     out,
@@ -113,5 +118,35 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
     .unwrap();
   }
   out.push_str("NA indicates unavailable inference. Hazard is constant over time at fixed X.\n");
+  out
+}
+
+pub(super) fn ratio_table(rows: &[tabdat_stats::HazardRatio], frailty: bool) -> String {
+  let mut out = String::from("\nHazard ratios for a one-unit increase at fixed other predictors\n");
+  if frailty {
+    out.push_str("Conditional on fixed frailty. Marginal hazards can have time-varying ratios.\n");
+  }
+  out.push_str("Delta SE, two-sided log-scale z for HR = 1 and 95% log-Wald limits\n");
+  writeln!(
+    out,
+    "{:<13} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
+    "Variable", "HR", "Std. err.", "z", "P>|z|", "Lower", "Upper"
+  )
+  .unwrap();
+  for row in rows {
+    let name = row.name.escape_debug().to_string();
+    writeln!(
+      out,
+      "{name:<13} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
+      show(row.value),
+      show(row.standard_error),
+      show(row.statistic),
+      show(row.p_value),
+      show(row.confidence_lower),
+      show(row.confidence_upper)
+    )
+    .unwrap();
+  }
+  out.push_str("NA indicates unavailable inference or an unrepresentable value.\n");
   out
 }

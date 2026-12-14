@@ -1,10 +1,20 @@
 # streg
 
 Fit an exponential model with
-`streg time_var [xvars], failure(event_var) dist(exponential) [robust | cluster(group)] [nohr noconstant]`.
+`streg time_var [xvars], failure(event_var) dist(exponential) [robust | cluster(group)] [hr | nohr] [noconstant]`.
 After `stset` omit `time_var` and `failure()`. For a single constant rate
 use `streg, dist(exponential)`. With `noconstant` give at least one predictor.
-All families report PH coefficients. `nohr` explicitly selects this default.
+Choose `hr` to display hazard ratios in predictor order. `nohr` selects
+the default PH coefficients. A ratio is exp(b) for a one-unit change
+holding other predictor columns fixed. It uses a delta-method standard
+error, the log-scale z test of HR = 1 and exponentiated 95% confidence
+limits. Compound changes need all related columns, including interactions.
+JSON preserves the coefficients and adds `hazard_ratios` only with `hr`.
+At least one predictor is required for `hr`. See
+examples/mma17p4duration/hazard_ratios.md for all four models.
+The ratio table omits the intercept, shape and frailty variance. With
+`frailty(invgauss)` ratios are conditional on a fixed frailty value.
+Predicted hazards remain marginal.
 
 ```text
 stset spell, fail(censor1=1)

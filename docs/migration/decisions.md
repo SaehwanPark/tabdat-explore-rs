@@ -75,6 +75,7 @@ This log tracks authority changes and intentional deviations, not feature comple
 | MIG-0059 | Accepted | Survival plots | PR #668 adds `sts graph` with read and plot effects and `StsGraphResult`. The `sts` discovery union now includes plot. Only `saving("new.svg") noopen` requires file access. Existing list and generation effects, contracts, samples and retained models are unchanged. |
 | MIG-0060 | Accepted | Compare survival curves | PR #669 adds read-only `sts test group` with optional `strata()` and four rank weights. `StsTestResult` includes counts, scores, full covariance and a joint chi-squared test. List, generation, graph and command effect discovery remain compatible. |
 | MIG-0061 | Accepted | Exponential duration regression | PR #670 executes `streg ..., dist(exponential)` with optional predictors, supplies `ExponentialResult` and retains `exponential_fit` in the survival family. `nohr` explicitly selects the existing coefficient display on `streg` and `stcox`. Other parametric families still require predictors. The event-offset composition and previous serialized commands remain valid. |
+| MIG-0062 | Accepted | Report PH slopes as ratios | PR #671 adds the `hr` flag to `streg` and `stcox` with predictors. Omission and `nohr` preserve existing commands and output. Only requested reports add `hazard_ratios` and `hazard_ratio_scale`. The retained fit and predictions stay on their original scales. |
 
 MIG-0003 is limited to the
 bounded runtime evaluation; the recorded syntax ports establish Rust command

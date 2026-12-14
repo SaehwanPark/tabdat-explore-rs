@@ -13,6 +13,9 @@ impl Session {
     // Executed fit attempts clear stale inference, not data or labels. Parse errors
     // never reach this boundary and therefore cannot invalidate an existing fit.
     self.estimation = None;
+    if command.hazard_ratios && command.predictors.is_empty() {
+      return Err(cox_error("hr requires at least one predictor".into()));
+    }
     if command.predictors.len() > tabdat_stats::MAX_COX_PARAMETERS {
       return Err(cox_error("at most64 Cox predictors are supported".into()));
     }
@@ -157,6 +160,9 @@ impl Session {
       .map_err(|e| cox_error(e.to_string()))?;
     result.all_failures = all_failures;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
+    if command.hazard_ratios {
+      result.hazard_ratios = Some(tabdat_stats::hazard_ratios(&result.coefficients));
+    }
     Ok(ExecutionResult::Cox(Box::new(result)))
   }
 

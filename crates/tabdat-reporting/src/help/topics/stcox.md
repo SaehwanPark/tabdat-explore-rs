@@ -1,8 +1,15 @@
 # stcox
 
-`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
+`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp] [hr | nohr]`
 
-The `nohr` flag explicitly selects the default PH coefficient display.
+Choose `hr` to display hazard ratios in predictor order. `nohr` selects
+the default PH coefficients. A ratio is exp(b) for a one-unit change
+holding other predictor columns fixed. It uses a delta-method standard
+error, the log-scale z test of HR = 1 and exponentiated 95% confidence
+limits. Compound changes need all related columns, including interactions.
+JSON preserves the coefficients and adds `hazard_ratios` only with `hr`.
+At least one predictor is required for `hr`. See
+examples/mma17p4duration/hazard_ratios.md for all four models.
 
 After `stset`, use `stcox [xvars] [, robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.

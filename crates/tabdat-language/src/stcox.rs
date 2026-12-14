@@ -1,5 +1,22 @@
 use super::*;
 
+pub(super) fn ratio_option(options: &[UseOption], has_predictor: bool) -> Result<bool, ParseError> {
+  let mut selected = options
+    .iter()
+    .filter(|o| matches!(o.name.as_str(), "hr" | "nohr"));
+  let Some(first) = selected.next() else {
+    return Ok(false);
+  };
+  if first.value != UseOptionValue::Flag || selected.next().is_some() {
+    return Err(ParseError::new("choose hr or nohr once without a value"));
+  }
+  let ratios = first.name == "hr";
+  if ratios && !has_predictor {
+    return Err(ParseError::new("hr requires at least one predictor"));
+  }
+  Ok(ratios)
+}
+
 pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   let (arguments, mut options) = match first_unquoted_comma(body) {
     Some(i) => (&body[..i], parse_use_options(&body[i + 1..])?),
@@ -19,7 +36,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     option.name.make_ascii_lowercase();
     if !matches!(
       option.name.as_str(),
-      "failure" | "robust" | "kp" | "enter" | "cluster" | "nohr"
+      "failure" | "robust" | "kp" | "enter" | "cluster" | "hr" | "nohr"
     ) {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
@@ -31,9 +48,6 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
         "stcox option robust does not accept a value",
       ));
     }
-    if option.name == "nohr" && option.value != UseOptionValue::Flag {
-      return Err(ParseError::new("stcox option nohr does not accept a value"));
-    }
     if option.name == "kp" && option.value != UseOptionValue::Flag {
       return Err(ParseError::new("stcox option kp does not accept a value"));
     }
@@ -43,11 +57,8 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       "stcox option robust may only be supplied once",
     ));
   }
-  if options.iter().filter(|o| o.name == "nohr").count() > 1 {
-    return Err(ParseError::new(
-      "stcox option nohr may only be supplied once",
-    ));
-  }
+  let explicit_time = options.iter().any(|o| o.name == "failure");
+  let hazard_ratios = ratio_option(&options, parts.arguments.len() > usize::from(explicit_time))?;
   if options.iter().filter(|o| o.name == "kp").count() > 1 {
     return Err(ParseError::new("stcox option kp may only be supplied once"));
   }
@@ -73,7 +84,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       "stcox accepts either robust or cluster(), not both",
     ));
   }
-  if !options.iter().any(|o| o.name == "failure") {
+  if !explicit_time {
     if entry_variable.is_some() {
       return Err(ParseError::new(
         "use enter() in stset or specify time and failure() together",
@@ -81,6 +92,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::DeclaredStcox {
       command: DeclaredStcoxCommand {
+        hazard_ratios,
         predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
         robust: options.iter().any(|o| o.name == "robust"),
         cluster_variable,
@@ -112,6 +124,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   }
   Ok(Command::Stcox {
     command: StcoxCommand {
+      hazard_ratios,
       entry_variable,
       cluster_variable,
       time_variable: parts.arguments[0].text.clone(),

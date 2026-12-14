@@ -12,6 +12,9 @@ impl Session {
   ) -> Result<ExecutionResult, RuntimeError> {
     // A new fit attempt invalidates stale inference, never its source data/labels.
     self.estimation = None;
+    if command.hazard_ratios && command.predictors.is_empty() {
+      return Err(streg_error("hr requires at least one predictor".into()));
+    }
     if command.frailty.is_some() && command.distribution != StregDistribution::Weibull {
       return Err(streg_error(
         "frailty(invgauss) requires dist(weibull)".into(),
@@ -183,6 +186,11 @@ impl Session {
         .map_err(|e| streg_error(e.to_string()))?;
         result.all_failures = all_failures;
         self.estimation = Some(EstimationState::WeibullFit(Box::new(result.clone())));
+        if command.hazard_ratios {
+          result.hazard_ratios = Some(tabdat_stats::hazard_ratios(
+            &result.coefficients[usize::from(result.include_intercept)..],
+          ));
+        }
         Ok(ExecutionResult::Weibull(Box::new(result)))
       }
       StregDistribution::Gompertz => {
@@ -198,6 +206,11 @@ impl Session {
         .map_err(|e| streg_error(e.to_string()))?;
         result.all_failures = all_failures;
         self.estimation = Some(EstimationState::GompertzFit(Box::new(result.clone())));
+        if command.hazard_ratios {
+          result.hazard_ratios = Some(tabdat_stats::hazard_ratios(
+            &result.coefficients[usize::from(result.include_intercept)..],
+          ));
+        }
         Ok(ExecutionResult::Gompertz(Box::new(result)))
       }
       StregDistribution::Exponential => {
@@ -211,6 +224,11 @@ impl Session {
         .map_err(|e| streg_error(e.to_string()))?;
         result.all_failures = all_failures;
         self.estimation = Some(EstimationState::ExponentialFit(Box::new(result.clone())));
+        if command.hazard_ratios {
+          result.hazard_ratios = Some(tabdat_stats::hazard_ratios(
+            &result.coefficients[usize::from(result.include_intercept)..],
+          ));
+        }
         Ok(ExecutionResult::Exponential(Box::new(result)))
       }
     }
