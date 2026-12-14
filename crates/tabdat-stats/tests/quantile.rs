@@ -98,6 +98,17 @@ fn unsupported_weights_quantiles_rank_nonisolated_and_zero_error_samples_fail() 
       .to_string()
       .contains("not isolated")
   );
+  // A one-ulp difference in the outcome must not pool dual slack.
+  // The two group medians still lie on intervals of positive width.
+  for y in &mut repeated.response[80..] {
+    *y = y.next_up();
+  }
+  assert!(
+    fit_quantile_iid(&repeated, 0.5)
+      .unwrap_err()
+      .to_string()
+      .contains("not isolated")
+  );
   let big = EstimationProblem::new(
     "y",
     vec!["x".into()],

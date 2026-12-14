@@ -177,6 +177,14 @@ fn point_fit_attempt(
   };
   let (ax, ay, beta) = polish(&active)
     .or_else(|error| {
+      if !matches!(
+        error,
+        StatsError::EmptySample
+          | StatsError::ZeroDegreesOfFreedom { .. }
+          | StatsError::SingularMatrix(_)
+      ) {
+        return Err(error);
+      }
       // Identical (X,y) rows share one residual. If it were nonzero,
       // every copy would have its subgradient at the same endpoint.
       // A solver can split a small interior slack across several copies,

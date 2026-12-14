@@ -51,6 +51,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with separate within R² and Gaussian ML standard deviations.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
+- [Censored median regression](examples/mma16p1tobit/clad.md) with a
+  Gaussian benchmark, two boundary rules, bootstrap intervals and a check
+  for lower-loss solutions.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
   [censored and truncated mean overlays](examples/mma16p1tobit/figure.md),
   and [discrete or continuous histograms with

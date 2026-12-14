@@ -224,7 +224,8 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 102);
+    assert_eq!(available_help_topics().len(), 103);
+    assert!(available_help_topics().contains(&"clad"));
     assert!(available_help_topics().contains(&"ologit"));
     assert!(available_help_topics().contains(&"maxscore"));
     assert!(available_help_topics().contains(&"mi"));
