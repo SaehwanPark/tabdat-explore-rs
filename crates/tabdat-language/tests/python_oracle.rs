@@ -101,7 +101,7 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
-    // Installed AR/count extensions add only their names to these lists; keep
+    // Installed condition, AR and count extensions add only their names to these lists; keep
     // the historical corpus and exact delta visible.
     if matches!(
       input,
@@ -117,8 +117,8 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       let expected = case["error"]
         .as_str()
         .unwrap()
-        .replace("vif|firststage", "vif|ar|firststage")
-        .replace("vif, firststage", "vif, ar, firststage")
+        .replace("vif|firststage", "vif|condition|ar|firststage")
+        .replace("vif, firststage", "vif, condition, ar, firststage")
         .replace(
           "margins|gof",
           "margins|overdispersion|classification|countprob|countgof|gof",
