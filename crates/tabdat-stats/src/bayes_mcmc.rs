@@ -2,6 +2,8 @@
 //! chain, retained iteration and original-unit parameter axes, in order.
 mod design;
 mod gaussian;
+mod prediction;
+pub use prediction::BayesianPrediction;
 
 use crate::{
   EstimationProblem, EstimationSample, StatsError,
@@ -228,3 +230,39 @@ fn report(
 }
 
 pub use gaussian::fit_bayes_gaussian;
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn diagnostics_match_arviz_for_continuous_chains() {
+    // arviz_stats 1.1.0, array_stats on four 100-draw rows. Rank R-hat,
+    // bulk ESS, tail ESS (.05, .95), MCSE mean and SD. Allow for the
+    // inverse Gaussian CDF approximation and summation order.
+    let chains = (1..=4)
+      .map(|c| {
+        (1..=100)
+          .map(|i| {
+            let base = (i * i * (7 + 2 * c) + i * (17 + 3 * c) + 31 * c) % 199;
+            base as f64 / 199. - 0.5 + i as f64 / 50000. + c as f64 / 1000.
+          })
+          .collect()
+      })
+      .collect::<Vec<Vec<_>>>();
+    let (point, d) = summarize("x", &chains).unwrap();
+    assert_eq!(point.mcse, d.mcse_mean);
+    for (value, target) in [
+      (d.r_hat, 0.9961494903903366_f64),
+      (d.ess_bulk, 304.07430645538784),
+      (d.ess_tail, 336.22031358081597),
+      (d.mcse_mean, 0.016150163573345262),
+      (d.mcse_sd, 0.007378515006175307),
+    ] {
+      assert!(
+        (value.unwrap() - target).abs() < 1e-8 * target,
+        "{value:?} vs {target}"
+      );
+    }
+  }
+}

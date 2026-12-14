@@ -72,6 +72,37 @@ fn gaussian_default_normal_and_truncated_slopes_match_integrated_posteriors() {
     assert_eq!(r.sample, p.sample);
     assert_eq!(r.samples.len(), 4);
     assert_eq!(r.estimates.len(), if intercept { 3 } else { 2 });
+    let draws = r.predictive_draws(0, &[2.]).unwrap();
+    assert_eq!(draws, r.predictive_draws(0, &[2.]).unwrap());
+    assert_ne!(draws, r.predictive_draws(1, &[2.]).unwrap());
+    assert_eq!(draws.len(), config.draws * config.chains);
+    if intercept {
+      let expected = reference
+        .lines()
+        .find(|l| l.starts_with(&format!("{case}_predictive,")))
+        .unwrap()
+        .split(',')
+        .skip(1)
+        .map(|v| v.parse::<f64>().unwrap())
+        .collect::<Vec<_>>();
+      let pred = r.predictive_summary(0, &[2.], Some(95.)).unwrap();
+      let (lower, upper) = pred.interval.unwrap();
+      assert!(lower < pred.mean && pred.mean < upper);
+      // Use the smallest parameter ESS for the response simulation, which
+      // adds independent observation noise. SD tolerance allows heavier tails.
+      let ess = r
+        .diagnostics
+        .iter()
+        .flat_map(|d| [d.ess_bulk.unwrap(), d.ess_tail.unwrap()])
+        .fold(draws.len() as f64, f64::min);
+      assert!((pred.mean - expected[0]).abs() < 6. * expected[1] / ess.sqrt());
+      assert!((pred.std - expected[1]).abs() < 8. * expected[1] / ess.sqrt());
+      for (q, t) in [(0.025, expected[2]), (0.975, expected[3])] {
+        let cdf = draws.iter().filter(|v| **v <= t).count() as f64 / draws.len() as f64;
+        assert!((cdf - q).abs() <= 6. * (0.025 * 0.975 / ess).sqrt());
+      }
+      checks += 4;
+    }
     for chain in &r.samples {
       assert_eq!(chain.len(), config.draws);
       for draw in chain {
@@ -117,7 +148,7 @@ fn gaussian_default_normal_and_truncated_slopes_match_integrated_posteriors() {
       checks += 4;
     }
   }
-  assert_eq!(checks, 32);
+  assert_eq!(checks, 40);
 }
 
 #[test]
@@ -182,6 +213,18 @@ fn chain_streams_burnin_and_thinning_have_reproducible_draw_positions() {
       .collect::<Vec<_>>()
   );
   assert!(b.diagnostics.iter().all(|v| v.r_hat.is_none()));
+  for x in [vec![], vec![f64::INFINITY], vec![1., 2.]] {
+    assert!(b.predictive_draws(3, &x).is_err());
+  }
+  for level in [0., 100., f64::NAN, 130.] {
+    assert!(b.predictive_summary(3, &[1.], Some(level)).is_err());
+  }
+  assert!(b.predictive_draws(usize::MAX, &[1.]).is_err());
+  let mut forged = b.clone();
+  forged.samples[0][0].pop();
+  assert!(forged.predictive_draws(0, &[1.]).is_err());
+  forged.samples.clear();
+  assert!(forged.predictive_draws(0, &[1.]).is_err());
   opt.seed += 1;
   let c = fit_bayes_gaussian(&p, &opt).unwrap();
   assert_ne!(b.samples, c.samples);
