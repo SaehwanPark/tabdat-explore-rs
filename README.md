@@ -72,6 +72,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   provide a separate observational comparison.
 - [Trace the NSW unemployment correction](examples/mma25p1treatment/earnings.md)
   through group means, overlap membership and four earnings graphs.
+  [Reconstruct the $995 training estimate](examples/mma25p1treatment/training.md)
+  and compare the revised analysis with and without adjustment.
 - [Propensity score diagnostics](examples/mma25p2matching/README.md) with
   treatment-group counts, adaptive blocks, testable covariate differences
   and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)

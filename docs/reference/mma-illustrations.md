@@ -217,7 +217,7 @@ without changing any locator.
 | Figure 25.1 | 880 | Context | Diagram of the response at a treatment threshold. A fitted discontinuity needs a separate design. |
 | Figure 25.2 | 883 | Context | Assignment probabilities under deterministic and probabilistic threshold rules. |
 | Table 25.3 | 890 | Validated | All 26 printed cells under the source flags and 24 means in the corrected log. [NSW and PSID summaries](../../examples/mma25p1treatment/earnings.md) |
-| Table 25.4 | 891 | In progress | Separate cross-section, before/after, difference-in-differences and stratification. Complete the uncertainty comparison. [Evidence](../../examples/mma25p1treatment/README.md) |
+| Table 25.4 | 891 | Validated | [Five comparisons](../../examples/mma25p1treatment/training.md) include HC1 and clustered alternatives. Raw flags plus within-bin controls recover $995. The revised log uses unadjusted contrasts. No stratified SE. |
 | Figure 25.3 | 892 | Validated | [Four earnings panels](../../examples/mma25p1treatment/earnings.md) compare both codings with source-order ties. The earnings cutoff affects dots only. Historical tie ordering remains unknown. |
 | Table 25.5 | 894 | In progress | Reconcile overlap flags and score distributions under the printed and corrected designs. [Evidence](../../examples/mma25p2matching/README.md) |
 | Table 25.6 | 895 | In progress | Reconcile historical weights and estimates. [Corrected DW99 terms and bootstrap caveat](../../examples/mma25p2matching/matching.md) |

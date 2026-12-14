@@ -2,6 +2,8 @@
 
 Start with [Table 25.3 and Figure 25.3](earnings.md) to see how the corrected
 unemployment flags affect group means, overlap membership and earnings curves.
+[Reconcile all five rows of Table 25.4](training.md) including the printed
+$995, the revised $1,562.73 and two uncertainty conventions.
 
 For the program's treated-range restriction and adaptive block tests, see
 [Table 25.5 score balance](../mma25p2matching/README.md). Compare with the
@@ -133,8 +135,8 @@ people and no controls. Balance means are descriptive, do not prove covariate
 balance, and do not test or establish positivity, no unmeasured confounding,
 or a causal effect. The sample selection is based on fitted scores, and its
 uncertainty is not quantified. The workflow deliberately produces **no treatment
-effect or confidence interval**. The author's stratified outcome-regression
-point estimate and valid treatment-effect uncertainty remain separate work.
+effect or confidence interval**. [Stratified outcome comparisons](training.md)
+are available separately. Their uncertainty remains open.
 
 The script rejects missing/nonfinite inputs, invalid binary indicators,
 negative pretreatment earnings, duplicate or unordered keys, nonconverged or
@@ -218,9 +220,8 @@ the point estimate, interval and weight diagnostics at `1e-8 +
 1e-9*abs(reference)`; tiny scores also require `1e-7` relative agreement. An
 independent central-difference check validates the weighted-control-mean
 propensity gradient. A separate 500-person synthetic fixture checks the
-estimated-score sandwich against R. This is a source-specific composition, not
-a general treatment-effects or matching command; the author's stratified
-outcome model, overlap alternatives and additional analyses remain open.
+estimated-score sandwich against R. This is a source-specific composition.
+Compare the [within-bin outcome models](training.md) separately.
 
 ## Overlap-weighted effect
 
@@ -278,11 +279,13 @@ propensity-gradient check validate all 2,675 original scores, weights and
 influence terms, the full design balance, estimate, interval and weight
 summaries at `1e-8 + 1e-9*abs(reference)`, with `1e-7` relative agreement for
 tiny scores. A separate 500-person fixture validates the estimate, sandwich
-and both effective sample sizes against R. This is a bounded source composition,
-not a general overlap-weighting or matching command; the author's stratified
-analysis and additional treatment illustrations remain open.
+and both effective sample sizes against R. This workflow targets the overlap
+population. The [stratified analysis](training.md) uses different weights.
 
 ## Historical propensity-stratified comparison
+
+For all 19 supported bins under the original and revised coding and a
+direct check of the nominal adjustment, see [Table 25.4](training.md).
 
 [`stratified.td`](stratified.td) reproduces the **observed printed calculation**
 from the author program's last Table 25.4 row, not a general matching or
