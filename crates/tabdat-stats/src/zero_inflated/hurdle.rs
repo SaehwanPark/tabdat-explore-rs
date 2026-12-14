@@ -123,7 +123,9 @@ mod tests {
       assert!((p.probabilities(1).unwrap().0 - 1.).abs() < 1e-12);
       assert!((p.probabilities(2).unwrap().0 / expected - 1.).abs() < 1e-10);
       assert!(p.probabilities(100_001).is_err());
-      assert!(HurdlePrediction::new(1000., 0., alpha).is_err());
+      for (xb, zg) in [(1000., 0.), (-1000., 0.), (0., -1000.)] {
+        assert!(HurdlePrediction::new(xb, zg, alpha).is_err());
+      }
     }
   }
 }

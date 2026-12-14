@@ -158,6 +158,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Truncreg { .. }
     | Command::Poisson { .. }
     | Command::Nbreg { .. }
+    | Command::Hurdle { .. }
     | Command::Zip { .. }
     | Command::Zinb { .. }
     | Command::CfRegress { .. }
@@ -2220,10 +2221,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       );
       (data, "CfRegressionResult")
     }
-    ExecutionResult::ZeroInflated(result) => {
-      let (estimator, kind) = match result.law {
-        tabdat_stats::ZeroInflatedLaw::Poisson => ("zero_inflated_poisson", "ZipRegressionResult"),
-        tabdat_stats::ZeroInflatedLaw::Nb2 => ("zero_inflated_nb2", "ZinbRegressionResult"),
+    ExecutionResult::ZeroInflated(result) | ExecutionResult::Hurdle(result) => {
+      use tabdat_stats::TwoPartCountLaw::{Nb2, Poisson};
+      let (estimator, kind) = match (result.is_hurdle(), result.law) {
+        (true, Poisson) => ("hurdle_poisson", "HurdleRegressionResult"),
+        (true, Nb2) => ("hurdle_nb2", "HurdleRegressionResult"),
+        (false, Poisson) => ("zero_inflated_poisson", "ZipRegressionResult"),
+        (false, Nb2) => ("zero_inflated_nb2", "ZinbRegressionResult"),
       };
       let (label, method) = if let Some(c) = &result.cluster {
         (
@@ -2235,14 +2239,20 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       } else {
         ("nonrobust".to_owned(), "joint_observed_information")
       };
-      let mut data = serde_json::to_value(result).expect("finite zero-inflated fit");
+      let mut data = serde_json::to_value(result).expect("finite two-part count fit");
       data["sample"] = result.sample.as_ref().map_or(Value::Null, |s| {
         json!({
           "total_observations":s.total_observations,"dropped_observations":s.dropped_observations
         })
       });
       data["estimator"] = json!(estimator);
-      data["inflation_link"] = json!("logit");
+      if result.is_hurdle() {
+        data["positive_link"] = json!("logit");
+        data["zero_truncated"] = json!(true);
+        data["positive_observations"] = json!(result.observation_count - result.observed_zeros);
+      } else {
+        data["inflation_link"] = json!("logit");
+      }
       data["count_link"] = json!("log");
       data["covariance"] = json!(label);
       data["covariance_method"] = json!(method);
@@ -2254,6 +2264,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "unavailable_without_intercepts"
       } else if result.log_likelihood_null.is_none() {
         "unavailable_no_interior_null_fit"
+      } else if result.is_hurdle() {
+        "count_and_positive_intercepts"
       } else {
         "count_and_inflation_intercepts"
       });

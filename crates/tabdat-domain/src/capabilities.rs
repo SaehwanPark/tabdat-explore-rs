@@ -135,6 +135,7 @@ impl Command {
         "xtgee"
       }
       Command::Nbreg { .. } => "nbreg",
+      Command::Hurdle { .. } => "hurdle",
       Command::Zip { .. } => "zip",
       Command::Zinb { .. } => "zinb",
       Command::Clad { .. } => "clad",
@@ -287,6 +288,7 @@ impl Command {
       | Command::XtGeeGaussianLog { .. }
       | Command::XtGeePoisson { .. } => &[CommandEffect::Read],
       Command::Nbreg { .. } => &[CommandEffect::Read],
+      Command::Hurdle { .. } => &[CommandEffect::Read],
       Command::Zip { .. } => &[CommandEffect::Read],
       Command::Zinb { .. } => &[CommandEffect::Read],
       Command::Clad { .. } => &[CommandEffect::Read],

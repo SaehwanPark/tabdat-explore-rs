@@ -307,6 +307,8 @@ pub enum Command {
   XtGeePoisson { command: XtGeeCommand },
   /// Fit bounded unweighted NB2 with jointly estimated log dispersion.
   Nbreg { command: NbregCommand },
+  /// Fit a logit hurdle and a zero-truncated count model.
+  Hurdle { command: HurdleCommand },
   /// Fit a zero-inflated Poisson regression with logit inflation.
   Zip { command: ZipCommand },
   /// Fit a zero-inflated negative binomial regression with logit inflation.
@@ -918,6 +920,18 @@ pub struct NbregCommand {
   pub include_intercept: bool,
 }
 
+/// Count equation and logit for the probability of positive participation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HurdleCommand {
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub positive_predictors: Vec<String>,
+  pub nb2: bool,
+  pub robust: bool,
+  pub cluster_variable: Option<String>,
+  pub include_intercept: bool,
+}
+
 /// Zero-inflated Poisson with a separate logit equation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ZipCommand {
@@ -1413,6 +1427,8 @@ pub enum PredictKind {
   MultinomialXb(i64),
   /// Conditional mean exp(xb), requested by `n` after Poisson or NB2.
   MeanCount,
+  /// Conditional mean given a positive response after hurdle.
+  HurdlePositiveMean,
   /// Distributional P(Y=k) after Poisson/NB2, k=0..100000.
   CountPmf(usize),
   /// Pointwise delta-method SE for distributional P(Y=k), k=0..100000.

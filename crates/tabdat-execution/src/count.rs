@@ -7,6 +7,7 @@ pub(crate) const MAX_COUNT_POINT_EXPANSION_WORK: usize = 10_000_000;
 pub(crate) enum CountFamily {
   Poisson,
   Nb2,
+  Hurdle(ZeroInflatedLaw),
   ZeroInflated(ZeroInflatedLaw),
   ConditionalPoisson,
   GammaPoisson,
@@ -44,6 +45,7 @@ impl CountFamily {
     match self {
       Self::Poisson => "poisson",
       Self::Nb2 => "nbreg",
+      Self::Hurdle(_) => "hurdle",
       Self::ZeroInflated(ZeroInflatedLaw::Poisson) => "zip",
       Self::ZeroInflated(ZeroInflatedLaw::Nb2) => "zinb",
       Self::ConditionalPoisson | Self::GammaPoisson | Self::NormalPoisson => "xtpoisson",
@@ -53,6 +55,7 @@ impl CountFamily {
     match self {
       Self::Poisson => 9_007_199_254_740_991,
       Self::Nb2
+      | Self::Hurdle(_)
       | Self::ZeroInflated(_)
       | Self::ConditionalPoisson
       | Self::GammaPoisson
@@ -62,6 +65,9 @@ impl CountFamily {
   pub(crate) fn error(self, message: impl Into<String>) -> RuntimeError {
     match self {
       Self::Poisson => RuntimeError::PoissonFailed {
+        message: message.into(),
+      },
+      Self::Hurdle(_) => RuntimeError::HurdleFailed {
         message: message.into(),
       },
       Self::ZeroInflated(_) => RuntimeError::ZeroInflatedFailed {
@@ -81,7 +87,7 @@ impl CountFamily {
   fn count_error(self) -> RuntimeError {
     self.error(match self {
       Self::Poisson => "outcome must be an exact nonnegative integer at most 2^53-1 on the complete finite estimation sample",
-      Self::ZeroInflated(_) => "outcome must be an exact nonnegative integer in 0..100000 on the joint sample",
+      Self::Hurdle(_)|Self::ZeroInflated(_) => "outcome must be an exact nonnegative integer in 0..100000 on the joint sample",
       Self::Nb2 => "NB2 outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
       Self::ConditionalPoisson => "conditional Poisson outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
       Self::GammaPoisson => "gamma RE Poisson outcome must be an exact nonnegative integer in 0..100000 on the complete finite estimation sample",
@@ -98,6 +104,7 @@ impl CountFamily {
     match self {
       Self::Poisson => RuntimeError::PredictPoissonUnsupported,
       Self::Nb2 => RuntimeError::PredictNbregUnsupported,
+      Self::Hurdle(_)=>self.error("predict supports xb, n, pr, positive, pmf(k), cdf(k), residuals or pearson without intervals"),
       Self::ZeroInflated(_) => self.error(
         "predict supports xb, n, pr, pmf(k), cdf(k), residuals or pearson without intervals",
       ),
@@ -219,6 +226,11 @@ impl Session {
               .cell(variables.len())
               .map_err(|_| family.error("could not read cluster cell"))?;
             let Some(group) = cluster_key(cell).map_err(|message| family.error(message))? else {
+              if matches!(family, CountFamily::Hurdle(_)) {
+                return Err(
+                  family.error("requires complete finite cluster keys on the joint hurdle sample"),
+                );
+              }
               if matches!(family, CountFamily::ZeroInflated(_)) {
                 return Err(family.error(
                   "requires complete finite cluster keys on the joint count and inflation sample",
@@ -232,6 +244,13 @@ impl Session {
           };
           // Joint model/cluster exclusions precede finite count-domain rejection.
           let count = count.ok_or_else(|| family.count_error())?;
+          if matches!(
+            family,
+            CountFamily::Hurdle(_) | CountFamily::ZeroInflated(_)
+          ) && retained.len() >= 100_000
+          {
+            return Err(family.error("two-part counts require N<=100000"));
+          }
           retained.push(index);
           response.push(count);
           design.push(values[1..1 + predictors.len()].to_vec());
@@ -941,6 +960,8 @@ fn exact_counts_reject_fractional_decimal_and_wide_integer_rounding_for_each_fam
   for family in [
     CountFamily::Poisson,
     CountFamily::Nb2,
+    CountFamily::Hurdle(ZeroInflatedLaw::Poisson),
+    CountFamily::Hurdle(ZeroInflatedLaw::Nb2),
     CountFamily::ZeroInflated(ZeroInflatedLaw::Poisson),
     CountFamily::ZeroInflated(ZeroInflatedLaw::Nb2),
     CountFamily::ConditionalPoisson,

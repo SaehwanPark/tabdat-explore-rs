@@ -150,6 +150,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "probit",
       "poisson",
       "nbreg",
+      "hurdle",
       "zip",
       "zinb",
       "qreg",
@@ -292,6 +293,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "stcox",
       "poisson",
       "nbreg",
+      "hurdle",
       "zip",
       "zinb",
       "qreg",
@@ -480,8 +482,9 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "nlogit" => parse_nlogit_command(body),
     "poisson" => parse_binary_or_count_response_command("poisson", body),
     "nbreg" => parse_binary_or_count_response_command("nbreg", body),
-    "zip" => parse_zero_inflated_count_command("zip", body),
-    "zinb" => parse_zero_inflated_count_command("zinb", body),
+    "hurdle" => parse_two_part_count_command("hurdle", body),
+    "zip" => parse_two_part_count_command("zip", body),
+    "zinb" => parse_two_part_count_command("zinb", body),
     "clad" => parse_clad_command(body),
     "qreg" => parse_qreg_command(body),
     "maxscore" => parse_maximum_score_command(body),
@@ -4541,12 +4544,11 @@ fn parse_binary_or_count_response_command(
   }
 }
 
-fn parse_zero_inflated_count_command(
-  command_name: &str,
-  body: &str,
-) -> Result<Command, ParseError> {
+fn parse_two_part_count_command(command_name: &str, body: &str) -> Result<Command, ParseError> {
+  let hurdle = command_name == "hurdle";
+  let gate = if hurdle { "positive" } else { "inflate" };
   let syntax =
-    format!("{command_name} expects syntax: {command_name} <y> <xvars>, inflate(<zvars>)");
+    format!("{command_name} expects syntax: {command_name} <y> <xvars>, {gate}(<zvars>)");
   let (argument_body, option_body) = match first_unquoted_comma(body) {
     Some(index) => (&body[..index], Some(&body[index + 1..])),
     None => (body, None),
@@ -4570,10 +4572,9 @@ fn parse_zero_inflated_count_command(
   let mut unsupported = options
     .iter()
     .filter(|option| {
-      !matches!(
-        option.name.as_str(),
-        "inflate" | "robust" | "cluster" | "noconstant"
-      )
+      !(option.name == gate
+        || (hurdle && option.name == "nb2")
+        || matches!(option.name.as_str(), "robust" | "cluster" | "noconstant"))
     })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
@@ -4587,7 +4588,7 @@ fn parse_zero_inflated_count_command(
   }
 
   for option in &options {
-    if matches!(option.name.as_str(), "robust" | "noconstant")
+    if matches!(option.name.as_str(), "robust" | "noconstant" | "nb2")
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -4597,32 +4598,41 @@ fn parse_zero_inflated_count_command(
     }
   }
 
-  let inflate_matches = options
+  if hurdle {
+    for flag in ["nb2", "robust", "noconstant"] {
+      if options.iter().filter(|o| o.name == flag).count() > 1 {
+        return Err(ParseError::new(format!(
+          "hurdle option {flag} may only be supplied once"
+        )));
+      }
+    }
+  }
+  let gate_matches = options
     .iter()
-    .filter(|option| option.name == "inflate")
+    .filter(|option| option.name == gate)
     .collect::<Vec<_>>();
-  if inflate_matches.is_empty() {
+  if gate_matches.is_empty() {
     return Err(ParseError::new(format!(
-      "{command_name} option inflate expects one-or-more variables"
+      "{command_name} option {gate} expects one-or-more variables"
     )));
   }
-  if inflate_matches.len() > 1 {
+  if gate_matches.len() > 1 {
     return Err(ParseError::new(format!(
-      "{command_name} option inflate may only be supplied once"
+      "{command_name} option {gate} may only be supplied once"
     )));
   }
-  let inflate_predictors = match &inflate_matches[0].value {
+  let gate_predictors = match &gate_matches[0].value {
     UseOptionValue::Identifiers(values) => {
       if values.is_empty() {
         return Err(ParseError::new(format!(
-          "{command_name} option inflate expects one-or-more variables"
+          "{command_name} option {gate} expects one-or-more variables"
         )));
       }
       values.clone()
     }
     _ => {
       return Err(ParseError::new(format!(
-        "{command_name} option inflate expects variables"
+        "{command_name} option {gate} expects variables"
       )));
     }
   };
@@ -4670,11 +4680,22 @@ fn parse_zero_inflated_count_command(
   let include_intercept = !options.iter().any(|option| option.name == "noconstant");
 
   match command_name {
+    "hurdle" => Ok(Command::Hurdle {
+      command: HurdleCommand {
+        outcome,
+        predictors,
+        positive_predictors: gate_predictors,
+        nb2: options.iter().any(|o| o.name == "nb2"),
+        robust,
+        cluster_variable: cluster_values,
+        include_intercept,
+      },
+    }),
     "zip" => Ok(Command::Zip {
       command: ZipCommand {
         outcome,
         predictors,
-        inflate_predictors,
+        inflate_predictors: gate_predictors,
         robust,
         cluster_variable: cluster_values,
         include_intercept,
@@ -4684,13 +4705,13 @@ fn parse_zero_inflated_count_command(
       command: ZinbCommand {
         outcome,
         predictors,
-        inflate_predictors,
+        inflate_predictors: gate_predictors,
         robust,
         cluster_variable: cluster_values,
         include_intercept,
       },
     }),
-    _ => unreachable!("unsupported zero-inflated count command: {command_name}"),
+    _ => unreachable!("unsupported two-part count command: {command_name}"),
   }
 }
 
@@ -6630,6 +6651,24 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     None => Vec::new(),
   };
 
+  if options.iter().any(|o| o.name == "positive") {
+    if options.len() != 1 || options[0].value != UseOptionValue::Flag {
+      return Err(ParseError::new(
+        "predict positive takes no value or other options",
+      ));
+    }
+    return Ok(Command::Predict {
+      command: PredictCommand {
+        target_variable,
+        kind: PredictKind::HurdlePositiveMean,
+        count_cutoff_variable: None,
+        interval: false,
+        level: "95.0".into(),
+        std: false,
+        saving: None,
+      },
+    });
+  }
   let mut unsupported = options
     .iter()
     .filter(|opt| {
