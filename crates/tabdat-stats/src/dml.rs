@@ -223,7 +223,16 @@ pub fn fit_linear_dml(
     .standard_error
     .ok_or_else(|| invalid("missing residual regression SE"))?;
   let half = student_t_quantile(0.975, df_residual as f64) * se;
-  if ![b.value, se, b.value - half, b.value + half]
+  if b.statistic.is_some_and(|v| !v.is_finite())
+    || b.p_value.is_some_and(|v| !v.is_finite())
+    || ![
+      outcome_rmse,
+      treatment_rmse,
+      b.value,
+      se,
+      b.value - half,
+      b.value + half,
+    ]
     .iter()
     .all(|v| v.is_finite())
   {

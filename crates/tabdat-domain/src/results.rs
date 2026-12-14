@@ -1193,6 +1193,7 @@ pub enum ExecutionResult {
   XtSum(XtSumResult),
   Panel(PanelResult),
   XtData(XtDataResult),
+  Dml(Box<tabdat_stats::DmlResult>),
   DrDid(Box<tabdat_stats::DrDidResult>),
   Did(Box<tabdat_stats::DidResult>),
   PanelLogit(Box<tabdat_stats::PanelLogitResult>),

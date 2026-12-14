@@ -18,6 +18,7 @@ mod clad;
 mod conditional_logit;
 mod did;
 mod difference_gmm;
+mod dml;
 mod drdid;
 mod estimates;
 mod fixed_effects;
@@ -194,6 +195,7 @@ impl Session {
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),
+      Command::Dml { command } => self.execute_dml(&command),
       Command::DrDid { command } => self.execute_drdid(&command),
       Command::Did { command } => self.execute_did(&command),
       Command::XtLogit { command } => self.execute_xtlogit(&command),

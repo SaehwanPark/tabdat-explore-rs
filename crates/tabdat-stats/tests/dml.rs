@@ -188,3 +188,21 @@ fn invalid_domains_size_and_nearly_absorbed_treatment_fail_explicitly() {
   let fail = fit_linear_dml(&problem, "d", &d, &DmlOptions { folds: 137, ..opt }).unwrap_err();
   assert!(fail.to_string().contains("work limit"), "{fail}");
 }
+
+#[test]
+fn single_arm_training_is_flagged_and_constant_outcomes_have_no_test() {
+  let (mut problem, mut d) = data();
+  d.fill(0.);
+  d[0] = 1.;
+  problem.response.fill(0.);
+  let fit = fit_linear_dml(&problem, "d", &d, &DmlOptions::default()).unwrap();
+  assert_eq!(fit.one_arm_training_folds, 1);
+  assert_eq!(fit.treatment_fit[0], 0.);
+  let b = &fit.coefficients[0];
+  assert_eq!(b.value, 0.);
+  assert_eq!(b.standard_error, Some(0.));
+  assert_eq!(
+    (b.statistic, b.p_value, fit.lci, fit.uci),
+    (None, None, None, None)
+  );
+}

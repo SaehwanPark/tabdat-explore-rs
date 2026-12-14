@@ -2328,6 +2328,14 @@ fn dml_parses_supported_options_and_controls() {
 }
 
 #[test]
+fn dml_seed_and_folds_reject_fractions_that_round_to_whole_numbers() {
+  for option in ["seed(0.999999999999999999)", "folds(5.00000000000000001)"] {
+    let error = parse_command(&format!("dml linear y x, treat(d) {option}")).unwrap_err();
+    assert!(error.to_string().contains("integer value"));
+  }
+}
+
+#[test]
 fn dml_preserves_bounded_parser_diagnostics() {
   let cases = [
     (

@@ -8397,18 +8397,8 @@ fn parse_dml_command(body: &str) -> Result<Command, ParseError> {
         "dml option {opt_name} expects an integer value"
       )));
     };
-    let parsed = value.parse::<f64>().ok().filter(|val| val.is_finite());
-    let Some(parsed) = parsed.filter(|val| val.fract() == 0.0) else {
-      return Err(ParseError::new(format!(
-        "dml option {opt_name} expects an integer value"
-      )));
-    };
-    if parsed < i64::MIN as f64 || parsed > i64::MAX as f64 {
-      return Err(ParseError::new(format!(
-        "dml option {opt_name} expects an integer value"
-      )));
-    }
-    let parsed = parsed as i64;
+    let parsed = exact_option_integer(value)
+      .ok_or_else(|| ParseError::new(format!("dml option {opt_name} expects an integer value")))?;
     if parsed < minimum {
       return Err(ParseError::new(format!(
         "dml option {opt_name} must be at least {minimum}"

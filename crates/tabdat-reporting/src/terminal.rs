@@ -341,6 +341,63 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn dml_report(r: &tabdat_stats::DmlResult) -> String {
+  let mut out = format!(
+    "Partial-linear DML for {} with treatment {}\nN = {} ({} treated, {} controls), dropped {} rows\n{} folds, seed {}, Lasso alpha = {}, nuisance intercept = {}\nControls  {}\n",
+    r.outcome.escape_debug(),
+    r.treatment_variable.escape_debug(),
+    r.observation_count,
+    r.count_treated,
+    r.count_control,
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    r.folds,
+    r.seed,
+    r.alpha,
+    r.include_intercept,
+    r.controls.join(", ").escape_debug(),
+  );
+  let b = &r.coefficients[0];
+  writeln!(
+    out,
+    "Pooled residual regression ({}, Student t df = {})",
+    if r.robust { "HC1" } else { "classical" },
+    r.df_residual
+  )
+  .unwrap();
+  out
+    .push_str("Parameter\tEstimate\tStd. error\tt\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n");
+  writeln!(
+    out,
+    "ATE\t{}\t{}\t{}\t{}\t{}\t{}",
+    b.value,
+    optional_number(b.standard_error),
+    optional_number(b.statistic),
+    optional_number(b.p_value),
+    optional_number(r.lci),
+    optional_number(r.uci)
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "Held-out RMSE  outcome = {:.6}, treatment = {:.6}",
+    r.outcome_rmse, r.treatment_rmse
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "Raw treatment fits [{:.6}, {:.6}], {} outside [0,1]",
+    r.raw_min, r.raw_max, r.outside
+  )
+  .unwrap();
+  if r.one_arm_training_folds != 0 || r.clipped_min <= 1e-4 || r.clipped_max >= 1. - 1e-4 {
+    out.push_str("Warning. Inspect treatment fits and single-group folds with estat dml.\n");
+  }
+  out.push_str(
+    "ATE interpretation assumes a constant additive effect, conditional exogeneity and overlap.\n",
+  );
+  out
+}
+
 fn drdid_report(r: &tabdat_stats::DrDidResult) -> String {
   let mut output = format!(
     "Two-period panel DID ({}) for {}\n{} paired units ({} treated and {} controls), {} rows used, {} rows excluded\n",
@@ -5082,6 +5139,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::Dml(result) => dml_report(result),
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),

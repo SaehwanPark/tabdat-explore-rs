@@ -910,16 +910,14 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "controls".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
       name: "dml".to_string(),
-      options: vec![OptionDescriptor {
-        name: "treat".to_string(),
-        required: true,
-      }],
-      syntax: "dml estimator y controls, treat(var)".to_string(),
+      options: ["treat","folds","alpha","robust","seed","noconstant"].into_iter()
+        .map(|name|OptionDescriptor{name:name.into(),required:name=="treat"}).collect(),
+      syntax: "dml linear y controls, treat(var) [folds(n) alpha(number) robust seed(n) noconstant]".to_string(),
     }),
     "doctor" => Ok(CommandSchemaResult {
       arguments: vec![],
@@ -1051,7 +1049,7 @@ fn get_command_schema(
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat did | estat drdid | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
+      syntax: "estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![

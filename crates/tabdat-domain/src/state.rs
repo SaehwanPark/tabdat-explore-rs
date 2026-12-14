@@ -460,6 +460,7 @@ pub enum EstimationState {
   Did(ModelState),
   DrDidFit(Box<tabdat_stats::DrDidResult>),
   DrDid(ModelState),
+  DmlFit(Box<tabdat_stats::DmlResult>),
   Dml(ModelState),
   DynamicPanel(ModelState),
   DifferenceGmm(Box<crate::DifferenceGmmReport>),
@@ -555,7 +556,7 @@ impl EstimationState {
       Self::PanelLogitFit(..) | Self::PanelLogit(..) => EstimationFamily::PanelLogit,
       Self::DidFit(..) | Self::Did(..) => EstimationFamily::Did,
       Self::DrDidFit(..) | Self::DrDid(..) => EstimationFamily::DrDid,
-      Self::Dml(..) => EstimationFamily::Dml,
+      Self::DmlFit(..) | Self::Dml(..) => EstimationFamily::Dml,
       Self::DynamicPanel(..) | Self::DifferenceGmm(..) => EstimationFamily::DynamicPanel,
       Self::ControlFunctionFit(..) | Self::ControlFunction(..) => EstimationFamily::ControlFunction,
     }
