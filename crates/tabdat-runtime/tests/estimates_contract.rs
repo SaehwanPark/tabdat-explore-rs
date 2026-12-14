@@ -797,3 +797,74 @@ fn hettest_fails_atomically_outside_its_fit_contract() {
   }
   run(&mut s, "predict probability, pr");
 }
+
+#[test]
+fn saved_linear_sums_use_fit_time_weights_centering_and_structural_iv_residuals() {
+  // Base R weighted lm or, for the just-identified IV model,
+  // solve(crossprod(Z,X),crossprod(Z,y)) followed by structural errors.
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  for (name, cmd, tss, rss) in [
+    ("ols", "regress y x, robust", 2.5, 2.22943722943723),
+    ("origin", "regress y x, noconstant", 5., 3.714285714285714),
+    (
+      "weighted",
+      "regress y x if x > 0, wls(w)",
+      2.4,
+      2.257142857142857,
+    ),
+    (
+      "gls",
+      "regress y x, gls(w) cluster(g)",
+      1.5726495726495726,
+      1.292913081090926,
+    ),
+    (
+      "iv",
+      "ivregress 2sls y w, endog(x) iv(z) cluster(g)",
+      2.5,
+      256.28099173553653,
+    ),
+  ] {
+    run(&mut s, cmd);
+    run(&mut s, &format!("estimates store {name}"));
+    let before = s.state();
+    let saved = table(&mut s, name).models.remove(0);
+    let sums = saved.linear_sums_of_squares.unwrap();
+    assert_eq!(s.state(), before);
+    assert!((sums.total - tss).abs() < 2e-14);
+    // The weak fixture leaves little projected variation in x.
+    assert!(
+      (sums.residual - rss).abs() <= 1e-13 * rss,
+      "{name} {sums:?}"
+    );
+    assert_eq!(sums.model, sums.total - sums.residual);
+    assert!(
+      (sums.residual - saved.root_mse.unwrap().powi(2) * saved.df_residual.unwrap() as f64).abs()
+        < 1e-12
+    );
+    if name == "iv" {
+      assert!(sums.model < -250.);
+      assert_eq!(saved.df_residual, Some(7));
+      assert_eq!(saved.inference_degrees_of_freedom, Some(4));
+    }
+    let mut legacy = serde_json::to_value(&saved).unwrap();
+    legacy
+      .as_object_mut()
+      .unwrap()
+      .remove("linear_sums_of_squares");
+    let decoded: tabdat_domain::EstimateSnapshot = serde_json::from_value(legacy).unwrap();
+    assert_eq!(decoded.linear_sums_of_squares, None);
+    assert!(
+      serde_json::to_value(decoded)
+        .unwrap()
+        .get("linear_sums_of_squares")
+        .is_none()
+    );
+  }
+  let names = "ols origin weighted gls iv";
+  let before = table(&mut s, names);
+  run(&mut s, "replace y = 0");
+  run(&mut s, "replace w = 0");
+  assert_eq!(table(&mut s, names), before);
+}

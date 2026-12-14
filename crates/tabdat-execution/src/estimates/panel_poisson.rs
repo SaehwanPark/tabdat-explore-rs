@@ -291,6 +291,7 @@ pub(super) fn snapshot(
     gaussian_log_gee: None,
     limited_outcome: None,
     linear_specification: None,
+    linear_sums_of_squares: None,
     linear_design_terms: Vec::new(),
     nls_model: None,
     nls_centered_r_squared: None,

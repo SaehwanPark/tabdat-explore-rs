@@ -80,6 +80,14 @@ fn json_script_preserves_requested_columns_inference_covariance_and_active_probi
       model["covariance_parameter_names"],
       serde_json::json!(["intercept", "x"])
     );
+    if model["estimator"] == "ols" {
+      let sums = &model["linear_sums_of_squares"];
+      assert_eq!(sums["total"], 2.5);
+      assert!((sums["residual"].as_f64().unwrap() - 2.22943722943723).abs() < 1e-14);
+      assert!((sums["model"].as_f64().unwrap() - 0.27056277056277).abs() < 1e-14);
+    } else {
+      assert!(model.get("linear_sums_of_squares").is_none());
+    }
     let fit_type = match model["estimator"].as_str().unwrap() {
       "ols" => "RegressionResult",
       "logit" => "BinaryLogitResult",
@@ -133,6 +141,11 @@ fn text_and_piped_scripts_show_native_table_conventions_and_same_predictions() {
     "asymptotic_standard_normal",
     "x coefficient\t",
     "OLS R-squared",
+    "Total SS\tNA\t2.500000\tNA",
+    "Residual SS\tNA\t2.229437\tNA",
+    "Model SS\tNA\t0.270563\tNA",
+    "Linear root MSE\tNA\t0.527901\tNA",
+    "Linear residual df\tNA\t8\tNA",
     "Binary McFadden",
     "no refits",
     "not a cross-family",

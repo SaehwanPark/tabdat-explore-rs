@@ -298,6 +298,15 @@ impl EstimateSnapshot {
   }
 }
 
+/// Linear fit sums in the original equation. The model entry may
+/// be negative for structural 2SLS. Weighted fits use effective precisions.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LinearSumsOfSquares {
+  pub total: f64,
+  pub residual: f64,
+  pub model: f64,
+}
+
 /// Reporting uses retained inference, never refits or current-data reconstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstimateSnapshot {
@@ -305,6 +314,8 @@ pub struct EstimateSnapshot {
   pub limited_outcome: Option<LimitedOutcomeDetails>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub linear_specification: Option<LinearReportSpecification>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub linear_sums_of_squares: Option<LinearSumsOfSquares>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub panel: Option<PanelEstimateProvenance>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
