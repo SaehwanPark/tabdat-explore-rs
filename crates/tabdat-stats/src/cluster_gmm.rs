@@ -8,9 +8,13 @@ use crate::distributions::chi_square_tail;
 use crate::matrix::{choice_information_inverse, multiply, multiply_vector, sandwich, transpose};
 use crate::{InstrumentalVariablesProblem, IvOptions, StatsError, fit_two_stage_least_squares};
 
-/// Two-step cluster-moment GMM, including the author's updated-moment diagnostics.
+/// Legacy public name for the original no-constant panel estimator.
+pub type ClusterGmmResult = LinearGmmResult;
+
+/// Two-step linear GMM. The pilot-weight sandwich and objective are primary.
+/// The second covariance and objective retain the Chapter 22 convention.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClusterGmmResult {
+pub struct LinearGmmResult {
   pub parameter_names: Vec<String>,
   pub coefficients: Vec<f64>,
   pub fitted_values: Vec<f64>,
@@ -21,7 +25,84 @@ pub struct ClusterGmmResult {
   pub updated_j: Option<f64>,
   pub fixed_j_p_value: Option<f64>,
   pub updated_j_p_value: Option<f64>,
+  /// Zero for independent rows. Clustered fits count retained groups.
   pub cluster_count: usize,
+}
+
+impl LinearGmmResult {
+  pub fn estimates(&self) -> Vec<crate::LogitEstimate> {
+    self
+      .parameter_names
+      .iter()
+      .zip(&self.coefficients)
+      .enumerate()
+      .map(|(i, (name, &value))| {
+        let standard_error = self.fixed_covariance[i][i].sqrt();
+        let statistic = value / standard_error;
+        let half = 1.959963984540054 * standard_error;
+        crate::LogitEstimate {
+          name: name.clone(),
+          value,
+          standard_error,
+          statistic,
+          p_value: 2. * crate::normal_cdf(-statistic.abs()),
+          confidence_lower: value - half,
+          confidence_upper: value + half,
+        }
+      })
+      .collect()
+  }
+
+  /// Normal contrasts and tests use the sandwich at the fixed pilot weight.
+  pub fn lincom(
+    &self,
+    weights: &[f64],
+    offset: f64,
+    level: f64,
+  ) -> Result<crate::NormalLinearCombinationInferenceResult, StatsError> {
+    let result = crate::post_estimation::linear_combination_normal_inference(
+      &self.coefficients,
+      &self.fixed_covariance,
+      weights,
+      offset,
+      level,
+    )?;
+    if result.standard_error == 0. {
+      return Err(StatsError::IncompatibleHypothesis(
+        "GMM contrast needs positive sampling variance".into(),
+      ));
+    }
+    Ok(result)
+  }
+
+  pub fn test(
+    &self,
+    matrix: &[Vec<f64>],
+    rhs: &[f64],
+  ) -> Result<crate::WaldChiSquareTestResult, StatsError> {
+    if matrix.len() > self.coefficients.len() {
+      return Err(StatsError::IncompatibleHypothesis(
+        "too many restrictions for the GMM fit".into(),
+      ));
+    }
+    crate::post_estimation::wald_chi_square_test(
+      &self.coefficients,
+      &self.fixed_covariance,
+      matrix,
+      rhs,
+    )
+  }
+
+  pub fn index_inference(
+    &self,
+    level: Option<f64>,
+  ) -> Result<crate::LinearIndexInference, StatsError> {
+    crate::LinearIndexInference::normal(
+      self.coefficients.clone(),
+      self.fixed_covariance.clone(),
+      level,
+    )
+  }
 }
 
 // Correlation scaling makes the positive-definiteness test invariant to units.
@@ -58,21 +139,36 @@ pub(crate) fn spd_inverse(matrix: &[Vec<f64>], label: &str) -> Result<Vec<Vec<f6
   )
 }
 
-fn moments(z: &[Vec<f64>], residuals: &[f64], groups: &[String]) -> Vec<Vec<f64>> {
+fn moments(z: &[Vec<f64>], residuals: &[f64], groups: Option<&[String]>) -> Vec<Vec<f64>> {
   let l = z[0].len();
-  let mut sums = BTreeMap::<&str, Vec<f64>>::new();
-  for ((row, u), group) in z.iter().zip(residuals).zip(groups) {
-    let score = sums.entry(group.as_str()).or_insert_with(|| vec![0.0; l]);
-    for j in 0..l {
-      score[j] += row[j] * u;
-    }
-  }
   let mut s = vec![vec![0.0; l]; l];
-  for score in sums.values() {
+  let mut accumulate = |score: &[f64]| {
     for i in 0..l {
       for j in 0..l {
         s[i][j] += score[i] * score[j];
       }
+    }
+  };
+  // Aggregate within each group before taking the outer product. For
+  // independent rows, stream one score at a time without inventing group IDs.
+  if let Some(groups) = groups {
+    let mut sums = BTreeMap::<&str, Vec<f64>>::new();
+    for ((row, u), group) in z.iter().zip(residuals).zip(groups) {
+      let score = sums.entry(group.as_str()).or_insert_with(|| vec![0.0; l]);
+      for j in 0..l {
+        score[j] += row[j] * u;
+      }
+    }
+    for score in sums.values() {
+      accumulate(score);
+    }
+  } else {
+    let mut score = vec![0.; l];
+    for (row, u) in z.iter().zip(residuals) {
+      for j in 0..l {
+        score[j] = row[j] * u;
+      }
+      accumulate(&score);
     }
   }
   s
@@ -125,66 +221,129 @@ fn column_scales(rows: &[Vec<f64>]) -> Result<Vec<f64>, StatsError> {
 pub fn fit_cluster_two_step_gmm(
   problem: &InstrumentalVariablesProblem,
 ) -> Result<ClusterGmmResult, StatsError> {
-  problem.validate()?;
-  let n = problem.response.len();
-  let k = problem.endogenous_names.len();
-  let l = problem.instrument_names.len();
   if problem.include_intercept || !problem.exogenous_names.is_empty() {
     return Err(StatsError::IncompatibleHypothesis(
       "cluster GMM requires noconstant and no included exogenous variables".into(),
     ));
   }
+  if problem
+    .sample
+    .as_ref()
+    .and_then(|s| s.cluster_groups.as_ref())
+    .is_none()
+  {
+    return Err(StatsError::IncompatibleHypothesis(
+      "cluster GMM requires cluster identifiers".into(),
+    ));
+  }
+  fit_linear_two_step_gmm(problem)
+}
+
+/// Unweighted two-step IV with an uncentered HC0 or one-way CR0 moment
+/// matrix. A supplied group vector selects CR0. Include the same constant
+/// and exogenous columns in the structural and instrument matrices.
+pub fn fit_linear_two_step_gmm(
+  problem: &InstrumentalVariablesProblem,
+) -> Result<LinearGmmResult, StatsError> {
+  problem.validate()?;
+  let n = problem.response.len();
+  let included = usize::from(problem.include_intercept) + problem.exogenous_names.len();
+  let k = included + problem.endogenous_names.len();
+  let l = included + problem.instrument_names.len();
   if n > 10_000 || k > 8 || l > 72 {
     return Err(StatsError::IncompatibleHypothesis(
-      "cluster GMM supports at most 10000 rows, 8 regressors and 72 instruments".into(),
+      "linear GMM supports at most 10000 rows, 8 regressors and 72 instruments including the constant and controls".into(),
+    ));
+  }
+  if problem.include_intercept
+    && problem
+      .exogenous_names
+      .iter()
+      .chain(&problem.endogenous_names)
+      .chain(&problem.instrument_names)
+      .any(|s| s == "intercept")
+  {
+    return Err(StatsError::InvalidParameterName(
+      "intercept is reserved when fitting a GMM constant".into(),
     ));
   }
   let groups = problem
     .sample
     .as_ref()
-    .and_then(|s| s.cluster_groups.as_ref())
-    .ok_or_else(|| {
-      StatsError::IncompatibleHypothesis("cluster GMM requires cluster identifiers".into())
-    })?;
-  if groups.len() != n {
-    return Err(StatsError::DimensionMismatch(
-      "cluster identifier count must equal sample size".into(),
-    ));
-  }
-  let cluster_count = groups
-    .iter()
-    .collect::<std::collections::BTreeSet<_>>()
-    .len();
-  if cluster_count <= l {
-    return Err(StatsError::InsufficientObservations(
-      "cluster GMM requires more clusters than instruments".into(),
-    ));
-  }
+    .and_then(|s| s.cluster_groups.as_deref());
+  let cluster_count = if let Some(groups) = groups {
+    if groups.len() != n {
+      return Err(StatsError::DimensionMismatch(
+        "cluster identifier count must equal sample size".into(),
+      ));
+    }
+    let count = groups
+      .iter()
+      .collect::<std::collections::BTreeSet<_>>()
+      .len();
+    if count <= l {
+      return Err(StatsError::InsufficientObservations(
+        "cluster GMM requires more clusters than instruments".into(),
+      ));
+    }
+    count
+  } else {
+    if n <= l {
+      return Err(StatsError::InsufficientObservations(
+        "independent GMM requires more rows than instruments".into(),
+      ));
+    }
+    0
+  };
   let pilot = fit_two_stage_least_squares(problem, &IvOptions::default())?;
   require_residual_variation(&problem.response, &pilot.regression.fitted_values, "pilot")?;
-  let sx = column_scales(&problem.endogenous)?;
-  let sz = column_scales(&problem.instruments)?;
-  let x: Vec<Vec<f64>> = problem
-    .endogenous
+  let augment = |columns: &[Vec<f64>]| {
+    problem
+      .exogenous
+      .iter()
+      .zip(columns)
+      .map(|(included, extra)| {
+        problem
+          .include_intercept
+          .then_some(1.)
+          .into_iter()
+          .chain(included.iter().copied())
+          .chain(extra.iter().copied())
+          .collect()
+      })
+      .collect::<Vec<Vec<f64>>>()
+  };
+  let design = augment(&problem.endogenous);
+  let mut z = augment(&problem.instruments);
+  let sx = column_scales(&design)?;
+  let sz = column_scales(&z)?;
+  let x: Vec<Vec<f64>> = design
     .iter()
     .map(|row| row.iter().zip(&sx).map(|(v, s)| v / s).collect())
     .collect();
-  let z: Vec<Vec<f64>> = problem
-    .instruments
-    .iter()
-    .map(|row| row.iter().zip(&sz).map(|(v, s)| v / s).collect())
-    .collect();
+  for row in &mut z {
+    for (value, scale) in row.iter_mut().zip(&sz) {
+      *value /= scale;
+    }
+  }
   let zt = transpose(&z)?;
   let a = multiply(&zt, &x)?;
   let b = multiply_vector(&zt, &problem.response)?;
   let s1 = moments(&z, &pilot.regression.residuals, groups);
-  let w1 = spd_inverse(&s1, "pilot cluster moment covariance")?;
+  let w1 = spd_inverse(
+    &s1,
+    if groups.is_some() {
+      "pilot cluster moment covariance"
+    } else {
+      "pilot row moment covariance"
+    },
+  )?;
   let at = transpose(&a)?;
   let atw = multiply(&at, &w1)?;
   let bread = spd_inverse(&multiply(&atw, &a)?, "GMM information")?;
   let scaled_beta = multiply_vector(&bread, &multiply_vector(&atw, &b)?)?;
   let coefficients: Vec<_> = scaled_beta.iter().zip(&sx).map(|(b, s)| b / s).collect();
-  let fitted_values = multiply_vector(&problem.endogenous, &coefficients)?;
+  let fitted_values = multiply_vector(&design, &coefficients)?;
   require_residual_variation(&problem.response, &fitted_values, "updated")?;
   let residuals: Vec<_> = problem
     .response
@@ -193,7 +352,14 @@ pub fn fit_cluster_two_step_gmm(
     .map(|(y, f)| y - f)
     .collect();
   let s2 = moments(&z, &residuals, groups);
-  let w2 = spd_inverse(&s2, "updated cluster moment covariance")?;
+  let w2 = spd_inverse(
+    &s2,
+    if groups.is_some() {
+      "updated cluster moment covariance"
+    } else {
+      "updated row moment covariance"
+    },
+  )?;
   let fixed_meat = sandwich(&atw, &s2)?;
   let fixed_scaled = sandwich(&bread, &fixed_meat)?;
   let updated_scaled = spd_inverse(
@@ -261,8 +427,8 @@ pub fn fit_cluster_two_step_gmm(
       "GMM result contains non-finite values".into(),
     ));
   }
-  Ok(ClusterGmmResult {
-    parameter_names: problem.endogenous_names.clone(),
+  let result = LinearGmmResult {
+    parameter_names: pilot.regression.parameter_names,
     coefficients,
     fitted_values,
     residuals,
@@ -273,5 +439,16 @@ pub fn fit_cluster_two_step_gmm(
     fixed_j_p_value,
     updated_j_p_value,
     cluster_count,
-  })
+  };
+  if result.estimates().iter().any(|e| {
+    !e.statistic.is_finite()
+      || !e.p_value.is_finite()
+      || !e.confidence_lower.is_finite()
+      || !e.confidence_upper.is_finite()
+  }) {
+    return Err(StatsError::EstimationFailed(
+      "unrepresentable GMM coefficient inference".into(),
+    ));
+  }
+  Ok(result)
 }

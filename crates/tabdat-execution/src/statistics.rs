@@ -42,6 +42,7 @@ pub(crate) struct PreparedRegression {
 
 #[derive(Clone, Copy)]
 enum NormalTarget<'a> {
+  Gmm(&'a LinearGmmFit),
   Gee(&'a tabdat_stats::GaussianGeeInference),
   Ph(tabdat_stats::PhInference<'a>),
   Quantile(&'a tabdat_stats::QuantileResult),
@@ -55,6 +56,7 @@ enum NormalTarget<'a> {
 impl NormalTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::Gmm(fit) => fit.result.parameter_names.clone(),
       Self::Gee(result) => result.parameter_names(),
       Self::Ph(result) => result.parameter_names(),
       Self::Quantile(result) => result.covariance_parameter_names.clone(),
@@ -88,6 +90,7 @@ impl NormalTarget<'_> {
       Self::Binary(result) => {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
+      Self::Gmm(fit) => fit.result.lincom(weights, offset, confidence_level),
       Self::Gee(result) => result.lincom(weights, offset, confidence_level),
       Self::Ph(result) => result.lincom(weights, offset, confidence_level),
       Self::Quantile(result) => result.lincom(weights, offset, confidence_level),
@@ -107,6 +110,7 @@ impl NormalTarget<'_> {
     r_vector: &[f64],
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
+      Self::Gmm(fit) => fit.result.test(r_matrix, r_vector),
       Self::Gee(result) => result.test(r_matrix, r_vector),
       Self::Ph(result) => result.test(r_matrix, r_vector),
       Self::Quantile(result) => result.test(r_matrix, r_vector),
@@ -596,18 +600,23 @@ impl Session {
   ) -> Result<ExecutionResult, RuntimeError> {
     self.estimation = None;
     if command.estimator == IvEstimator::GeneralizedMethodOfMoments
+      && !command.robust
       && command.cluster_variable.is_none()
     {
       return Err(RuntimeError::IvRegressUnsupportedEstimator {
         estimator: "gmm".to_owned(),
       });
     }
-    if command.estimator == IvEstimator::GeneralizedMethodOfMoments
-      && (command.include_intercept || !command.exogenous.is_empty())
-    {
-      return Err(RuntimeError::IvRegressFailed {
-        message: "clustered GMM requires noconstant and no included exogenous regressors".into(),
-      });
+    let gmm = command.estimator == IvEstimator::GeneralizedMethodOfMoments;
+    if gmm {
+      let included = command.exogenous.len() + usize::from(command.include_intercept);
+      if included + command.endogenous.len() > 8 || included + command.instruments.len() > 72 {
+        return Err(RuntimeError::IvRegressFailed {
+          message:
+            "GMM permits up to 8 regressors and 72 instruments including the constant and controls"
+              .into(),
+        });
+      }
     }
     if command.robust && command.cluster_variable.is_some() {
       return Err(RuntimeError::IvRegressConflictingCovariance);
@@ -758,6 +767,11 @@ impl Session {
           None
         };
 
+        if gmm && response.len() >= 10_000 {
+          return Err(RuntimeError::IvRegressFailed {
+            message: "linear GMM supports at most 10000 retained rows".into(),
+          });
+        }
         retained_indices.push(row_index);
         response.push(outcome);
         exogenous.push(exogenous_row);
@@ -809,24 +823,27 @@ impl Session {
       include_intercept: command.include_intercept,
       sample: Some(sample),
     };
-    if command.estimator == IvEstimator::GeneralizedMethodOfMoments {
-      let result = tabdat_stats::fit_cluster_two_step_gmm(&problem).map_err(|error| {
+    if gmm {
+      let result = tabdat_stats::fit_linear_two_step_gmm(&problem).map_err(|error| {
         RuntimeError::IvRegressFailed {
           message: error.to_string(),
         }
       })?;
-      let fit = ClusterGmmFit {
-        outcome: command.outcome.clone(),
-        instruments: command.instruments.clone(),
-        cluster_variable: command
-          .cluster_variable
-          .clone()
-          .expect("GMM cluster checked above"),
-        sample: problem.sample.clone().expect("sample constructed above"),
+      let fit = Box::new(LinearGmmFit {
+        outcome: problem.outcome,
+        instruments: problem.instrument_names,
+        exogenous: problem.exogenous_names,
+        include_intercept: problem.include_intercept,
+        cluster_variable: command.cluster_variable.clone(),
+        sample: problem.sample.expect("sample constructed above"),
         result,
-      };
-      self.estimation = Some(EstimationState::ClusterGmm(Box::new(fit.clone())));
-      return Ok(ExecutionResult::ClusterGmm(Box::new(fit)));
+      });
+      if fit.cluster_variable.is_some() && !fit.include_intercept && fit.exogenous.is_empty() {
+        self.estimation = Some(EstimationState::ClusterGmm(fit.clone()));
+        return Ok(ExecutionResult::ClusterGmm(fit));
+      }
+      self.estimation = Some(EstimationState::LinearGmm(fit.clone()));
+      return Ok(ExecutionResult::LinearGmm(fit));
     }
     let covariance_type = if let Some(cluster) = &command.cluster_variable {
       tabdat_stats::CovarianceType::Cluster(cluster.clone())
@@ -898,6 +915,9 @@ impl Session {
   fn normal_target(&self) -> Result<Option<NormalTarget<'_>>, &'static str> {
     use tabdat_stats::PhInference;
     Ok(match &self.estimation {
+      Some(EstimationState::LinearGmm(fit) | EstimationState::ClusterGmm(fit)) => {
+        Some(NormalTarget::Gmm(fit))
+      }
       Some(EstimationState::QuantileFit(state)) => Some(NormalTarget::Quantile(state)),
       Some(EstimationState::RandomEffects(state)) => Some(NormalTarget::Re(&state.result)),
       Some(EstimationState::Sureg(state)) => Some(NormalTarget::Sur(&state.fit.model)),
@@ -939,6 +959,7 @@ impl Session {
     }
     let has_intercept = match target {
       Some(NormalTarget::Ph(model)) => model.include_intercept(),
+      Some(NormalTarget::Gmm(fit)) => fit.include_intercept,
       Some(NormalTarget::Quantile(model)) => model.include_intercept,
       Some(NormalTarget::Re(_)) => true,
       _ => false,
@@ -1776,6 +1797,15 @@ impl Session {
       ));
     }
     if command.subcommand == EstatSubcommand::Overid {
+      if let Some(EstimationState::LinearGmm(fit) | EstimationState::ClusterGmm(fit)) =
+        &self.estimation
+      {
+        return fit.hansen_j().map(ExecutionResult::HansenJ).ok_or_else(|| {
+          RuntimeError::EstatOveridFailed(
+            "Hansen J needs more instruments than coefficients".into(),
+          )
+        });
+      }
       if let Some(EstimationState::HausmanTaylor(state)) = &self.estimation {
         return state
           .fit
@@ -2298,11 +2328,13 @@ impl Session {
     }
 
     let (outcome, predictors, intercept, coefficients) = match &self.estimation {
-      Some(EstimationState::ClusterGmm(model)) => (
+      Some(EstimationState::LinearGmm(model) | EstimationState::ClusterGmm(model)) => (
         model.outcome.clone(),
-        model.result.parameter_names.clone(),
-        None,
-        model.result.coefficients.clone(),
+        model.predictors().to_vec(),
+        model
+          .include_intercept
+          .then(|| model.result.coefficients[0]),
+        model.result.coefficients[usize::from(model.include_intercept)..].to_vec(),
       ),
       _ => {
         let model = self

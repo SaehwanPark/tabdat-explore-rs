@@ -893,14 +893,71 @@ pub struct ActivateResult {
   pub dataset: DatasetInfo,
 }
 
-/// Owned clustered two-step IV GMM fit and complete-sample provenance.
+/// Original wire name for no-constant, all-endogenous clustered fits.
+pub type ClusterGmmFit = LinearGmmFit;
+
+/// Retained linear IV GMM design and complete-sample provenance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClusterGmmFit {
+pub struct LinearGmmFit {
   pub outcome: String,
+  /// Excluded instruments, in declaration order.
   pub instruments: Vec<String>,
-  pub cluster_variable: String,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub exogenous: Vec<String>,
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub include_intercept: bool,
+  pub cluster_variable: Option<String>,
   pub sample: tabdat_stats::EstimationSample,
-  pub result: tabdat_stats::ClusterGmmResult,
+  pub result: tabdat_stats::LinearGmmResult,
+}
+
+impl LinearGmmFit {
+  pub fn predictors(&self) -> &[String] {
+    &self.result.parameter_names[usize::from(self.include_intercept)..]
+  }
+
+  pub fn instrument_names(&self) -> Vec<String> {
+    self
+      .include_intercept
+      .then(|| "intercept".to_owned())
+      .into_iter()
+      .chain(self.exogenous.iter().cloned())
+      .chain(self.instruments.iter().cloned())
+      .collect()
+  }
+
+  /// Report the minimized objective, without recomputing the weight at the
+  /// final residuals. There is no test in an exactly identified design.
+  pub fn hansen_j(&self) -> Option<HansenJResult> {
+    let parameter_count = self.result.parameter_names.len();
+    let instrument_count = self.instrument_names().len();
+    Some(HansenJResult {
+      statistic: self.result.fixed_j?,
+      p_value: self.result.fixed_j_p_value?,
+      degrees_of_freedom: instrument_count.checked_sub(parameter_count)?,
+      observation_count: self.sample.retained_count(),
+      parameter_count,
+      instrument_count,
+      cluster_variable: self.cluster_variable.clone(),
+      cluster_count: self
+        .cluster_variable
+        .as_ref()
+        .map(|_| self.result.cluster_count),
+    })
+  }
+}
+
+/// Asymptotic chi-square test of excess moment restrictions after linear IV GMM.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HansenJResult {
+  pub statistic: f64,
+  pub p_value: f64,
+  pub degrees_of_freedom: usize,
+  pub observation_count: usize,
+  pub parameter_count: usize,
+  pub instrument_count: usize,
+  pub cluster_variable: Option<String>,
+  pub cluster_count: Option<usize>,
 }
 
 /// One retained first-difference equation, in original source-row order.
@@ -1434,6 +1491,8 @@ pub enum ExecutionResult {
   Cox(Box<tabdat_stats::CoxResult>),
   CompetingIncidence(Box<CompetingIncidenceReport>),
   ClusterGmm(Box<ClusterGmmFit>),
+  LinearGmm(Box<LinearGmmFit>),
+  HansenJ(HansenJResult),
   DifferenceGmm(Box<DifferenceGmmReport>),
   DifferenceGmmOverid(DifferenceGmmOveridReport),
   DifferenceGmmSerialCorrelation(DifferenceGmmSerialReport),

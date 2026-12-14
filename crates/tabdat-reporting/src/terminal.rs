@@ -5406,6 +5406,50 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       append_difference_gmm_serial_tests(&mut output, &fit.serial_correlation);
       output
     }
+    ExecutionResult::HansenJ(report) => format!(
+      "Hansen J overidentification test (fixed two-step objective)\nN = {} · instruments = {} · parameters = {}\nChi-square({}) = {}, p = {}\nAssumes valid maintained moments and strong identification.\n",
+      report.observation_count,
+      report.instrument_count,
+      report.parameter_count,
+      report.degrees_of_freedom,
+      inference_number(report.statistic),
+      logit_number(report.p_value)
+    ),
+    ExecutionResult::LinearGmm(fit) => {
+      let r = &fit.result;
+      let units = if let Some(name) = &fit.cluster_variable {
+        format!(
+          "{} independent groups on {} (CR0)",
+          r.cluster_count,
+          name.escape_debug()
+        )
+      } else {
+        "independent rows (HC0)".to_owned()
+      };
+      let l = fit.instrument_names().len();
+      let k = r.parameter_names.len();
+      let mut report = format!(
+        "Two-step linear IV GMM\nOutcome {} · N = {} · excluded = {} · instruments = {l} · parameters = {k}\n2SLS pilot, uncentered moments, {units}.\nFixed-weight sandwich. Asymptotic normal 95% limits.\n{}\n",
+        fit.outcome.escape_debug(),
+        fit.sample.retained_count(),
+        fit.sample.dropped_observations,
+        logit_estimates(&r.estimates())
+      );
+      if let Some(test) = fit.hansen_j() {
+        writeln!(
+          report,
+          "Hansen J chi2({}) = {}, p = {}",
+          test.degrees_of_freedom,
+          inference_number(test.statistic),
+          logit_number(test.p_value)
+        )
+        .unwrap();
+      } else {
+        report.push_str("Exactly identified. Hansen J unavailable.\n");
+      }
+      report.push_str("Inference assumes valid maintained moments and strong identification.\n");
+      report
+    }
     ExecutionResult::ClusterGmm(fit) => {
       let r = &fit.result;
       let mut table = String::from(
@@ -5432,7 +5476,11 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         "Clustered two-step linear IV GMM (no intercept)\nOutcome: {}; N = {}; clusters({}) = {}; instruments = {}\nFixed-weight full cluster sandwich; correction 1; asymptotic normal 95%, not Student t.\n{}Fixed-weight Hansen objective J = {}; p = {}; author-updated J = {}; p = {}; df = {} (chi-square asymptotic).\nAuthor-updated SE uses inverse information formed from second-step residuals, not the fixed-weight sandwich. NA = exactly identified.\nAssumes independent clusters and valid moments; relevance tests do not resolve weak identification.\n",
         fit.outcome.escape_debug(),
         fit.sample.retained_count(),
-        fit.cluster_variable.escape_debug(),
+        fit
+          .cluster_variable
+          .as_deref()
+          .unwrap_or_default()
+          .escape_debug(),
         r.cluster_count,
         fit.instruments.len(),
         table,

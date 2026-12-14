@@ -718,7 +718,7 @@ fn ivregress_discovery_describes_executable_2sls_and_clustered_gmm_limits() {
   assert_eq!(envelope["data"]["help_topic"], "ivregress");
   assert_eq!(
     envelope["data"]["syntax"],
-    "ivregress 2sls y [exog...], endog(endog_vars) iv(excluded_instruments) [robust|cluster(var)|noconstant] | ivregress gmm y, endog(endog_vars) iv(excluded_instruments) noconstant cluster(var)"
+    "ivregress 2sls y [exog...], endog(endog_vars) iv(excluded_instruments) [robust|cluster(var)|noconstant] | ivregress gmm y [exog...], endog(endog_vars) iv(excluded_instruments) robust|cluster(var) [noconstant]"
   );
   assert_eq!(
     envelope["data"]["options"],

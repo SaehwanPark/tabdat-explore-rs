@@ -1396,7 +1396,7 @@ impl fmt::Display for RuntimeError {
       Self::CfRegressFailed(message) => write!(formatter,"cfregress: {message}"),
       Self::IvRegressUnsupportedEstimator { estimator } => write!(
         formatter,
-        "ivregress estimator '{estimator}' requires cluster(var), noconstant and no included exogenous regressors; otherwise use 2sls"
+        "ivregress estimator '{estimator}' requires robust or cluster(var)"
       ),
       Self::IvRegressUnknownVariable { variables } => write!(
         formatter,
@@ -1425,7 +1425,7 @@ impl fmt::Display for RuntimeError {
       Self::BootstrapFailed(message) => write!(formatter,"bootstrap: {message}"),
       Self::EstatArFailed(message) => write!(formatter, "estat ar: {message}"),
       Self::EstatOveridRequiresPriorIv => {
-        formatter.write_str("estat overid requires a prior 2SLS fit")
+        formatter.write_str("estat overid requires a prior 2SLS fit, linear GMM, Hausman-Taylor or xtabond")
       }
       Self::EstatAbondRequiresPriorFit => {
         write!(formatter, "estat abond requires a prior successful xtabond fit")

@@ -551,22 +551,40 @@ fn clustered_gmm_preserves_owned_state_predictions_and_failure_contracts() {
     };
     assert_eq!(result.dataset.row_count, 60);
   }
-  assert!(session.execute(parse_command("test x1").unwrap()).is_err());
-  assert!(
-    session
-      .execute(parse_command("estat overid").unwrap())
-      .is_err()
-  );
-  assert!(matches!(
-    session.state().estimation,
-    Some(tabdat_domain::EstimationState::ClusterGmm(_))
-  ));
-  let error = session
+  let before = session.state();
+  let ExecutionResult::Test(test) = session.execute(parse_command("test x1").unwrap()).unwrap()
+  else {
+    panic!()
+  };
+  assert!(test.is_chi2 && test.df == 1);
+  let ExecutionResult::HansenJ(j) = session
+    .execute(parse_command("estat overid").unwrap())
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(j.statistic, fit.result.fixed_j.unwrap());
+  assert_ne!(j.statistic, fit.result.updated_j.unwrap());
+  assert_eq!(j.cluster_count, Some(12));
+  assert_eq!(j.degrees_of_freedom, 1);
+  assert_eq!(session.state(), before);
+  let ExecutionResult::LinearGmm(included) = session
     .execute(
       parse_command("ivregress gmm y w, endog(x1) iv(z1 z2) noconstant cluster(group_id)").unwrap(),
     )
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(included.predictors(), ["w", "x1"]);
+  assert_eq!(included.instrument_names(), ["w", "z1", "z2"]);
+  assert_eq!(included.hansen_j().unwrap().degrees_of_freedom, 1);
+  let error = session
+    .execute(
+      parse_command("ivregress gmm y w, endog(x1) iv(z1 w) noconstant cluster(group_id)").unwrap(),
+    )
     .unwrap_err();
-  assert!(error.to_string().contains("no included exogenous"));
+  assert!(error.to_string().contains("repeated"));
   assert!(session.state().estimation.is_none());
   assert!(
     session
@@ -1902,7 +1920,7 @@ fn projected_ar_confidence_sets_reuse_the_retained_fit_for_homoskedastic_and_rob
 }
 
 #[test]
-fn ivregress_failure_clears_stale_model_state_but_gmm_is_explicitly_unsupported() {
+fn ivregress_failure_clears_stale_model_state_and_gmm_requires_an_explicit_weight() {
   let fixture = Fixture::new_with_sql(
     "SELECT i::DOUBLE AS i, sin(i::DOUBLE) AS y, sin(i::DOUBLE * 0.4) AS w, \
       i::DOUBLE * 2 AS x1, i::DOUBLE * 3 AS x2, i::DOUBLE AS z1, i::DOUBLE AS z2 \
