@@ -2803,6 +2803,22 @@ and atomic rank/zero-scale failures have focused contracts. The period-
 standardized unstructured variant below remains a separate estimator and
 evidence item.
 
+### MMA-PANEL paired Gaussian bootstrap matrices
+
+**P4-IND-BOOT, P4-EXCH-BOOT, P4-AR1-BOOT and P4-REPORT, MMA §21.5.5.**
+[Three native SE listings](../../examples/mma21p1panel/gee_bootstrap_matrices.md)
+use the same 532 complete persons × 10 years, intercept and log wage design,
+seed 10001 and first-seen person order. Each replicate keeps distinct copies.
+Independent working uses pooled OLS. Exchangeable and explicit-year AR(1)
+refit correlation and scale. Python verifies the seeded stream and R checks
+all 1,500 ordered coefficient pairs, B−1 covariance, biases and type-7 limits.
+The six original estimates agree with the bootstrap log. No logged matrix
+SE agrees. The source reports 72, 72 and 500 usable replicates. A two-block
+KISS32 sensitivity with a hypothetical maximum of four copies reproduces
+the count 72 but fails all four associated SEs. The unstructured bootstrap
+was commented out and its listing failed with `r(111)`. An invalid sample or
+destination leaves the active fit and registry unchanged.
+
 ### MMA-PANEL four Gaussian working structures with adjusted reports
 
 **P4-LOAD and P4-REPORT, MMA §21.5.5.** [Run the two comparisons](../../examples/mma21p1panel/gee_p4.md)
