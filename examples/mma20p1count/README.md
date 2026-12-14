@@ -1,5 +1,9 @@
 # Native Poisson ML / robust QMLE and NB2: RAND doctor visits
 
+[Compare ZIP and ZINB2](zero_inflated.md) on the original Stata rows
+with a second equation for structural zeros, person-level uncertainty
+and retained fit diagnostics. This is a separate model extension.
+
 This is a bounded Cameron and Trivedi, *Microeconometrics: Methods and
 Applications* (2005), §20.3, pp. 671–674 replication: the **Poisson coefficients
 and model-based/independent-row robust statistic columns of Table 20.5 (p. 673)**.

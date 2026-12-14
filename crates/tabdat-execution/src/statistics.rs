@@ -1302,6 +1302,11 @@ impl Session {
     &self,
     command: &EstatCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.subcommand == EstatSubcommand::Gof
+      && let Some(EstimationState::ZeroInflatedFit(fit)) = &self.estimation
+    {
+      return Ok(crate::zero_inflated::goodness_of_fit(fit));
+    }
     if let EstatSubcommand::HetTest { rhs, method } = command.subcommand {
       return self.execute_hettest(rhs, method);
     }
@@ -1752,6 +1757,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::ZeroInflatedFit(_))) {
+      return self.execute_zero_inflated_prediction(command);
+    }
     if matches!(
       command.kind,
       PredictKind::RandomEffectsTheta | PredictKind::IdiosyncraticResidual

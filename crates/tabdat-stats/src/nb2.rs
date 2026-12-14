@@ -540,7 +540,7 @@ struct CoreFit {
   score_norm: f64,
   step_norm: f64,
 }
-fn joint_score_sandwich(
+pub(crate) fn joint_score_sandwich(
   bread: &[Vec<f64>],
   scores: &[Vec<f64>],
   groups: Option<&[String]>,

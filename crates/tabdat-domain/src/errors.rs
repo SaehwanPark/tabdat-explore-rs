@@ -568,6 +568,7 @@ pub enum RuntimeError {
   PredictMeanCountRequiresPoisson,
   /// Invalid/unsupported NB2 request or failed joint numerical fit.
   NbregFailed { message: String },
+  ZeroInflatedFailed { command: &'static str, message: String },
   /// Only n/xb without auxiliary options are installed for NB2.
   PredictNbregUnsupported,
   /// The requested IV estimator is not executed by this runtime slice.
@@ -1329,6 +1330,7 @@ impl fmt::Display for RuntimeError {
       Self::PredictMeanCountRequiresPoisson => formatter.write_str(
         "predict n requires a prior successful count fit (Poisson or NB2); use pr for binary probabilities or xb for an index",
       ),
+      Self::ZeroInflatedFailed { command, message } => write!(formatter, "{command}: {message}"),
       Self::NbregFailed { message } => write!(formatter, "nbreg: {message}"),
       Self::PredictNbregUnsupported => formatter.write_str(
         "nbreg NB2 prediction supports only n (mean), xb, pmf(k), cdf(k), pmf(cutoff_variable) or cdf(cutoff_variable), without interval, std or saving options",
