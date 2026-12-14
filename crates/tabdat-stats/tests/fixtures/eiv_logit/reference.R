@@ -46,6 +46,7 @@ reference_me <- function(y,w,ratio,robust=FALSE,panels=512L){
   stopifnot(max(abs(grad(b)))<1e-8,min(eigen(info,symmetric=TRUE)$values)>0)
   V <- solve((info+t(info))/2)
   if (robust) V <- V%*%crossprod(scores(b))%*%V*(n/(n-1))
+  V <- unname(V)
   se <- sqrt(diag(V))
   z <- b/se
   q <- probability(b)

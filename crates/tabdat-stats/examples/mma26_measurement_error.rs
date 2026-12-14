@@ -77,9 +77,15 @@ struct Replication {
   fits: [Fit; RATIOS.len()],
 }
 
-fn simulate(options: &Options) -> Result<Vec<Replication>, Box<dyn Error>> {
+struct Simulation {
+  results: Vec<Replication>,
+  first_sample: Vec<(f64, [f64; 6])>,
+}
+
+fn simulate(options: &Options) -> Result<Simulation, Box<dyn Error>> {
   let mut rng = Xoshiro256PlusPlus::seed_from_u64(options.seed);
   let mut results = Vec::with_capacity(options.replications);
+  let mut first_sample = Vec::with_capacity(options.rows);
   for replicate in 1..=options.replications {
     let mut latent = Vec::with_capacity(options.rows);
     let mut normal = Vec::with_capacity(options.rows);
@@ -97,6 +103,12 @@ fn simulate(options: &Options) -> Result<Vec<Replication>, Box<dyn Error>> {
     let events = response.iter().filter(|event| **event == 1.0).count();
     if events == 0 || events == options.rows {
       return Err(format!("replication {replicate} has a constant binary response").into());
+    }
+    if replicate == 1 {
+      for i in 0..options.rows {
+        let measurements = RATIOS.map(|r| latent[i] + (r * LATENT_VARIANCE).sqrt() * normal[i]);
+        first_sample.push((response[i], measurements));
+      }
     }
     let mut fits = Vec::with_capacity(RATIOS.len());
     for ratio in RATIOS {
@@ -126,7 +138,10 @@ fn simulate(options: &Options) -> Result<Vec<Replication>, Box<dyn Error>> {
       fits: fits.try_into().map_err(|_| "incomplete replication")?,
     });
   }
-  Ok(results)
+  Ok(Simulation {
+    results,
+    first_sample,
+  })
 }
 
 fn moments(values: impl Iterator<Item = f64> + Clone, count: usize) -> (f64, f64, f64) {
@@ -135,7 +150,8 @@ fn moments(values: impl Iterator<Item = f64> + Clone, count: usize) -> (f64, f64
   (mean, sd, sd / (count as f64).sqrt())
 }
 
-fn write_reports(options: &Options, results: &[Replication]) -> Result<(), Box<dyn Error>> {
+fn write_reports(options: &Options, simulation: &Simulation) -> Result<(), Box<dyn Error>> {
+  let results = &simulation.results;
   fs::create_dir(&options.output)?;
   let mut fits = BufWriter::new(File::create_new(options.output.join("replicates.csv"))?);
   writeln!(
@@ -189,6 +205,21 @@ fn write_reports(options: &Options, results: &[Replication]) -> Result<(), Box<d
     )?;
   }
   summary.flush()?;
+
+  // Expose the same first replication at all ratios for the correction
+  // example, without consuming extra draws or fitting a different sample.
+  let mut rows = BufWriter::new(File::create_new(
+    options.output.join("first_replicate.csv"),
+  )?);
+  writeln!(rows, "id,event,w0,w004,w025,w1,w4,w9")?;
+  for (i, (event, measurements)) in simulation.first_sample.iter().enumerate() {
+    write!(rows, "{},{event}", i + 1)?;
+    for w in measurements {
+      write!(rows, ",{w}")?;
+    }
+    writeln!(rows)?;
+  }
+  rows.flush()?;
   Ok(())
 }
 
@@ -201,11 +232,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     return Ok(());
   }
   let options = Options::read()?;
-  let fits = simulate(&options)?;
-  write_reports(&options, &fits)?;
+  let simulation = simulate(&options)?;
+  write_reports(&options, &simulation)?;
   println!(
     "Wrote {} logit fits to {}",
-    fits.len() * RATIOS.len(),
+    simulation.results.len() * RATIOS.len(),
     options.output.display()
   );
   Ok(())
