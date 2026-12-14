@@ -1948,3 +1948,67 @@ fn ivregress_failure_clears_stale_model_state_but_gmm_is_explicitly_unsupported(
   assert!(matches!(error, RuntimeError::IvRegressFailed { .. }));
   assert!(session.state().estimation.is_none());
 }
+
+#[test]
+fn estat_firststage_reuses_iv_complete_cases_after_edits_without_mutation() {
+  let fixture = Fixture::school_like_sample();
+  for mode in ["", "robust", "cluster(group_id)"] {
+    let mut session = load(&fixture);
+    let statement = format!("ivregress 2sls y w, endog(x1 x2) iv(z1 z2) {mode}");
+    let ExecutionResult::Regression(fit) =
+      session.execute(parse_command(&statement).unwrap()).unwrap()
+    else {
+      panic!("IV")
+    };
+    let before = session.state();
+    let cmd = parse_command("estat firststage").unwrap();
+    let report = session.execute(cmd.clone()).unwrap();
+    assert_eq!(session.state(), before);
+    let ExecutionResult::FirstStage(r) = &report else {
+      panic!("first stage")
+    };
+    let clustered = mode.starts_with("cluster");
+    let n = if clustered { 57 } else { 58 };
+    assert_eq!(r.sample, *fit.least_squares.sample.as_ref().unwrap());
+    assert_eq!(r.sample.retained_indices, (60 - n..60).collect::<Vec<_>>());
+    assert_eq!(
+      (
+        r.observation_count,
+        r.auxiliary_parameter_count,
+        r.residual_df
+      ),
+      (n, 4, n - 4)
+    );
+    assert_eq!(
+      r.cluster_variable.as_deref(),
+      clustered.then_some("group_id")
+    );
+    assert_eq!(r.cluster_group_count, clustered.then_some(12));
+    assert_eq!(r.denominator_df, if clustered { 11 } else { n - 4 });
+    assert_eq!(r.minimum_eigenvalue.is_some(), mode.is_empty());
+    assert_eq!(r.rows.len(), 2);
+    for (row, inline) in r.rows.iter().zip(fit.first_stage.as_ref().unwrap()) {
+      assert_eq!(row.endogenous, inline.endogenous);
+      assert_eq!(row.shea_partial_r_squared, inline.shea_partial_r_squared);
+      assert_eq!(row.partial_r_squared, inline.partial_r_squared);
+      assert_eq!(row.f_statistic == inline.f_statistic, mode.is_empty());
+      assert!(row.p_value.is_some());
+    }
+    session
+      .execute(parse_command("replace x1 = 0").unwrap())
+      .unwrap();
+    session.execute(parse_command("drop z1").unwrap()).unwrap();
+    let edited = session.state();
+    assert_eq!(session.execute(cmd.clone()).unwrap(), report);
+    assert_eq!(session.state(), edited);
+    session
+      .execute(parse_command("regress y w").unwrap())
+      .unwrap();
+    let replaced = session.state();
+    assert_eq!(
+      session.execute(cmd).unwrap_err(),
+      RuntimeError::EstatFirstStageRequiresPriorIv
+    );
+    assert_eq!(session.state(), replaced);
+  }
+}

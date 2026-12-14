@@ -2628,6 +2628,89 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       result.p_value
     ),
     ExecutionResult::JointPanelHausman(result) => joint_panel_hausman(result),
+    ExecutionResult::FirstStage(report) => {
+      let covariance = match &report.cluster_variable {
+        Some(name) => format!(
+          "CR1 Wald, cluster({name}), G = {}",
+          report.cluster_group_count.unwrap_or_default()
+        ),
+        None if report.covariance == "robust" => "HC1 Wald".to_string(),
+        None => "classical partial".to_string(),
+      };
+      let mut output = format!(
+        "First-stage relevance for 2SLS on {}   N = {}   residual df = {}\nExcluded instruments: {}\n{} F({}, {}) for joint exclusion in each equation\n",
+        report.outcome,
+        report.observation_count,
+        report.residual_df,
+        report.excluded_instruments.join(" "),
+        covariance,
+        report.numerator_df,
+        report.denominator_df
+      );
+      let width = report
+        .rows
+        .iter()
+        .map(|row| row.endogenous.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(10);
+      writeln!(
+        output,
+        "{:<width$} {:>8} {:>8} {:>9} {:>9} {:>10} {:>10} {:>10}",
+        "Endogenous", "R²", "Adj R²", "Partial", "Shea", "Adj Shea", "F", "Pr > F"
+      )
+      .unwrap();
+      let number = |x: Option<f64>| match x {
+        Some(v) if v != 0. && (v.abs() < 0.00001 || v.abs() >= 10000.) => format!("{v:.3e}"),
+        Some(v) => format!("{v:.5}"),
+        None => "NA".to_owned(),
+      };
+      for row in &report.rows {
+        writeln!(
+          output,
+          "{:<width$} {:>8} {:>8} {:>9} {:>9} {:>10} {:>10} {:>10}",
+          row.endogenous,
+          number(row.r_squared),
+          number(row.adjusted_r_squared),
+          number(row.partial_r_squared),
+          number(row.shea_partial_r_squared),
+          number(row.adjusted_shea_partial_r_squared),
+          number(row.f_statistic),
+          number(row.p_value)
+        )
+        .unwrap();
+        if let Some(reason) = &row.unavailable_reason {
+          writeln!(
+            output,
+            "  {} F unavailable ({})",
+            row.endogenous,
+            reason.replace('_', " ")
+          )
+          .unwrap();
+        }
+      }
+      output.push_str("Partial, Shea and adjusted Shea columns report partial R².\n");
+      if let Some(root) = report.minimum_eigenvalue {
+        writeln!(
+          output,
+          "Cragg–Donald minimum eigenvalue (F scale) = {} under homoskedasticity",
+          number(Some(root))
+        )
+        .unwrap();
+      } else if let Some(reason) = &report.minimum_eigenvalue_unavailable_reason {
+        writeln!(
+          output,
+          "Cragg–Donald minimum eigenvalue unavailable ({})",
+          reason.replace('_', " ")
+        )
+        .unwrap();
+      }
+      if report.covariance != "nonrobust" {
+        output.push_str("Robust Wald F uses an approximate reference distribution.\n");
+      }
+      output.push_str("Relevance only. For weak-IV-robust coefficient inference see estat ar.\n");
+      output
+    }
     ExecutionResult::WuHausman(result) => format!(
       "Wu-Hausman joint endogeneity test (homoskedastic augmented-regression F)\nTested endogenous regressors: {:?}\nH0: all declared endogenous regressors are exogenous, given valid instruments and the maintained model.\nN = {}; F({}, {}) = {}; p-value = {}\nConventional strong-identification F reference; exact finite-sample F additionally requires conditional normality.\nFailure to reject does not prove exogeneity or instrument validity; not weak-IV-robust coefficient inference.\n",
       result.endogenous,

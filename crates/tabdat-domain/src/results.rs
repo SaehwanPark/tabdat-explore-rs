@@ -1335,6 +1335,8 @@ pub enum ExecutionResult {
   Lincom(LincomResult),
   /// The result of testing linear restrictions on regression coefficients.
   Test(TestResult),
+  /// Relevance of the excluded instruments on the retained 2SLS sample.
+  FirstStage(Box<tabdat_stats::FirstStageReport>),
   /// Homoskedastic joint weak-IV-robust test on a retained IV design.
   AndersonRubin(tabdat_stats::AndersonRubinResult),
   /// HC1/clustered joint AR Wald test, with asymptotic chi-square inference.

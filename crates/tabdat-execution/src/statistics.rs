@@ -1305,6 +1305,17 @@ impl Session {
     if let EstatSubcommand::HetTest { rhs, method } = command.subcommand {
       return self.execute_hettest(rhs, method);
     }
+    if command.subcommand == EstatSubcommand::FirstStage {
+      let Some(EstimationState::InstrumentalVariables(state)) = &self.estimation else {
+        return Err(RuntimeError::EstatFirstStageRequiresPriorIv);
+      };
+      let report = tabdat_stats::first_stage_report(
+        &state.problem,
+        &state.linear.result.covariance.covariance_type,
+      )
+      .map_err(|error| RuntimeError::EstatFirstStageFailed(error.to_string()))?;
+      return Ok(ExecutionResult::FirstStage(Box::new(report)));
+    }
     if command.subcommand == EstatSubcommand::Condition {
       return self.execute_retained_condition();
     }

@@ -586,6 +586,10 @@ pub enum RuntimeError {
   EstatRequiresPriorRegression,
   /// DuckDB-independent auxiliary fits for VIF could not be computed.
   EstatVifFailed,
+  /// First-stage relevance requires the retained sample and instrument design.
+  EstatFirstStageRequiresPriorIv,
+  /// The retained first-stage design or covariance is invalid.
+  EstatFirstStageFailed(String),
   /// AR requires a retained IV design from a successful 2SLS fit.
   EstatArRequiresPriorIv,
   /// The joint AR null, covariance mode or auxiliary regression is unsupported/invalid.
@@ -1354,6 +1358,8 @@ impl fmt::Display for RuntimeError {
         formatter.write_str("estat requires a prior regress model")
       }
       Self::EstatVifFailed => formatter.write_str("estat vif failed for current model"),
+      Self::EstatFirstStageRequiresPriorIv => formatter.write_str("estat firststage requires a prior 2SLS fit"),
+      Self::EstatFirstStageFailed(message) => write!(formatter,"estat firststage: {message}"),
       Self::EstatArRequiresPriorIv => formatter.write_str("estat ar requires a prior 2SLS fit"),
       Self::BootstrapFailed(message) => write!(formatter,"bootstrap: {message}"),
       Self::EstatArFailed(message) => write!(formatter, "estat ar: {message}"),

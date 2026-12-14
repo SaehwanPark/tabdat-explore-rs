@@ -4,6 +4,7 @@ How to invoke:
 `estat vif`
 `estat hettest [, rhs iid|fstat]` (see `help hettest` for OLS assumptions)
 `estat condition` (see `help condition` for the retained linear design and scaling)
+`estat firststage`
 `estat ar, null(b1 b2 ...)`
 `estat ar, ci [level(95)]`
 `estat ar, ci coefficient(name) [level(95)]`
@@ -49,6 +50,16 @@ no options. The calculation requires at most 128 parameters in the
 cut-specific alternative and `N × levels × (predictors + 1)^2 <= 30000000`.
 
 What it does:
+After `ivregress 2sls`, use `estat firststage` on the retained design.
+Each endogenous variable gets full and adjusted R², ordinary partial R²,
+Shea and adjusted Shea partial R², and a joint test of the excluded instruments.
+With classical covariance this is the partial F test. With HC1 or one-way
+cluster CR1 this is an approximate Wald F using the first-stage covariance
+and residual or group-minus-one denominator df. A singular test is unavailable.
+Classical fits also report the Cragg–Donald minimum eigenvalue on the F scale
+when defined. No critical values are supplied. These diagnostics assess
+relevance. Use `estat ar` for weak-IV-robust coefficient inference.
+
 For `vif`, report variance-inflation factors from the retained linear-regression predictor design, in predictor order; an active dataset and prior successful bounded `regress` fit are required. The IV forms below provide Anderson–Rubin coefficient inference, Sargan overidentification testing, and joint Wu–Hausman endogeneity testing from a retained 2SLS design.
 
 What problem it answers:
