@@ -47,10 +47,12 @@ impl Session {
     if by.as_ref().is_some_and(|name| name.trim().is_empty()) {
       return Err(invalid("use a nonempty group variable"));
     }
-    let c = self.survival_cohort(by.as_deref()).map_err(|e| match e {
-      RuntimeError::StsFailed(s) => invalid(s),
-      other => other,
-    })?;
+    let c = self
+      .survival_cohort(by.as_deref(), None)
+      .map_err(|e| match e {
+        RuntimeError::StsFailed(s) => invalid(s),
+        other => other,
+      })?;
     let mut groups = Vec::new();
     // Recompute the pooled curve over all subjects. A weighted average of
     // the group quantiles or of their survival estimates need not agree.

@@ -164,3 +164,20 @@ fn maximum_number_of_groups_has_a_joint_test() {
   assert_eq!(r.df, 31);
   assert!(r.p_value > 0. && r.p_value < 1.);
 }
+
+#[test]
+fn a_peto_weight_that_cannot_be_squared_is_rejected() {
+  let mut rows = vec![row(0., 1., true, 0, 0), row(0., 2., false, 1, 0)];
+  for i in 2..602 {
+    rows.push(row(i as f64, (i + 1) as f64, true, i % 2, 0));
+  }
+  assert!(
+    survival_test(&rows, 2, Peto)
+      .unwrap_err()
+      .to_string()
+      .contains("weight underflow")
+  );
+  let r = survival_test(&rows, 2, Logrank).unwrap();
+  assert_eq!(r.informative_times, 1);
+  close(r.chi_square, 1.);
+}

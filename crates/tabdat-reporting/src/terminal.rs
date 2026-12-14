@@ -4001,6 +4001,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Stdescribe(r) => crate::survival_summary::description(r),
     ExecutionResult::Stsum(r) => crate::survival_summary::summary(r),
+    ExecutionResult::StsTest(r) => crate::sts::test(r),
     ExecutionResult::StsGraph(r) => crate::survival_svg::terminal(r),
     ExecutionResult::StsList(r) => crate::sts::render(r),
     ExecutionResult::StsGenerate(r) => format!(

@@ -1279,6 +1279,7 @@ pub enum ExecutionResult {
   Stset(Box<crate::StsetResult>),
   StsList(Box<crate::StsListResult>),
   StsGraph(Box<crate::StsGraphResult>),
+  StsTest(Box<crate::StsTestResult>),
   Stsum(Box<crate::StsumResult>),
   Stdescribe(Box<crate::StdescribeResult>),
   StsGenerate(Box<crate::StsGenerateResult>),

@@ -10,6 +10,8 @@ sts list, failure by(group) level(90)
 sts graph, gwood
 sts graph, cna
 sts graph, by(group) ci saving("survival.svg") noopen
+sts test group
+sts test group, wilcoxon strata(block)
 sts gen surv = s
 sts gen lbsurv = lb(s)
 sts gen ubsurv = ub(s)
@@ -40,13 +42,26 @@ labels up to 56, 48 and 36 characters. The time variable label supplies
 the default x title. Up to eight curves and 36 characters per group
 label including the variable name are supported.
 
+`sts test group [, logrank | wilcoxon | tware | peto] [strata(block)]`
+compares two to 32 groups. It reports observed and expected event counts,
+weighted scores, a joint chi-squared statistic with groups minus one
+degrees of freedom and its upper-tail probability. The default log-rank
+test assigns equal weights to failure times. `wilcoxon` weights by the
+number at risk and `tware` uses its square root. `peto` uses the modified
+pooled survival through that time. Censoring patterns can affect these
+comparisons. Each subject must have one complete group and, if given,
+one complete stratum. Tests compare groups within strata and add scores
+and covariance across strata. Tied failures use sampling without
+replacement. Groups must share enough informative risk sets to identify
+all contrasts. No trend, pairwise or case-weight options.
+
 `sts gen name = statistic [, by(group) level(95)]` appends one new
 numeric column in original order. Use `s`, `f`, `na`, or wrap any of
 them in `se()`, `lb()` or `ub()`. Use `h` for failures divided by the
 number at risk at that exit. It is zero at a censor-only time. Outputs
 are evaluated from the start of the group curve through the current
 exit, including after delayed entry. Rows excluded by `stset` get NULL.
-All three commands preserve any fitted model. `generate` also works for `gen`.
+All four commands preserve any fitted model. `generate` also works for `gen`.
 
 Assume independent subjects and noninformative entry and censoring.
 Greenwood SEs and log-log limits apply to S. For 1-S reverse and

@@ -1,6 +1,6 @@
 use super::*;
 
-const USAGE: &str = "sts graph [, failure | na] [ci by(group) saving(path) noopen], sts list [, failure | na] [by(group) level(95)] or sts generate name = s | f | na | h | se(s) | lb(s) | ub(s) [, by(group) level(95)]";
+const USAGE: &str = "sts test group [, logrank | wilcoxon | tware | peto] [strata(variable)], sts graph [, failure | na] [ci by(group) saving(path) noopen], sts list [, failure | na] [by(group) level(95)] or sts generate name = s | f | na | h | se(s) | lb(s) | ub(s) [, by(group) level(95)]";
 
 fn usage() -> ParseError {
   ParseError::new(USAGE)
@@ -58,6 +58,11 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     Some(i) if body[i + 1..].trim().is_empty() => return Err(usage()),
     Some(i) => (tokenize(&body[..i])?, tokenize(&body[i + 1..])?),
   };
+  if let [verb, group] = args.as_slice()
+    && word(verb)? == "test"
+  {
+    return comparison(group, &options);
+  }
   let (mut by, mut level, mut kind) = (None, None, None);
   let graph = matches!(args.as_slice(), [v] if word(v)?=="graph");
   let (mut ci, mut gwood, mut cna, mut noopen) = (false, false, false, false);
@@ -172,6 +177,49 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     action,
     by,
     level: level.unwrap_or_else(|| "95".into()),
+  };
+  command.checked_level().map_err(ParseError::new)?;
+  Ok(Command::Sts { command })
+}
+
+fn comparison(group: &Token, options: &[Token]) -> Result<Command, ParseError> {
+  let mut method = None;
+  let mut strata = None;
+  let mut rest = options;
+  let invalid =
+    || ParseError::new("sts test group [, logrank | wilcoxon | tware | peto] [strata(variable)]");
+  while let [key, tail @ ..] = rest {
+    let name = word(key)?;
+    if name == "strata" && strata.is_none() {
+      let [left, variable_name, right, remaining @ ..] = tail else {
+        return Err(invalid());
+      };
+      if !symbol(left, "(") || !symbol(right, ")") {
+        return Err(invalid());
+      }
+      strata = Some(variable(variable_name)?);
+      rest = remaining;
+      continue;
+    }
+    if method.is_some() {
+      return Err(invalid());
+    }
+    method = Some(match name.as_str() {
+      "logrank" => SurvivalTestMethod::Logrank,
+      "wilcoxon" => SurvivalTestMethod::Wilcoxon,
+      "tware" => SurvivalTestMethod::Tware,
+      "peto" => SurvivalTestMethod::Peto,
+      _ => return Err(invalid()),
+    });
+    rest = tail;
+  }
+  let command = StsCommand {
+    action: StsAction::Test {
+      method: method.unwrap_or(SurvivalTestMethod::Logrank),
+      strata,
+    },
+    by: Some(variable(group)?),
+    level: "95".into(),
   };
   command.checked_level().map_err(ParseError::new)?;
   Ok(Command::Sts { command })
