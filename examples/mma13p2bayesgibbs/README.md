@@ -26,6 +26,10 @@ innovations use Box–Muller and Marsaglia–Tsang.
 | `Sigma12` | −0.53899 | 0.03689 |
 | `Sigma22` | 1.02112 | 0.04562 |
 
+The [sensitivity comparison](sensitivity.md) runs all 12 combinations of
+sample size, prior variance and retained count named by the source. Use
+`mma13_bayesian_sur --sensitivity OUTPUT_DIRECTORY` for the two compact CSVs.
+
 For a single-equation analysis on exactly these observations, see
 [Gaussian posterior simulation in the CLI](separate.md).
 
@@ -55,7 +59,7 @@ python3 examples/mma13p2bayesgibbs/verify_sur.py \
 The reference regenerates the observations and innovations and replays
 the Gibbs chain in R. The audit compares all 350,000 posterior fields,
 14 summary rows and 140 autocorrelations. The maximum absolute errors
-are `8.66e-15`, `1.85e-13` and `3.24e-16`, respectively. It also checks
+are `7.11e-15`, `1.78e-13` and `2.03e-16`, respectively. It also checks
 positive-definite covariance, replay, invalid-prior rejection and
 occupied-output preservation.
 

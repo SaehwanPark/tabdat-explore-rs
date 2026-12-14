@@ -37,8 +37,7 @@ stopifnot(
   run$burn == floor(run$burn),
   run$retained >= 20,
   run$retained == floor(run$retained),
-  run$tau == 10,
-  run$tau > 0,
+  run$tau %in% c(0.1, 1, 10),
   run$seed == floor(run$seed),
   run$prior_df == 5,
   run$prior_df > 0
@@ -69,23 +68,33 @@ colnames(draws) <- parameter_names
 
 # K is the current precision of the two equation errors. The first beta draw
 # therefore uses the identity precision, as in the source Gibbs chain.
+# Cache only fixed regressors and outcomes. At each sweep, compute both
+# residuals over the raw observations for the conditional covariance.
+xx11 <- crossprod(X1)
+xx12 <- crossprod(X1, X2)
+xx22 <- crossprod(X2)
+xy11 <- crossprod(X1, Y1)
+xy12 <- crossprod(X1, Y2)
+xy21 <- crossprod(X2, Y1)
+xy22 <- crossprod(X2, Y2)
+innov <- as.matrix(innovations[, c("z1", "z2", "z3", "z4")])
 K <- identity_two
 for (sweep in seq_len(sweeps)) {
   K11 <- K[1L, 1L]
   K12 <- K[1L, 2L]
   K21 <- K[2L, 1L]
   K22 <- K[2L, 2L]
-  Q11 <- K11 * crossprod(X1) + prior_precision
-  Q12 <- K12 * crossprod(X1, X2)
-  Q21 <- K21 * crossprod(X2, X1)
-  Q22 <- K22 * crossprod(X2) + prior_precision
+  Q11 <- K11 * xx11 + prior_precision
+  Q12 <- K12 * xx12
+  Q21 <- K21 * t(xx12)
+  Q22 <- K22 * xx22 + prior_precision
   Q <- rbind(cbind(Q11, Q12), cbind(Q21, Q22))
   rhs <- c(
-    K11 * crossprod(X1, Y1) + K12 * crossprod(X1, Y2),
-    K21 * crossprod(X2, Y1) + K22 * crossprod(X2, Y2)
+    K11 * xy11 + K12 * xy12,
+    K21 * xy21 + K22 * xy22
   )
   posterior_mean <- solve(Q, rhs)
-  beta_noise <- backsolve(chol(Q), as.numeric(innovations[sweep, c("z1", "z2", "z3", "z4")]))
+  beta_noise <- backsolve(chol(Q), innov[sweep, ])
   beta <- as.numeric(posterior_mean) + beta_noise
 
   beta1 <- beta[1:2]
