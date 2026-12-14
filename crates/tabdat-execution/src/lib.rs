@@ -218,7 +218,8 @@ impl Session {
       Command::Svyset { command } => self.execute_svyset(command),
       Command::Svy { command } => self.execute_svy(command),
       Command::Sureg { command } => self.execute_sureg(command),
-      Command::SvyRegress { command } => self.execute_svyregress(command),
+      Command::SvyRegress { command } => self.execute_svyregress(command, None),
+      Command::SvyGlm { command, model } => self.execute_svyregress(command, Some(model)),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
       Command::Cvlasso { .. } | Command::Cvridge { .. } | Command::Cvelasticnet { .. } => {

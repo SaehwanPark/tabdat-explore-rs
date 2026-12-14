@@ -78,7 +78,7 @@ impl Command {
       Command::Panel { .. } => "panel",
       Command::Sureg { .. } => "sureg",
       Command::Svyset { .. } => "svyset",
-      Command::Svy { .. } | Command::SvyRegress { .. } => "svy",
+      Command::Svy { .. } | Command::SvyRegress { .. } | Command::SvyGlm { .. } => "svy",
       Command::XtData { .. } => "xtdata",
       Command::PsBalance { .. } => "psbalance",
       Command::PsMatch { .. } => "psmatch",
@@ -224,7 +224,9 @@ impl Command {
       Command::Panel { .. } => &[CommandEffect::Control],
       Command::Sureg { .. } => &[CommandEffect::Read],
       Command::Svyset { .. } => &[CommandEffect::Read, CommandEffect::Control],
-      Command::Svy { .. } | Command::SvyRegress { .. } => &[CommandEffect::Read],
+      Command::Svy { .. } | Command::SvyRegress { .. } | Command::SvyGlm { .. } => {
+        &[CommandEffect::Read]
+      }
       Command::XtData { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::IvRegress { .. } => &[CommandEffect::Read],
       Command::XtReg { .. } => &[CommandEffect::Read],

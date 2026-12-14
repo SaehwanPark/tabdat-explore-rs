@@ -2,7 +2,7 @@ use super::*;
 
 const SET: &str =
   "svyset expects psu [pweight=weight] [, strata(group)], no arguments, or svyset, clear";
-const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress outcome predictor [predictors]";
+const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress|logit|logistic|probit outcome predictor [predictors]";
 
 fn name(text: &str, syntax: &str) -> Result<String, ParseError> {
   let ts = tokenize(text)?;
@@ -125,14 +125,28 @@ pub(super) fn parse_svy(body: &str) -> Result<Command, ParseError> {
   let statistic = match stat.text.to_ascii_lowercase().as_str() {
     "mean" => SurveyStatistic::Mean,
     "total" => SurveyStatistic::Total,
-    "regress" if variables.len() > 1 => {
-      return Ok(Command::SvyRegress {
-        command: SvyRegressCommand {
-          outcome: variables.remove(0),
-          predictors: variables,
-          subpopulation,
-        },
-      });
+    estimator if variables.len() > 1 => {
+      let command = SvyRegressCommand {
+        outcome: variables.remove(0),
+        predictors: variables,
+        subpopulation,
+      };
+      let model = match estimator {
+        "regress" => return Ok(Command::SvyRegress { command }),
+        "logit" => SurveyGlm::Logit,
+        "logistic" => SurveyGlm::Logistic,
+        "probit" => SurveyGlm::Probit,
+        _ => return Err(ParseError::new(PREFIX)),
+      };
+      if terms.iter().any(|t| {
+        matches!(t.kind, TokenKind::Identifier { quoted: false })
+          && (t.text.eq_ignore_ascii_case("if") || t.text.eq_ignore_ascii_case("in"))
+      }) {
+        return Err(ParseError::new(
+          "use svy, subpop(indicator): for domains or quote a column named if or in",
+        ));
+      }
+      return Ok(Command::SvyGlm { command, model });
     }
     _ => return Err(ParseError::new(PREFIX)),
   };

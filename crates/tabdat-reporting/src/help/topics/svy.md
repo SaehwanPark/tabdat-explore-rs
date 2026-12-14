@@ -5,7 +5,7 @@
 `svy [, subpop(indicator)]: regress outcome predictor [predictors]`
 
 Use the current table's `svyset` declaration to estimate design-weighted
-means, totals or linear regression coefficients. The names after `mean` or `total` must be numeric columns.
+means, totals or regression coefficients. The names after `mean` or `total` must be numeric columns.
 
 ```text
 svyset psu [pweight=finalwgt], strata(strata)
@@ -52,3 +52,34 @@ Linearized scores give the covariance. `lincom` uses design t inference.
 the original fit, even outside the estimation sample. Clearing the survey
 declaration leaves the fitted model available. A failed regression attempt
 clears the previous fit.
+
+## Binary regression
+
+`svy [, subpop(indicator)]: logit|logistic|probit outcome predictor [predictors]`
+
+```text
+svy: logistic highbp height weight age female
+lincom 10 * age
+test height weight
+predict risk, pr interval
+predict risk_se, pr se
+svy, subpop(female): probit highbp height weight age
+predict index_se, stdp
+```
+
+The complete domain rows must contain both 0 and 1 and no other outcome.
+Use the same numeric predictor rules as for survey linear regression.
+Fisher scoring uses probability weights. Covariance uses the inverse
+expected information and Taylor-linearized PSU totals. Separation,
+singularity, nonconvergence or exceeding the work limit fails the fit.
+
+`logit` reports log odds coefficients. `logistic` exponentiates them
+and the t limits, giving odds ratios for slopes and baseline odds for
+the intercept. The SE uses the delta method. `lincom` and `test` use
+the linear index coefficients for every model. If the design cannot
+support the joint slope test, the report marks it unavailable.
+
+Use `xb` (default), `stdp`, `xb se`, `pr` or `pr se` on current rows.
+The `interval` option with `xb` or `pr` accepts `level(95)`. Probability
+limits transform the design t interval for the index. Use `subpop()`
+for domains. Quote column names such as `if` or `in` with backticks.

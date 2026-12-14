@@ -56,6 +56,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Svyset { .. }
     | Command::Svy { .. }
     | Command::SvyRegress { .. }
+    | Command::SvyGlm { .. }
     | Command::Sureg { .. }
     | Command::BayesPrefix { .. }
     | Command::Lasso { .. }
@@ -682,7 +683,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["ci_level"] = json!(95.0);
       data["ci_distribution"] = json!("student_t");
       data["test_distribution"] = json!("adjusted_wald_f");
-      (data, "SurveyRegressionResult")
+      if let Some(glm) = &result.fit.glm {
+        data["estimator"] = json!(glm.model);
+        data["parameter_scale"] = json!("linear_index");
+        data["reported_scale"] = json!(if glm.odds_ratios.is_some() {
+          "odds_ratio"
+        } else {
+          "linear_index"
+        });
+        data["information"] = json!("expected_fisher");
+        (data, "SurveyBinaryResult")
+      } else {
+        (data, "SurveyRegressionResult")
+      }
     }
     ExecutionResult::Svy(result) => {
       let mut data = json!(result.estimates);

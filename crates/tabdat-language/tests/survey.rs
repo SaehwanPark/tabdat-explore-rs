@@ -73,6 +73,13 @@ fn reject_conflicting_roles_unknown_estimators_non_domains_and_partial_designs()
     "svy: regress y i.x",
     "svy: regress y x, robust",
     "svy: proportion y",
+    "svy: logit y",
+    "svy: logistic y i.x",
+    "svy: probit y x X",
+    "svy: probit y x, vce(robust)",
+    "svy: logit y x if keep",
+    "svy: probit y x IN first",
+    "svy: logistic y x, or",
   ] {
     assert!(parse_command(cmd).is_err(), "{cmd}");
   }
@@ -99,4 +106,28 @@ fn regression_prefix_keeps_order_and_round_trips_separately_from_summaries() {
   assert_eq!(serde_json::from_value::<Command>(v).unwrap(), query);
   let query = parse_command("svy: regress y x").unwrap();
   assert!(matches!(query,Command::SvyRegress{command} if command.subpopulation.is_none()));
+}
+
+#[test]
+fn binary_survey_models_share_design_syntax_and_keep_the_reporting_scale() {
+  assert!(parse_command("svy: logit y `if` `in`").is_ok());
+  for estimator in ["logit", "logistic", "probit"] {
+    let query = parse_command(&format!(
+      "SVY, Subpop(`age:group`): {} `y flag` z a",
+      estimator.to_uppercase()
+    ))
+    .unwrap();
+    assert_eq!(query.name(), "svy");
+    assert_eq!(query.effects(), &[CommandEffect::Read]);
+    let Command::SvyGlm { command, .. } = &query else {
+      panic!()
+    };
+    assert_eq!(command.subpopulation.as_deref(), Some("age:group"));
+    assert_eq!(command.outcome, "y flag");
+    assert_eq!(command.predictors, ["z", "a"]);
+    let v = serde_json::to_value(&query).unwrap();
+    assert_eq!(v["kind"], "svy_glm");
+    assert_eq!(v["payload"]["model"], estimator);
+    assert_eq!(serde_json::from_value::<Command>(v).unwrap(), query);
+  }
 }
