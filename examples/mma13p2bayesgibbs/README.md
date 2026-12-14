@@ -26,6 +26,9 @@ innovations use Box–Muller and Marsaglia–Tsang.
 | `Sigma12` | −0.53899 | 0.03689 |
 | `Sigma22` | 1.02112 | 0.04562 |
 
+For a single-equation analysis on exactly these observations, see
+[Gaussian posterior simulation in the CLI](separate.md).
+
 ## Run
 
 ```sh

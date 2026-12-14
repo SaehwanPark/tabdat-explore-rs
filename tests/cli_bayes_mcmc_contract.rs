@@ -131,4 +131,11 @@ fn gaussian_json_replays_without_dumping_draws_and_saves_only_when_requested() {
   );
   assert_eq!(e[8]["data"]["rows"], e[4]["data"]["rows"]);
   assert!(fs::read(path).unwrap().starts_with(b"PAR1"));
+  fs::write(
+    d.path().join("fit.td"),
+    format!("{script}predict unused, posterior_predictive saving(second.parquet)\nhead 1\n"),
+  )
+  .unwrap();
+  let text = run("--text");
+  assert!(text.contains("second.parquet (complete rows = 16, chains = 1, draws per chain = 30)\n"));
 }

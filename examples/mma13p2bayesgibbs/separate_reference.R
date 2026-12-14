@@ -7,6 +7,9 @@ stopifnot(nrow(d)==1000L,identical(d$row,seq_len(1000L)))
 v <- c(0,sqrt(10))
 for (i in 1:2) {
   f <- reference(d[[paste0("y",i)]],d[[paste0("x",i)]],TRUE,v,v)
+  predictions <- reference(d[[paste0("y",i)]],d[[paste0("x",i)]],TRUE,v,v,all_rows=TRUE)
+  stopifnot(max(abs(predictions[1,]-f["predictive",1:2]))<1e-12)
+  write.csv(predictions,file.path(args[2],paste0("pred",i,".csv")),quote=FALSE,row.names=FALSE)
   print(f,digits=10)
   write.csv(f,file.path(args[2],paste0("response",i,".csv")),quote=FALSE)
 }

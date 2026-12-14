@@ -63,6 +63,10 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles.
+- [Gaussian posterior simulation](examples/mma13p2bayesgibbs/separate.md)
+  fits each Chapter 13 equation with `bayes: regress`, checks mixing
+  with `estat bayes` and predicts individual responses. Compare the
+  resulting slope uncertainty with joint SUR estimation.
 - [Shrinkage and measurement units in the RAND spending equation](examples/mma16p3selection/bayes.md)
   compares empirical Bayes ridge posteriors and predictions with age
   measured in years and decades.

@@ -2,7 +2,7 @@
 # Orthogonality of the centered regressor and intercept makes the slope
 # and centered intercept conditionally independent given the residual SD.
 gaussian_integral <- function(y, x, intercept=TRUE, slope=NULL, location=NULL,
-                              uniform=FALSE, points=6001L) {
+                              uniform=FALSE, points=6001L, all_rows=FALSE) {
   n <- length(y)
   sx <- sqrt(mean((x-mean(x))^2))
   sy <- sqrt(mean((y-mean(y))^2))
@@ -50,6 +50,17 @@ gaussian_integral <- function(y, x, intercept=TRUE, slope=NULL, location=NULL,
   weights <- weights/sum(weights)
   stopifnot(max(weights[c(1,points)])<1e-20)
   average <- function(z) sum(weights*z)
+  if (all_rows) {
+    stopifnot(intercept,!uniform)
+    # Total predictive variance in centered coordinates, including residual
+    # noise and the covariance of conditional means across sigma values.
+    am <- average(ia$mean)
+    bm <- average(sb$mean)
+    av <- average(ia$var+sig^2+(ia$mean-am)^2)
+    bv <- average(sb$var+(sb$mean-bm)^2)
+    cov <- average((ia$mean-am)*(sb$mean-bm))
+    return(cbind(mean=am+bm*u,sd=sqrt(av+2*cov*u+bv*u^2)))
+  }
   interval <- function(mu,var,range=NULL,cdf=NULL) {
     center <- average(mu)
     sd <- sqrt(average(var+(mu-center)^2))

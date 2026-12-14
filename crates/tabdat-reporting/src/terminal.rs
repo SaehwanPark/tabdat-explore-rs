@@ -5299,7 +5299,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       chains,
       draws,
     } => format!(
-      "Saved posterior predictive draws to {} ({} complete rows, {} chains, {} draws per chain)",
+      "Saved posterior predictive draws to {} (complete rows = {}, chains = {}, draws per chain = {})\n",
       path.display().to_string().escape_debug(),
       complete_observations,
       chains,

@@ -831,6 +831,51 @@ each retained period. A failed fit clears stale estimation.
   active inference. For limits and validation see the
   [RAND analysis](../../examples/mma16p3selection/bayes.md).
 
+## Gaussian posterior simulation
+
+`bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]`
+returns `BayesMcmcResult`. Inputs are unweighted numeric columns in source
+order. `sample` has total and dropped counts. `observation_count` counts
+rows with a finite response and all predictors finite.
+
+- `command_name` is `regress`. `outcome`, `predictors` and `include_intercept`
+  specify the design. `priors` names each coefficient in order with its
+  `supplied` flag and a `prior` object (`family="normal"` with `mean` and
+  `sd`, or `family="uniform"` with `lower` and `upper`). `predictor_centers`
+  gives the predictor values at which the intercept prior applies.
+  `sigma_prior` has `family="half_student_t"`, `df=4` and `scale`.
+- `sampler` is `gaussian_block_gibbs` for all normal priors, otherwise
+  `gaussian_coordinate_gibbs`. `chains`, `burnin`, `thin`, `draws`, `seed`
+  and `rng` identify the run. `draws` counts retained iterations per chain.
+  `tune` and `rseed` alias `burnin` and `seed`. Use a lossless JSON number
+  reader for seeds beyond 2^53. Raw draws and sample indices stay in memory.
+- `estimates` and `diagnostics` share parameter order. An included
+  `Intercept` at zero predictors comes first, followed by slopes in input
+  order and `sigma`. Each estimate has `name`, `mean`, `sd` (sample SD),
+  `mcse` (for the mean), `ci_lower` and `ci_upper`. `ci_level=0.95` and
+  `interval_method="equal_tail"` refer to pooled type-7 credible limits.
+- `estat bayes` gives a `TableResult` with `Variable`, `Metric`, `Value`.
+  Its five metrics per parameter are also the keys in each diagnostics
+  object, in order `ess_bulk`, `ess_tail`, `r_hat`, `mcse_mean`, `mcse_sd`.
+  Missing values are null, including single-chain R-hat. A final
+  `sampler` row has null `divergence_count` for Gibbs sampling.
+- `predict name, posterior_predictive [interval level(95)] [std]` gives
+  `PredictionResult`. The new DOUBLE columns contain the simulation mean,
+  optionally `name_lower` and `name_upper`, then optionally `name_std`
+  (population SD). Each row uses current predictors. Incomplete or
+  nonfinite predictor rows get NULL. Publication is all-or-none.
+- `predict unused, posterior_predictive saving("draws.parquet")` returns
+  `PosteriorDrawsSavedResult` with `path`, `format="parquet"`,
+  `complete_observations`, `chains`, `draws` and their product `row_count`.
+  The table stays unchanged. The file has zero-based BIGINT
+  `observation_index`, `chain`, `draw` and DOUBLE `value`. Outer order is
+  chain, then retained draw, then physical observation index, omitting
+  incomplete rows. Existing destinations are refused.
+
+See [command help](../../crates/tabdat-reporting/src/help/topics/bayes_prefix.md)
+for work limits and [Chapter 13](../../examples/mma13p2bayesgibbs/separate.md)
+for interpretation and checks.
+
 ## Partial-linear treatment adjustment
 
 `dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]`
