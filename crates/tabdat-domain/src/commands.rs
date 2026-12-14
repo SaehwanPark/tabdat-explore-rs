@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub use tabdat_stats::MAX_SPLINE_KNOTS;
 pub use tabdat_stats::hettest::HetMethod;
+pub use tabdat_stats::matching::NearestTies;
 
 mod endogenous_variables_wire {
   use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -769,11 +770,13 @@ pub struct PsMatchCommand {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PsMatchMethod {
   Nearest,
+  NearestFirst,
   Radius {
     radius: String,
   },
   RadiusWithNearestFallback {
     radius: String,
+    ties: NearestTies,
   },
   Kernel {
     bandwidth: String,

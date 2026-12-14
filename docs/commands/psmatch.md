@@ -1,7 +1,7 @@
 # Comparing matched outcomes
 
 ```text
-psmatch outcome treatment score, {nearest | radius(#) [fallback(nearest)] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]
+psmatch outcome treatment score, {nearest [ties(all|first)] | radius(#) [fallback(nearest) [ties(all|first)]] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]
 ```
 
 Compare outcomes across two groups using a supplied probability of treatment.
@@ -15,6 +15,7 @@ predict p, pr
 psbalance treated p age education income, comsup
 psmatch earnings treated p, nearest comsup
 psmatch earnings treated p, radius(0.01) comsup detail
+psmatch earnings treated p, radius(0.01) fallback(nearest) ties(first)
 psmatch earnings treated p, kernel(0.06) comsup
 psmatch earnings treated p, strata(5) alpha(0.005) comsup
 ```
@@ -47,8 +48,28 @@ Within each treated person's set, apply the following rule.
 | --- | --- |
 | `nearest` | All controls at the minimum absolute distance, sharing weight equally. This includes exact ties between distinct scores on opposite sides. |
 | `radius(r)` | Equal shares among controls at distance strictly less than r, with 0 < r ≤ 1. |
+| `radius(r) fallback(nearest)` | Keep the strict radius. Where it is empty, use the nearest eligible controls with replacement. Even a distance equal to r triggers fallback when no control is closer. |
 | `kernel(h)` | All selected controls with row-normalized Gaussian weights proportional to `exp(-0.5 * (distance/h)^2)`, where h is finite and positive. |
 | `strata(k)` | Equal shares among the controls in the same block. Fit the adaptive [score partition](psbalance.md#intervals-and-tests) on the complete sample **before** applying `comsup`. Use 1 to 256 initial blocks. `alpha` defaults to 0.005 and applies only here. |
+
+### Empty neighborhoods and nearest ties
+
+Ordinary `radius(r)` gives zero weight to a trainee with no control
+strictly inside r. Add `fallback(nearest)` to retain that trainee with
+the closest eligible controls. `comsup` always applies first, so the
+fallback cannot recover a control outside the selected score range.
+An empty control pool fails. Check the reported fallback count. A
+narrow radius can leave most of the cohort relying on more distant
+neighbors.
+
+With `nearest` or `fallback(nearest)`, `ties(all)` is the default.
+`ties(first)` selects the first control at the exact minimum in active
+row order. Sort on a stable key for reproducibility. A different order
+can change both the outcome and the concentration of control weights.
+All controls strictly inside a nonempty radius contribute under either
+tie rule. The [study comparison](../../examples/mma25p2matching/study.md)
+shows how closest ties affect distinct control counts even with identical
+outcomes. Fallback and `ties()` apply only to `psmatch` on supplied scores.
 
 The primary result subtracts the mean of the treated people's matched
 control means from their observed mean. Equivalently, sum each control's

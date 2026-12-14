@@ -1062,7 +1062,8 @@ normalization alone does not make this fit a valid RUM or reproduce Stata8.
 [`psmatch outcome treatment score, method [comsup detail]`](../commands/psmatch.md)
 returns CLI-v1 `PsMatchResult`. It is read-only. The result echoes `outcome`,
 `treatment`, `score`, `common_support` and `detail`. The `method` object
-has `kind` equal to `nearest`, `radius` (with `radius`), `kernel` (with
+has `kind` equal to `nearest`, `nearest_first`, `radius` (with `radius`),
+`radius_with_nearest_fallback` (with `radius` and `ties`), `kernel` (with
 `bandwidth`) or `strata` (with `initial_blocks` and `alpha`).
 
 `candidate_rows` counts all active rows. `complete_indices` maps ordered
@@ -1071,6 +1072,16 @@ complete cases to zero-based active positions. `treated_minimum` and
 `selected_controls` count units after the optional range restriction.
 `matched_treated` and `matched_controls` count distinct participating people.
 `pairs` counts their links.
+
+`nearest_first` selects one exact minimum in active order.
+`radius_with_nearest_fallback` uses `ties` equal to `all` or `first`
+only when no control lies strictly inside the radius. Only this method
+adds `fallback_treated` and a `nearest_fallback` Boolean on treated
+records. A treated record carries `nearest_candidates` when
+`nearest_first` is used or a fallback occurs. This counts exact minima
+before tie resolution. Other records omit these new fields. Both radius
+methods include fallback links where applicable in the weights, partner
+positions and pair totals.
 
 `equal_treated` and the radius-only `pair_frequency` (null otherwise) have
 `treated_mean`, `control_mean`, `difference`, `effective_controls`,

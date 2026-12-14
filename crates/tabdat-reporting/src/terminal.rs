@@ -2492,8 +2492,9 @@ fn render_psmatch_bootstrap(result: &tabdat_domain::PsMatchBootstrapResult) -> S
   for c in &b.comparisons {
     let method = match c.method {
       MatchMethod::Nearest => "Nearest".into(),
+      MatchMethod::NearestFirst => "Nearest, first minimum".into(),
       MatchMethod::Radius { radius } => format!("Radius < {radius}"),
-      MatchMethod::RadiusWithNearestFallback { radius } => {
+      MatchMethod::RadiusWithNearestFallback { radius, .. } => {
         format!("Radius < {radius}, nearest fallback")
       }
       MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel h={bandwidth}"),
@@ -2541,14 +2542,19 @@ fn render_psmatch_bootstrap(result: &tabdat_domain::PsMatchBootstrapResult) -> S
 }
 
 fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
-  use tabdat_stats::matching::{Contrast, MatchMethod, MatchStatus};
+  use tabdat_stats::matching::{Contrast, MatchMethod, MatchStatus, NearestTies};
   let b = &result.matching;
   let complete = result.complete_indices.len();
   let method = match b.method {
     MatchMethod::Nearest => "Nearest, equal split across exact ties".to_string(),
+    MatchMethod::NearestFirst => "Nearest, first tied control in active row order".to_string(),
     MatchMethod::Radius { radius } => format!("Radius, distance < {radius}"),
-    MatchMethod::RadiusWithNearestFallback { radius } => {
-      format!("Radius, distance < {radius}, nearest fallback with equal shares for ties")
+    MatchMethod::RadiusWithNearestFallback { radius, ties } => {
+      let choice = match ties {
+        NearestTies::All => "equal shares for ties",
+        NearestTies::First => "first tied control in active row order",
+      };
+      format!("Radius, distance < {radius}, nearest fallback with {choice}")
     }
     MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel, bandwidth {bandwidth}"),
     MatchMethod::Strata {
@@ -2580,11 +2586,20 @@ fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
       b.selected_treated
     );
   }
-  if matches!(b.method, MatchMethod::Nearest) {
+  if matches!(
+    b.method,
+    MatchMethod::Nearest
+      | MatchMethod::NearestFirst
+      | MatchMethod::RadiusWithNearestFallback { .. }
+  ) {
     let ties = b
       .observations
       .iter()
-      .filter(|x| x.treated && x.partners > 1)
+      .filter(|x| {
+        x.treated
+          && x.nearest_fallback != Some(false)
+          && x.nearest_candidates.unwrap_or(x.partners) > 1
+      })
       .count();
     let _ = writeln!(out, "Treated with tied nearest controls {ties}");
   }
