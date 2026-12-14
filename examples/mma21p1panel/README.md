@@ -173,7 +173,9 @@ an existing file. Output parent directories must exist. CSV inference can store
   Missing model values propagate through differences before finite-case fitting;
   exported adjacent-pair rows need not all be estimation rows on modified input.
   `RegressionResult.sample` distinguishes relation rows from dropped model cases.
-  These explicit-key scripts use no panel declaration or automatic lag operator.
+  The explicit-key scripts use no panel declaration. The companion
+  [calendar workflow](calendar.md) uses `xtdata`, keeps all person-years
+  and separately verifies the same 4,788-pair FD regression.
 
 ## C21-P1-DATA: source summaries
 

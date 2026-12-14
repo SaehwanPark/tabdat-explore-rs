@@ -106,6 +106,18 @@ outputs abort the full request. The `TransformResult` contains `message`,
 `transform`, `variables` and the resulting `dataset` including its keys.
 See the [MOM checks and interpretation](../../examples/mma21p1panel/declared.md).
 
+`xtdata varlist, lag(k)` / `lead(k)` / `diff(k)` appends `_lagk`, `_leadk`
+or `_diffk` in input order. The CLI-v1 `TransformResult` uses the same fields
+with `transform` set to `lag`, `lead` or `diff`. For these forms only,
+`periods` is the positive integer distance (up to 4294967295) and `targets`
+lists the appended names. The key is the active unit and exactly t−k or
+t+k. Time must be integral numeric data in the signed 64-bit range with
+floating magnitudes below 2^24 (FLOAT) or 2^53 (DOUBLE). Absent neighbors
+yield NULL. Lags and leads preserve source type. Differences give DOUBLE
+current minus lagged value, using both endpoints. Failed validation,
+collisions and nonfinite output leave the table and model untouched.
+See the [calendar examples](../../examples/mma21p1panel/calendar.md).
+
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
