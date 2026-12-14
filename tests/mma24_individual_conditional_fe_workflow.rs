@@ -236,12 +236,27 @@ fn retained_normalizations_do_not_renormalize_and_prediction_failures_are_atomic
     &mut s,
     "sql \"\"\"SELECT CASE WHEN COUNT(*) FILTER (WHERE id='zero' AND m IS NULL AND r IS NULL)!=2 OR COUNT(*) FILTER (WHERE y IS NULL AND m IS NOT NULL AND r IS NULL)!=1 OR MAX(ABS(m-CASE id WHEN 'a' THEN pow(2,x) WHEN 'b' THEN 2*pow(2,x) WHEN 'single' THEN 3 END))>1e-9 THEN error('wrong conditional prediction') ELSE 1 END AS valid FROM active\"\"\"",
   );
+  // Six successes among nine allocations at x=1. The singleton contributes
+  // no within-group information. Conditional information is 9*(2/3)*(1/3).
+  let contrast = execute(&mut s, "lincom x");
+  let joint = execute(&mut s, "test x = 0");
+  let tabdat_domain::ExecutionResult::Lincom(c) = &contrast else {
+    panic!()
+  };
+  let tabdat_domain::ExecutionResult::Test(t) = &joint else {
+    panic!()
+  };
+  near(c.estimate, std::f64::consts::LN_2, "estimate");
+  near(c.standard_error, 0.5_f64.sqrt(), "se");
+  near(t.statistic, 2.0 * std::f64::consts::LN_2.powi(2), "test");
+  assert!(t.is_chi2 && t.df == 1 && t.df_residual.is_none());
+  assert_eq!(s.state().estimation, fit);
   for command in [
     "predict m, n",
     "predict bad, pr",
     "predict bad, posterior_predictive interval",
-    "lincom x",
-    "test x = 0",
+    "lincom _cons",
+    "test lnalpha = 0",
     "estat margins",
   ] {
     let before = s.state();
@@ -257,6 +272,8 @@ fn retained_normalizations_do_not_renormalize_and_prediction_failures_are_atomic
     &mut s,
     "sql \"\"\"SELECT * FROM active WHERE id='a' AND x=0\"\"\" into subset",
   );
+  assert_eq!(execute(&mut s, "lincom x"), contrast);
+  assert_eq!(execute(&mut s, "test x = 0"), joint);
   execute(&mut s, "predict subset_mean, n");
   execute(
     &mut s,
