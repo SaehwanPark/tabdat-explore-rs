@@ -405,6 +405,8 @@ pub enum EstimationState {
   Quantile(ModelState),
   /// Installed certified conditional-quantile fit; legacy Quantile remains readable.
   QuantileFit(Box<tabdat_stats::QuantileResult>),
+  /// Conditional quantiles paired across every retained refit.
+  JointQuantileFit(Box<tabdat_stats::JointQuantileFit>),
   /// Prediction needs only the predictor, coefficients and censoring limit.
   CladFit {
     predictor: String,
@@ -555,7 +557,9 @@ impl EstimationState {
       Self::BayesMcmcFit(..) | Self::BayesMcmc(..) => EstimationFamily::BayesMcmc,
       Self::Spatial(..) => EstimationFamily::Spatial,
       Self::CladFit { .. } => EstimationFamily::Clad,
-      Self::Quantile(..) | Self::QuantileFit(..) => EstimationFamily::Quantile,
+      Self::Quantile(..) | Self::QuantileFit(..) | Self::JointQuantileFit(..) => {
+        EstimationFamily::Quantile
+      }
       Self::MaximumScoreFit(..) => EstimationFamily::MaximumScore,
       Self::Logit(..) => EstimationFamily::Logit,
       Self::Probit(..) => EstimationFamily::Probit,

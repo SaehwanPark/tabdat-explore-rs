@@ -4,7 +4,13 @@ After `qreg`, `test farm hhsize` jointly tests two slopes at one
 conditional quantile. The Wald chi-square uses the full selected
 covariance with one df per independent restriction and no denominator
 df. Clustered fits require fewer restrictions than groups. A singular
-restriction covariance fails. Use `help bootstrap` to compare quantiles.
+restriction covariance fails. See `help sqreg` to compare quantiles.
+
+After `sqreg`, `test (q25__x = q50__x) (q50__x = q75__x)` tests equality
+of three slopes. Use the displayed equation and coefficient names. The
+approximate Wald F uses paired draws, with denominator df N−K per
+equation or G−1 under cluster resampling. Supply fewer independent
+restrictions than draws and, if clustered, fewer than groups.
 
 After `streg` or `stcox`, `test` uses the full fitted covariance for a
 joint Wald chi-square test. For example `test rr_ui dr_ui` tests two

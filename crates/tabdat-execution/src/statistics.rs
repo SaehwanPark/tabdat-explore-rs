@@ -877,6 +877,13 @@ impl Session {
     })))
   }
 
+  fn joint_quantile(&self) -> Option<&tabdat_stats::JointQuantileFit> {
+    match &self.estimation {
+      Some(EstimationState::JointQuantileFit(fit)) => Some(fit),
+      _ => None,
+    }
+  }
+
   fn survey_regression(&self) -> Option<&tabdat_stats::SurveyRegression> {
     match &self.estimation {
       Some(EstimationState::SurveyRegression(result)) => Some(&result.fit),
@@ -964,7 +971,8 @@ impl Session {
       return Ok(ExecutionResult::BayesLincom(Box::new(contrast)));
     }
     let survey = self.survey_regression();
-    let post_estimation = if normal_target.is_none() && survey.is_none() {
+    let joint = self.joint_quantile();
+    let post_estimation = if normal_target.is_none() && survey.is_none() && joint.is_none() {
       Some(
         self
           .linear_inference_model()
@@ -976,6 +984,7 @@ impl Session {
     let parameter_names = normal_target
       .map(NormalTarget::parameter_names)
       .or_else(|| survey.map(|fit| fit.parameter_names()))
+      .or_else(|| joint.map(|fit| fit.report.bootstrap.covariance_parameter_names.clone()))
       .unwrap_or_else(|| {
         post_estimation
           .as_ref()
@@ -1024,7 +1033,9 @@ impl Session {
       }));
     }
 
-    let inference = if let Some(fit) = survey {
+    let inference = if let Some(fit) = joint {
+      fit.lincom(&combination.weights, combination.offset, 95.)
+    } else if let Some(fit) = survey {
       fit.lincom(&combination.weights, combination.offset, 95.)
     } else {
       post_estimation
@@ -1054,7 +1065,8 @@ impl Session {
   ) -> Result<ExecutionResult, RuntimeError> {
     let wald_target = self.normal_target();
     let survey = self.survey_regression();
-    let post_estimation = if wald_target.is_none() && survey.is_none() {
+    let joint = self.joint_quantile();
+    let post_estimation = if wald_target.is_none() && survey.is_none() && joint.is_none() {
       Some(
         self
           .linear_inference_model()
@@ -1072,6 +1084,7 @@ impl Session {
     let parameter_names = wald_target
       .map(NormalTarget::parameter_names)
       .or_else(|| survey.map(|fit| fit.parameter_names()))
+      .or_else(|| joint.map(|fit| fit.report.bootstrap.covariance_parameter_names.clone()))
       .unwrap_or_else(|| {
         post_estimation
           .as_ref()
@@ -1113,7 +1126,9 @@ impl Session {
       }));
     }
 
-    let wald = if let Some(fit) = survey {
+    let wald = if let Some(fit) = joint {
+      fit.test(&r_matrix, &r_vector)
+    } else if let Some(fit) = survey {
       fit.test(&r_matrix, &r_vector)
     } else {
       post_estimation
@@ -1954,6 +1969,11 @@ impl Session {
       Some(EstimationState::Sureg(_) | EstimationState::Reg3(_))
     ) {
       return self.execute_sur_prediction(command, None);
+    }
+    if self.joint_quantile().is_some() {
+      return Err(RuntimeError::SqregFailed(
+        "prediction requires equation(name), such as equation(q25)".into(),
+      ));
     }
     if self.survey_regression().is_some() {
       return self.execute_linear_prediction_inference(command);

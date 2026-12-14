@@ -3,6 +3,11 @@
 Installed syntax:
 `predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
+After `sqreg` specify a reported equation, for example
+`predict median, equation(q50) xb interval level(90)`. Use `xb`, `stdp`,
+`xb se`, `xb interval` or `residuals`. Pointwise t limits describe the
+fitted conditional quantile at current X. Only residuals need the outcome.
+
 After `sureg` or `reg3`, use `equation(outcome)` to select an equation. The first
 is the default. Use `xb`, `stdp`, `xb se`, `xb interval [level(95)]` or
 `residuals`. Predictions require only that equation's current predictors.

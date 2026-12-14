@@ -156,6 +156,11 @@ impl Session {
     let result = self.system_prediction(c, selected);
     if reg3 {
       result.map_err(reg3_error)
+    } else if matches!(self.estimation, Some(EstimationState::JointQuantileFit(_))) {
+      result.map_err(|error| match error {
+        RuntimeError::SuregFailed(reason) => RuntimeError::SqregFailed(reason),
+        other => other,
+      })
     } else {
       result
     }
@@ -167,9 +172,14 @@ impl Session {
     selected: Option<&str>,
   ) -> Result<ExecutionResult, RuntimeError> {
     let fit = match &self.estimation {
-      Some(EstimationState::Sureg(result)) => &result.fit.model,
-      Some(EstimationState::Reg3(result)) => &result.fit.model,
-      _ => return Err(failed("equation() requires a retained sureg or reg3 fit")),
+      Some(EstimationState::Sureg(result)) => Some(&result.fit.model),
+      Some(EstimationState::Reg3(result)) => Some(&result.fit.model),
+      Some(EstimationState::JointQuantileFit(_)) => None,
+      _ => {
+        return Err(failed(
+          "equation() requires a retained sureg, reg3 or sqreg fit",
+        ));
+      }
     };
     let residual = c.kind == PredictKind::Residuals;
     let se = c.kind == PredictKind::LinearIndexStandardError;
@@ -179,7 +189,7 @@ impl Session {
       || c.count_cutoff_variable.is_some()
     {
       return Err(failed(
-        "use xb, stdp, xb se, xb interval or residuals after sureg or reg3",
+        "use xb, stdp, xb se, xb interval or residuals after sureg, reg3 or sqreg",
       ));
     }
     let level = c
@@ -194,28 +204,46 @@ impl Session {
       .clone()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?;
     statistics::prediction_targets(&data, c)?;
-    let index = if let Some(name) = selected {
-      fit
-        .equations
-        .iter()
-        .position(|eq| eq.outcome == name)
-        .ok_or_else(|| failed(format!("unknown equation {name:?}")))?
+    let level = c.interval.then_some(level);
+    let (predictors, outcome, intercept, score) = if let Some(fit) = fit {
+      let index = if let Some(name) = selected {
+        fit
+          .equations
+          .iter()
+          .position(|eq| eq.outcome == name)
+          .ok_or_else(|| failed(format!("unknown equation {name:?}")))?
+      } else {
+        0
+      };
+      let eq = &fit.equations[index];
+      (
+        &eq.predictors,
+        &eq.outcome,
+        true,
+        fit.prediction(index, level).map_err(failed)?,
+      )
     } else {
-      0
+      let Some(EstimationState::JointQuantileFit(fit)) = &self.estimation else {
+        return Err(failed("no joint quantile fit"));
+      };
+      let eq = selected.ok_or_else(|| failed("sqreg prediction requires equation(name)"))?;
+      let b = &fit.report.bootstrap;
+      (
+        &b.predictors,
+        &b.outcome,
+        b.include_intercept,
+        fit.index_inference(eq, level).map_err(failed)?,
+      )
     };
-    let eq = &fit.equations[index];
-    let score = fit
-      .prediction(index, c.interval.then_some(level))
-      .map_err(failed)?;
-    let p = eq.predictors.len() as u64 + 1;
+    let p = predictors.len() as u64 + u64::from(intercept);
     if data.row_count.saturating_mul(p * p) > 100_000_000 {
       return Err(failed(
         "current rows times squared equation width exceeds 100000000",
       ));
     }
-    let mut names = eq.predictors.iter().map(String::as_str).collect::<Vec<_>>();
+    let mut names = predictors.iter().map(String::as_str).collect::<Vec<_>>();
     if residual {
-      names.push(&eq.outcome);
+      names.push(outcome);
     }
     let select = projection(&data, &names)?;
     let mut output = Vec::new();
@@ -231,7 +259,9 @@ impl Session {
             return Ok(());
           };
           let y = if residual { x.pop() } else { None };
-          x.insert(0, 1.);
+          if intercept {
+            x.insert(0, 1.);
+          }
           let pred = score.predict(&x).map_err(failed)?;
           let value = if let Some(y) = y {
             y - pred.estimate

@@ -94,6 +94,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "sort",
   "spregress",
   "sql",
+  "sqreg",
   "status",
   "stcif",
   "stcox",
@@ -524,6 +525,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
       name: "sql".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "sqreg".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -2258,6 +2263,22 @@ fn get_command_schema(
       name: "sql".to_string(),
       options: vec![],
       syntax: "sql query".to_string(),
+    }),
+    "sqreg" => Ok(CommandSchemaResult {
+      arguments: vec![
+        ArgumentDescriptor { name: "depvar".to_string(), required: true },
+        ArgumentDescriptor { name: "indepvars".to_string(), required: true },
+      ],
+      help_topic,
+      name: "sqreg".to_string(),
+      options: vec![
+        OptionDescriptor { name: "quantiles".to_string(), required: true },
+        OptionDescriptor { name: "seed".to_string(), required: true },
+        OptionDescriptor { name: "reps".to_string(), required: false },
+        OptionDescriptor { name: "cluster".to_string(), required: false },
+        OptionDescriptor { name: "noconstant".to_string(), required: false },
+      ],
+      syntax: "sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]".to_string(),
     }),
     "status" => Ok(CommandSchemaResult {
       arguments: vec![],

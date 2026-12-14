@@ -72,6 +72,45 @@ impl Session {
     )))
   }
 
+  pub(crate) fn execute_sqreg(
+    &mut self,
+    command: &SqregCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    let boot = &command.bootstrap;
+    let r = &boot.regression;
+    if r.estimator != RegressEstimator::Ols
+      || r.weight_variable.is_some()
+      || r.robust
+      || r.predictors.is_empty()
+    {
+      return Err(RuntimeError::SqregFailed(
+        "use an unweighted design with predictors".into(),
+      ));
+    }
+    let grid = command
+      .quantiles
+      .iter()
+      .map(|s| s.parse::<f64>())
+      .collect::<Result<Vec<_>, _>>()
+      .map_err(|_| RuntimeError::SqregFailed("invalid quantile".into()))?;
+    let cluster = r.cluster_variable.as_deref();
+    let problem = self
+      .prepare_regression_problem(r, None, cluster.is_some())
+      .map_err(|e| RuntimeError::SqregFailed(e.to_string()))?;
+    if problem.predictor_names != r.predictors {
+      return Err(RuntimeError::SqregFailed(
+        "use plain numeric predictors".into(),
+      ));
+    }
+    let fit =
+      tabdat_stats::fit_joint_quantiles(&problem, &grid, boot.replications, boot.seed, cluster)
+        .map_err(|e| RuntimeError::SqregFailed(e.to_string()))?;
+    let report = Box::new(fit.report.clone());
+    self.estimation = Some(EstimationState::JointQuantileFit(Box::new(fit)));
+    Ok(ExecutionResult::JointQuantile(report))
+  }
+
   pub(crate) fn execute_qreg(
     &mut self,
     command: &QregCommand,

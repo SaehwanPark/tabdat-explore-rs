@@ -190,6 +190,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::CfRegress { .. }
     | Command::Clad { .. }
     | Command::Qreg { .. }
+    | Command::Sqreg { .. }
     | Command::Nl { .. }
     | Command::Lowess { .. }
     | Command::Lpoly { .. }
@@ -392,6 +393,19 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "dropped_observations": fit.sample.dropped_observations,
       });
       (data, "MaximumScoreResult")
+    }
+    ExecutionResult::JointQuantile(result) => {
+      let (mut data, _) = quantile_bootstrap_json(&result.bootstrap);
+      data["equations"] = json!(result.equations);
+      data["inference_df"] = json!(result.inference_df);
+      data["restriction_reference"] = json!("student_t_and_wald_f");
+      data["approximate_inference"] = json!(true);
+      data["inference_df_rule"] = if result.bootstrap.cluster_count.is_some() {
+        json!("clusters_minus_one")
+      } else {
+        json!("observations_minus_parameters_per_equation")
+      };
+      (data, "JointQuantileResult")
     }
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_json(result),
     ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_json(result),

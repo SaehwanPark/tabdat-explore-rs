@@ -118,7 +118,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-IV-SIM | §4.8.8 pp.102–103, Table 4.4, `mma04p3iv.asc` | Validated for the saved 10000-row sample | [Four named columns and auxiliary regressions](../../examples/mma04linear/README.md#table-44) with R moment inversion, full covariance, t(9998), structural and first-stage predictions, 24 printed cells, 15 moment pairs and ten SVG panels. Missing z fails. The manual xhat regression has different residuals. No RNG or original matrix-layout claim. |
 | MMA-IV | pp. 110–112, schooling/weak instruments; `DATA66.dat` + dictionary | In progress — [Table 4.5 and author diagnostics](../../examples/mma04p4ivweak/table_4_5.md) and `grade76` weak-IV-robust scalar projection validated | Coefficients, classical/HC1 SEs, N, conventional first-stage F and Shea partial R² match the author output. The DATA66 `grade76` AR projection leaves `exp76` and `expsq76` unrestricted and matches independent R profiling on the retained sample; see the detailed evidence below. [First-stage extension](../../examples/mma04p4ivweak/first_stage.md) identifies singular disturbances and validates the two-equation reparameterization. Poskitt–Skeels, robust projection beyond the bounded two-endogenous/two-instrument method, and less-conservative endogenous-subvector inference remain open. Separate scalar and joint robust AR method evidence is also recorded below |
 | MMA-IV-NL2SLS | §6.5.4 pp.198–199, Table 6.4, `mma06p1nl2sls.lim/.asc/.out` and `mma06p2twostage.do/.txt` | Validated the through-origin squared-regressor illustration | The [workflow](../../examples/mma06p1nl2sls/README.md) preserves all 200 original rows and compares OLS, structurally evaluated IV and both generated-regressor calculations. The R and historical audits distinguish covariance, fitted values and R² conventions. |
-| MMA-QREG | §4.6.4 pp. 88–90, Vietnam living standards; author `mma04p2qreg.do`, original `qreg0902.asc` and `qreg0902.dta` | Partial: native .1/.5/.9 conditional quantiles with IID-location inference and prediction, plus [seven-quantile HC0 and CR0 comparisons](../../examples/mma04p2qreg/sandwich.md) on the Chapter 24 file, [within-quantile restrictions and profile limits](../../examples/mma04p2qreg/inference.md), joint IID and whole-cluster pairs-bootstrap covariance/marginal percentile intervals and one two-quantile coefficient contrast; native Figure4.1 pointwise slope-band SVG | Original 5,999 rows / 5,006 finite cases; R quantreg validation, source identity and prediction audit in [workflow](../../examples/mma04p2qreg/README.md). Figure4.1 independently checks all19 slope estimates, B−1 SEs, fixed-1.96 endpoints, same-sample OLS slope, sample counts and SVG geometry. Figure4.2 SVG validates all observed/line coordinates and geometry. [Original DTA replay](../../examples/mma04p2qreg/original_dta.md) checks 7,600 paired coefficients and both figures. Three historical joint coefficients, SEs and the slope test differ. [Joint bootstrap method](../../examples/mma04p2qreg/bootstrap.md) documents the .25/.75 author slope comparison; synthetic clustered-method evidence is separate; neither plotted bands nor marginal percentile intervals claim simultaneous coverage |
+| MMA-QREG | §4.6.4 pp. 88–90, Vietnam living standards; author `mma04p2qreg.do`, original `qreg0902.asc` and `qreg0902.dta` | Partial: native .1/.5/.9 conditional quantiles with IID-location inference and prediction, plus [seven-quantile HC0 and CR0 comparisons](../../examples/mma04p2qreg/sandwich.md) on the Chapter 24 file, [within-quantile restrictions and profile limits](../../examples/mma04p2qreg/inference.md), joint IID and whole-cluster pairs-bootstrap covariance/marginal percentile intervals and [retained cross-quantile slope and profile tests](../../examples/mma04p2qreg/joint.md), native Figure4.1 pointwise slope-band SVG | Original 5,999 rows / 5,006 finite cases; R quantreg validation, source identity and prediction audit in [workflow](../../examples/mma04p2qreg/README.md). Figure4.1 independently checks all19 slope estimates, B−1 SEs, fixed-1.96 endpoints, same-sample OLS slope, sample counts and SVG geometry. Figure4.2 SVG validates all observed/line coordinates and geometry. [Original DTA replay](../../examples/mma04p2qreg/original_dta.md) checks 7,600 paired coefficients and both figures. Three historical joint coefficients, SEs and the slope test differ. [Joint bootstrap method](../../examples/mma04p2qreg/bootstrap.md) documents the .25/.75 author slope comparison; synthetic clustered-method evidence is separate; neither plotted bands nor marginal percentile intervals claim simultaneous coverage |
 | MMA-NONPARAM | pp. 295–297, 300, PSID; `psidf3050.dat` / `mma09p1np.do` | Partial — density and native LOWESS source adaptation validated separately | Historical tied-curve mapping remains open. The additional rank-window and kernel regressions have independent numerical evidence under the documented source-row convention. The synthetic Figures 9.5–9.7 workflow uses a separate source |
 | MMA-PSID-LOCAL | Chapter 9 PSID, `mma09p1np.do` additional regression (6), `psidf3050.dat` | Validated [fixed Epanechnikov means and local linear extension](../../examples/mma09p1np/local.md) | The same 177 women support a bandwidth of three and 100 grid points. R weighted QR checks 377 local counts, 708 observed-row fields, 900 grid fields and 1,400 SVG coordinates. SQL independently checks 100 local means. A saturated line has no SE. No historical plug-in inference, smoothing-bias correction, automatic bandwidth or tie-order claim. |
 | MMA-PSID-SPLINE | §9.4.3, p. 297, PSID schooling and wage cohort, `psidf3050.dat` | Validated [fixed-knot method extension](../../examples/mma09p1np/spline.md) | Same 177 women. Five fixed knots, HC1 and three joint restrictions, with and without an additive marital indicator. R natural splines check both fits, 61 covariance cells, tests, 2,124 projections and a 141-point grid. Exact powers check 1,272 basis entries. The script rejects unknown codes. No automatic knot selection, simultaneous coverage or historical LOWESS tie claim. |
@@ -3598,8 +3598,28 @@ are covered. This is IID method evidence, not survey-design inference or the
 historical Stata RNG/SE column. The bounded .25/.75 slope contrast now has an
 independent common-draw normal-inference reference. The native pointwise Figure4.1
 workflow is documented and audited below. The single-quantile analytic
-cluster covariance is covered above. General cross-quantile restrictions
-and survey inference remain open.
+cluster covariance is covered above. Survey inference remains open.
+
+### MMA-QREG retained quantiles and the slope test
+
+The [joint model](../../examples/mma04p2qreg/joint.md) follows lines
+93–98 of the author program on the original DTA. Retain the 5,006
+complete records, 19 equations and 200 paired row resamples. The
+75th-minus-25th slope contrast is 0.33823 with paired SE 0.04603.
+The approximate Wald F(1, 5004) is 53.98493. The two-restriction
+comparison including the median gives F(2, 5004) = 28.13935.
+At log total expenditure 9.3 the fitted interquartile spread is
+2.00834 log points with SE 0.03487.
+
+All retained indices and 7,600 refit coefficients agree with an independent
+draw generator and R 4.6.2 quantreg 6.1. The checker covers 61,678 joint
+summaries, test quantities and profile cells including missingness.
+The synthetic uneven-cluster check covers 1,261 values with G−1
+reference df. Redundant restrictions, unresolved contrast variation and
+missing equation names fail. Historical F = 55.14, standard errors,
+three joint point estimates and the historical draw stream remain
+unreconciled. This evidence establishes neither simultaneous coverage
+nor a survey design correction.
 
 ### MMA-QREG Figure 4.1 pointwise slope bands and rendering
 

@@ -64,6 +64,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles. [Compare household profiles](examples/mma04p2qreg/inference.md)
   and test joint restrictions at the median and quartiles.
+  [Compare slopes across quantiles](examples/mma04p2qreg/joint.md)
+  and estimate the interquartile spread with `sqreg`.
 - [How precise is the fitted wage at each grade?](examples/mma09p1np/linear.md)
   Compare classical, HC1 and clustered standard errors, plot pointwise
   confidence limits and test whether schooling slopes differ across groups.

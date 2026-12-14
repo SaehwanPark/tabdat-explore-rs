@@ -310,6 +310,11 @@ bootstrap blocks in the author program or historical/table/chapter parity.
 
 ## Joint conditional quantiles
 
+For a retained model with cross-quantile `lincom`, `test` and selected
+`equation()` predictions, see `help sqreg`. It uses common pairs draws
+and t and F reference distributions for restrictions. The following
+report leaves the current model in place.
+
 `bootstrap y xvars, quantiles(.25 .75) [cluster(unit)] [contrast(x)] seed(integer) [reps(200) noconstant] [coefdraws(table)]`
 
 Use `coefdraws(table)` to inspect paired coefficient draws in a fresh

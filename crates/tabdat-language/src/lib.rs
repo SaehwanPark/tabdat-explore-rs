@@ -159,6 +159,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "zip",
       "zinb",
       "qreg",
+      "sqreg",
       "maxscore",
       "qregplot",
       "tobit",
@@ -356,6 +357,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "zip",
       "zinb",
       "qreg",
+      "sqreg",
       "maxscore",
       "qregplot",
       "tobit",
@@ -555,6 +557,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "zinb" => parse_two_part_count_command("zinb", body),
     "clad" => parse_clad_command(body),
     "qreg" => parse_qreg_command(body),
+    "sqreg" => parse_sqreg_command(body),
     "maxscore" => parse_maximum_score_command(body),
     "tobit" => parse_tobit_command(body),
     "truncreg" => parse_truncreg_command(body),
@@ -3138,6 +3141,38 @@ fn parse_psmatch_bootstrap(
       common_support,
       seed,
       replications: reps as usize,
+    },
+  })
+}
+
+fn parse_sqreg_command(body: &str) -> Result<Command, ParseError> {
+  let syntax =
+    "sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]";
+  let result = parse_bootstrap_command(body)
+    .map_err(|e| ParseError::new(e.message().replace("bootstrap", "sqreg")))?;
+  let Command::QuantileBootstrap { command } = result else {
+    return Err(ParseError::new(syntax));
+  };
+  if command.quantiles.len() < 2 || command.draw_table.is_some() || command.contrast.is_some() {
+    return Err(ParseError::new(
+      "sqreg requires 2..19 quantiles and no contrast() or coefdraws()",
+    ));
+  }
+  if command
+    .bootstrap
+    .regression
+    .predictors
+    .iter()
+    .any(|x| !is_plain_identifier(x))
+  {
+    return Err(ParseError::new(
+      "sqreg requires plain predictor names for equation contrasts",
+    ));
+  }
+  Ok(Command::Sqreg {
+    command: SqregCommand {
+      bootstrap: command.bootstrap,
+      quantiles: command.quantiles,
     },
   })
 }

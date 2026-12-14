@@ -48,7 +48,10 @@ Sandwich this score outer-product sum between inverse Jacobians. The marginal
 reciprocal density `2*d*N/local_count` is descriptive. An endpoint outside
 the open unit interval, zero MAD, deficient local rank or degenerate SE fails.
 
-Separate fits do not supply cross-quantile covariance. Use
+Separate fits do not supply cross-quantile covariance. For a retained
+joint fit use `sqreg y x, quantiles(.25 .5 .75) seed(7)` followed by
+`test q25__x = q75__x`. See `help sqreg` for the approximate t and F
+references. For a read-only report use
 `bootstrap y x, quantiles(.25 .75) seed(7) coefdraws(refits)` to save
 paired coefficients for each draw. See `help bootstrap`. The optional
 `bootstrap ..., quantiles(...) contrast(variable)` report supports one

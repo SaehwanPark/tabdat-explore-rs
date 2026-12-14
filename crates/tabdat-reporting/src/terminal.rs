@@ -3091,6 +3091,12 @@ fn clad_report(r: &tabdat_stats::CladResult) -> String {
 }
 
 fn quantile_bootstrap_report(result: &tabdat_stats::QuantileBootstrapResult) -> String {
+  let mut text = quantile_bootstrap_summary(result);
+  text.push_str("Active data and retained fit unchanged.\n");
+  text
+}
+
+fn quantile_bootstrap_summary(result: &tabdat_stats::QuantileBootstrapResult) -> String {
   let mut text = if let Some(cluster_count) = result.cluster_count {
     format!(
       "Joint whole-cluster pairs-bootstrap quantiles: {}\nN = {}; clusters = {}; cluster variable = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nEach replication draws G clusters with replacement and keeps all retained cluster rows; replicate N ranges from {} to {}.\nFull joint covariance uses common cluster draws and B-1 denominator.\nAssumes independent sampled clusters with many-cluster asymptotics; not survey or few-cluster inference.\n95% marginal percentile intervals (R type7); no simultaneous coverage or marginal coefficient p-values\n",
@@ -3167,7 +3173,7 @@ fn quantile_bootstrap_report(result: &tabdat_stats::QuantileBootstrapResult) -> 
   if result.cluster_count.is_none() {
     text.push_str("IID complete-row pairs. No cluster or survey inference. ");
   }
-  text.push_str("Failed draws stop the bootstrap. Active data and retained fit unchanged.\n");
+  text.push_str("Failed draws stop the bootstrap. ");
   text
 }
 
@@ -3491,6 +3497,25 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str(
         "Point estimation and sign classification only; no standard errors, tests, confidence intervals, probability predictions, or causal interpretation.\n",
       );
+      text
+    }
+    ExecutionResult::JointQuantile(result) => {
+      let mut text = quantile_bootstrap_summary(&result.bootstrap);
+      text.push_str("A failed fit clears estimation.\n");
+      writeln!(text, "Retained equations: {}", result.equations.join(", ")).unwrap();
+      writeln!(
+        text,
+        "Contrasts use paired draws and approximate t and Wald F tests with {} reference df.",
+        result.inference_df
+      )
+      .unwrap();
+      if let Some(first) = result.equations.first() {
+        writeln!(
+          text,
+          "Use predict with equation({first}) to select the first quantile."
+        )
+        .unwrap();
+      }
       text
     }
     ExecutionResult::QuantileBootstrap(result) => quantile_bootstrap_report(result),

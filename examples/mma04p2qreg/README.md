@@ -7,6 +7,8 @@ ASCII version below retains its published text-file precision.
 using the Chapter 24 source file with commune keys.
 [Compare household profiles](inference.md) with joint tests and pointwise
 confidence limits for one fitted quantile at a time.
+[Fit quantiles together](joint.md) to test whether slopes agree and
+estimate how the conditional interquartile spread changes with spending.
 
 This native workflow covers the .1/.5/.9 fits from Cameron–Trivedi (2005)
 §4.6.4 pp. 88–90, author [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do)
