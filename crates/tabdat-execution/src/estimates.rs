@@ -1431,6 +1431,7 @@ impl Session {
       }
       EstimatesCommand::Table(names)
       | EstimatesCommand::TableCriteria(names)
+      | EstimatesCommand::TableInto { reports: names, .. }
       | EstimatesCommand::Drop(names) => {
         // Validate the whole request before even a multi-name drop can mutate.
         for name in names {
@@ -1478,7 +1479,28 @@ impl Session {
         let criteria = matches!(command, EstimatesCommand::TableCriteria(_))
           .then(|| models.iter().map(criteria).collect::<Result<Vec<_>, _>>())
           .transpose()?;
+        let coefficient_table = if let EstimatesCommand::TableInto { table_name, .. } = command {
+          if self.named_tables.contains_key(table_name) {
+            return Err(failure(format!("table already exists: {table_name}")));
+          }
+          if self.backend.is_none() {
+            self.backend = Some(DuckDbBackend::new()?);
+          }
+          let dataset = self
+            .backend
+            .as_mut()
+            .ok_or(RuntimeError::BackendInitialization)?
+            .create_estimate_table(table_name, &models)
+            .map_err(|_| failure("could not publish stored coefficients"))?;
+          self
+            .named_tables
+            .insert(table_name.clone(), dataset.clone());
+          Some(dataset)
+        } else {
+          None
+        };
         Ok(ExecutionResult::EstimateTable(EstimateTableResult {
+          coefficient_table,
           criteria,
           models,
           parameter_names,
@@ -1696,6 +1718,44 @@ mod tests {
       EstimatesCommand::Store("owned".into())
     }
   }
+  #[test]
+  fn table_into_rolls_back_an_invalid_later_value_and_allows_a_retry_without_data() {
+    let mut s = Session::new();
+    s.estimation = Some(states().into_iter().next().unwrap());
+    s.execute(Command::Estimates {
+      command: request(s.estimation.as_ref().unwrap()),
+    })
+    .unwrap();
+    let stored = s.stored_estimates.get_mut("owned").unwrap();
+    let last = stored.coefficients.last_mut().unwrap();
+    let value = last.value;
+    last.value = f64::INFINITY;
+    let before = s.state();
+    let into = Command::Estimates {
+      command: EstimatesCommand::TableInto {
+        reports: vec!["owned".into()],
+        table_name: "copy".into(),
+      },
+    };
+    assert!(s.execute(into.clone()).is_err());
+    assert_eq!(s.state(), before);
+    s.stored_estimates
+      .get_mut("owned")
+      .unwrap()
+      .coefficients
+      .last_mut()
+      .unwrap()
+      .value = value;
+    let ExecutionResult::EstimateTable(result) = s.execute(into).unwrap() else {
+      panic!()
+    };
+    assert_eq!(
+      result.coefficient_table.unwrap().row_count as usize,
+      result.models[0].coefficients.len()
+    );
+    assert!(s.active_dataset.is_none());
+  }
+
   #[test]
   fn owned_panel_store_and_table_need_no_active_data_or_backend() {
     for state in states() {

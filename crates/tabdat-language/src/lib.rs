@@ -610,7 +610,7 @@ fn parse_estimates_command(body: &str) -> Result<Command, ParseError> {
     .collect();
   let syntax = || {
     ParseError::new(
-      "estimates expects store NAME [, covariance(working|sandwich)], table NAME [NAME ...] [, criteria], or drop NAME [NAME ...]; covariance() requires Gaussian GEE or Poisson GEE; restore is not installed",
+      "estimates expects store NAME [, covariance(working|sandwich)], table NAME [NAME ...] [, criteria | into(TABLE)], or drop NAME [NAME ...]; covariance() requires Gaussian GEE or Poisson GEE; restore is not installed",
     )
   };
   let Some(action) = tokens.first() else {
@@ -633,6 +633,17 @@ fn parse_estimates_command(body: &str) -> Result<Command, ParseError> {
     ("table", None) => EstimatesCommand::Table(names),
     ("table", Some(option)) if option.eq_ignore_ascii_case("criteria") => {
       EstimatesCommand::TableCriteria(names)
+    }
+    ("table", Some(option)) => {
+      let (keyword, rest) = option.split_once('(').ok_or_else(syntax)?;
+      if !keyword.eq_ignore_ascii_case("into") {
+        return Err(syntax());
+      }
+      let table_name = rest.strip_suffix(')').ok_or_else(syntax)?;
+      EstimatesCommand::TableInto {
+        reports: names,
+        table_name: table_name.into(),
+      }
     }
     ("drop", None) => EstimatesCommand::Drop(names),
     _ => return Err(syntax()),
@@ -10780,21 +10791,7 @@ fn is_join_argument_token(token: &UseToken) -> bool {
 
 /// Validate a named SQL table identifier at the typed execution boundary.
 pub fn validate_named_table_name(table_name: &str) -> Result<(), ParseError> {
-  let mut characters = table_name.chars();
-  let valid = characters
-    .next()
-    .is_some_and(|character| character.is_alphabetic() || character == '_')
-    && characters.all(|character| character.is_alphanumeric() || character == '_');
-  if !valid {
-    return Err(ParseError::new("sql into table name must be an identifier"));
-  }
-  let normalized = table_name.to_ascii_lowercase();
-  if normalized == "active" || normalized.starts_with("__tabdat_") {
-    return Err(ParseError::new(format!(
-      "sql into cannot use reserved table name: {table_name}"
-    )));
-  }
-  Ok(())
+  tabdat_domain::validate_table_identifier(table_name).map_err(ParseError::new)
 }
 
 fn parse_sql_command(body: &str) -> Result<Command, ParseError> {

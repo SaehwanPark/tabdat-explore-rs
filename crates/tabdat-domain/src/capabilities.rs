@@ -183,6 +183,7 @@ impl Command {
       Command::Help { .. } => &[CommandEffect::Control],
       Command::Status => &[CommandEffect::Read],
       Command::Estimates { command } => match command {
+        crate::EstimatesCommand::TableInto { .. } => &[CommandEffect::Read, CommandEffect::Write],
         crate::EstimatesCommand::Table(_) | crate::EstimatesCommand::TableCriteria(_) => {
           &[CommandEffect::Read]
         }

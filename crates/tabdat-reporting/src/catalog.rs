@@ -282,7 +282,11 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
       name: "estat".to_string(),
     },
     CommandEffectEntry {
-      effects: vec![CommandEffect::Read, CommandEffect::Control],
+      effects: vec![
+        CommandEffect::Read,
+        CommandEffect::Write,
+        CommandEffect::Control,
+      ],
       name: "estimates".to_string(),
     },
     CommandEffectEntry {
@@ -1177,8 +1181,8 @@ fn get_command_schema(
       ],
       help_topic,
       name: "estimates".into(),
-      options: vec![OptionDescriptor { name: "covariance".into(), required: false },OptionDescriptor { name: "criteria".into(), required:false }],
-      syntax: "estimates store NAME [, covariance(working|sandwich)] | estimates table NAME [NAME ...] [, criteria] | estimates drop NAME [NAME ...]".into(),
+      options: vec![OptionDescriptor { name: "covariance".into(), required: false },OptionDescriptor { name: "criteria".into(), required:false },OptionDescriptor { name: "into".into(), required:false }],
+      syntax: "estimates store NAME [, covariance(working|sandwich)] | estimates table NAME [NAME ...] [, criteria | into(TABLE)] | estimates drop NAME [NAME ...]".into(),
     }),
     "exit" => Ok(CommandSchemaResult {
       arguments: vec![],

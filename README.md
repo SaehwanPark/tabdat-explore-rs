@@ -44,6 +44,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
   [Choose a GEE covariance for tests and mean intervals](examples/mma21p1panel/gee_intervals.md)
   on hours and patent counts with `xtgee`, `lincom`, `test` and `predict`.
+  [Build the six-model hours table](examples/mma21p1panel/compact.md)
+  from stored coefficients with `estimates table ..., into(terms)`.
   [Compare unit-clustered FE, RE GLS and Gaussian RE ML](examples/mma21p1panel/clustered_reports.md)
   with named reports and predictions of log hours.
   [Declare a panel and compare within and between slopes](examples/mma21p1panel/declared.md)

@@ -90,3 +90,71 @@ fn invalid_implicit_and_unsupported_requests_do_not_parse() {
     assert!(parse_command(text).is_err(), "{text}");
   }
 }
+
+#[test]
+fn into_preserves_explicit_report_and_target_case_and_requires_data_access() {
+  use tabdat_domain::{Capability, CommandEffect};
+  let command = parse_command("ESTIMATES TABLE M1 m1, InTo(결과_1)").unwrap();
+  assert_eq!(
+    command,
+    Command::Estimates {
+      command: EstimatesCommand::TableInto {
+        reports: vec!["M1".into(), "m1".into()],
+        table_name: "결과_1".into(),
+      }
+    }
+  );
+  assert_eq!(
+    command.effects(),
+    &[CommandEffect::Read, CommandEffect::Write]
+  );
+  assert_eq!(command.requirements(), vec![Capability::Data]);
+  assert_eq!(
+    serde_json::from_value::<Command>(serde_json::to_value(&command).unwrap()).unwrap(),
+    command
+  );
+  for target in [
+    "active",
+    "AcTiVe",
+    "__TABDAT_X",
+    "",
+    "2x",
+    "a b",
+    "a, b",
+    "a) into(b",
+    "x.csv",
+    "x)",
+  ] {
+    assert!(
+      parse_command(&format!("estimates table m, into({target})")).is_err(),
+      "{target}"
+    );
+    assert!(
+      EstimatesCommand::TableInto {
+        reports: vec!["m".into()],
+        table_name: target.into()
+      }
+      .validate()
+      .is_err()
+    );
+  }
+  for invalid in [
+    "store a, into(b)",
+    "drop a, into(b)",
+    "table a, criteria into(b)",
+    "table a, into(b) criteria",
+    "table a, into(b),into(c)",
+    "table a a, into(q)",
+    "table a b c d e f g h i, into(q)",
+    "table, into(q)",
+    "table a, into(q",
+    "table a, into",
+    "table a, into(q) trailing",
+    "table a, xxx(q)",
+  ] {
+    assert!(
+      parse_command(&format!("estimates {invalid}")).is_err(),
+      "{invalid}"
+    );
+  }
+}

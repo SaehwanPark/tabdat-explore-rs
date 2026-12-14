@@ -8,6 +8,11 @@ impl Command {
     use Capability::*;
     let mut required = BTreeSet::new();
     match self {
+      Self::Estimates {
+        command: crate::EstimatesCommand::TableInto { .. },
+      } => {
+        required.insert(Data);
+      }
       Self::Help { .. }
       | Self::Status
       | Self::Estimates { .. }

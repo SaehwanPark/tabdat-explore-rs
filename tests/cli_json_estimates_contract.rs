@@ -240,11 +240,11 @@ fn discovery_advertises_exact_actions_and_located_registry_errors_stop_scripts()
   let schema: Value = serde_json::from_slice(&output.stdout).unwrap();
   assert_eq!(
     schema["data"]["syntax"],
-    "estimates store NAME [, covariance(working|sandwich)] | estimates table NAME [NAME ...] [, criteria] | estimates drop NAME [NAME ...]"
+    "estimates store NAME [, covariance(working|sandwich)] | estimates table NAME [NAME ...] [, criteria | into(TABLE)] | estimates drop NAME [NAME ...]"
   );
   assert_eq!(
     schema["data"]["options"],
-    serde_json::json!([{"name":"covariance","required":false},{"name":"criteria","required":false}])
+    serde_json::json!([{"name":"covariance","required":false},{"name":"criteria","required":false},{"name":"into","required":false}])
   );
   let output = fixture.run(&["--json", "--help-topic", "estimates"]);
   assert!(output.status.success());
@@ -477,5 +477,71 @@ fn nb2_named_reports_show_joint_dispersion_corrections_and_boundary_conventions(
     "50:50 chi-square(0)/chi-square(1)",
   ] {
     assert!(text.contains(phrase), "{phrase}\n{text}");
+  }
+}
+
+#[test]
+fn comparison_into_preserves_the_cli_envelope_and_exports_full_precision_in_both_modes() {
+  let fixture = Fixture::new();
+  fs::write(fixture.0.join("terms.td"),
+    "use data.csv\nregress y x\nestimates store ordinary\nregress y x, robust\nestimates store hc1\nestimates table ordinary hc1, into(terms)\nuse terms\nsql \"\"\"SELECT model, term, estimate, standard_error FROM active ORDER BY model_index, coefficient_index\"\"\"\nexport terms.csv\n").unwrap();
+  let mut first = Vec::new();
+  for mode in ["--json", "--text"] {
+    let output = fixture.run(&[mode, "-f", "terms.td"]);
+    assert!(output.status.success(), "{output:?}");
+    let path = fixture.0.join("terms.csv");
+    let bytes = fs::read(&path).unwrap();
+    fs::remove_file(path).unwrap();
+    if mode == "--json" {
+      let results = envelopes(&output.stdout);
+      let table = results
+        .iter()
+        .find(|r| r["result_type"] == "EstimateTableResult")
+        .unwrap();
+      assert_eq!(table["schema_version"], 1);
+      let data = &table["data"];
+      assert!(data.get("criteria").is_none());
+      let target = &data["coefficient_table"];
+      assert_eq!(target["source"], "terms");
+      assert_eq!(target["row_count"], 4);
+      let mut lines = std::str::from_utf8(&bytes).unwrap().lines();
+      assert_eq!(
+        lines.next().unwrap(),
+        target["columns"]
+          .as_array()
+          .unwrap()
+          .iter()
+          .map(|c| c["name"].as_str().unwrap())
+          .collect::<Vec<_>>()
+          .join(",")
+      );
+      for m in data["models"].as_array().unwrap() {
+        for c in m["coefficients"].as_array().unwrap() {
+          let row = lines.next().unwrap().split(',').collect::<Vec<_>>();
+          assert_eq!(row[1], m["name"]);
+          assert_eq!(row[12], c["name"]);
+          for (index, field) in [
+            (13, "value"),
+            (14, "standard_error"),
+            (15, "statistic"),
+            (16, "p_value"),
+          ] {
+            assert_eq!(
+              row[index].parse::<f64>().unwrap(),
+              c[field].as_f64().unwrap()
+            );
+          }
+        }
+      }
+      assert_eq!(lines.next(), None);
+      first = bytes;
+    } else {
+      assert!(
+        String::from_utf8(output.stdout)
+          .unwrap()
+          .contains("Saved 4 primary coefficient rows")
+      );
+      assert_eq!(bytes, first);
+    }
   }
 }

@@ -144,7 +144,7 @@ fn reporting_effects_preserve_all_pinned_python_entries() {
     {"name":"corr","effects":["read"]},
     {"name":"correlate","effects":["read"]},
     {"name":"eivlogit","effects":["read"]},
-    {"name":"estimates","effects":["read","control"]},
+    {"name":"estimates","effects":["read","write","control"]},
     {"name":"fracreg","effects":["read"]},
     {"name":"hettest","effects":["read"]},
     {"name":"hurdle","effects":["read"]},

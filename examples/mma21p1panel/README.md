@@ -1,5 +1,9 @@
 # MMA chapter 21: pooled, between, first-difference within-FE, RE-GLS and interior RE-ML hours/wages analyses
 
+[Start with the six-model comparison](compact.md) for Table 21.2. It
+reports three wage SEs per design and distinguishes the 532 person means
+from the original 5,320 records. Nine printed differences remain explicit.
+
 **Partial empirical coverage.** Cameron–Trivedi (2005), §21.3 pp.709–714,
 Table21.2 p.710: POLS/first-difference, Between/RE-GLS classical and Within slope/conditional-prediction
 portions of the March2005 author
