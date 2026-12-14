@@ -68,6 +68,7 @@ impl Session {
       self.active_table_name = Some(target_table.to_owned());
       self.set_active_panel(None);
       self.clear_active_survey();
+      self.clear_active_survival();
       self
         .named_tables
         .insert(target_table.to_owned(), next_dataset.clone());
@@ -109,6 +110,7 @@ impl Session {
     self.retain_label_metadata(&next_dataset);
     self.set_active_panel(None);
     self.clear_active_survey();
+    self.clear_active_survival();
     let synced = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Join(JoinResult { dataset: synced }))
   }
@@ -138,6 +140,7 @@ impl Session {
     self.active_table_name = None;
     self.set_active_panel(None);
     self.clear_active_survey();
+    self.clear_active_survival();
     self.active_dataset = Some(next_dataset.clone());
     Ok(ExecutionResult::Append(AppendResult {
       dataset: next_dataset,
@@ -178,6 +181,7 @@ impl Session {
     self.active_table_name = None;
     self.set_active_panel(None);
     self.clear_active_survey();
+    self.clear_active_survival();
     self.active_dataset = Some(next_dataset.clone());
     Ok(ExecutionResult::Reshape(ReshapeResult {
       dataset: next_dataset,
@@ -201,6 +205,7 @@ impl Session {
     }
     self.retain_panel(&dataset);
     self.retain_survey(&dataset);
+    self.retain_survival(&dataset);
     self.active_dataset = Some(dataset.clone());
     Ok(dataset)
   }
@@ -376,6 +381,7 @@ impl Session {
       .map_err(|_| RuntimeError::RenameFailed)?;
     self.set_active_panel(renamed);
     self.rename_survey_column(&old_name, &new_name);
+    self.rename_survival_column(&old_name, &new_name);
     self.rename_label_metadata(&old_name, &new_name);
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Rename(RenameResult {
@@ -729,6 +735,7 @@ impl Session {
     self.retain_label_metadata(&next_dataset);
     self.set_active_panel(None);
     self.clear_active_survey();
+    self.clear_active_survival();
     let next_dataset = self.sync_active_dataset(next_dataset)?;
     Ok(ExecutionResult::Collapse(CollapseResult {
       dataset: next_dataset,

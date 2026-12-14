@@ -12,6 +12,7 @@ mod results;
 mod state;
 mod sureg;
 mod survey;
+mod survival;
 mod wire;
 
 pub use capabilities::*;
@@ -24,4 +25,5 @@ pub use results::*;
 pub use state::*;
 pub use sureg::*;
 pub use survey::*;
+pub use survival::*;
 pub use wire::{DOMAIN_SCHEMA_VERSION, DomainEnvelope};

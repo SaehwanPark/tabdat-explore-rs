@@ -67,6 +67,7 @@ mod statistics;
 mod stcif;
 mod stcox;
 mod streg;
+mod stset;
 mod sureg;
 mod survey;
 mod tobit;
@@ -89,6 +90,7 @@ pub struct Session {
   label_metadata: LabelMetadata,
   panels: BTreeMap<Option<String>, PanelMetadata>,
   surveys: BTreeMap<Option<String>, SurveySpecification>,
+  survival: BTreeMap<Option<String>, SurvivalDeclaration>,
   estimation: Option<EstimationState>,
   stored_estimates: BTreeMap<String, EstimateSnapshot>,
 }
@@ -104,6 +106,7 @@ impl Session {
       label_metadata: LabelMetadata::default(),
       panels: BTreeMap::new(),
       surveys: BTreeMap::new(),
+      survival: BTreeMap::new(),
       estimation: None,
       stored_estimates: BTreeMap::new(),
     }
@@ -284,8 +287,11 @@ impl Session {
       Command::Clogit { command } => self.execute_clogit(&command),
       Command::Nlogit { command } => self.execute_nlogit(&command),
       Command::NlogitNormalizedCommon(command) => self.execute_nlogit_normalized_common(&command),
-      Command::Streg { command } => self.execute_streg(&command),
-      Command::Stcox { command } => self.execute_stcox(&command),
+      Command::Stset { command } => self.execute_stset(command),
+      Command::DeclaredStcox { command } => self.execute_declared_stcox(command),
+      Command::DeclaredStreg { command } => self.execute_declared_streg(command),
+      Command::Streg { command } => self.execute_streg(&command, false),
+      Command::Stcox { command } => self.execute_stcox(&command, false),
       Command::Stcif {
         time_variable,
         cause_variable,
@@ -387,6 +393,12 @@ impl Session {
       labels: self.label_metadata.clone(),
       panel: self.active_panel().cloned(),
       survey: self.active_survey().cloned(),
+      survival: self.active_survival().cloned(),
+      named_survival: self
+        .survival
+        .iter()
+        .filter_map(|(k, v)| k.as_ref().map(|key| (key.clone(), v.clone())))
+        .collect(),
       named_surveys: self
         .surveys
         .iter()

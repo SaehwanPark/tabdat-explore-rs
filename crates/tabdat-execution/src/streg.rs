@@ -8,6 +8,7 @@ impl Session {
   pub(crate) fn execute_streg(
     &mut self,
     command: &StregCommand,
+    all_failures: bool,
   ) -> Result<ExecutionResult, RuntimeError> {
     // A new fit attempt invalidates stale inference, never its source data/labels.
     self.estimation = None;
@@ -51,7 +52,10 @@ impl Session {
     .into_iter()
     .chain(command.predictors.iter().map(String::as_str))
     .collect();
-    for name in &variables {
+    for (index, name) in variables.iter().enumerate() {
+      if all_failures && index == 1 {
+        continue;
+      }
       let column = dataset
         .columns
         .iter()
@@ -63,11 +67,7 @@ impl Session {
     }
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
-      variables
-        .iter()
-        .map(|s| quote_identifier(s))
-        .collect::<Vec<_>>()
-        .join(", ")
+      crate::stset::projection(variables.iter().copied(), all_failures)
     );
     let mut total = 0;
     let mut retained = Vec::new();
@@ -141,7 +141,7 @@ impl Session {
           robust: command.robust,
           ..Default::default()
         };
-        let result = if command.frailty.is_some() {
+        let mut result = if command.frailty.is_some() {
           tabdat_stats::fit_weibull_inverse_gaussian(
             &problem,
             &command.failure_variable,
@@ -152,11 +152,12 @@ impl Session {
           tabdat_stats::fit_weibull(&problem, &command.failure_variable, &events, &options)
         }
         .map_err(|e| streg_error(e.to_string()))?;
+        result.all_failures = all_failures;
         self.estimation = Some(EstimationState::WeibullFit(Box::new(result.clone())));
         Ok(ExecutionResult::Weibull(Box::new(result)))
       }
       StregDistribution::Gompertz => {
-        let result = tabdat_stats::fit_gompertz(
+        let mut result = tabdat_stats::fit_gompertz(
           &problem,
           &command.failure_variable,
           &events,
@@ -166,6 +167,7 @@ impl Session {
           },
         )
         .map_err(|e| streg_error(e.to_string()))?;
+        result.all_failures = all_failures;
         self.estimation = Some(EstimationState::GompertzFit(Box::new(result.clone())));
         Ok(ExecutionResult::Gompertz(Box::new(result)))
       }

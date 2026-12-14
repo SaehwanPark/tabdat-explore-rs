@@ -8,6 +8,7 @@ impl Session {
   pub(crate) fn execute_stcox(
     &mut self,
     command: &StcoxCommand,
+    all_failures: bool,
   ) -> Result<ExecutionResult, RuntimeError> {
     // Executed fit attempts clear stale inference, not data or labels. Parse errors
     // never reach this boundary and therefore cannot invalidate an existing fit.
@@ -27,7 +28,10 @@ impl Session {
     .chain(command.predictors.iter().map(String::as_str))
     .chain(command.entry_variable.as_deref())
     .collect();
-    for name in &names {
+    for (index, name) in names.iter().enumerate() {
+      if all_failures && index == 1 {
+        continue;
+      }
       let column = dataset
         .columns
         .iter()
@@ -47,13 +51,13 @@ impl Session {
     }
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
-      names
-        .iter()
-        .copied()
-        .chain(command.cluster_variable.as_deref())
-        .map(quote_identifier)
-        .collect::<Vec<_>>()
-        .join(", ")
+      crate::stset::projection(
+        names
+          .iter()
+          .copied()
+          .chain(command.cluster_variable.as_deref()),
+        all_failures
+      )
     );
     let mut total = 0;
     let mut retained = Vec::new();
@@ -149,8 +153,9 @@ impl Session {
         .map(|name| (name, start.as_slice())),
       cluster_variable: command.cluster_variable.as_deref(),
     };
-    let result = tabdat_stats::fit_cox_intervals(&problem, &options, command.kp, sampling)
+    let mut result = tabdat_stats::fit_cox_intervals(&problem, &options, command.kp, sampling)
       .map_err(|e| cox_error(e.to_string()))?;
+    result.all_failures = all_failures;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
     Ok(ExecutionResult::Cox(Box::new(result)))
   }
@@ -227,7 +232,7 @@ impl Session {
     if let Some(name) = conditional {
       names.push(name.clone());
     }
-    if residual {
+    if residual && !state.all_failures {
       names.push(state.failure_variable.clone());
     }
     let missing: Vec<String> = names
@@ -278,7 +283,9 @@ impl Session {
             };
             values.push(value);
           }
-          let event = if residual {
+          let event = if residual && state.all_failures {
+            Some(1.)
+          } else if residual {
             values.pop();
             let cell = row
               .cell(names.len() - 1)

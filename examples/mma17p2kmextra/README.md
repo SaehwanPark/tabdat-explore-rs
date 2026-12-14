@@ -1,5 +1,9 @@
 # Artificial right-censoring: bounded survival workflow
 
+For a fitted model on the same input, follow the
+[`stset` and Cox replay](declared.md). The SQL workflow below reproduces
+the printed tables and step graphs.
+
 ## Implemented contract
 
 Cameron–Trivedi (2005), §17.5.1 pp.581–582, author March2005
@@ -30,9 +34,9 @@ Before any observed failure use S1/SE0/bounds1 and H0/SE0/bounds0. No DF correct
 Interpretation assumes independent noninformative right-censoring and independent
 spells; it is not a causal guarantee or proof of survival beyond observation.
 
-Exclusions: no delayed entry/left or interval censoring/truncation, weights,
+This SQL script excludes delayed entry/left or interval censoring/truncation, weights,
 groups, regression/Cox/parametric models, simultaneous bands, retained fit state,
-new `stset`/`sts` syntax, or full survival-family/book coverage. Native SVG layout
+or `stset`/`sts` commands. Native SVG layout
 is not Stata WMF parity. This is an author artificial-data illustration, not an
 empirical dataset or a substitute for required empirical survival regressions.
 

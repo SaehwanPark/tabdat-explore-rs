@@ -120,6 +120,8 @@ impl Command {
       | Self::Heckman { .. }
       | Self::Nl { .. }
       | Self::Streg { .. }
+      | Self::DeclaredStcox { .. }
+      | Self::DeclaredStreg { .. }
       | Self::Stcox { .. }
       | Self::Stcif { .. }
       | Self::Lasso { .. }
@@ -176,6 +178,7 @@ impl Command {
       | Self::Append { .. }
       | Self::Reshape { .. }
       | Self::Panel { .. }
+      | Self::Stset { .. }
       | Self::Svyset { .. }
       | Self::XtData { .. }
       | Self::PsBalance { .. }

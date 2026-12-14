@@ -58,6 +58,9 @@ pub type GompertzOmnibusWald = BinaryOmnibusWald;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GompertzResult {
+  /// True for an stset declaration with no failure indicator.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub all_failures: bool,
   pub time_variable: String,
   pub failure_variable: String,
   pub predictor_names: Vec<String>,
@@ -503,6 +506,7 @@ pub fn fit_gompertz(
   let normalization: f64 = events.iter().zip(&log_time).map(|(d, t)| d * t).sum();
   let omnibus = omnibus_wald(&beta, &covariance, problem.include_intercept, None);
   let mut result = GompertzResult {
+    all_failures: false,
     time_variable: problem.outcome.clone(),
     failure_variable: failure_variable.into(),
     predictor_names: problem.predictor_names.clone(),

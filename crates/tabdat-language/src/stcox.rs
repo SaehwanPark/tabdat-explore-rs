@@ -10,7 +10,6 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.has_options
     || parts.has_assignment
     || parts.missing_condition_expression
-    || parts.arguments.is_empty()
   {
     return Err(ParseError::new(
       "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [robust | cluster(group)] [kp]",
@@ -35,18 +34,6 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     if option.name == "kp" && option.value != UseOptionValue::Flag {
       return Err(ParseError::new("stcox option kp does not accept a value"));
     }
-  }
-  let failures: Vec<_> = options.iter().filter(|o| o.name == "failure").collect();
-  if failures.len() != 1 {
-    return Err(ParseError::new(
-      "stcox requires exactly one failure(variable) option",
-    ));
-  }
-  let UseOptionValue::Identifiers(names) = &failures[0].value else {
-    return Err(ParseError::new("stcox option failure expects one variable"));
-  };
-  if names.len() != 1 {
-    return Err(ParseError::new("stcox option failure expects one variable"));
   }
   if options.iter().filter(|o| o.name == "robust").count() > 1 {
     return Err(ParseError::new(
@@ -73,14 +60,46 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   };
   let entry_variable = variable("enter")?;
   let cluster_variable = variable("cluster")?;
-  if entry_variable.as_deref() == Some(parts.arguments[0].text.as_str()) {
-    return Err(ParseError::new(
-      "stcox entry and exit variables must be distinct",
-    ));
-  }
   if cluster_variable.is_some() && options.iter().any(|o| o.name == "robust") {
     return Err(ParseError::new(
       "stcox accepts either robust or cluster(), not both",
+    ));
+  }
+  if !options.iter().any(|o| o.name == "failure") {
+    if entry_variable.is_some() {
+      return Err(ParseError::new(
+        "use enter() in stset or specify time and failure() together",
+      ));
+    }
+    return Ok(Command::DeclaredStcox {
+      command: DeclaredStcoxCommand {
+        predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
+        robust: options.iter().any(|o| o.name == "robust"),
+        cluster_variable,
+        kp: options.iter().any(|o| o.name == "kp"),
+      },
+    });
+  }
+  if parts.arguments.is_empty() {
+    return Err(ParseError::new(
+      "stcox requires an explicit exit time with failure()",
+    ));
+  }
+  let failures: Vec<_> = options.iter().filter(|o| o.name == "failure").collect();
+  if failures.len() != 1 {
+    return Err(ParseError::new(
+      "stcox requires exactly one failure(variable) option",
+    ));
+  }
+  let UseOptionValue::Identifiers(names) = &failures[0].value else {
+    return Err(ParseError::new("stcox option failure expects one variable"));
+  };
+  if names.len() != 1 {
+    return Err(ParseError::new("stcox option failure expects one variable"));
+  }
+  if entry_variable.as_deref() == Some(parts.arguments[0].text.as_str()) {
+    return Err(ParseError::new(
+      "stcox entry and exit variables must be distinct",
     ));
   }
   Ok(Command::Stcox {
@@ -133,8 +152,8 @@ mod tests {
   #[test]
   fn rejects_unsupported_or_ambiguous_cox_requests() {
     for text in [
-      "stcox",
-      "stcox t",
+      "stcox, failure(d)",
+      "stcox t, enter(s)",
       "stcox t, failure()",
       "stcox t, failure(d e)",
       "stcox t, failure(d) failure(e)",

@@ -1125,6 +1125,25 @@ fn nb2_report(r: &tabdat_domain::Nb2Result) -> String {
   output
 }
 
+fn survival_roles(d: &tabdat_domain::SurvivalDeclaration) -> String {
+  let event = d.failure_variable.as_ref().map_or_else(
+    || "all exits".into(),
+    |n| format!("{} = 1", n.escape_debug()),
+  );
+  let entry = d
+    .entry_variable
+    .as_ref()
+    .map_or_else(|| "0".into(), |n| n.escape_debug().to_string());
+  let id = d.id_variable.as_ref().map_or_else(
+    || "one subject per row".into(),
+    |n| format!("subject {}", n.escape_debug()),
+  );
+  format!(
+    "Survival intervals ({entry}, {}]   Failure {event}   {id}",
+    d.time_variable.escape_debug()
+  )
+}
+
 fn survey_roles(design: &tabdat_domain::SurveySpecification) -> String {
   let strata = design
     .strata
@@ -3980,6 +3999,23 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       output.push_str("Assumes valid instruments and homoskedastic errors; exact F requires conditional normality.\nIncluded exogenous coefficients are unrestricted nuisance parameters. No confidence set or subvector inference is included in this joint-test result.\n");
       output
     }
+    ExecutionResult::Stset(result) => match (&result.declaration, &result.summary) {
+      (Some(d), Some(s)) => format!(
+        "{}\n{} intervals   {} subjects   {} with multiple records   {} gaps\n{} failures at {} distinct times   {} excluded rows\nTime at risk {}   First entry {}   Last exit {}\n",
+        survival_roles(d),
+        s.observation_count,
+        s.subject_count,
+        s.multiple_record_subjects,
+        s.gap_count,
+        s.failure_count,
+        s.distinct_failure_times,
+        s.sample.dropped_observations,
+        s.time_at_risk,
+        s.earliest_entry,
+        s.latest_exit
+      ),
+      _ => "No survival declaration on this table.\n".into(),
+    },
     ExecutionResult::Svyset(result) => match (&result.design, &result.summary) {
       (Some(design), Some(summary)) => {
         format!("{}\n{}\n", survey_roles(design), survey_summary(summary))
@@ -4035,6 +4071,9 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
           dataset.columns.len()
         )
         .unwrap();
+        if let Some(d) = &status.survival_metadata {
+          writeln!(output, "{}", survival_roles(d)).unwrap();
+        }
         if let Some(design) = &status.survey_metadata {
           writeln!(output, "{}", survey_roles(design)).unwrap();
         }

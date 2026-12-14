@@ -515,6 +515,10 @@ pub struct ExecutionState {
   pub survey: Option<crate::SurveySpecification>,
   #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
   pub named_surveys: BTreeMap<String, crate::SurveySpecification>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub survival: Option<crate::SurvivalDeclaration>,
+  #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+  pub named_survival: BTreeMap<String, crate::SurvivalDeclaration>,
   pub last_operation: Option<String>,
   pub last_materialization_reason: Option<MaterializationReason>,
   pub estimation: Option<EstimationState>,
