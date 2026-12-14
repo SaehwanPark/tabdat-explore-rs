@@ -21,6 +21,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [Compare four panel working structures](examples/mma21p1panel/gee_p4.md)
   with an optional group-adjusted sandwich and
   [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
+  [Declare a panel and compare within and between slopes](examples/mma21p1panel/declared.md)
+  with `panel`, `xtdata` and `xtreg` on the 5,320 original person-years.
   [Between regression](examples/mma21p1panel/native_between.md) gives
   each retained unit equal weight with classical or HC1 inference.
   [Predict panel unit effects](examples/mma21p1panel/random_effects_residual_correlations.md#predict-after-fitting)

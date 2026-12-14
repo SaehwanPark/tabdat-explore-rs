@@ -69,6 +69,43 @@ null after other families, including FE; its existing fields are unchanged.
 Within-FE sample/DF/normalization metadata is in the preceding `FixedEffectsResult`. Status is not an automatic refit/stale flag and
 does not invent covariance, operation or materialization tracking. See `help status`.
 
+## Panel declarations and transforms
+
+`panel id time`, `panel` and `panel clear` return `PanelResult`. Its
+`action` is `set`, `report` or `clear`. The nullable `metadata` has
+`id_variable` and `time_variable`. Only a report on a declared dataset
+supplies `summary` with `observation_count`, `entity_count`, `time_count`,
+`min_observations_per_entity`, `max_observations_per_entity`, `is_balanced`
+and `common_time_grid`. Equal counts satisfy the first flag. Identical
+sets of observed periods satisfy the second. An empty declared dataset
+reports zeros and both equalities hold. A shared grid can contain gaps.
+
+Keys must be distinct, complete, finite for numeric columns and unique as
+native DuckDB pairs. The declaration is session-local and table-specific.
+Named tables recover their keys when reactivated. `status` puts the active
+pair in `dataset.panel_metadata`. Ordinary dataset envelopes retain their
+null placeholder. Filtering, reordering and adding columns preserve keys.
+Renaming a key updates its binding. Removing one clears the declaration.
+In-place `replace` or `recode` on a key validates the staged pairs before
+publication. New files and SQL results, table replacement, joins, append,
+reshape, imputation output and collapse start without a declaration.
+Failed declarations and key validation leave data, labels and fits intact.
+
+`xtreg` and `xtabond` can omit both key options after `panel id time`.
+Explicit pairs take precedence without changing the declaration. Partial
+pairs fail. Each estimator keeps its own sample and type rules. Missing
+key sources on bare RE and ML requests fail before a new estimation attempt.
+`xtsum` and `xtdes` continue to use explicit keys.
+
+`xtdata varlist, within|between` requires the active declaration and appends
+DOUBLE `_within` deviations or repeated `_between` means in requested order.
+Each mean omits NULL values independently. An all-NULL group yields NULL.
+A missing cell gives a NULL deviation but may have a group mean. No pooled
+mean is added. Missing or nonnumeric columns, target collisions and nonfinite
+outputs abort the full request. The `TransformResult` contains `message`,
+`transform`, `variables` and the resulting `dataset` including its keys.
+See the [MOM checks and interpretation](../../examples/mma21p1panel/declared.md).
+
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
@@ -2822,7 +2859,7 @@ the former valid-fit diagnostic failure, so subsequent script/batch commands can
 ## Between regression results
 
 `xtreg y xvars, be id(unit) time(year) [robust]` returns CLI-v1
-`BetweenEffectsResult`. Explicit distinct keys follow the raw-key audit
+`BetweenEffectsResult`. Explicit or declared keys follow the raw-key audit
 [below](#one-way-within-fixed-effects-results). The model uses an intercept
 and unweighted numeric columns with distinct names. Both `_cons` and
 `intercept` are reserved for the constant. The source may be ragged or
@@ -2861,12 +2898,11 @@ interleaved. A unit with no jointly finite y/X rows drops. Singletons remain.
 ## One-way within fixed-effects results
 
 Bounded unweighted `xtreg y xvars, fe id(unit) time(year) [robust | cluster(unit)]`
-adds CLI-v1 **FixedEffectsResult**, `estimator: "within_fixed_effects"`. Explicit distinct keys are mandatory for execution; both absent
-remain parseable legacy syntax. All raw keys are audited (nonmissing/finite,
+adds CLI-v1 **FixedEffectsResult**, `estimator: "within_fixed_effects"`. Distinct keys can be declared or explicit. All raw keys are audited (nonmissing/finite,
 unique pair, exact numeric integer time) before joint-finite y/X selection and
 unit centering. Source order is preserved; gaps/unbalanced units/singletons are
 allowed. Invalid rank/DF or runtime fit failures clear stale estimation without
-data mutation. No new production dependencies or persistent panel state.
+data mutation. Declared keys are preserved.
 
 Fields:
 - `outcome`, ordered `predictors`, `entity_variable`, `time_variable`,
@@ -2996,7 +3032,7 @@ are model-based interior intervals, not profile intervals or boundary tests.
 Interior unit-cluster inference is the separate extension below.
 
 These semantics apply to supported one-way random-intercept workflows with
-explicit audited ID/time keys. General panel state, weights, time-invariant
+audited ID/time keys. Weights, time-invariant
 predictors, general restrictions, boundary sandwich covariance and general
 profile intervals remain unsupported.
 The documented MOM sensitivity
