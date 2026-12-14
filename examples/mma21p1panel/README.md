@@ -61,6 +61,8 @@ historical author output, so exact Stata unstructured parity, the historical
 72-of-500 discrepancy and historical bootstrap reporting remain open.
 The [pooled sensitivity fit](pooled_pivot.md) recovers the displayed
 unstructured estimates and explains which years carry score weight.
+The [fourth program comparison](gee_p4.md) saves eight working and adjusted
+sandwich reports, with source summaries and ordered predictions.
 The [manual-program inventory](manual_inventory.md) now
 separates29 auxiliary-OLS/reporting requirements, resolves the actual companion
 filenames, and records the source/log GLS-HC1 row stored under an ML label.

@@ -214,6 +214,26 @@ Explicitly selected stored columns retain `panel` plus the optional
 checks both covariance laws and current-row prediction. Default/xb reports
 the log mean, mean applies the exponential and residuals use y minus exp(Xb).
 
+### Gaussian identity-link group adjustment
+
+By default each identity-link method reports a raw unit sandwich. An
+explicit `sandwich(adjusted)` multiplies that matrix by G/(G−1), using
+the retained group count, including retained singletons where supported.
+The working matrix, coefficients, scale and predictions are unchanged.
+Standard errors, z tests, normal 95% limits, joint Wald chi-square and
+p-values all use the selected covariance. The identity-link option is
+invalid for Gaussian and Poisson log links.
+
+The CLI-v1 type stays the same. With the adjustment,
+`data.sandwich_covariance` is `unit_sandwich_G_over_G_minus_1` and
+`data.covariance_correction` and `data.sandwich.group_adjustment` are the
+numeric multiplier. `estimates store NAME, covariance(sandwich)` records
+the same tag and `panel.sandwich_adjustment`. Working reports and default
+unit sandwiches omit the optional fields. See the
+[adjusted Chapter 21 comparison](../../examples/mma21p1panel/gee_p4.md).
+
+### Default Gaussian identity-link reports
+
 The Gaussian identity-link independent-working command uses the existing
 `GaussianGeeResult` result type. For independent fits it adds
 `correlation_structure: "independent"`; exchangeable fits omit that optional
@@ -279,7 +299,7 @@ block enters the GLS and group scores. `correlation_matrix` is indexed by
 and `relative_changes` in iteration order. Named estimates repeat the
 diagnostic under `panel.pooled_pivot`, use `gaussian_pooled_pivot_unstructured_gee`
 and distinguish `working_gaussian_pooled_pivot` from
-`unit_sandwich_uncorrected`. See the [selection rule and limits](../../examples/mma21p1panel/pooled_pivot.md).
+`unit_sandwich_uncorrected` by default. See the [selection rule and limits](../../examples/mma21p1panel/pooled_pivot.md).
 The default unstructured and AR(1) results omit this optional object.
 
 `corr(ar1)` returns the CLI-v1 `Ar1GaussianGeeResult` with the same common
@@ -289,7 +309,7 @@ tags are `gaussian_identity_ar1_gee`, `pearson_rss_over_n` and
 `rho^abs(t-s)` matrix, uses a compact complete-sample summary, and omits
 `fitted_means`. Reports retain time-key provenance and use estimator
 `gaussian_ar1_gee`, with `working_gaussian_ar1` or
-`unit_sandwich_uncorrected` according to the explicit covariance choice.
+`unit_sandwich_uncorrected` according to the explicit covariance choice on a default fit.
 See the [MOM workflow and numerical reference](../../examples/mma21p1panel/native_ar1_gee.md).
 
 `bootstrap ..., model(gaussian_ar1_gee)` returns a CLI-v1
