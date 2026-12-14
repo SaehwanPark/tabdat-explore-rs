@@ -69,13 +69,7 @@ pub fn smooth_lowess(
       local_constant_windows: n,
     });
   }
-  let mut order: Vec<usize> = (0..n).collect();
-  // Stable numeric comparison, not total_cmp: -0 and +0 denote the same X.
-  order.sort_by(|a, b| {
-    predictor[*a]
-      .partial_cmp(&predictor[*b])
-      .expect("finite X validated")
-  });
+  let order = stable_order(predictor);
   let mut values = vec![0.0; n];
   let mut local_constant_windows = 0;
   for i in 0..n {
@@ -91,51 +85,8 @@ pub fn smooth_lowess(
       ));
     }
     let indices = &order[left..=right];
-    // Scaling is local: a huge response OUTSIDE this window must not erase
-    // representable small local values by underflow before their fit is solved.
-    let y_scale = indices
-      .iter()
-      .map(|j| outcome[*j].abs())
-      .fold(0.0_f64, f64::max);
-    let y_scale = if y_scale == 0.0 { 1.0 } else { y_scale };
-    let value = if radius == 0.0 {
-      local_constant_windows += 1;
-      compensated_sum(indices.iter().map(|j| outcome[*j] / y_scale)) / indices.len() as f64
-    } else {
-      // Use z=(X-X_i)/radius and scaled Y. Avoid raw-X normal equations and
-      // overflowing radius*1.0001; these transformations do not change WLS.
-      let points: Vec<(f64, f64, f64)> = indices
-        .iter()
-        .map(|j| {
-          let z = (predictor[*j] - x) / radius;
-          let w = (1.0 - (z.abs() / 1.0001).powi(3)).powi(3);
-          (w, z, outcome[*j] / y_scale)
-        })
-        .collect();
-      let weight = compensated_sum(points.iter().map(|(w, _, _)| *w));
-      let mean_x = compensated_sum(points.iter().map(|(w, z, _)| w * z)) / weight;
-      let mean_y = compensated_sum(points.iter().map(|(w, _, v)| w * v)) / weight;
-      let variance = compensated_sum(points.iter().map(|(w, z, _)| w * (z - mean_x).powi(2)));
-      let covariance = compensated_sum(
-        points
-          .iter()
-          .map(|(w, z, v)| w * (z - mean_x) * (v - mean_y)),
-      );
-      // Positive radius includes two distinct endpoints with positive weights.
-      // A failed numerical variance is NOT permission for another fallback fit.
-      if !variance.is_finite() || variance <= 0.0 {
-        return Err(StatsError::EstimationFailed(
-          "LOWESS positive-radius window has invalid weighted variance".into(),
-        ));
-      }
-      mean_y - mean_x * (covariance / variance)
-    } * y_scale;
-    if !value.is_finite() {
-      return Err(StatsError::EstimationFailed(
-        "LOWESS fitted value is unrepresentable".into(),
-      ));
-    }
-    values[order[i]] = value;
+    local_constant_windows += usize::from(radius == 0.);
+    values[order[i]] = window_fit(predictor, outcome, x, radius, indices)?;
   }
   Ok(LowessSmoothing {
     values,
@@ -143,6 +94,103 @@ pub fn smooth_lowess(
     local_constant_windows,
   })
 }
+
+fn stable_order(predictor: &[f64]) -> Vec<usize> {
+  let n = predictor.len();
+  let mut order: Vec<usize> = (0..n).collect();
+  // Stable numeric comparison, not total_cmp: -0 and +0 denote the same X.
+  order.sort_by(|a, b| {
+    predictor[*a]
+      .partial_cmp(&predictor[*b])
+      .expect("finite X validated")
+  });
+  order
+}
+
+// Compute the selected mean before weighting equal X. Summing weighted
+// responses first can erase a small remainder between large opposite values.
+// Neumaier compensation keeps it even when the new addend dominates the sum.
+fn selected_mean(y: &[f64], rows: &[usize]) -> f64 {
+  if rows.len() == 1 {
+    return y[rows[0]];
+  }
+  let count = rows.len() as f64;
+  let factor = rows.len().next_power_of_two() as f64;
+  let scale = if rows.iter().any(|i| y[*i].abs() > f64::MAX / factor) {
+    factor
+  } else {
+    1.
+  };
+  let (mut total, mut correction) = (0.0_f64, 0.0_f64);
+  for &i in rows {
+    let value = y[i] / scale;
+    let next = total + value;
+    correction += if total.abs() >= value.abs() {
+      (total - next) + value
+    } else {
+      (value - next) + total
+    };
+    total = next;
+  }
+  ((total + correction) / count) * scale
+}
+
+fn window_fit(
+  predictor: &[f64],
+  outcome: &[f64],
+  x: f64,
+  radius: f64,
+  indices: &[usize],
+) -> Result<f64, StatsError> {
+  // A rank window can split a group. Collapse only after selecting its
+  // exact members. Equal predictors have identical kernel weights.
+  let value = if radius == 0. {
+    selected_mean(outcome, indices)
+  } else {
+    let mut points = Vec::new();
+    let mut y_scale = 0.0_f64;
+    for rows in indices.chunk_by(|a, b| predictor[*a] == predictor[*b]) {
+      let y = selected_mean(outcome, rows);
+      y_scale = y_scale.max(y.abs());
+      let z = (predictor[rows[0]] - x) / radius;
+      let w = (1. - (z.abs() / 1.0001).powi(3)).powi(3);
+      points.push((w * rows.len() as f64, z, y));
+    }
+    // Scaling remains local to this window, including the selected subsets.
+    if y_scale == 0. {
+      y_scale = 1.;
+    }
+    for (_, _, y) in &mut points {
+      *y /= y_scale;
+    }
+    let weight = compensated_sum(points.iter().map(|(w, _, _)| *w));
+    let mean_x = compensated_sum(points.iter().map(|(w, z, _)| w * z)) / weight;
+    let mean_y = compensated_sum(points.iter().map(|(w, _, v)| w * v)) / weight;
+    let variance = compensated_sum(points.iter().map(|(w, z, _)| w * (z - mean_x).powi(2)));
+    let covariance = compensated_sum(
+      points
+        .iter()
+        .map(|(w, z, v)| w * (z - mean_x) * (v - mean_y)),
+    );
+    // Positive radius includes two distinct endpoints with positive weights.
+    // A failed numerical variance is NOT permission for another fallback fit.
+    if !variance.is_finite() || variance <= 0.0 {
+      return Err(StatsError::EstimationFailed(
+        "LOWESS positive-radius window has invalid weighted variance".into(),
+      ));
+    }
+    (mean_y - mean_x * (covariance / variance)) * y_scale
+  };
+  if !value.is_finite() {
+    return Err(StatsError::EstimationFailed(
+      "LOWESS fitted value is unrepresentable".into(),
+    ));
+  }
+  Ok(value)
+}
+
+mod tie_bounds;
+pub use tie_bounds::{LowessTieBounds, smooth_lowess_with_tie_bounds};
 
 #[cfg(test)]
 mod tests;
