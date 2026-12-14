@@ -12,11 +12,12 @@ ORDER BY id,alternative
 """ into alternatives
 isid id alternative
 sql """
-SELECT CASE WHEN count(*) FILTER (WHERE NOT coalesce(
-  id>0 AND id=floor(id) AND id<=100000 AND mode IN (1,2,3,4)
+SELECT CASE WHEN count(*)>5000 OR min(id)<>1 OR max(id)<>count(*)/4
+  OR count(*) FILTER (WHERE NOT coalesce(
+  id>0 AND id=floor(id) AND mode IN (1,2,3,4)
   AND chosen=CASE WHEN alternative=mode THEN 1 ELSE 0 END
   AND isfinite(price100) AND isfinite(catch_rate),FALSE))>0
-  THEN error('check person IDs, mode, choice indicators, prices and catch rates')
+  THEN error('check 1 to 1250 consecutive person IDs, mode, choice indicators, prices and catch rates')
   ELSE count(*) END AS alternatives FROM active
 """
 clogit chosen price100 catch_rate, group(id) alternative(alternative)

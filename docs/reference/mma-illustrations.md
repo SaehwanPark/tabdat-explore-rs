@@ -138,7 +138,7 @@ without changing any locator.
 | Table 14.3 | 467 | Context | Binary response link functions. |
 | Table 15.1 | 492 | Validated | Audit the original attributes and choices for all 1,182 fishing decisions. [Evidence](../../examples/mma15p1mnl/data_summary.md) |
 | Table 15.2 | 493 | Validated | Check the three principal specifications and their joint covariance matrices. The newer probability intervals extend these fits. [Evidence](../../examples/mma15p1mnl/README.md) |
-| Table 15.3 | 493 | In progress | Verify the printed unit conventions and every rounded cell against the 32 own and cross derivatives. Distinguish finite shifts. [Evidence](../../examples/mma15p1mnl/README.md) |
+| Table 15.3 | 493 | Validated | [All 32 scaled derivatives and two sets of finite changes](../../examples/mma15p1mnl/substitution.md). The 31 matching printed derivatives leave one asymmetric private-boat response of 0.080 vs 0.085. |
 | Figure 15.1 | 516 | Context | Diagram of a choice hierarchy. The model specification must still identify scale and normalization. |
 | Figure 16.1 | 531 | Validated | Separate latent, selected and censored Gaussian means across the design. [Evidence](../../examples/mma16p1tobit/figure.md) |
 | Figure 16.2 | 540 | Validated | Check lower-tail Mills ratios on 100 thresholds using the corrected formula. [Evidence](../../examples/mma-curves/README.md) |

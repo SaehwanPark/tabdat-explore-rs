@@ -8,6 +8,8 @@ The [Hausman–McFadden audit](iia.md) checks four outcome exclusions on the
 same people using the retained multinomial fit.
 [Pointwise choice probabilities](probability_limits.md) compare all three
 Table 15.2 designs and a one-dollar increase in charter price.
+[Table 15.3 in its original units](substitution.md) distinguishes local
+derivatives, short-step rates and actual $100 or one-unit changes.
 The [LIMDEP companion](limdep.md) checks zero-based outcomes, probabilities
 and classification. It explains the convergence and historical uncertainty
 differences for eight derivatives at the mean.
