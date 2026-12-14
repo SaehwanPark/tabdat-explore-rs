@@ -184,8 +184,8 @@ fn base_r_joint_likelihood_covariance_and_all_five_point_projections_match() {
     assert_eq!(result.outcome_sample, outcome.sample);
     assert_eq!(result.excluded_selection_predictors, vec!["z"]);
     assert!(result.iterations <= 200);
-    assert!(result.max_abs_scaled_score <= 1e-8);
-    assert!(result.max_abs_scaled_step <= 1e-8);
+    assert!(result.max_abs_scaled_score <= 1e-11);
+    assert!(result.max_abs_scaled_step <= 1e-11);
     assert_eq!(
       result.covariance_parameter_names.len(),
       result.covariance.len()
@@ -412,10 +412,9 @@ fn row_permutation_and_affine_outcome_units_preserve_joint_fit_contracts() {
   parameter_scales.resize(original.covariance.len(), 1.0);
   for (i, row) in original.covariance.iter().enumerate() {
     for (j, covariance) in row.iter().enumerate() {
-      close(
-        scaled.covariance[i][j],
-        covariance * parameter_scales[i] * parameter_scales[j],
-      );
+      assert_eq!(*covariance, original.covariance[j][i]);
+      let expected = covariance * parameter_scales[i] * parameter_scales[j];
+      assert!((scaled.covariance[i][j] - expected).abs() < 1e-10 * (1.0 + expected.abs()));
     }
   }
 }

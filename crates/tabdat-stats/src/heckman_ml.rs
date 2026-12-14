@@ -3,11 +3,13 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::distributions::{chi_square_tail, normal_cdf, normal_pdf};
-use crate::matrix::choice_information_inverse;
+use crate::matrix::{add_compensated, choice_information_inverse};
+mod information;
 use crate::{
   EstimationProblem, EstimationSample, HeckmanPredictionKind, HeckmanTwoStepResult, LogitEstimate,
   ProbitOptions, StatsError, fit_heckman_two_step, fit_least_squares,
 };
+use information::{Information, SelectedRow};
 use serde::{Deserialize, Serialize};
 
 pub const MAX_HECKMAN_ML_PARAMETERS: usize = 66;
@@ -70,7 +72,9 @@ pub struct HeckmanMlResult {
   pub lambda_confidence_lower: f64,
   pub lambda_confidence_upper: f64,
   pub iterations: usize,
+  /// Infinity norm of the score of the mean log likelihood in scaled coordinates.
   pub max_abs_scaled_score: f64,
+  /// Largest remaining Newton correction divided by one plus the absolute coordinate.
   pub max_abs_scaled_step: f64,
   pub excluded_selection_predictors: Vec<String>,
 }
@@ -96,10 +100,10 @@ struct EvaluationBudget {
 }
 
 impl EvaluationBudget {
-  fn charge(&mut self) -> Result<(), StatsError> {
+  fn charge(&mut self, units: usize) -> Result<(), StatsError> {
     self.calls = self
       .calls
-      .checked_add(1)
+      .checked_add(units)
       .ok_or_else(|| failed("likelihood evaluation count overflowed"))?;
     self.work = self
       .observations
@@ -135,43 +139,53 @@ fn norm(values: &[f64]) -> f64 {
   values.iter().fold(0.0_f64, |value, x| value.hypot(*x))
 }
 
-fn log_normal_cdf(value: f64) -> Result<f64, StatsError> {
-  if !value.is_finite() {
+struct ProbitTerms {
+  log_probability: f64,
+  mills: f64,
+  curvature: f64,
+}
+
+// For a = -z in the far left tail, the continued fraction gives
+// phi(a)/Phi(a) = z + fraction. Retain fraction separately because
+// the subtraction mills + a loses all precision at large z.
+fn probit_terms(a: f64) -> Result<ProbitTerms, StatsError> {
+  if !a.is_finite() {
     return Err(failed("normal-CDF argument is not finite"));
   }
-  if value >= -8.0 {
-    let probability = normal_cdf(value);
-    if probability > 0.0 && probability.is_finite() {
-      return Ok(probability.ln());
+  let log_pdf = -0.5 * a * a - LOG_SQRT_2PI;
+  let (log_probability, mills, spacing) = if a < -8.0 {
+    let z = -a;
+    let mut fraction = 0.0;
+    for i in (1..=120).rev() {
+      fraction = i as f64 / (z + fraction);
     }
-    return Err(failed("normal CDF is outside the represented range"));
-  }
-  // Laplace's continued fraction evaluates Phi(-z)/phi(z) without first
-  // underflowing Phi(-z). The tail is used by both the likelihood and score.
-  let z = -value;
-  let mut fraction = 0.0;
-  for k in (1..=120).rev() {
-    fraction = k as f64 / (z + fraction);
-  }
-  let mills = 1.0 / (z + fraction);
-  let result = -0.5 * z * z - LOG_SQRT_2PI + mills.ln();
-  if result.is_finite() {
-    Ok(result)
+    let mills = z + fraction;
+    (log_pdf - mills.ln(), mills, fraction)
   } else {
-    Err(failed("log normal CDF is outside the represented range"))
+    let log_probability = normal_cdf(a).ln();
+    let mills = (log_pdf - log_probability).exp();
+    (log_probability, mills, mills + a)
+  };
+  let curvature = mills * spacing;
+  if !log_probability.is_finite()
+    || !mills.is_finite()
+    || mills <= 0.0
+    || !curvature.is_finite()
+    || curvature < 0.0
+  {
+    return Err(failed(
+      "inverse Mills ratio or log probability is outside the represented range",
+    ));
   }
+  Ok(ProbitTerms {
+    log_probability,
+    mills,
+    curvature,
+  })
 }
 
 fn lower_inverse_mills(value: f64) -> Result<f64, StatsError> {
-  let log_mills = -0.5 * value * value - LOG_SQRT_2PI - log_normal_cdf(value)?;
-  let mills = log_mills.exp();
-  if mills.is_finite() && mills > 0.0 {
-    Ok(mills)
-  } else {
-    Err(failed(
-      "inverse Mills ratio is outside the represented range",
-    ))
-  }
+  Ok(probit_terms(value)?.mills)
 }
 
 fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
@@ -201,92 +215,146 @@ fn column_rms(matrix: &[Vec<f64>], column: usize) -> Result<f64, StatsError> {
   }
 }
 
-fn model_score(
-  point: &[f64],
-  parameter_scales: &[f64],
-  selection: &EstimationProblem,
-  outcome: &EstimationProblem,
-  selected_rows: &[usize],
-  selection_design: &[Vec<f64>],
-  outcome_design: &[Vec<f64>],
-) -> Result<Evaluation, StatsError> {
-  let p = outcome.parameter_count();
-  let q = selection.parameter_count();
-  let expected = p + q + 2;
-  if point.len() != expected || parameter_scales.len() != expected {
-    return Err(StatsError::DimensionMismatch(
-      "Heckman ML parameter vector has the wrong length".into(),
-    ));
-  }
-  let theta: Vec<f64> = point
-    .iter()
-    .zip(parameter_scales)
-    .map(|(value, scale)| value * scale)
-    .collect();
-  let beta = &theta[..p];
-  let gamma = &theta[p..p + q];
-  let log_sigma = theta[p + q];
-  let atanh_rho = theta[p + q + 1];
-  if !log_sigma.is_finite() || !(-8.0..=8.0).contains(&atanh_rho) {
-    return Err(failed("scale/correlation parameter left its regular range"));
-  }
-  let sigma = log_sigma.exp();
-  let rho = atanh_rho.tanh();
-  let complement = (1.0 - rho * rho).sqrt();
-  if !sigma.is_finite() || sigma <= 0.0 || !complement.is_finite() || complement <= 0.0 {
-    return Err(failed("scale/correlation parameter is not interior"));
+struct JointDesign<'a> {
+  selection: &'a EstimationProblem,
+  outcome: &'a EstimationProblem,
+  selected_rows: &'a [usize],
+  selection_design: Vec<Vec<f64>>,
+  outcome_design: Vec<Vec<f64>>,
+}
+
+impl<'a> JointDesign<'a> {
+  fn new(
+    selection: &'a EstimationProblem,
+    outcome: &'a EstimationProblem,
+    selected_rows: &'a [usize],
+  ) -> Self {
+    Self {
+      selection,
+      outcome,
+      selected_rows,
+      selection_design: full_design(selection),
+      outcome_design: full_design(outcome),
+    }
   }
 
-  let mut log_likelihood = 0.0;
-  let mut score = vec![0.0; expected];
-  let mut outcome_row = 0;
-  for i in 0..selection.observation_count() {
-    let z_index = dot(&selection_design[i], gamma);
-    if !z_index.is_finite() {
-      return Err(failed("selection index overflowed"));
+  fn evaluate(
+    &self,
+    point: &[f64],
+    parameter_scales: &[f64],
+    mut information: Option<&mut Information>,
+  ) -> Result<Evaluation, StatsError> {
+    let Self {
+      selection,
+      outcome,
+      selected_rows,
+      selection_design,
+      outcome_design,
+    } = self;
+
+    let p = outcome.parameter_count();
+    let q = selection.parameter_count();
+    let expected = p + q + 2;
+    if point.len() != expected || parameter_scales.len() != expected {
+      return Err(StatsError::DimensionMismatch(
+        "Heckman ML parameter vector has the wrong length".into(),
+      ));
     }
-    if selection.response[i] == 0.0 {
-      let tail_index = -z_index;
-      log_likelihood += log_normal_cdf(tail_index)?;
-      let mills = lower_inverse_mills(tail_index)?;
-      for j in 0..q {
-        score[p + j] -= mills * selection_design[i][j];
+    let theta: Vec<f64> = point
+      .iter()
+      .zip(parameter_scales)
+      .map(|(value, scale)| value * scale)
+      .collect();
+    let beta = &theta[..p];
+    let gamma = &theta[p..p + q];
+    let log_sigma = theta[p + q];
+    let atanh_rho = theta[p + q + 1];
+    if !log_sigma.is_finite() || !(-8.0..=8.0).contains(&atanh_rho) {
+      return Err(failed("scale/correlation parameter left its regular range"));
+    }
+    let sigma = log_sigma.exp();
+    let rho = atanh_rho.tanh();
+    let complement = (1.0 - rho * rho).sqrt();
+    if !sigma.is_finite() || sigma <= 0.0 || !complement.is_finite() || complement <= 0.0 {
+      return Err(failed("scale/correlation parameter is not interior"));
+    }
+
+    let mut log_likelihood = 0.0;
+    let mut correction = 0.0;
+    let mut score = vec![0.0; expected];
+    let mut outcome_row = 0;
+    for i in 0..selection.observation_count() {
+      let z_index = dot(&selection_design[i], gamma);
+      if !z_index.is_finite() {
+        return Err(failed("selection index overflowed"));
       }
-      continue;
+      if selection.response[i] == 0.0 {
+        let tail = probit_terms(-z_index)?;
+        let mills = tail.mills;
+        add_compensated(&mut log_likelihood, &mut correction, tail.log_probability);
+        if let Some(info) = information.as_deref_mut() {
+          info.unselected(&selection_design[i], p, parameter_scales, &tail);
+        }
+        for j in 0..q {
+          score[p + j] -= mills * selection_design[i][j];
+        }
+        continue;
+      }
+      if selection.response[i] != 1.0 || selected_rows.get(outcome_row) != Some(&i) {
+        return Err(invalid("outcome rows must be the ordered selected subset"));
+      }
+      let x = &outcome_design[outcome_row];
+      let residual = (outcome.response[outcome_row] - dot(x, beta)) / sigma;
+      let conditional_index = (z_index + rho * residual) / complement;
+      if !residual.is_finite() || !conditional_index.is_finite() {
+        return Err(failed("conditional likelihood index overflowed"));
+      }
+      let tail = probit_terms(conditional_index)?;
+      add_compensated(
+        &mut log_likelihood,
+        &mut correction,
+        -log_sigma - 0.5 * residual * residual - LOG_SQRT_2PI + tail.log_probability,
+      );
+      let mills = tail.mills;
+      let g = (residual + rho * z_index) / complement;
+      if let Some(info) = information.as_deref_mut() {
+        info.selected(
+          SelectedRow {
+            x,
+            z: &selection_design[i],
+            e: residual,
+            sigma,
+            rho,
+            complement,
+            a: conditional_index,
+            g,
+            tail: &tail,
+          },
+          parameter_scales,
+        );
+      }
+      let derivative_residual = -residual + mills * rho / complement;
+      for j in 0..p {
+        score[j] -= derivative_residual * x[j] / sigma;
+      }
+      for j in 0..q {
+        score[p + j] += mills * selection_design[i][j] / complement;
+      }
+      score[p + q] += -1.0 - derivative_residual * residual;
+      score[p + q + 1] += mills * g;
+      outcome_row += 1;
     }
-    if selection.response[i] != 1.0 || selected_rows.get(outcome_row) != Some(&i) {
-      return Err(invalid("outcome rows must be the ordered selected subset"));
+    if outcome_row != outcome.observation_count() {
+      return Err(invalid("outcome rows must match selected units"));
     }
-    let x = &outcome_design[outcome_row];
-    let residual = (outcome.response[outcome_row] - dot(x, beta)) / sigma;
-    let conditional_index = (z_index + rho * residual) / complement;
-    if !residual.is_finite() || !conditional_index.is_finite() {
-      return Err(failed("conditional likelihood index overflowed"));
+    if !log_likelihood.is_finite() || score.iter().any(|value| !value.is_finite()) {
+      return Err(failed("joint likelihood or score is not finite"));
     }
-    log_likelihood +=
-      -log_sigma - 0.5 * residual * residual - LOG_SQRT_2PI + log_normal_cdf(conditional_index)?;
-    let mills = lower_inverse_mills(conditional_index)?;
-    let derivative_residual = -residual + mills * rho / complement;
-    for j in 0..p {
-      score[j] -= derivative_residual * x[j] / sigma;
-    }
-    for j in 0..q {
-      score[p + j] += mills * selection_design[i][j] / complement;
-    }
-    score[p + q] += -1.0 - derivative_residual * residual;
-    score[p + q + 1] += mills * (residual + rho * z_index) / complement;
-    outcome_row += 1;
+    Ok(Evaluation {
+      log_likelihood,
+      score,
+    })
   }
-  if outcome_row != outcome.observation_count() {
-    return Err(invalid("outcome rows must match selected units"));
-  }
-  if !log_likelihood.is_finite() || score.iter().any(|value| !value.is_finite()) {
-    return Err(failed("joint likelihood or score is not finite"));
-  }
-  Ok(Evaluation {
-    log_likelihood,
-    score,
-  })
 }
 
 fn scaled_gradient(evaluation: &Evaluation, scales: &[f64], n: usize) -> Vec<f64> {
@@ -345,12 +413,16 @@ fn minimize_bfgs(
         .zip(&direction)
         .map(|(value, step)| value + alpha * step)
         .collect();
-      if let Ok(next) = evaluate(&candidate) {
-        let objective = -next.log_likelihood / n as f64;
-        if objective <= current_objective + 1e-4 * alpha * slope {
-          accepted = Some((candidate, next));
-          break;
+      match evaluate(&candidate) {
+        Ok(next) => {
+          let objective = -next.log_likelihood / n as f64;
+          if objective <= current_objective + 1e-4 * alpha * slope {
+            accepted = Some((candidate, next));
+            break;
+          }
         }
+        Err(StatsError::EstimationFailed(_)) => {}
+        Err(error) => return Err(error),
       }
       alpha *= 0.5;
     }
@@ -399,52 +471,97 @@ fn minimize_bfgs(
   ))
 }
 
-fn observed_covariance(
-  point: &[f64],
+// The optimizer works with the average loss. The information and raw score
+// below are for the *sum* of log likelihoods in scaled coordinates, so the
+// inverse must not be divided by the sample size a second time.
+fn refine(
+  mut solution: Solution,
   scales: &[f64],
-  mut evaluate: impl FnMut(&[f64]) -> Result<Evaluation, StatsError>,
-) -> Result<Vec<Vec<f64>>, StatsError> {
-  let dim = point.len();
-  let h = 2e-5;
-  let mut information = vec![vec![0.0; dim]; dim];
-  for j in 0..dim {
-    let delta = h * (1.0 + point[j].abs());
-    let mut plus_point = point.to_vec();
-    let mut minus_point = point.to_vec();
-    plus_point[j] += delta;
-    minus_point[j] -= delta;
-    let plus = evaluate(&plus_point)?;
-    let minus = evaluate(&minus_point)?;
-    for i in 0..dim {
-      let plus_score = plus.score[i] * scales[i];
-      let minus_score = minus.score[i] * scales[i];
-      information[i][j] = -(plus_score - minus_score) / (2.0 * delta);
+  n: usize,
+  max_iterations: usize,
+  mut evaluate: impl FnMut(&[f64], Option<&mut Information>) -> Result<Evaluation, StatsError>,
+) -> Result<(Solution, Vec<Vec<f64>>), StatsError> {
+  const NEWTON_TOLERANCE: f64 = 1e-11;
+  let dim = scales.len();
+  let last = max_iterations.min(solution.iterations + 4);
+  loop {
+    let mut information = Information::new(dim);
+    solution.evaluation = evaluate(&solution.point, Some(&mut information))?;
+    let mut inverse = choice_information_inverse(&information.finish()?)
+      .map_err(|_| failed("joint observed information is not positive definite"))?;
+    let score: Vec<f64> = solution
+      .evaluation
+      .score
+      .iter()
+      .zip(scales)
+      .map(|(s, c)| s * c)
+      .collect();
+    let direction: Vec<f64> = inverse.iter().map(|row| dot(row, &score)).collect();
+    if score.iter().chain(&direction).any(|v| !v.is_finite()) {
+      return Err(failed("joint Newton correction is not finite"));
     }
-  }
-  for i in 0..dim {
-    for j in 0..i {
-      let average = 0.5 * (information[i][j] + information[j][i]);
-      information[i][j] = average;
-      information[j][i] = average;
+    solution.score_bound = max_abs(&score) / n as f64;
+    solution.step_bound = direction
+      .iter()
+      .zip(&solution.point)
+      .map(|(d, v)| d.abs() / (1.0 + v.abs()))
+      .fold(0.0, f64::max);
+    if solution.score_bound <= NEWTON_TOLERANCE && solution.step_bound <= NEWTON_TOLERANCE {
+      for i in 0..dim {
+        for j in 0..=i {
+          let v = inverse[i][j] * scales[i] * scales[j];
+          if !v.is_finite() {
+            return Err(failed("joint observed covariance is not finite"));
+          }
+          inverse[i][j] = v;
+          inverse[j][i] = v;
+        }
+      }
+      return Ok((solution, inverse));
     }
-  }
-  let inverse_scaled = choice_information_inverse(&information)
-    .map_err(|_| failed("joint observed information is not positive definite"))?;
-  let covariance: Vec<Vec<f64>> = inverse_scaled
-    .iter()
-    .enumerate()
-    .map(|(i, row)| {
-      row
+    if solution.iterations >= last {
+      return Err(failed(
+        "iteration limit reached without joint Newton convergence",
+      ));
+    }
+    let slope = dot(&score, &direction);
+    if !slope.is_finite() || slope <= 0.0 {
+      return Err(failed(
+        "joint Newton direction does not increase the likelihood",
+      ));
+    }
+    let current = solution.evaluation.log_likelihood;
+    // Local improvements can be below one ulp of the total likelihood.
+    // In that case also require a decrease in the scaled score norm.
+    let roundoff = 32.0 * f64::EPSILON * (1.0 + current.abs());
+    let mut alpha = 1.0;
+    let mut accepted = None;
+    for _ in 0..16 {
+      let candidate: Vec<f64> = solution
+        .point
         .iter()
-        .enumerate()
-        .map(|(j, value)| value * scales[i] * scales[j])
-        .collect()
-    })
-    .collect();
-  if covariance.iter().flatten().any(|value| !value.is_finite()) {
-    return Err(failed("joint observed covariance is not finite"));
+        .zip(&direction)
+        .map(|(v, d)| v + alpha * d)
+        .collect();
+      match evaluate(&candidate, None) {
+        Ok(trial) => {
+          let gain = trial.log_likelihood - current;
+          if gain >= 1e-4 * alpha * slope - roundoff
+            && (gain > roundoff
+              || max_abs(&scaled_gradient(&trial, scales, n)) < solution.score_bound)
+          {
+            accepted = Some(candidate);
+            break;
+          }
+        }
+        Err(StatsError::EstimationFailed(_)) => {}
+        Err(error) => return Err(error),
+      }
+      alpha *= 0.5;
+    }
+    solution.point = accepted.ok_or_else(|| failed("joint Newton line search failed"))?;
+    solution.iterations += 1;
   }
-  Ok(covariance)
 }
 
 fn normal_estimate(name: String, value: f64, variance: f64) -> Result<LogitEstimate, StatsError> {
@@ -552,17 +669,21 @@ pub fn fit_heckman_ml(
   if work > MAX_HECKMAN_ML_WORK {
     return Err(invalid("joint model exceeds the bounded likelihood work"));
   }
-  let selection_design = full_design(selection);
-  let outcome_design = full_design(outcome);
   let selected_rows = start.selected_selection_indices.clone();
+  let joint = JointDesign::new(selection, outcome, &selected_rows);
   let y_scale = rms_y(outcome)?;
   let mut parameter_scales = Vec::with_capacity(dim);
   if outcome.include_intercept {
     parameter_scales.push(y_scale);
   }
   for j in 0..outcome.predictor_names.len() {
-    parameter_scales
-      .push(y_scale / column_rms(&outcome_design, j + usize::from(outcome.include_intercept))?);
+    parameter_scales.push(
+      y_scale
+        / column_rms(
+          &joint.outcome_design,
+          j + usize::from(outcome.include_intercept),
+        )?,
+    );
   }
   if selection.include_intercept {
     parameter_scales.push(1.0);
@@ -571,7 +692,7 @@ pub fn fit_heckman_ml(
     parameter_scales.push(
       1.0
         / column_rms(
-          &selection_design,
+          &joint.selection_design,
           j + usize::from(selection.include_intercept),
         )?,
     );
@@ -612,26 +733,25 @@ pub fn fit_heckman_ml(
     calls: 0,
     work: 0,
   };
-  let mut evaluate = |point: &[f64]| {
-    budget.charge()?;
-    model_score(
-      point,
-      &parameter_scales,
-      selection,
-      outcome,
-      &selected_rows,
-      &selection_design,
-      &outcome_design,
-    )
+  let mut evaluate = |point: &[f64], info: Option<&mut Information>| {
+    // One score pass plus up to dim columns of curvature per observation.
+    budget.charge(if info.is_some() { dim + 1 } else { 1 })?;
+    joint.evaluate(point, &parameter_scales, info)
   };
   let solution = minimize_bfgs(
     initial,
     &parameter_scales,
     n,
     options.max_iterations,
+    |point| evaluate(point, None),
+  )?;
+  let (solution, covariance) = refine(
+    solution,
+    &parameter_scales,
+    n,
+    options.max_iterations,
     &mut evaluate,
   )?;
-  let covariance = observed_covariance(&solution.point, &parameter_scales, &mut evaluate)?;
   let theta: Vec<f64> = solution
     .point
     .iter()
@@ -886,7 +1006,7 @@ mod tests {
       (0.0, -std::f64::consts::LN_2),
       (5.0, -2.866_516_129_637_636e-7),
     ] {
-      let actual = log_normal_cdf(argument).unwrap();
+      let actual = probit_terms(argument).unwrap().log_probability;
       assert!(
         (actual - expected).abs() <= 2e-13 * expected.abs().max(1.0),
         "log Phi({argument}): {actual:.17e} != {expected:.17e}"
@@ -919,55 +1039,107 @@ mod tests {
     )
     .unwrap();
     let selected_rows = vec![1, 3, 4];
-    let selection_design = full_design(&selection);
-    let outcome_design = full_design(&outcome);
-    let scales = vec![1.0; 6];
-    let point = vec![0.7, 0.3, -0.2, 0.15, 0.1_f64.ln(), 0.25_f64.atanh()];
-    let evaluation = model_score(
-      &point,
-      &scales,
-      &selection,
-      &outcome,
-      &selected_rows,
-      &selection_design,
-      &outcome_design,
-    )
-    .unwrap();
-    for j in 0..point.len() {
-      let step = 1e-6 * (1.0 + point[j].abs());
-      let mut plus = point.clone();
-      let mut minus = point.clone();
-      plus[j] += step;
-      minus[j] -= step;
-      let plus = model_score(
-        &plus,
-        &scales,
-        &selection,
-        &outcome,
-        &selected_rows,
-        &selection_design,
-        &outcome_design,
-      )
-      .unwrap()
-      .log_likelihood;
-      let minus = model_score(
-        &minus,
-        &scales,
-        &selection,
-        &outcome,
-        &selected_rows,
-        &selection_design,
-        &outcome_design,
-      )
-      .unwrap()
-      .log_likelihood;
-      let numeric = (plus - minus) / (2.0 * step);
-      assert!(
-        (evaluation.score[j] - numeric).abs() <= 2e-7 * (1.0 + numeric.abs()),
-        "score {j}: {} != {numeric}",
-        evaluation.score[j]
-      );
+    let joint = JointDesign::new(&selection, &outcome, &selected_rows);
+    let scales = [1.2, 0.7, 2.0, 0.51, 1.1, 1.3];
+    for rho in [-0.67_f64, 0.0, 0.25, 0.74] {
+      let point = vec![
+        0.7,
+        0.3,
+        -0.2,
+        0.15,
+        0.1_f64.ln() / scales[4],
+        rho.atanh() / scales[5],
+      ];
+      let mut info = Information::new(point.len());
+      let evaluation = joint.evaluate(&point, &scales, Some(&mut info)).unwrap();
+      let info = info.finish().unwrap();
+      for j in 0..point.len() {
+        let step = 1e-6 * (1.0 + point[j].abs());
+        let mut plus = point.clone();
+        let mut minus = point.clone();
+        plus[j] += step;
+        minus[j] -= step;
+        let plus = joint.evaluate(&plus, &scales, None).unwrap();
+        let minus = joint.evaluate(&minus, &scales, None).unwrap();
+        let numeric = (plus.log_likelihood - minus.log_likelihood) / (2.0 * step);
+        let analytic = evaluation.score[j] * scales[j];
+        assert!(
+          (analytic - numeric).abs() <= 2e-7 * (1.0 + numeric.abs()),
+          "score {j}: {analytic} != {numeric}"
+        );
+        for i in 0..point.len() {
+          let numeric = -(plus.score[i] - minus.score[i]) * scales[i] / (2.0 * step);
+          assert_eq!(info[i][j], info[j][i]);
+          assert!(
+            (info[i][j] - numeric).abs() <= 2e-7 * (1.0 + numeric.abs()),
+            "rho={rho}, info {i},{j}: {} != {numeric}",
+            info[i][j]
+          );
+        }
+      }
     }
+  }
+
+  #[test]
+  fn left_tail_curvature_keeps_the_small_mills_spacing() {
+    // At -1e10 adding 1e-10 to the ratio rounds back to 1e10.
+    // The product has limit 1, even though the naive difference vanishes.
+    let tail = probit_terms(-1e10).unwrap();
+    assert_eq!(tail.mills, 1e10);
+    assert!((tail.curvature - 1.0).abs() < 2.0 * f64::EPSILON);
+    assert!((probit_terms(-40.0).unwrap().curvature - 0.9993773316214086).abs() < 1e-13);
+    assert!(probit_terms(f64::NEG_INFINITY).is_err());
+  }
+
+  #[test]
+  fn information_and_line_search_share_the_bounded_work() {
+    let mut budget = EvaluationBudget {
+      observations: 50,
+      parameters: 6,
+      calls: 0,
+      work: 0,
+    };
+    budget.charge(7).unwrap();
+    assert_eq!(budget.work, 50 * 6 * 7);
+    budget.charge(MAX_ML_EVALUATIONS - 7).unwrap();
+    let error = minimize_bfgs(vec![1.0], &[1.0], 1, 2, |point| {
+      if point != [1.0] {
+        budget.charge(1)?;
+      }
+      Ok(Evaluation {
+        log_likelihood: -0.5,
+        score: vec![-1.0],
+      })
+    });
+    assert!(matches!(error, Err(StatsError::InvalidEstimation(_))));
+    assert_eq!(budget.calls, MAX_ML_EVALUATIONS + 1);
+  }
+
+  #[test]
+  fn newton_requires_positive_information_and_a_small_remaining_step() {
+    // A small likelihood score alone does not establish convergence.
+    let evaluation = || Evaluation {
+      log_likelihood: -1.0,
+      score: vec![1e-12],
+    };
+    let solution = || Solution {
+      point: vec![0.0],
+      evaluation: evaluation(),
+      iterations: 2,
+      score_bound: 1e-12,
+      step_bound: 0.0,
+    };
+    let singular = refine(solution(), &[1.0], 1, 2, |_, _| Ok(evaluation()));
+    assert!(
+      matches!(singular,Err(StatsError::EstimationFailed(m)) if m.contains("positive definite"))
+    );
+    let weak = refine(solution(), &[1.0], 1, 2, |_, info| {
+      info
+        .unwrap()
+        .unselected(&[1e-4], 0, &[1.0], &probit_terms(0.0)?);
+      Ok(evaluation())
+    });
+    assert!(matches!(weak,Err(StatsError::EstimationFailed(m)) if m.contains("iteration limit")));
   }
 
   #[test]
@@ -981,19 +1153,10 @@ mod tests {
     .unwrap();
     let outcome =
       EstimationProblem::new("y", vec!["x".into()], vec![1.0], vec![vec![0.25]]).unwrap();
-    let selection_design = full_design(&selection);
-    let outcome_design = full_design(&outcome);
+    let joint = JointDesign::new(&selection, &outcome, &[1]);
     let mut parameters = vec![0.0; outcome.parameter_count() + selection.parameter_count() + 2];
     *parameters.last_mut().unwrap() = 8.000_001;
-    let result = model_score(
-      &parameters,
-      &vec![1.0; parameters.len()],
-      &selection,
-      &outcome,
-      &[1],
-      &selection_design,
-      &outcome_design,
-    );
+    let result = joint.evaluate(&parameters, &vec![1.0; parameters.len()], None);
     let Err(error) = result else {
       panic!("a correlation outside the regular range must fail");
     };
