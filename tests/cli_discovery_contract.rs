@@ -328,10 +328,17 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     ("count", "count [if expr]", serde_json::json!([]), vec![]),
     (
       "xtgee",
-      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] [sandwich(adjusted) for Gaussian identity] | family(gaussian) link(log) corr(independent) id(group) | family(poisson) link(log) corr(exchangeable) id(group)",
+      "xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) | corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] [sandwich(adjusted) for Gaussian identity] | family(gaussian) link(log) corr(independent) id(group) | family(poisson) link(log) corr(exchangeable) id(group) [covariance(working|sandwich) for any GEE]",
       serde_json::json!([{"name":"outcome","required":true},{"name":"predictors","required":true}]),
       vec![
-        "family", "link", "corr", "id", "time", "moments", "sandwich",
+        "family",
+        "link",
+        "corr",
+        "id",
+        "time",
+        "moments",
+        "sandwich",
+        "covariance",
       ],
     ),
     (
@@ -403,7 +410,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     let expected: Vec<_> = options
       .into_iter()
       .map(
-        |option| serde_json::json!({"name": option, "required": (name=="xtgee" && !matches!(option, "time" | "moments" | "sandwich")) || (name=="xtpoisson" && option=="id") || (name=="xtlogit" && option=="fe")}),
+        |option| serde_json::json!({"name": option, "required": (name=="xtgee" && !matches!(option, "time" | "moments" | "sandwich" | "covariance")) || (name=="xtpoisson" && option=="id") || (name=="xtlogit" && option=="fe")}),
       )
       .collect();
     assert_eq!(data["options"], serde_json::json!(expected));

@@ -615,3 +615,65 @@ fn gaussian_draw_tables_match_paired_refits_and_leave_the_source_model_intact() 
     assert_eq!(session.state(), state);
   }
 }
+
+#[test]
+fn selected_working_raw_and_adjusted_blocks_drive_all_identity_inference() {
+  let fixture = Fixture::new();
+  for spec in [
+    "corr(independent)",
+    "corr(exchangeable)",
+    "corr(ar1) time(year)",
+    "corr(unstructured) time(year)",
+    "corr(unstructured) time(year) moments(pooledpivot)",
+  ] {
+    let mut s = Session::new();
+    run(
+      &mut s,
+      &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+    );
+    let base = format!("xtgee y x, family(gaussian) link(identity) id(id) {spec}");
+    for (key, options, working) in [
+      ("w", "covariance(working) sandwich(adjusted)", true),
+      ("r", "covariance(sandwich)", false),
+      ("a", "covariance(sandwich) sandwich(adjusted)", false),
+    ] {
+      let (w, v) = match run(&mut s, &format!("{base} {options}")) {
+        ExecutionResult::GaussianGee(fit) => (fit.working, fit.sandwich),
+        ExecutionResult::GaussianGeeUnstructured(fit) => (fit.working, fit.sandwich),
+        ExecutionResult::GaussianGeeAr1(fit) => (fit.fit.working, fit.fit.sandwich),
+        _ => panic!(),
+      };
+      let original = s.state().estimation;
+      let block = if working { w } else { v };
+      let ExecutionResult::Lincom(c) = run(&mut s, "lincom x") else {
+        panic!()
+      };
+      assert_eq!(c.df_residual, None);
+      assert!((c.standard_error - block.coefficients[1].standard_error).abs() < 1e-13);
+      let ExecutionResult::Test(t) = run(&mut s, "test x") else {
+        panic!()
+      };
+      assert!(t.is_chi2 && t.df_residual.is_none());
+      assert!((t.statistic - block.wald_statistic).abs() < 1e-10);
+      for (suffix, options) in [
+        ("mu", "mu interval level(90)"),
+        ("xb", "xb interval level(90)"),
+        ("se", "stdp"),
+        ("ms", "mu se"),
+      ] {
+        run(&mut s, &format!("predict {key}{suffix}, {options}"));
+      }
+      run(
+        &mut s,
+        &format!(
+          "sql SELECT CASE WHEN COUNT({key}mu)=320 AND max(abs({key}mu-{key}xb)+abs({key}mu_lower-{key}xb_lower)+abs({key}mu_upper-{key}xb_upper)+abs({key}ms-{key}se))<1e-13 THEN 1 ELSE error('identity link mismatch') END AS ok FROM active"
+        ),
+      );
+      assert_eq!(s.state().estimation, original);
+    }
+    run(
+      &mut s,
+      "sql SELECT CASE WHEN max(abs(amu-rmu)+abs(wmu-rmu)+abs(ase/rse-sqrt(80.0/79.0)))<1e-12 AND max(abs(wse-rse))>1e-6 THEN 1 ELSE error('GEE covariance transfer') END AS ok FROM active",
+    );
+  }
+}

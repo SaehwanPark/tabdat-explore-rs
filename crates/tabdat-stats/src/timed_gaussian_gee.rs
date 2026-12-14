@@ -40,6 +40,9 @@ impl Default for UnstructuredGaussianGeeOptions {
 /// Owned marginal fit and inference on a balanced time grid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimedGaussianGeeResult {
+  /// Omitted for existing fits, which expose both blocks without selecting one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub postestimation_covariance: Option<crate::GeeCovariance>,
   pub outcome: String,
   pub predictor_names: Vec<String>,
   pub entity_variable: String,
@@ -814,6 +817,7 @@ fn fit_timed_gaussian_gee(
     return Err(failed("nonfinite fitted means"));
   }
   Ok(TimedGaussianGeeResult {
+    postestimation_covariance: None,
     outcome: problem.outcome.clone(),
     predictor_names: problem.predictor_names.clone(),
     entity_variable: entity_variable.to_owned(),

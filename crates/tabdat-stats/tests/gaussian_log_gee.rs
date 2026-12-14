@@ -154,3 +154,108 @@ fn group_score_cancellation_is_not_a_zero_standard_error() {
   let e = fit_gaussian_log_gee(&p, "id").unwrap_err();
   assert!(e.to_string().contains("indeterminate"), "{e}");
 }
+
+#[test]
+fn selected_gee_inference_tracks_full_covariance_and_normal_limits() {
+  // R 4.6.2 after source("fixtures/gaussian_log_gee/reference.R") in a scratch directory.
+  // M <- rbind(c(1,1.25,-.5),c(0,1,-1))
+  // d <- drop(M %*% b)-c(1,.5)
+  // For each matrix V from reference.R, S <- M %*% V %*% t(M).
+  // Use d[1]/sqrt(S[1,1]), crossprod(d, solve(S,d)), qnorm(.975) and qnorm(.95).
+  let result = fit_gaussian_log_gee(&signed_problem(), "id").unwrap().fit;
+  assert_eq!(result.postestimation_covariance, None);
+  let m = [vec![1., 1.25, -0.5], vec![0., 1., -1.]];
+  for (fit, expected) in [
+    (
+      &result.working,
+      [
+        0.210676960089433,
+        -5.30701145104744,
+        1.11437179811091e-7,
+        -1.53098429381415,
+        -0.705145785518813,
+        31.183940142645,
+        1.69236266568204e-7,
+        0.187215605971769,
+        0.628387790945043,
+        1.25667296190373,
+      ],
+    ),
+    (
+      &result.sandwich,
+      [
+        0.123591970932531,
+        -9.04642131062737,
+        1.47730598961619e-19,
+        -1.36030085147257,
+        -0.875829227860403,
+        82.2694194912563,
+        1.36591144115133e-18,
+        0.109828553257825,
+        0.725165233863894,
+        1.08896277647429,
+      ],
+    ),
+  ] {
+    assert_eq!(fit.parameter_names(), ["_cons", "x", "z"]);
+    let contrast = fit.lincom(&m[0], -1., 95.).unwrap();
+    close(contrast.estimate, -1.11806503966648);
+    let test = fit.test(&m, &[1., 0.5]).unwrap();
+    assert_eq!(test.degrees_of_freedom, 2);
+    let index = fit
+      .index_inference(&result.predictor_names, Some(90.))
+      .unwrap()
+      .predict(&m[0])
+      .unwrap();
+    close(index.estimate, contrast.estimate + 1.);
+    close(index.standard_error, contrast.standard_error);
+    let mean = index.exp_mean().unwrap();
+    let (lo, hi) = mean.interval.unwrap();
+    let actual = [
+      contrast.standard_error,
+      contrast.statistic.unwrap(),
+      contrast.p_value,
+      contrast.ci_lower,
+      contrast.ci_upper,
+      test.statistic,
+      test.p_value,
+      mean.standard_error,
+      lo,
+      hi,
+    ];
+    for (i, (value, target)) in actual.into_iter().zip(expected).enumerate() {
+      if i == 2 || i == 6 {
+        // Relative comparison keeps both far-tail p-values meaningful.
+        close(value / target, 1.);
+      } else {
+        close(value, target);
+      }
+    }
+  }
+}
+
+#[test]
+fn gee_rejects_unidentified_restrictions_and_misaligned_parameters() {
+  let mut block = fit_gaussian_log_gee(&signed_problem(), "id")
+    .unwrap()
+    .fit
+    .sandwich;
+  assert!(block.lincom(&[0.; 3], 1., 95.).is_err());
+  assert!(block.lincom(&[1., 0.], 0., 95.).is_err());
+  assert!(
+    block
+      .index_inference(&["z".into(), "x".into()], None)
+      .is_err()
+  );
+  let row = vec![1., 1., -1.];
+  assert!(block.test(&[row.clone(), row.clone()], &[0., 1.]).is_err());
+  assert!(block.test(&vec![row.clone(); 4], &[0.; 4]).is_err());
+  block.coefficients[1].name = "_cons".into();
+  assert!(block.lincom(&row, 0., 95.).is_err());
+  assert!(block.test(&[row], &[0.]).is_err());
+  assert!(
+    block
+      .index_inference(&["_cons".into(), "z".into()], None)
+      .is_err()
+  );
+}

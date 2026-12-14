@@ -17,9 +17,11 @@ impl Session {
       Some(EstimationState::SurveyRegression(state)) => Some(state.as_ref()),
       _ => None,
     };
+    let gee = self.gee_fit();
     let counts = count::count_prediction_fit(&self.estimation);
     let model = survey.and_then(|s| s.fit.glm.as_ref()).map(|g| g.model);
     let count_mean = counts.is_some() || model == Some(SurveyGlm::Poisson);
+    let log_mean = count_mean || gee.is_some_and(|model| model.log_link);
     let probability = matches!(command.kind, PredictKind::Pr | PredictKind::PrStandardError);
     let mean = matches!(
       command.kind,
@@ -34,15 +36,18 @@ impl Session {
         | PredictKind::FittedCountMeanStandardError
     );
     if (probability && (model.is_none() || count_mean))
-      || (mean && (!count_mean || (command.kind == PredictKind::MeanCount && command.interval)))
+      || (mean && !count_mean && gee.is_none())
+      || (command.kind == PredictKind::MeanCount && (command.interval || !count_mean))
       || (!mean && !probability && !se && command.kind != PredictKind::Xb)
       || (se && command.interval)
-      || (survey.is_none() && counts.is_none() && !se && !command.interval)
+      || (survey.is_none() && counts.is_none() && gee.is_none() && !se && !command.interval)
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
     {
-      return Err(failed(if counts.is_some() {
+      return Err(failed(if gee.is_some() {
+        "after xtgee use xb or mu with se or interval [level(95)], or stdp"
+      } else if counts.is_some() {
         "after poisson or nbreg use xb or mu with se or interval [level(95)], or stdp"
       } else if count_mean {
         "after survey Poisson use xb or mu with se or interval [level(95)], stdp or point n"
@@ -75,16 +80,25 @@ impl Session {
         state.exposure_variable.map(String::as_str),
       )?;
       (
-        &state.problem.predictor_names,
+        state.problem.predictor_names.as_slice(),
         &[][..],
         state.problem.include_intercept,
         state.estimates.len(),
         LinearIndexInference::count_log_mean(state.law, state.estimates, state.covariance, level),
       )
+    } else if let Some(model) = gee {
+      let selected = model.inference.map_err(failed)?;
+      (
+        model.predictors,
+        &[][..],
+        true,
+        selected.coefficients.len(),
+        selected.index_inference(model.predictors, level),
+      )
     } else if let Some(EstimationState::RandomEffects(state)) = &self.estimation {
       let result = &state.result;
       (
-        &result.predictor_names,
+        result.predictor_names.as_slice(),
         &[][..],
         true,
         result.gls.coefficients.len(),
@@ -94,7 +108,7 @@ impl Session {
       let result = &state.result;
       let model = PostEstimationModel::from_least_squares(&result.regression);
       (
-        &result.predictor_names,
+        result.predictor_names.as_slice(),
         &[][..],
         true,
         model.parameters.len(),
@@ -113,7 +127,7 @@ impl Session {
         )
       })?;
       (
-        &result.within.parameter_names,
+        result.within.parameter_names.as_slice(),
         &[][..],
         true,
         model.parameters.len(),
@@ -121,7 +135,7 @@ impl Session {
       )
     } else if let Some(EstimationState::QuantileFit(state)) = &self.estimation {
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         &[][..],
         state.include_intercept,
         state.coefficients.len(),
@@ -129,7 +143,7 @@ impl Session {
       )
     } else if let Some(state) = survey {
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         &[][..],
         true,
         state.fit.coefficients.len(),
@@ -140,7 +154,7 @@ impl Session {
         .linear_state()
         .ok_or_else(|| failed("requires a compatible regression fit. See help predict"))?;
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         state.design_terms.as_slice(),
         state.include_intercept,
         state.result.coefficients.len(),
@@ -206,12 +220,16 @@ impl Session {
         "retained design width differs from coefficient count",
       ));
     }
-    if dataset
+    let work = dataset
       .row_count
       .saturating_mul(p as u64)
-      .saturating_mul(p as u64)
-      > 100_000_000
-    {
+      .saturating_mul(p as u64);
+    if gee.is_some() && (dataset.row_count > 40_000 || work > 20_000_000) {
+      return Err(failed(
+        "GEE prediction requires rows<=40000 and rows*K^2<=20000000",
+      ));
+    }
+    if work > 100_000_000 {
       return Err(failed(
         "linear uncertainty is limited to 100000000 current rows times squared parameter count",
       ));
@@ -265,7 +283,7 @@ impl Session {
           }
           let score = fit.predict_with_offset(&x, offset).map_err(failed)?;
           let score = match model {
-            _ if mean => score.exp_mean().map_err(failed)?,
+            _ if mean && log_mean => score.exp_mean().map_err(failed)?,
             Some(link) if probability => link.probability(score).map_err(failed)?,
             _ => score,
           };

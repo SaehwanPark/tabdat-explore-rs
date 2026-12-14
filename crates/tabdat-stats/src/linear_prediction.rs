@@ -22,14 +22,14 @@ impl LinearIndexPrediction {
         Ok(mean)
       } else {
         Err(failed(
-          "count mean or interval endpoint outside the representable range",
+          "log-link mean or interval endpoint outside the representable range",
         ))
       }
     };
     let estimate = exp(self.estimate)?;
     let standard_error = self.standard_error * estimate;
     if !(standard_error.is_finite() && standard_error >= 0.) {
-      return Err(failed("invalid count mean standard error"));
+      return Err(failed("invalid log-link mean standard error"));
     }
     let interval = if let Some((lo, hi)) = self.interval {
       Some((exp(lo)?, exp(hi)?))

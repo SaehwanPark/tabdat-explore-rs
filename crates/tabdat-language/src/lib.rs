@@ -4055,7 +4055,7 @@ fn parse_category_code(value: &UseOptionValue, context: &str) -> Result<i64, Par
 }
 
 fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] [sandwich(adjusted) for Gaussian identity] or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group)";
+  let syntax = "xtgee expects: xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group) or corr(ar1|unstructured) id(group) time(timevar) [moments(pooledpivot) for unstructured] [sandwich(adjusted) for Gaussian identity] or family(gaussian) link(log) corr(independent) id(group); Poisson supports family(poisson) link(log) corr(exchangeable) id(group). All allow [covariance(working|sandwich)]";
   let Some(i) = first_unquoted_comma(body) else {
     return Err(ParseError::new(syntax));
   };
@@ -4072,7 +4072,7 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
   for option in &options {
     if !matches!(
       option.name.as_str(),
-      "family" | "link" | "corr" | "id" | "time" | "moments" | "sandwich"
+      "family" | "link" | "corr" | "id" | "time" | "moments" | "sandwich" | "covariance"
     ) {
       return Err(ParseError::new(format!(
         "xtgee unsupported option: {}",
@@ -4145,7 +4145,19 @@ fn parse_xtgee_command(body: &str) -> Result<Command, ParseError> {
       ));
     }
   };
+  use tabdat_domain::GaussianGeeReportCovariance;
+  let covariance = match parse_identifier_option("xtgee", &options, "covariance")?.as_deref() {
+    None => None,
+    Some([v]) if v.eq_ignore_ascii_case("working") => Some(GaussianGeeReportCovariance::Working),
+    Some([v]) if v.eq_ignore_ascii_case("sandwich") => Some(GaussianGeeReportCovariance::Sandwich),
+    _ => {
+      return Err(ParseError::new(
+        "xtgee expects covariance(working) or covariance(sandwich)",
+      ));
+    }
+  };
   let command = XtGeeCommand {
+    covariance,
     outcome: parts.arguments[0].text.clone(),
     predictors: parts.arguments[1..]
       .iter()

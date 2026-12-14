@@ -111,6 +111,14 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   for xb plus u, or `predict idio, e` for current y minus xbu.
   `predict weight, theta` returns the fitted quasi-demeaning coefficient.
   Use it with the original sample means to reproduce the transformation.
+- For any `xtgee` fit with `covariance(working)` or `covariance(sandwich)`,
+  `stdp` or `xb se` gives the index SE and `xb interval [level(95)]` gives
+  normal pointwise limits. Use `mu`, `mu se` or `mu interval` for the
+  population mean. The identity link preserves the index. A log link
+  exponentiates the endpoints and multiplies the SE by the mean.
+  These quantify parameter uncertainty at current predictors.
+  For Poisson GEE use `n` for a point mean even without a selection.
+  Future-count intervals and count probabilities remain unavailable.
 - Gaussian GEE (`xtgee`): default/xb is the population marginal mean under the
   identity link. With the log link default/xb gives the log mean and
   `predict mu, mean` gives exp(Xb). Residuals subtract the response

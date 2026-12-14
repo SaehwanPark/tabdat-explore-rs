@@ -173,3 +173,57 @@ fn current_ids_are_not_needed_and_failed_overflow_is_atomic() {
   );
   rejected(&mut s, "predict overflow, n");
 }
+
+#[test]
+fn log_link_uncertainty_uses_fitted_selection_without_a_count_law() {
+  let mut s = fixture();
+  for (i, choice) in ["working", "sandwich"].into_iter().enumerate() {
+    let ExecutionResult::PoissonGee(r) = run(&mut s, &format!("{FIT} covariance({choice})")) else {
+      panic!()
+    };
+    let selected = if i == 0 { &r.working } else { &r.sandwich };
+    let before = s.state().estimation;
+    let ExecutionResult::Lincom(c) = run(&mut s, "lincom x1") else {
+      panic!()
+    };
+    assert_eq!(c.standard_error, selected.coefficients[1].standard_error);
+    let ExecutionResult::Test(t) = run(&mut s, "test x1 x2") else {
+      panic!()
+    };
+    assert!(t.is_chi2 && t.df == 2 && t.df_residual.is_none());
+    assert!((t.statistic - selected.wald_statistic).abs() < 1e-9);
+    for bad in [
+      "predict denied, n interval",
+      "predict denied, pmf(1)",
+      "predict denied, pr",
+      "predict denied, mean",
+      "estimates store ambiguous",
+    ] {
+      rejected(&mut s, bad);
+    }
+    run(&mut s, &format!("predict eta{i}, xb interval"));
+    run(&mut s, &format!("predict se{i}, stdp"));
+    run(&mut s, &format!("predict mu{i}, mu interval"));
+    run(&mut s, &format!("predict delta{i}, mu se"));
+    run(&mut s, &format!("predict legacy{i}, n"));
+    run(
+      &mut s,
+      &format!(
+        "sql SELECT CASE WHEN count(mu{i})=60 AND max(abs(mu{i}-legacy{i})+abs(mu{i}-exp(eta{i}))+abs(mu{i}_upper-exp(eta{i}_upper))+abs(mu{i}_lower-exp(eta{i}_lower))+abs(delta{i}-mu{i}*se{i}))<1e-12 THEN 1 ELSE error('log uncertainty') END AS ok FROM active"
+      ),
+    );
+    assert_eq!(s.state().estimation, before);
+  }
+  run(
+    &mut s,
+    "sql SELECT CASE WHEN max(abs(mu0-mu1))<1e-12 AND max(abs(delta0-delta1))>1e-3 THEN 1 ELSE error('stale covariance') END AS ok FROM active",
+  );
+  run(&mut s, FIT);
+  rejected(&mut s, "lincom x1");
+  rejected(&mut s, "predict stale, mu interval");
+  run(&mut s, &format!("{FIT} covariance(sandwich)"));
+  let bad =
+    "xtgee y unknown, family(poisson) link(log) corr(exchangeable) id(id) covariance(working)";
+  assert!(s.execute(parse_command(bad).unwrap()).is_err());
+  assert!(s.state().estimation.is_none());
+}

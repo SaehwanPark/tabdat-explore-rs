@@ -855,6 +855,9 @@ pub struct XtGeeCommand {
   /// Gaussian identity-link only. The default keeps the raw unit sandwich.
   #[serde(default, skip_serializing_if = "is_false")]
   pub adjusted_sandwich: bool,
+  /// Select the retained covariance for contrasts, tests and prediction.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub covariance: Option<crate::GaussianGeeReportCovariance>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub time_variable: Option<String>,
 }

@@ -42,6 +42,7 @@ pub(crate) struct PreparedRegression {
 
 #[derive(Clone, Copy)]
 enum NormalTarget<'a> {
+  Gee(&'a tabdat_stats::GaussianGeeInference),
   Ph(tabdat_stats::PhInference<'a>),
   Quantile(&'a tabdat_stats::QuantileResult),
   Re(&'a tabdat_stats::RandomEffectsResult),
@@ -54,6 +55,7 @@ enum NormalTarget<'a> {
 impl NormalTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::Gee(result) => result.parameter_names(),
       Self::Ph(result) => result.parameter_names(),
       Self::Quantile(result) => result.covariance_parameter_names.clone(),
       Self::Re(result) => result.gls.parameter_names.clone(),
@@ -86,6 +88,7 @@ impl NormalTarget<'_> {
       Self::Binary(result) => {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
+      Self::Gee(result) => result.lincom(weights, offset, confidence_level),
       Self::Ph(result) => result.lincom(weights, offset, confidence_level),
       Self::Quantile(result) => result.lincom(weights, offset, confidence_level),
       Self::Re(result) => result.lincom(weights, offset, confidence_level),
@@ -104,6 +107,7 @@ impl NormalTarget<'_> {
     r_vector: &[f64],
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
+      Self::Gee(result) => result.test(r_matrix, r_vector),
       Self::Ph(result) => result.test(r_matrix, r_vector),
       Self::Quantile(result) => result.test(r_matrix, r_vector),
       Self::Re(result) => result.test(r_matrix, r_vector),
@@ -891,9 +895,9 @@ impl Session {
     }
   }
 
-  fn normal_target(&self) -> Option<NormalTarget<'_>> {
+  fn normal_target(&self) -> Result<Option<NormalTarget<'_>>, &'static str> {
     use tabdat_stats::PhInference;
-    match &self.estimation {
+    Ok(match &self.estimation {
       Some(EstimationState::QuantileFit(state)) => Some(NormalTarget::Quantile(state)),
       Some(EstimationState::RandomEffects(state)) => Some(NormalTarget::Re(&state.result)),
       Some(EstimationState::Sureg(state)) => Some(NormalTarget::Sur(&state.fit.model)),
@@ -909,11 +913,18 @@ impl Session {
       Some(EstimationState::WeibullFit(r)) => Some(NormalTarget::Ph(PhInference::Weibull(r))),
       Some(EstimationState::GompertzFit(r)) => Some(NormalTarget::Ph(PhInference::Gompertz(r))),
       Some(EstimationState::CoxFit(r)) => Some(NormalTarget::Ph(PhInference::Cox(r))),
-      _ => None,
-    }
+      _ => self
+        .gee_fit()
+        .map(|fit| fit.inference.map(NormalTarget::Gee))
+        .transpose()?,
+    })
   }
 
-  fn inference_parameter_indices(&self, names: &[String]) -> HashMap<String, usize> {
+  fn inference_parameter_indices(
+    &self,
+    names: &[String],
+    target: Option<NormalTarget<'_>>,
+  ) -> HashMap<String, usize> {
     let mut indices = names
       .iter()
       .enumerate()
@@ -926,7 +937,7 @@ impl Session {
     {
       indices.insert("_cons".into(), 0);
     }
-    let has_intercept = match self.normal_target() {
+    let has_intercept = match target {
       Some(NormalTarget::Ph(model)) => model.include_intercept(),
       Some(NormalTarget::Quantile(model)) => model.include_intercept,
       Some(NormalTarget::Re(_)) => true,
@@ -942,7 +953,11 @@ impl Session {
     &self,
     command: &LincomCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let normal_target = self.normal_target();
+    let normal_target = self
+      .normal_target()
+      .map_err(|message| RuntimeError::LincomFailed {
+        message: message.into(),
+      })?;
     if command.hazard_ratio && !matches!(normal_target, Some(NormalTarget::Ph(_))) {
       return Err(RuntimeError::LincomFailed {
         message: "lincom, hr requires a retained streg or stcox model".into(),
@@ -956,7 +971,7 @@ impl Session {
         .collect::<Vec<_>>();
       let combination = affine_lincom_expression(
         &command.expression,
-        &self.inference_parameter_indices(&names),
+        &self.inference_parameter_indices(&names, normal_target),
         names.len(),
       )?;
       let contrast = fit
@@ -992,7 +1007,7 @@ impl Session {
           .parameter_names
           .clone()
       });
-    let parameter_indices = self.inference_parameter_indices(&parameter_names);
+    let parameter_indices = self.inference_parameter_indices(&parameter_names, normal_target);
     let combination = affine_lincom_expression(
       &command.expression,
       &parameter_indices,
@@ -1063,7 +1078,11 @@ impl Session {
     &self,
     command: &TestCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let wald_target = self.normal_target();
+    let wald_target = self
+      .normal_target()
+      .map_err(|message| RuntimeError::TestFailed {
+        message: message.into(),
+      })?;
     let survey = self.survey_regression();
     let joint = self.joint_quantile();
     let post_estimation = if wald_target.is_none() && survey.is_none() && joint.is_none() {
@@ -1092,7 +1111,7 @@ impl Session {
           .parameter_names
           .clone()
       });
-    let parameter_indices = self.inference_parameter_indices(&parameter_names);
+    let parameter_indices = self.inference_parameter_indices(&parameter_names, wald_target);
     let mut r_matrix = Vec::with_capacity(command.constraints.len());
     let mut r_vector = Vec::with_capacity(command.constraints.len());
     let mut constraints = Vec::with_capacity(command.constraints.len());
@@ -1982,11 +2001,11 @@ impl Session {
       command.kind,
       PredictKind::FittedCountMean | PredictKind::FittedCountMeanStandardError
     ) {
-      if count::count_prediction_fit(&self.estimation).is_some() {
+      if self.gee_fit().is_some() || count::count_prediction_fit(&self.estimation).is_some() {
         return self.execute_linear_prediction_inference(command);
       }
       return Err(RuntimeError::LinearPredictionFailed {
-        message: "mu requires poisson, nbreg or svy: poisson".into(),
+        message: "mu requires poisson, nbreg, svy: poisson or xtgee with covariance()".into(),
       });
     }
     // Binary fits already own the diagnostics for unsupported index

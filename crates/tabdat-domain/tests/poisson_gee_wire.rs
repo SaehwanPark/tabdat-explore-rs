@@ -17,6 +17,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       ar1: false,
       pooled_pivot: false,
       adjusted_sandwich: false,
+      covariance: None,
       time_variable: Some("year".into()),
     },
   };
@@ -41,6 +42,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       ar1: false,
       pooled_pivot: false,
       adjusted_sandwich: false,
+      covariance: None,
       time_variable: None,
     },
   };
@@ -65,6 +67,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       ar1: false,
       pooled_pivot: false,
       adjusted_sandwich: false,
+      covariance: None,
       time_variable: None,
     },
   };

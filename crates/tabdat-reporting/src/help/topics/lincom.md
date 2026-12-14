@@ -1,5 +1,11 @@
 # lincom
 
+After `xtgee` with `covariance(working)` or `covariance(sandwich)`,
+`lincom _cons + 1.5 * logr - 3` compares a population linear index
+with 3 at LOGR 1.5. With a log link this compares log means.
+The selected covariance gives a normal z test and 95% limits.
+A zero-variance contrast fails. See `help xtgee`.
+
 After `sqreg`, `lincom q75__x - q25__x` uses paired draws to compare
 slopes. A difference of fitted profiles can also include constants such
 as `q75__intercept`. Approximate t inference uses N−K df per equation

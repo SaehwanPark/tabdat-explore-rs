@@ -25,6 +25,9 @@ impl Default for PoissonGeeOptions {
 /// Owned marginal mean model; neither covariance defines a joint count likelihood.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PoissonGeeResult {
+  /// Omitted for existing fits, which expose both blocks without selecting one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub postestimation_covariance: Option<crate::GeeCovariance>,
   pub outcome: String,
   pub predictor_names: Vec<String>,
   pub entity_variable: String,
@@ -380,6 +383,7 @@ pub fn fit_poisson_gee(
       let working = crate::gaussian_gee::inference(&names, &b, working)?;
       let sandwich = crate::gaussian_gee::inference(&names, &b, sandwich)?;
       return Ok(PoissonGeeResult {
+        postestimation_covariance: None,
         outcome: problem.outcome.clone(),
         predictor_names: problem.predictor_names.clone(),
         entity_variable: entity_variable.into(),

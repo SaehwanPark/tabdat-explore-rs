@@ -41,7 +41,75 @@ fn gee_draws(
   })
 }
 
+/// Common view of the paired covariance blocks in a retained marginal fit.
+#[derive(Clone, Copy)]
+pub(crate) struct GeeFit<'a> {
+  pub predictors: &'a [String],
+  pub log_link: bool,
+  pub inference: Result<&'a tabdat_stats::GaussianGeeInference, &'static str>,
+}
+
 impl Session {
+  pub(crate) fn gee_fit(&self) -> Option<GeeFit<'_>> {
+    use tabdat_stats::GeeCovariance;
+    let (predictors, log_link, choice, working, sandwich) = match self.estimation.as_ref()? {
+      EstimationState::GaussianGee(r) => (
+        &r.predictor_names,
+        false,
+        r.postestimation_covariance,
+        &r.working,
+        &r.sandwich,
+      ),
+      EstimationState::GaussianLogGee(model) => {
+        let r = &model.fit;
+        (
+          &r.predictor_names,
+          true,
+          r.postestimation_covariance,
+          &r.working,
+          &r.sandwich,
+        )
+      }
+      EstimationState::GaussianGeeAr1(model) => {
+        let r = &model.fit;
+        (
+          &r.predictor_names,
+          false,
+          r.postestimation_covariance,
+          &r.working,
+          &r.sandwich,
+        )
+      }
+      EstimationState::GaussianGeeUnstructured(r) => (
+        &r.predictor_names,
+        false,
+        r.postestimation_covariance,
+        &r.working,
+        &r.sandwich,
+      ),
+      EstimationState::PoissonGee(r) => (
+        &r.predictor_names,
+        true,
+        r.postestimation_covariance,
+        &r.working,
+        &r.sandwich,
+      ),
+      _ => return None,
+    };
+    let inference = match choice {
+      Some(GeeCovariance::Working) => Ok(working),
+      Some(GeeCovariance::Sandwich) => Ok(sandwich),
+      None => {
+        Err("refit xtgee with covariance(working) or covariance(sandwich) for postestimation")
+      }
+    };
+    Some(GeeFit {
+      predictors,
+      log_link,
+      inference,
+    })
+  }
+
   pub(crate) fn prepare_gee_problem(
     &self,
     command: &XtGeeCommand,
@@ -232,9 +300,10 @@ impl Session {
       ));
     }
     let problem = self.prepare_gee_problem(command)?;
-    let result = tabdat_stats::fit_gaussian_log_gee(&problem, &command.entity_variable)
+    let mut result = tabdat_stats::fit_gaussian_log_gee(&problem, &command.entity_variable)
       .map_err(|e| error(e.to_string()))?;
     // As with identity-link Gaussian GEE, only a successful fit replaces state.
+    result.fit.postestimation_covariance = command.covariance;
     self.estimation = Some(EstimationState::GaussianLogGee(Box::new(result.clone())));
     Ok(ExecutionResult::GaussianLogGee(Box::new(result)))
   }
@@ -271,6 +340,7 @@ impl Session {
         )
         .map_err(|e| error(e.to_string()))?;
         select_gee_sandwich(command, &mut result.fit.sandwich, result.fit.group_count)?;
+        result.fit.postestimation_covariance = command.covariance;
         self.estimation = Some(EstimationState::GaussianGeeAr1(Box::new(result.clone())));
         return Ok(ExecutionResult::GaussianGeeAr1(Box::new(result)));
       }
@@ -289,6 +359,7 @@ impl Session {
       )
       .map_err(|e| error(e.to_string()))?;
       select_gee_sandwich(command, &mut result.sandwich, result.group_count)?;
+      result.postestimation_covariance = command.covariance;
       self.estimation = Some(EstimationState::GaussianGeeUnstructured(Box::new(
         result.clone(),
       )));
@@ -307,6 +378,7 @@ impl Session {
       .map_err(|e| error(e.to_string()))?;
     select_gee_sandwich(command, &mut result.sandwich, result.group_count)?;
     // Replace state only after all data, numerical and inference checks succeed.
+    result.postestimation_covariance = command.covariance;
     self.estimation = Some(EstimationState::GaussianGee(Box::new(result.clone())));
     Ok(ExecutionResult::GaussianGee(Box::new(result)))
   }
@@ -327,6 +399,7 @@ impl Session {
       ar1: true,
       pooled_pivot: false,
       adjusted_sandwich: false,
+      covariance: None,
     };
     let (problem, time_values, period_indices) = self
       .prepare_timed_gee_problem(&fit, &command.time_variable)
@@ -368,6 +441,7 @@ impl Session {
       ar1: false,
       pooled_pivot: false,
       adjusted_sandwich: false,
+      covariance: None,
     };
     let problem = self
       .prepare_gee_problem(&fit)
@@ -407,7 +481,7 @@ impl Session {
       || !(response_mean || matches!(command.kind, PredictKind::Xb | PredictKind::Residuals))
     {
       return Err(error(
-        "supports marginal mean/xb or residuals only; no intervals, std, count or saved draws",
+        "Gaussian GEE supports xb, residuals and mean under log link. Select a covariance on xtgee for xb or mu uncertainty",
       ));
     }
     let (predictor_names, outcome, working) = match self.estimation.as_ref() {

@@ -21,9 +21,10 @@ impl Session {
     }
     self.estimation = None;
     let problem = self.prepare_gee_problem(command)?;
-    let result =
+    let mut result =
       tabdat_stats::fit_poisson_gee(&problem, &command.entity_variable, &Default::default())
         .map_err(|e| error(e.to_string()))?;
+    result.postestimation_covariance = command.covariance;
     self.estimation = Some(EstimationState::PoissonGee(Box::new(result.clone())));
     Ok(ExecutionResult::PoissonGee(Box::new(result)))
   }
@@ -42,7 +43,7 @@ impl Session {
       )
     {
       return Err(error(
-        "Poisson GEE supports marginal n, xb or residuals only; no intervals, std, count probabilities or saved draws",
+        "Poisson GEE supports n, xb or residuals. Select a covariance on xtgee for xb or mu uncertainty. No count probabilities or future-count intervals",
       ));
     }
     let Some(EstimationState::PoissonGee(result)) = &self.estimation else {
