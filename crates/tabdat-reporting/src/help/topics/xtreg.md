@@ -153,7 +153,8 @@ Random-effects GLS (balanced and unbalanced):
   crossproduct, matching balanced R/plm. It does not substitute sigma_e² as the
   final scale. Unbalanced results retain group-size and theta ranges; displayed
   theta denotes theta at minimum T. Report normal z/p/95% intervals and the joint zero-slope
-  chi-square(p) Wald test. General test/lincom restrictions are not installed.
+  chi-square(p) Wald test. `lincom` and `test` also cover affine restrictions
+  on the population coefficients. See the profile example below.
 - Assumptions include exogeneity of unit effects relative to regressors,
   independent units. Model-based covariance relies on the specified within-unit
   error-components covariance; unit-cluster covariance allows arbitrary within-unit
@@ -194,6 +195,25 @@ Random-effects GLS (balanced and unbalanced):
   multivariate/unbalanced comparisons remain unsupported. See `help estat`
   for numerical failure conditions and assumptions.
 
+Population profiles and restrictions
+
+After `xtreg ..., re` or `mle`, `lincom _cons + 2 * x` uses the population
+intercept and slope at x = 2 with the selected beta covariance. `test x z`
+tests two slopes jointly. References are normal and Wald chi-square,
+including with clustered errors. Use `intercept` for the constant or
+`_cons` unless a predictor has that name. Use independent restrictions
+with nonsingular variance and fewer restrictions than units for clustered
+fits. Unit effects and variance parameters are outside these tests.
+
+After `be`, classical `fe`, `re` or `mle`, use `predict p, xb interval level(90)`
+and `predict uncertainty, stdp` for pointwise uncertainty in the fitted level.
+Only current predictors are required. Between uses unit means for fitting
+and current rows for prediction. Classical FE uses the normalized common
+intercept and full covariance. Clustered FE has no such covariance and
+rejects the request. Between and classical FE retain t inference. RE uses
+normal limits. Individual effects and future errors are excluded.
+See `examples/mma24p1olscluster/profiles.md` for eight comparable fits.
+
 RE unit-cluster inference:
 - `xtreg y xvars, re id(unit) time(year) cluster(unit)` or `robust` uses the same
   sample, Swamy-Arora components, theta, coefficients and population predictions.
@@ -213,8 +233,8 @@ Gaussian marginal ML:
 - `xtreg y xvars, mle id(unit) time(year)` uses the same raw-key audit,
   joint-finite sample and the population and conditional RE prediction rules above. Requires
   G>p+1, positive within residual DF, full within rank, at least one slope and
-  no weights. Unequal retained counts and singletons are allowed. Time-invariant predictors, general restrictions
-  and clustered RE report snapshots are unsupported. Model-based ML snapshots
+  no weights. Unequal retained counts and singletons are allowed. Time-invariant predictors, restrictions on variance
+  components and clustered RE report snapshots are unsupported. Model-based ML snapshots
   retain actual marginal likelihood and normal beta covariance, not quasi-OLS
   t/likelihood. `mle` is exclusive of `fe`/`re`.
 - Gaussian marginal likelihood integrates the random intercept; this is ML,

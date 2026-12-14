@@ -209,8 +209,8 @@ fn prediction_and_restriction_failures_are_atomic_and_new_fit_failures_clear_onl
     "predict y, theta",
     "predict bad, pr",
     "predict bad, posterior_predictive interval",
-    "lincom x",
-    "test x = 0",
+    "lincom x - x",
+    "test x x",
   ] {
     let before = s.state();
     let data = rows(&mut s, "SELECT * FROM active");
@@ -447,8 +447,8 @@ fn ml_joint_sample_predictions_and_failure_state_preserve_data() {
   for text in [
     "predict ml_xb, xbu",
     "predict bad, posterior_predictive std",
-    "lincom x",
-    "test x = 0",
+    "lincom x - x",
+    "test x x",
   ] {
     let before = s.state();
     let data = rows(&mut s, "SELECT * FROM active");
@@ -918,4 +918,112 @@ fn panel_declaration_and_explicit_linear_keys_produce_identical_fits_and_state()
   // A different declaration cannot override explicit options or be changed by them.
   assert_eq!(fit(&mut s).time_variable, "year");
   assert_eq!(s.state().panel.unwrap().id_variable(), "year");
+}
+
+#[test]
+fn population_intervals_follow_current_predictors_after_dropping_outcome_and_keys() {
+  let f = Fixture::new();
+  for model in [
+    "be",
+    "be robust",
+    "fe",
+    "re",
+    "re robust",
+    "re vcmethod(equal_group_between)",
+    "mle",
+    "mle cluster(id)",
+  ] {
+    let mut s = f.load();
+    run(&mut s, "panel id year");
+    run(&mut s, "label variable x \"current predictor\"");
+    if model == "mle cluster(id)" {
+      // This sample has a zero-variance ML solution. Keep its rejection,
+      // then use a nonlinear unit shift for the interior sandwich check.
+      assert!(
+        s.execute(parse_command("xtreg y x, mle cluster(id)").unwrap())
+          .unwrap_err()
+          .to_string()
+          .contains("boundary")
+      );
+      run(&mut s, "replace y = y + id * id");
+    }
+    run(&mut s, &format!("xtreg y x, {model}"));
+    let before = s.state();
+    let ExecutionResult::Lincom(c) = run(&mut s, "lincom _cons + 2 * x") else {
+      panic!()
+    };
+    let ExecutionResult::Test(t) = run(&mut s, "test _cons = -2 * x") else {
+      panic!()
+    };
+    assert!((c.p_value - t.p_value).abs() < 1e-10);
+    let df = match model {
+      "fe" => Some(11),
+      "be" | "be robust" => Some(4),
+      _ => None,
+    };
+    assert_eq!((c.df_residual, t.df_residual), (df, df));
+    assert_eq!(t.is_chi2, df.is_none());
+    assert_eq!(s.state(), before);
+    run(&mut s, "drop y id year");
+    run(&mut s, "replace x = 2");
+    run(&mut s, "predict xb_hat, xb interval");
+    run(&mut s, "predict uncertainty, stdp");
+    run(&mut s, "predict alt, xb se");
+    let data = rows(
+      &mut s,
+      "SELECT xb_hat,xb_hat_lower,xb_hat_upper,uncertainty,alt FROM active",
+    );
+    assert_eq!(data.len(), 28);
+    for row in data {
+      for (cell, expected) in row.iter().zip([
+        c.estimate,
+        c.ci_lower,
+        c.ci_upper,
+        c.standard_error,
+        c.standard_error,
+      ]) {
+        assert!((number(cell).unwrap() - expected).abs() < 1e-10, "{model}");
+      }
+    }
+    assert_eq!(s.state().estimation, before.estimation);
+    assert_eq!(s.state().labels, before.labels);
+    let after = s.state();
+    for command in [
+      "lincom sigma_u_squared",
+      "test x x",
+      "predict alt, xb interval",
+      "predict X, stdp",
+    ] {
+      assert!(
+        s.execute(parse_command(command).unwrap()).is_err(),
+        "{command}"
+      );
+      assert_eq!(s.state(), after);
+    }
+    run(&mut s, "drop x");
+    let after = s.state();
+    assert!(
+      s.execute(parse_command("predict missing, xb se").unwrap())
+        .is_err()
+    );
+    assert_eq!(s.state(), after);
+    assert_eq!(
+      run(&mut s, "lincom _cons + 2 * x"),
+      ExecutionResult::Lincom(c)
+    );
+  }
+}
+
+#[test]
+fn clustered_fe_never_fills_in_a_missing_level_covariance() {
+  let f = Fixture::new();
+  let mut s = f.load();
+  run(&mut s, "xtreg y x, fe id(id) time(year) cluster(id)");
+  run(&mut s, "predict point, xb");
+  run(&mut s, "lincom x");
+  let before = s.state();
+  for line in ["predict p, xb interval", "predict se, stdp", "lincom _cons"] {
+    assert!(s.execute(parse_command(line).unwrap()).is_err(), "{line}");
+    assert_eq!(s.state(), before);
+  }
 }

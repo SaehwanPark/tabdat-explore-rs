@@ -201,3 +201,50 @@ fn rank_limited_joint_slope_wald_keeps_positive_marginal_uncertainty() {
       .is_some()
   );
 }
+
+#[test]
+fn population_tests_match_omnibus_and_use_selected_beta_covariance() {
+  use tabdat_stats::{
+    fit_random_effects, fit_random_effects_clustered, fit_random_effects_equal_group_between,
+  };
+  let p = problem("balanced");
+  for model in [
+    fit_random_effects(&p, "id"),
+    fit_random_effects_clustered(&p, "id"),
+    fit_random_effects_equal_group_between(&p, "id"),
+    fit_random_effects_ml(&p, "id"),
+    fit_random_effects_ml_clustered(&p, "id"),
+  ] {
+    let mut fit = model.unwrap();
+    let slopes = vec![vec![0., 1., 0.], vec![0., 0., 1.]];
+    let test = fit.test(&slopes, &[0., 0.]).unwrap();
+    assert_eq!(test.degrees_of_freedom, 2);
+    assert!((test.statistic - fit.wald_statistic.unwrap()).abs() < 1e-9 * (1. + test.statistic));
+    assert!((test.p_value - fit.wald_p_value.unwrap()).abs() < 1e-10);
+    let weights = [1., 1.5, -2.];
+    let c = fit.lincom(&weights, -0.5, 95.).unwrap();
+    let point = fit
+      .index_inference(Some(95.))
+      .unwrap()
+      .predict(&weights)
+      .unwrap();
+    assert!((point.estimate - 0.5 - c.estimate).abs() < 1e-12);
+    assert!((point.standard_error - c.standard_error).abs() < 1e-12);
+    let (lo, hi) = point.interval.unwrap();
+    assert!((lo - 0.5 - c.ci_lower).abs() < 1e-12);
+    assert!((hi - 0.5 - c.ci_upper).abs() < 1e-12);
+    let one = fit.test(&[weights.to_vec()], &[0.5]).unwrap();
+    assert!((one.statistic - c.statistic.unwrap().powi(2)).abs() < 1e-9);
+    assert!(fit.lincom(&[0.; 3], 0., 95.).is_err());
+    assert!(fit.lincom(&[1.; 5], 0., 95.).is_err());
+    assert!(
+      fit
+        .test(&[slopes[0].clone(), slopes[0].clone()], &[0., 0.])
+        .is_err()
+    );
+    fit.gls.covariance.parameter_names.swap(0, 1);
+    assert!(fit.lincom(&weights, 0., 95.).is_err());
+    assert!(fit.test(&slopes, &[0., 0.]).is_err());
+    assert!(fit.index_inference(None).is_err());
+  }
+}

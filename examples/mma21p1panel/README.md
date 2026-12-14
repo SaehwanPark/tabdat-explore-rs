@@ -672,8 +672,9 @@ initialized nlme fit checks that interior solution. Runtime/CLI tests cover join
 sample mapping, current-data predictions, unavailable-mode errors and data/state
 preservation, including zero-component fit failure. No production R/Python is used.
 
-Remaining gaps include the precise historical ML inference and general
-restrictions. A manual core-only original
+The precise historical ML inference remains open. See the
+[household profiles](../mma24p1olscluster/profiles.md) for current
+population coefficient restrictions. A manual core-only original
 probe remains available via `TABDAT_REML_SOURCE` (the historical variable name):
 
 ```sh
@@ -1012,7 +1013,7 @@ and multiplier G/(G-1)*(N-1)/(N-K). Coefficients and components are unchanged;
 coefficient inference is asymptotic normal and slope Wald inference is
 chi-square, not few-cluster t/F. Independent clusters and exogenous unit effects
 remain assumptions. This GLS slice adds no variance-component uncertainty or ML
-covariance. Time-invariant predictors, general restrictions and
+covariance. Time-invariant predictors, variance-component restrictions and
 automatic FE/RE bootstrap remain unsupported.
 
 R4.6.1/plm2.6.7 and explicit original-source equations validate **9,515 scalar
@@ -1079,8 +1080,8 @@ Raw likelihoods and the slope LR remain descriptive. Both ordinary slope LR and
 the model-based unit-variance mixture p-values are withheld with explicit reasons.
 A restricted-null boundary is allowed, but a full-model zero-unit-variance
 sandwich request fails explicitly, clearing the prior fit and preserving data.
-Non-unit clusters, survey/multiway inference, time-invariant regressors, general
-restrictions and automatic resampling remain unsupported.
+Non-unit clusters, survey/multiway inference, time-invariant regressors,
+variance-component restrictions and automatic resampling remain unsupported.
 
 ### Reproduce
 

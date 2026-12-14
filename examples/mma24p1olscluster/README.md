@@ -5,6 +5,8 @@ using this household file and the Chapter 4 two-variable specification.
 
 [Compare all seven named models](household_comparisons.md) with FE within
 fit statistics and Gaussian ML standard deviations.
+[Compare profiles across eight panel fits](profiles.md) with pointwise
+confidence limits and joint restrictions using the same commune keys.
 
 [Run the three household bootstrap lists](household_bootstrap_ratios.md)
 for pooled OLS, conditional within estimation and feasible RE GLS.

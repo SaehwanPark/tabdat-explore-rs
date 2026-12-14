@@ -182,6 +182,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   compares three Poisson models for pharmacy visits. [Household expenditure](examples/mma24p1olscluster/household_bootstrap_ratios.md)
   uses pooled OLS, within estimation and feasible GLS. [Compare seven fits](examples/mma24p1olscluster/household_comparisons.md)
   with separate within R² and Gaussian ML standard deviations.
+  [Compare household profiles](examples/mma24p1olscluster/profiles.md)
+  using pointwise intervals and joint tests across eight panel fits.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Four censored-outcome and selection comparisons](examples/mma16p1tobit/comparisons.md)

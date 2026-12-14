@@ -39,6 +39,11 @@ log odds after `svy: logistic`. Survey Poisson contrasts use the log mean.
 After `did`, use `did_interaction` and any fitted control names.
 The absorbed effects are excluded. Unit CR1 uses G−1 degrees of freedom.
 
+After `xtreg ..., re` or `mle`, `lincom _cons + 2 * x` uses the population
+coefficient covariance and normal 95% limits. `intercept` names the
+constant, with `_cons` as an alias unless it names a slope. Zero-variance
+contrasts fail. Unit effects and variance components are excluded.
+
 After `xtreg ..., be`, both `intercept` and `_cons` name the constant.
 Inference uses the selected classical or HC1 mean-row covariance and
 G-p-1 denominator df for G retained units and p slopes.

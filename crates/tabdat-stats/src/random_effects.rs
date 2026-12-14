@@ -271,6 +271,81 @@ pub fn joint_equal_group_panel_hausman(
 }
 
 impl RandomEffectsResult {
+  // The GLS storage includes the transformed constant. Population
+  // prediction and restrictions use the original design and beta order.
+  fn beta(&self) -> Result<Vec<f64>, StatsError> {
+    let names = &self.gls.parameter_names;
+    if names.get(1..) != Some(self.predictor_names.as_slice())
+      || names != &self.gls.covariance.parameter_names
+      || !self.gls.coefficients.iter().map(|b| &b.name).eq(names)
+      || names
+        .iter()
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
+        != names.len()
+    {
+      return Err(StatsError::InvalidEstimation(
+        "RE coefficient names, design and covariance must agree".into(),
+      ));
+    }
+    Ok(self.gls.coefficients.iter().map(|b| b.value).collect())
+  }
+
+  /// Normal inference for a population contrast. ML stores the beta
+  /// block of the selected joint covariance in the regression result.
+  pub fn lincom(
+    &self,
+    weights: &[f64],
+    offset: f64,
+    level: f64,
+  ) -> Result<crate::NormalLinearCombinationInferenceResult, StatsError> {
+    let result = crate::post_estimation::linear_combination_normal_inference(
+      &self.beta()?,
+      &self.gls.covariance.matrix,
+      weights,
+      offset,
+      level,
+    )?;
+    if result.standard_error == 0. {
+      return Err(StatsError::IncompatibleHypothesis(
+        "RE contrast needs positive sampling variance".into(),
+      ));
+    }
+    Ok(result)
+  }
+
+  /// Joint restrictions on the population intercept and slopes only.
+  pub fn test(
+    &self,
+    matrix: &[Vec<f64>],
+    rhs: &[f64],
+  ) -> Result<crate::WaldChiSquareTestResult, StatsError> {
+    let clustered = matches!(
+      self.gls.covariance.covariance_type,
+      CovarianceType::Cluster(_)
+    );
+    if matrix.len() > self.gls.coefficients.len() || (clustered && matrix.len() >= self.group_count)
+    {
+      return Err(StatsError::IncompatibleHypothesis(
+        "too many restrictions for the RE fit or unit count".into(),
+      ));
+    }
+    crate::post_estimation::wald_chi_square_test(
+      &self.beta()?,
+      &self.gls.covariance.matrix,
+      matrix,
+      rhs,
+    )
+  }
+
+  /// Uncertainty in x'b at fixed X, excluding unit effects and errors.
+  pub fn index_inference(
+    &self,
+    level: Option<f64>,
+  ) -> Result<crate::LinearIndexInference, StatsError> {
+    crate::LinearIndexInference::normal(self.beta()?, self.gls.covariance.matrix.clone(), level)
+  }
+
   /// Compute one BLUP per unit while the original untransformed fit data
   /// are available. Reusing the quasi-demeaned regression residuals here
   /// would shrink the random intercept a second time.
