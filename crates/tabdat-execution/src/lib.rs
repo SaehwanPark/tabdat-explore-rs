@@ -61,6 +61,7 @@ mod propensity;
 mod quantile;
 mod regress_design;
 mod scripts;
+mod spline;
 mod statistics;
 mod stcif;
 mod stcox;
@@ -320,6 +321,7 @@ impl Session {
       Command::MaximumScore { command } => self.execute_maximum_score(&command),
       Command::Nl { command } => self.execute_nls(&command),
       Command::Lowess { command } => self.execute_lowess(&command),
+      Command::Mkspline { command } => self.execute_mkspline(&command),
       Command::Predict { command } => self.execute_predict(&command),
       Command::Lincom { command } => self.execute_lincom(&command),
       Command::Test { command } => self.execute_test(&command),

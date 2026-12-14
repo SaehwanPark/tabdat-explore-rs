@@ -2766,6 +2766,34 @@ dependency. Binary factor validation is recorded in
 [`examples/binary-factor-design`](../../examples/binary-factor-design/README.md).
 
 
+## Restricted cubic spline columns
+
+`mkspline stub = variable, cubic knots(values)` reports `MksplineResult`
+after appending K−1 DOUBLE columns. Supply 3 to 32 strictly increasing finite
+knots with finite span, separated by spaces, and an unquoted identifier stub.
+The source must be numeric. The command preserves row order, source columns,
+labels, panel keys and the current fit. Its effects are read and write.
+
+- `dataset`, `source`, `generated` and `knots` identify the resulting relation,
+  source name, ordered output names (stub1, stub2, …) and the full knot list.
+- `finite_rows`, `missing_rows`, `below_first` and `above_last` use the current
+  rows. The latter two count strict inequalities among finite values. NULL or
+  nonfinite inputs map to NULL across all generated columns.
+- `basis=restricted_cubic`, `first_column=source`, `normalization=squared_outer_knot_span`,
+  `tails=linear` and `estimation_state=unchanged` specify the transformation.
+
+Write `T(c) = max(x-c,0)^3`, a and b for the last two knots and L for the
+outer span. The first column copies x as DOUBLE. At each knot c before a,
+append `(T(c) - ((b-c)T(a) - (a-c)T(b))/(b-a))/L^2`. The implementation
+uses scaled products and an affine upper tail to avoid subtracting large
+nearly equal cubes. See the [normalization](https://www.stata.com/manuals/rmkspline.pdf#page=6).
+
+A target collision, invalid input, unrepresentable result or more than
+2,000,000 output cells fails before publishing any generated column.
+Columns remain fixed after edits to x. To score new rows, rebuild them with
+the same knots and names. [The PSID example](../../examples/mma09p1np/spline.md)
+tests the nonlinear columns jointly and exports pointwise limits.
+
 ## Ordered-row LOWESS smoothing
 
 `lowess y x, gen(newvar) [bandwidth=span]` returns additive `LowessResult` with

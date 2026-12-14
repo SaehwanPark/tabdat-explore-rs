@@ -140,6 +140,7 @@ pub mod matrix;
 mod maximum_score;
 mod multinomial;
 mod nb2;
+mod spline;
 mod zero_inflated;
 pub use zero_inflated::{
   HurdlePrediction, TwoPartCountCovariance, TwoPartCountLaw, TwoPartCountResult,
@@ -386,6 +387,7 @@ pub use random_effects_ml::{
 };
 pub use result::LeastSquaresResult;
 pub use sample::EstimationSample;
+pub use spline::{MAX_SPLINE_KNOTS, RestrictedCubicSpline};
 pub use tobit::{
   TobitEstimate, TobitMarginalEffects, TobitOptions, TobitResult, TobitScale, fit_tobit,
   tobit_average_marginal_effects, tobit_predict_row,

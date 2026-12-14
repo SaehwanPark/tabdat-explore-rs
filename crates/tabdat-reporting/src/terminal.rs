@@ -4075,6 +4075,17 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ExecutionResult::Decode(result) => dataset_outcome("Decoded", &result.dataset),
     ExecutionResult::Label(result) => label(result),
     ExecutionResult::Generate(result) => dataset_outcome("Generated", &result.dataset),
+    ExecutionResult::Mkspline(result) => format!(
+      "Restricted cubic spline of {:?} with linear tails\nKnots {:?}\nColumns {} (source first, nonlinear powers divided by squared outer knot span)\n{} finite rows, {} missing or nonfinite, {} below the first knot, {} above the last\nGenerated columns are fixed. Regenerate them after changing the source. The retained fit is unchanged.\n{}",
+      result.source,
+      result.knots,
+      result.generated.join(" "),
+      result.finite_rows,
+      result.missing_rows,
+      result.below_first,
+      result.above_last,
+      dataset_outcome("Generated", &result.dataset)
+    ),
     ExecutionResult::Lowess(result) => format!(
       "Centered-rank LOWESS (nonrobust local linear / tricube)\nOutcome {:?}; predictor {:?}; generated {:?}\nRetained {} / {}; excluded {}\nBandwidth fraction {}; half-window {}; coincident-X local means {}\nStable numeric-X / eligible input tie order; shrinking endpoint rank windows.\nTied-X fits may differ and depend on input order.\nTraining-row smoother only: no inference or out-of-sample model; previous estimation state unchanged.\n{}",
       result.outcome,

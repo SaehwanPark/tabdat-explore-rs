@@ -171,6 +171,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "predict",
       "xtlogit",
       "lowess",
+      "mkspline",
       "did",
       "drdid",
       "dml",
@@ -317,6 +318,7 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
       "predict",
       "xtlogit",
       "lowess",
+      "mkspline",
       "did",
       "drdid",
       "dml",
@@ -452,6 +454,7 @@ fn parse_named_command(name: &str, body: &str, depth: usize) -> Result<Command, 
     "xtabond" => parse_xtabond_command(body),
     "xtlogit" => parse_xtlogit_command(body),
     "lowess" => parse_lowess_command(body),
+    "mkspline" => parse_mkspline_command(body),
     "did" => parse_did_command(body),
     "drdid" => parse_drdid_command(body),
     "dml" => parse_dml_command(body),
@@ -7931,6 +7934,51 @@ fn parse_xtlogit_command(body: &str) -> Result<Command, ParseError> {
   })
 }
 
+fn parse_mkspline_command(body: &str) -> Result<Command, ParseError> {
+  let syntax = "mkspline expects stub = variable, cubic knots(values)";
+  let comma = first_unquoted_comma(body).ok_or_else(|| ParseError::new(syntax))?;
+  let terms = tokenize_use_options(&body[..comma])?;
+  let [stub, equal, source] = terms.as_slice() else {
+    return Err(ParseError::new(syntax));
+  };
+  if !matches!(stub.kind, UseTokenKind::Identifier { quoted: false })
+    || !MksplineCommand::valid_stub(&stub.text)
+    || equal.kind != UseTokenKind::Symbol
+    || equal.text != "="
+    || !matches!(source.kind, UseTokenKind::Identifier { .. })
+    || source.text.is_empty()
+  {
+    return Err(ParseError::new(syntax));
+  }
+  let mut cubic = false;
+  let mut knots = None;
+  let mut options = tokenize_use_options(&body[comma + 1..])?;
+  for token in &mut options {
+    // Exponents may tokenize as a number followed by an identifier.
+    // Fold only option names, preserving the numeric spelling on the wire.
+    if token.text.eq_ignore_ascii_case("cubic") || token.text.eq_ignore_ascii_case("knots") {
+      token.text.make_ascii_lowercase();
+    }
+  }
+  for option in parse_use_option_tokens(options)? {
+    match (option.name.as_str(), option.value) {
+      ("cubic", UseOptionValue::Flag) if !cubic => cubic = true,
+      ("knots", UseOptionValue::Numbers(values)) if knots.is_none() => knots = Some(values),
+      _ => return Err(ParseError::new(syntax)),
+    }
+  }
+  let values = knots
+    .filter(|_| cubic)
+    .ok_or_else(|| ParseError::new(syntax))?;
+  let command = MksplineCommand {
+    stub: stub.text.clone(),
+    source: source.text.clone(),
+    knots: values,
+  };
+  command.basis().map_err(ParseError::new)?;
+  Ok(Command::Mkspline { command })
+}
+
 fn parse_lowess_command(body: &str) -> Result<Command, ParseError> {
   let trimmed = body.trim_start();
   if trimmed.starts_with("==") {
@@ -11777,9 +11825,9 @@ fn parse_use_parenthesized_value(
     return Ok(UseOptionValue::Numbers(values));
   }
 
-  if matches!(name, "null" | "quantiles" | "radii") {
+  if matches!(name, "null" | "quantiles" | "radii" | "knots") {
     // Preserve adjacent exponent/sign tokens without changing the shared lexer.
-    // Whitespace separates null coefficients; quoted values are not numbers.
+    // Whitespace separates numeric values. Quoted values are not numbers.
     let mut values = Vec::<String>::new();
     let mut previous_end = None;
     for token in tokens {
