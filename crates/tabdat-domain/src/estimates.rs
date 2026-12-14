@@ -76,6 +76,9 @@ pub struct PanelEstimateProvenance {
   /// Distinguishes score rows from full-panel moments after the fit changes.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub pooled_pivot: Option<tabdat_stats::PooledPivotDiagnostics>,
+  /// Multiplier on a selected, explicitly adjusted Gaussian identity sandwich.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub sandwich_adjustment: Option<f64>,
 }
 
 /// Fit-scale quantities kept outside the coefficient and covariance axes.

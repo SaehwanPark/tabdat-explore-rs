@@ -230,6 +230,20 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
         .map_or("NA".into(), |d| format!("{:?}", d.zero_weight_time_values))
     });
   }
+  let has_adjustment = models.iter().any(|m| {
+    m.panel
+      .as_ref()
+      .is_some_and(|p| p.sandwich_adjustment.is_some())
+  });
+  if has_adjustment {
+    row(&mut output, "GEE sandwich multiplier", models, |m| {
+      if m.covariance == "unit_sandwich_uncorrected" {
+        "1".into()
+      } else {
+        number(m.panel.as_ref().and_then(|p| p.sandwich_adjustment))
+      }
+    });
+  }
   if models.iter().any(|m| m.gaussian_log_gee.is_some()) {
     row(&mut output, "Gaussian GEE scale (RSS/N)", models, |m| {
       number(m.gaussian_log_gee.as_ref().map(|d| d.working_scale))
@@ -576,7 +590,13 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
     .iter()
     .any(|m| m.panel.is_some() && m.panel_poisson.is_none() && m.gaussian_log_gee.is_none())
   {
-    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. Gaussian identity-link GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
+    output.push_str("Linear panel FE uses classical Student t(N-G-p); RE and selected Gaussian GEE use asymptotic normal z, not residual-DF t. ");
+    if has_adjustment {
+      output.push_str("Adjusted Gaussian identity-link GEE multiplies the unit sandwich by G/(G-1). Normal inference still assumes many independent groups. ");
+    } else {
+      output.push_str("Gaussian identity-link GEE unit-sandwich is uncorrected (multiplier 1), not CR1 or few-cluster inference. ");
+    }
+    output.push_str("Working GEE relies on its specified covariance.\nPanel keys do not assert calendar time. Linear FE common intercept uses observation-weighted zero effects; population-mean intercepts have a different convention. Panel within/conditional or quasi-GLS R-squared is not substituted for OLS R-squared. Only ML supplies the Gaussian random-intercept marginal likelihood, not quasi-GLS or GEE likelihood.\n");
   }
   output
 }

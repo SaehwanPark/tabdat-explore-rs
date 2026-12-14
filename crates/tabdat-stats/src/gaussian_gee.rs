@@ -47,11 +47,51 @@ impl Default for GaussianGeeOptions {
 /// Normal and chi-square inference for one explicitly labeled covariance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GaussianGeeInference {
+  /// Present only for a requested identity-link G/(G-1) sandwich adjustment.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub group_adjustment: Option<f64>,
   pub coefficients: Vec<LogitEstimate>,
   pub covariance: Vec<Vec<f64>>,
   pub wald_statistic: f64,
   pub wald_df: usize,
   pub wald_p_value: f64,
+}
+
+impl GaussianGeeInference {
+  /// Recompute all normal and joint tests from a raw identity-link unit
+  /// sandwich. The multiplier applies to the covariance, not the standard errors.
+  pub fn with_group_adjustment(&self, groups: usize) -> Result<Self, StatsError> {
+    let k = self.coefficients.len();
+    if groups < 2
+      || self.group_adjustment.is_some()
+      || k < 2
+      || self.wald_df != k - 1
+      || self.covariance.len() != k
+      || self.covariance.iter().any(|row| row.len() != k)
+    {
+      return Err(invalid(
+        "group adjustment needs a raw sandwich, aligned parameters and at least two groups",
+      ));
+    }
+    let multiplier = groups as f64 / (groups - 1) as f64;
+    let values = self
+      .coefficients
+      .iter()
+      .map(|c| c.value)
+      .collect::<Vec<_>>();
+    let names = self
+      .coefficients
+      .iter()
+      .map(|c| c.name.clone())
+      .collect::<Vec<_>>();
+    let mut adjusted = inference(
+      &names,
+      &values,
+      crate::matrix::scale(&self.covariance, multiplier),
+    )?;
+    adjusted.group_adjustment = Some(multiplier);
+    Ok(adjusted)
+  }
 }
 
 /// Owned marginal mean model with separate working and group-score inference.
@@ -392,6 +432,7 @@ pub(crate) fn inference(
     return Err(failed("nonfinite normal or Wald inference"));
   }
   Ok(GaussianGeeInference {
+    group_adjustment: None,
     coefficients,
     covariance,
     wald_statistic: wald,

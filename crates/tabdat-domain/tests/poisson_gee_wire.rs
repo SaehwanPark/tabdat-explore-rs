@@ -16,6 +16,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       independent: false,
       ar1: false,
       pooled_pivot: false,
+      adjusted_sandwich: false,
       time_variable: Some("year".into()),
     },
   };
@@ -39,6 +40,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       independent: true,
       ar1: false,
       pooled_pivot: false,
+      adjusted_sandwich: false,
       time_variable: None,
     },
   };
@@ -62,6 +64,7 @@ fn gaussian_command_wire_is_frozen_and_poisson_is_additive() {
       independent: false,
       ar1: false,
       pooled_pivot: false,
+      adjusted_sandwich: false,
       time_variable: None,
     },
   };
@@ -96,5 +99,15 @@ fn positive_pivots_need_an_explicit_wire_request() {
   let wire = json!({"kind":"xt_gee","payload":{"command":{"outcome":"y","predictors":["x"],"entity_variable":"id","time_variable":"period","pooled_pivot":true}}});
   let parsed: Command = serde_json::from_value(wire.clone()).unwrap();
   assert!(matches!(&parsed,Command::XtGee{command} if command.pooled_pivot && !command.ar1));
+  assert_eq!(serde_json::to_value(parsed).unwrap(), wire);
+}
+
+#[test]
+fn adjusted_sandwich_is_omitted_unless_requested() {
+  let wire = json!({"kind":"xt_gee","payload":{"command":{"outcome":"y","predictors":["x"],"entity_variable":"id","independent":true,"adjusted_sandwich":true}}});
+  let parsed: Command = serde_json::from_value(wire.clone()).unwrap();
+  assert!(
+    matches!(&parsed,Command::XtGee{command} if command.adjusted_sandwich && !command.pooled_pivot)
+  );
   assert_eq!(serde_json::to_value(parsed).unwrap(), wire);
 }

@@ -280,6 +280,7 @@ pub(super) fn snapshot(
     outcome: fit.outcome.into(),
     panel: Some(PanelEstimateProvenance {
       pooled_pivot: None,
+      sandwich_adjustment: None,
       entity_variable: fit.entity.into(),
       time_variable: None,
       group_count: fit.groups,

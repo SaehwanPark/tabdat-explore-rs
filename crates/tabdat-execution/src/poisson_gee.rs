@@ -10,6 +10,9 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.adjusted_sandwich {
+      return Err(error("sandwich(adjusted) requires Gaussian identity link"));
+    }
     if command.independent || command.ar1 || command.pooled_pivot || command.time_variable.is_some()
     {
       return Err(error(

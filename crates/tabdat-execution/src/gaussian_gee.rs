@@ -7,6 +7,19 @@ fn error(message: impl Into<String>) -> RuntimeError {
   }
 }
 
+fn select_gee_sandwich(
+  command: &XtGeeCommand,
+  sandwich: &mut tabdat_stats::GaussianGeeInference,
+  groups: usize,
+) -> Result<(), RuntimeError> {
+  if command.adjusted_sandwich {
+    *sandwich = sandwich
+      .with_group_adjustment(groups)
+      .map_err(|e| error(e.to_string()))?;
+  }
+  Ok(())
+}
+
 impl Session {
   pub(crate) fn prepare_gee_problem(
     &self,
@@ -185,6 +198,9 @@ impl Session {
     &mut self,
     command: &XtGeeCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if command.adjusted_sandwich {
+      return Err(error("sandwich(adjusted) requires Gaussian identity link"));
+    }
     if !command.independent
       || command.ar1
       || command.pooled_pivot
@@ -225,7 +241,7 @@ impl Session {
       let (problem, time_values, period_indices) =
         self.prepare_timed_gee_problem(command, time_variable)?;
       if command.ar1 {
-        let result = tabdat_stats::fit_ar1_gaussian_gee(
+        let mut result = tabdat_stats::fit_ar1_gaussian_gee(
           &problem,
           &command.entity_variable,
           time_variable,
@@ -233,6 +249,7 @@ impl Session {
           &period_indices,
         )
         .map_err(|e| error(e.to_string()))?;
+        select_gee_sandwich(command, &mut result.fit.sandwich, result.fit.group_count)?;
         self.estimation = Some(EstimationState::GaussianGeeAr1(Box::new(result.clone())));
         return Ok(ExecutionResult::GaussianGeeAr1(Box::new(result)));
       }
@@ -241,7 +258,7 @@ impl Session {
       } else {
         tabdat_stats::fit_unstructured_gaussian_gee
       };
-      let result = fit(
+      let mut result = fit(
         &problem,
         &command.entity_variable,
         time_variable,
@@ -250,6 +267,7 @@ impl Session {
         &Default::default(),
       )
       .map_err(|e| error(e.to_string()))?;
+      select_gee_sandwich(command, &mut result.sandwich, result.group_count)?;
       self.estimation = Some(EstimationState::GaussianGeeUnstructured(Box::new(
         result.clone(),
       )));
@@ -264,8 +282,9 @@ impl Session {
       },
       ..Default::default()
     };
-    let result = tabdat_stats::fit_gaussian_gee(&problem, &command.entity_variable, &options)
+    let mut result = tabdat_stats::fit_gaussian_gee(&problem, &command.entity_variable, &options)
       .map_err(|e| error(e.to_string()))?;
+    select_gee_sandwich(command, &mut result.sandwich, result.group_count)?;
     // Replace state only after all data, numerical and inference checks succeed.
     self.estimation = Some(EstimationState::GaussianGee(Box::new(result.clone())));
     Ok(ExecutionResult::GaussianGee(Box::new(result)))
@@ -283,6 +302,7 @@ impl Session {
       independent: false,
       ar1: true,
       pooled_pivot: false,
+      adjusted_sandwich: false,
     };
     let (problem, time_values, period_indices) = self
       .prepare_timed_gee_problem(&fit, &command.time_variable)
@@ -312,6 +332,7 @@ impl Session {
       independent: false,
       ar1: false,
       pooled_pivot: false,
+      adjusted_sandwich: false,
     };
     let problem = self
       .prepare_gee_problem(&fit)

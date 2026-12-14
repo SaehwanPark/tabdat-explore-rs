@@ -735,6 +735,9 @@ pub struct XtGeeCommand {
   /// Explicit pooled-denominator sensitivity fit on positive pivots only.
   #[serde(default, skip_serializing_if = "is_false")]
   pub pooled_pivot: bool,
+  /// Gaussian identity-link only. The default keeps the raw unit sandwich.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub adjusted_sandwich: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub time_variable: Option<String>,
 }
