@@ -147,6 +147,24 @@ bytes, as well as all three execution surfaces.
 
 ## Individual binary-fit and AME recipes
 
+[The logit script](logit.td) forms the natural log of the price ratio after
+selecting the pier and charter observations.
+
+```text
+generate lnrelp = ln(pcharter/ppier)
+logit charter lnrelp
+estat margins
+```
+
+`log()` means base ten in `generate`. The source calls for `ln()` here.
+A nonpositive or missing ratio yields a missing regressor. All 630 selected
+rows have a valid ratio. The extra `GenerateResult` precedes the fit in JSON.
+The prediction CSV matched the earlier SQL preparation byte for byte.
+[Base R](reference_logit.R) checked all row IDs, outcomes, regressors,
+probabilities and log odds. Maximum absolute differences were 2.0 × 10⁻¹⁵
+for probabilities and 4.2 × 10⁻¹⁴ for log odds.
+
+
 From the repository root, with `curl`, POSIX `awk` and the built Rust binary:
 
 ```sh

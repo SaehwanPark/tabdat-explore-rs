@@ -120,7 +120,10 @@ pub fn map_replace_error(error: RuntimeError) -> RuntimeError {
 }
 
 /// A checked projection. SQL and temporary names stay inside the data adapter.
-pub struct GeneratePlan(pub(crate) String);
+pub struct GeneratePlan {
+  pub(crate) query: String,
+  pub(crate) target: String,
+}
 
 fn generate_domain(
   expression: &AssertExpression,
@@ -145,13 +148,13 @@ fn generate_domain(
   Ok(domain)
 }
 
-struct GenerateCompiler {
-  schema: DatasetInfo,
+struct GenerateCompiler<'a> {
+  schema: std::borrow::Cow<'a, DatasetInfo>,
   used: HashSet<String>,
   functions: Vec<(String, String)>,
 }
 
-impl GenerateCompiler {
+impl GenerateCompiler<'_> {
   fn transform(
     &mut self,
     name: &str,
@@ -188,12 +191,17 @@ impl GenerateCompiler {
     let sql = safe_numeric_sql(&format!(
       "{function}(CASE WHEN isfinite({value}) THEN {value} END)"
     ));
+    if self.functions.is_empty() {
+      self
+        .used
+        .extend(self.schema.columns.iter().map(|c| c.name.clone()));
+    }
     let alias = unique_internal_name(
       &format!("__tabdat_value_{}", self.functions.len()),
       &self.used,
     );
     self.used.insert(alias.clone());
-    self.schema.columns.push(ColumnInfo {
+    self.schema.to_mut().columns.push(ColumnInfo {
       name: alias.clone(),
       data_type: "DOUBLE".into(),
     });
@@ -250,13 +258,8 @@ pub fn prepare_generate_column(
   expression: &GenerateExpression,
 ) -> Result<GeneratePlan, RuntimeError> {
   let mut compiler = GenerateCompiler {
-    used: dataset
-      .columns
-      .iter()
-      .map(|c| c.name.clone())
-      .chain([target.to_owned()])
-      .collect(),
-    schema: dataset.clone(),
+    used: HashSet::from([target.to_owned()]),
+    schema: std::borrow::Cow::Borrowed(dataset),
     functions: Vec::new(),
   };
   let expression = compiler.lower(expression)?;
@@ -268,9 +271,13 @@ pub fn prepare_generate_column(
   } else {
     sql
   };
+  let plan = |query| GeneratePlan {
+    query,
+    target: target.to_owned(),
+  };
   let target = quote_identifier(target);
   if compiler.functions.is_empty() {
-    return Ok(GeneratePlan(format!(
+    return Ok(plan(format!(
       "SELECT *, {column} AS {target} FROM {ACTIVE_TABLE}"
     )));
   }
@@ -286,7 +293,7 @@ pub fn prepare_generate_column(
     query = format!("SELECT *, {value} AS {alias} FROM ({query})");
     hidden.push(alias);
   }
-  Ok(GeneratePlan(format!(
+  Ok(plan(format!(
     "SELECT * EXCLUDE ({}), {column} AS {target} FROM ({query}) ORDER BY {order}",
     hidden.join(", ")
   )))

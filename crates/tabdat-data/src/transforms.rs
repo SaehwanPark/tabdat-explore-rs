@@ -513,7 +513,10 @@ impl DuckDbBackend {
     self.drop_staging();
     if self
       .connection
-      .execute_batch(&format!("CREATE TEMP TABLE {STAGING_TABLE} AS {}", plan.0))
+      .execute_batch(&format!(
+        "CREATE TEMP TABLE {STAGING_TABLE} AS {}",
+        plan.query
+      ))
       .is_err()
     {
       self.drop_staging();
@@ -534,7 +537,12 @@ impl DuckDbBackend {
         return Err(DataError);
       }
     };
-    if self.publish_staging().is_err() {
+    if row_count != dataset.row_count
+      || columns.len() != dataset.columns.len() + 1
+      || !columns.starts_with(&dataset.columns)
+      || columns.last().is_none_or(|c| c.name != plan.target)
+      || self.publish_staging().is_err()
+    {
       self.drop_staging();
       return Err(DataError);
     }

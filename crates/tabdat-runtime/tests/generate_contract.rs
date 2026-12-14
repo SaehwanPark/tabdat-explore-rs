@@ -541,6 +541,8 @@ fn generate_checks_arity_domain_and_collisions_before_staging_and_preserves_fit(
   let mut session = Session::new();
   session.execute(use_command(&fixture.parquet)).unwrap();
   let run = |s: &mut Session, cmd: &str| s.execute(parse_command(cmd).unwrap());
+  run(&mut session, "panel sex age").unwrap();
+  run(&mut session, "label variable age \"Age in years\"").unwrap();
   run(&mut session, "regress bmi age").unwrap();
   let fit = run(&mut session, "lincom age").unwrap();
   let before = session.state();
@@ -560,6 +562,9 @@ fn generate_checks_arity_domain_and_collisions_before_staging_and_preserves_fit(
     assert_eq!(run(&mut session, "head 3").unwrap(), rows);
   }
   run(&mut session, "generate log_age = ln(age)").unwrap();
+  assert_eq!(session.state().labels, before.labels);
+  assert_eq!(session.state().panel, before.panel);
+  assert!(before.panel.is_some());
   assert_eq!(run(&mut session, "lincom age").unwrap(), fit);
   let empty = fixture.write_parquet("empty_fn.parquet", "SELECT 1 AS x WHERE false");
   let mut other = Session::new();

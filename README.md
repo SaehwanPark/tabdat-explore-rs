@@ -11,7 +11,10 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 
 - Persistent interactive sessions, readable batch output and sequential scripts.
 - Local eager CSV, Parquet and fixed-width Stata loading into DuckDB, inspection, summaries,
-  frequency tables and bounded data transformations. [Compare observed and
+  frequency tables and bounded data transformations. [Prepare a log price
+  ratio](examples/mma14p1binary/README.md#individual-binary-fit-and-ame-recipes)
+  with `generate`. Use `ln` for a natural log and `log` for base ten.
+  [Compare observed and
   predicted spending](examples/mma16p3selection/twopart.md) with
   `correlate` (also `corr`) or sample covariance on a common sample.
 - Linear, IV, panel, binary and count regression with model-specific inference
