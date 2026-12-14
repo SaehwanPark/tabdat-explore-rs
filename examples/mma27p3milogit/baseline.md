@@ -4,7 +4,8 @@ This workflow reproduces the observed-data comparisons in §27.8.2. The
 author program fits event-1 logit for columns 2 and 3 of Tables 27.5 and
 27.6. Each fit includes an intercept and two predictors. Cases 2 and 3
 are additional runs from the author program. The original complete predictors
-needed for column 1 are unavailable in the exports.
+needed for column 1 are absent from the exports. The [simulation replay](../mma27p1milinear/replay.md)
+recovers them from the two program seeds.
 [Author Stata program](https://cameron.econ.ucdavis.edu/mmabook/mma27p3milogit.do)
 
 Column 2 uses rows where both predictors are observed. Column 3 replaces each
