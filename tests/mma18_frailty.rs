@@ -1,12 +1,12 @@
 mod common;
+#[path = "common/duration.rs"]
+mod duration;
 use common::{TestDir, tabdat_bin};
+use duration::{DESIGN, data};
 use serde_json::Value;
 use std::{fs, process::Output};
 
-const DESIGN: &str = include_str!("../examples/mma18p1heterogeneity/duration_source.td");
 const MODELS: &str = include_str!("../examples/mma18p1heterogeneity/duration_models.td");
-const DATA: &str = include_str!("fixtures/duration_exponential/input.csv");
-
 fn run(dir: &TestDir, mode: &str, source: &str, models: &str) -> Output {
   fs::write(dir.path().join("input.csv"), source).unwrap();
   fs::write(
@@ -29,24 +29,6 @@ fn ok(out: Output) -> String {
     String::from_utf8_lossy(&out.stderr)
   );
   String::from_utf8(out.stdout).unwrap()
-}
-
-// Broaden the simulated spells to give both mixtures interior maxima.
-fn data() -> String {
-  let mut out = String::new();
-  for (i, line) in DATA.lines().enumerate() {
-    let mut cells = line
-      .split(',')
-      .skip(1)
-      .map(str::to_owned)
-      .collect::<Vec<_>>();
-    if i > 0 {
-      cells[0] = cells[0].parse::<i64>().unwrap().pow(3).to_string();
-    }
-    out.push_str(&cells.join(","));
-    out.push('\n');
-  }
-  out
 }
 
 #[test]

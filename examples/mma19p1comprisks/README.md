@@ -97,4 +97,6 @@ The [cause-specific Weibull example](weibull.md) covers the three
 no-frailty Weibull columns in the same table. The [inverse-Gaussian frailty
 example](weibull_frailty.md) covers its three Weibull frailty columns. The
 [cause-specific exponential example](exponential.md) covers the first three
-columns of Table 19.2.
+columns of Table 19.2. [Run all six specifications](exponential_risks.md)
+from the original DTA for the full comparison, including the inactive
+inverse-Gaussian block and the combined survivor functions.

@@ -48,4 +48,6 @@ match at printed precision and the four detailed differences are at most
 and zero times fail before estimation. An occupied export path preserves the
 existing file. The author's exponential frailty attempts appear in a
 commented section of the log.
+[Run all six native exponential fits](exponential_risks.md) directly from
+the Stata file to compare the two groups in the printed table.
 [Author log](https://cameron.econ.ucdavis.edu/mmabook/mma19p1comprisks.txt)
