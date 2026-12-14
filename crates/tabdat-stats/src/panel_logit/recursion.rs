@@ -2,32 +2,7 @@
 //! paths selecting j events among the rows processed so far.
 
 use super::{StatsError, failed};
-
-/// The two probabilities are computed separately, preserving small tails.
-fn combine(skip: f64, take: f64) -> (f64, f64, f64) {
-  if skip >= take {
-    let ratio = (take - skip).exp();
-    (
-      skip + ratio.ln_1p(),
-      1.0 / (1.0 + ratio),
-      ratio / (1.0 + ratio),
-    )
-  } else {
-    let ratio = (skip - take).exp();
-    (
-      take + ratio.ln_1p(),
-      ratio / (1.0 + ratio),
-      1.0 / (1.0 + ratio),
-    )
-  }
-}
-
-#[derive(Clone)]
-pub(super) struct Moment {
-  pub log_denominator: f64,
-  pub gradient: Vec<f64>,
-  pub covariance: Vec<f64>,
-}
+use crate::conditional_subsets::{Moment, Subsets, combine};
 
 /// Subtract the observed path from each row contribution. The selected
 /// path then has log weight and gradient zero, even near separation.
@@ -42,66 +17,14 @@ pub(super) fn moment(
   let p = beta.len();
   let count = successes.min(rows.len() - successes);
   let sign = if successes == count { 1.0 } else { -1.0 };
-  let mut state = vec![
-    Moment {
-      log_denominator: 0.0,
-      gradient: vec![0.0; p],
-      covariance: vec![0.0; p * p]
-    };
-    count + 1
-  ];
-  let mut difference = vec![0.0; p];
-  for (t, &index) in rows.iter().enumerate() {
+  let mut state = Subsets::new(count, p);
+  for &index in rows {
     let row = &x[index];
-    let eta = sign * super::dot(row, beta);
     let observed = (y[index] == 1.0) == (sign > 0.0);
-    let skip = if observed { -1.0 } else { 0.0 };
-    let take = if observed { 0.0 } else { 1.0 };
-    for j in (1..=count.min(t + 1)).rev() {
-      let (lower, upper) = state.split_at_mut(j);
-      let previous = &lower[j - 1];
-      let current = &mut upper[0];
-      if j == t + 1 {
-        current.clone_from(previous);
-        current.log_denominator += take * eta;
-        for (value, x) in current.gradient.iter_mut().zip(row) {
-          *value += take * sign * x;
-        }
-        continue;
-      }
-      let (total, a, b) = combine(
-        current.log_denominator + skip * eta,
-        previous.log_denominator + take * eta,
-      );
-      current.log_denominator = total;
-      for i in 0..p {
-        let left = current.gradient[i] + skip * sign * row[i];
-        let right = previous.gradient[i] + take * sign * row[i];
-        difference[i] = left - right;
-        current.gradient[i] = a * left + b * right;
-      }
-      // Law of total covariance, conditional on taking or skipping the row.
-      for (i, di) in difference.iter().enumerate() {
-        for (k, dk) in difference.iter().enumerate() {
-          let pos = i * p + k;
-          current.covariance[pos] =
-            a * current.covariance[pos] + b * previous.covariance[pos] + a * b * di * dk;
-        }
-      }
-    }
-    state[0].log_denominator += skip * eta;
-    for (value, x) in state[0].gradient.iter_mut().zip(row) {
-      *value += skip * sign * x;
-    }
+    state.push(row, super::dot(row, beta), sign, observed);
   }
-  let result = state.pop().expect("zero-event state always exists");
-  if !result.log_denominator.is_finite()
-    || result
-      .gradient
-      .iter()
-      .chain(&result.covariance)
-      .any(|v| !v.is_finite())
-  {
+  let result = state.into_last();
+  if !result.is_finite() {
     return Err(failed("nonfinite conditional moments"));
   }
   Ok(result)

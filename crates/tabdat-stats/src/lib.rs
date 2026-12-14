@@ -41,6 +41,7 @@ mod cluster_gmm;
 pub use choice_prediction::{ConditionalChoiceInference, MultinomialInference};
 mod conditional_logit;
 mod conditional_poisson;
+mod conditional_subsets;
 mod dml;
 mod pcg_permutation;
 mod penalized;

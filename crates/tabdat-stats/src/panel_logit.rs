@@ -196,7 +196,7 @@ fn evaluate(
         add_compensated(
           &mut information[i][j],
           &mut info_c[i][j],
-          m.covariance[i * p + j],
+          m.covariance(i, j),
         );
       }
     }

@@ -49,8 +49,10 @@ fn maximize_with_curvature(
 ) -> Result<Solution, StatsError> {
   let failed = |message: &str| StatsError::EstimationFailed(format!("{family}: {message}"));
   let n = n as f64;
+  // The line search already computed the full gradient and information.
+  // Reuse the accepted evaluation, which can include a large risk-set sum.
+  let mut e = evaluate(&theta)?;
   for iteration in 1..=max_iterations {
-    let e = evaluate(&theta)?;
     let average: Vec<Vec<f64>> = e
       .information
       .iter()
@@ -105,12 +107,12 @@ fn maximize_with_curvature(
         && next.log_likelihood
           >= e.log_likelihood - 32.0 * f64::EPSILON * (1.0 + e.log_likelihood.abs())
       {
-        accepted = Some(candidate);
+        accepted = Some((candidate, next));
         break;
       }
       alpha *= 0.5;
     }
-    theta = accepted.ok_or_else(|| failed("Newton line search failed"))?;
+    (theta, e) = accepted.ok_or_else(|| failed("Newton line search failed"))?;
   }
   Err(failed(
     "iteration limit reached without score/step convergence; no finite regular fit established",
