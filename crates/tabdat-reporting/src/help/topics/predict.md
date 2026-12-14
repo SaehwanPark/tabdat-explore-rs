@@ -173,12 +173,15 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
   all exits as failures always uses 1 for this event. Other modes do not
   need the event. With `enter(start)`, use current entry and exit for
   cumulative hazards, both survival modes and martingales. Include failure
-  knots strictly after entry through exit. `hazjump` needs only exit and X.
+  knots strictly after entry through exit. `hazjump` uses exit and X.
+  With `strata(group)`, every mode except `xb` also requires the current
+  group with its fitted type. It selects the within-stratum baseline and
+  reference means. An unseen key fails before publication.
   Time0/before-first gives H0/S1; after-last holds its last step, not a
   validated tail extrapolation. A terminal all-at-risk KP step has survival 0.
   Negative finite time/schema/numerical failures publish nothing; required
-  missing/nonfinite inputs yield NULL. Baseline reference is all retained
-  predictor means, including dummy means. `hazjump` gives the Breslow increment
+  missing/nonfinite inputs yield NULL. The reference includes all retained
+  predictor means in the relevant stratum, including dummy means. `hazjump` gives the Breslow increment
   at an exact failure time and zero elsewhere. After a predictor-free fit
   without `robust` or `cluster()`, `cumhaz`, `survival` and optional `kpsurvival` accept `se`
   or `interval [level(95)]`. Intervals add _lower and _upper atomically.

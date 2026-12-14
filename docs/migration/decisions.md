@@ -78,6 +78,7 @@ This log tracks authority changes and intentional deviations, not feature comple
 | MIG-0062 | Accepted | Report PH slopes as ratios | PR #671 adds the `hr` flag to `streg` and `stcox` with predictors. Omission and `nohr` preserve existing commands and output. Only requested reports add `hazard_ratios` and `hazard_ratio_scale`. The retained fit and predictions stay on their original scales. |
 | MIG-0063 | Accepted | PH combinations and restrictions | PR #672 extends read-only `lincom` and `test` to retained survival fits, including ancillary covariance coordinates. The optional `lincom ..., hr` requests a slope difference and `HazardContrastResult`. Omission preserves existing command serialization and reports. No current-data refit. |
 | MIG-0064 | Accepted | Cox PH score tests | PR #673 adds read-only `estat phtest`, optional `detail` and one of `log`, `rank` or `km`. The owned model can cache optional test summaries. Older models deserialize without the cache and cannot supply diagnostics. Ordinary fit output excludes the cache. |
+| MIG-0065 | Accepted | Separate Cox baselines | PR #674 adds optional `strata_variable` for both `stcox` forms. With `strata(group)`, `CoxResult.strata.levels` owns per-key references and steps and the CLI omits pooled arrays. Bare fits preserve the existing report and command shapes. Matching and bootstrap keep numeric `strata(#)`. |
 
 MIG-0003 is limited to the
 bounded runtime evaluation; the recorded syntax ports establish Rust command

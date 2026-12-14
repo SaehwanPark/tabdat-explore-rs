@@ -254,6 +254,7 @@ impl Session {
     let d = self.validated_survival()?;
     let all = d.failure_variable.is_none();
     let explicit = StcoxCommand {
+      strata_variable: c.strata_variable,
       time_variable: d.time_variable,
       failure_variable: d.failure_variable.unwrap_or_else(|| "(all exits)".into()),
       entry_variable: d.entry_variable,

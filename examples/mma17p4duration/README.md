@@ -13,6 +13,8 @@ four slope tables against the author log and independent R estimates.
 [Compare UI receipt at the median rates](ui_contrasts.md) using all three
 related coefficients and their joint covariance.
 The [Cox diagnostics](ph.md) find evidence against constant slopes.
+[Separate the baseline hazards by UI receipt](strata.md) to investigate
+within-group associations.
 
 The separate [native Weibull Table17.8 column](weibull.md) shares this exact source
 and preparation, but has its own duration likelihood/retained family, current-time

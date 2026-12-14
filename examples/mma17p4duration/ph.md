@@ -44,7 +44,9 @@ multiple testing. The `ui` term alone describes a comparison at zero
 rates, outside the observed combinations. These diagnostics flag time
 variation in the design. They do not directly test the contrast at the
 medians, estimate its trajectory or establish a causal effect. A robust
-standard error cannot repair a misspecified time pattern.
+standard error cannot repair a misspecified time pattern. See the
+[stratified fit](strata.md) for separate UI risk sets and a new check
+of the other slopes.
 
 ## Calculation and independent verification
 

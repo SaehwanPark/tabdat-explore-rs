@@ -508,3 +508,238 @@ fn unidentifiable_time_terms_do_not_discard_an_otherwise_usable_fit() {
   assert!(robust.ph_diagnostics.is_none());
   assert!(robust.ph_test(Identity, false).is_err());
 }
+
+#[test]
+fn stratified_risk_sets_share_slopes_and_keep_cross_stratum_cluster_scores() {
+  use tabdat_stats::{CoxTimeScale, fit_cox_stratified};
+  let observations = rows(csv!("observations"), 0);
+  let labels = observations
+    .iter()
+    .map(|r| (((r[3] + r[0]) as i32) % 2).to_string())
+    .collect::<Vec<_>>();
+  let points = rows(csv!("strata/points"), 0);
+  let knots = rows(csv!("strata/knots"), 0);
+  assert_eq!((points.len(), knots.len()), (72, 18));
+  for (covariance, summary, robust, cluster) in [
+    (
+      csv!("strata/model"),
+      csv!("strata/model_summary"),
+      false,
+      false,
+    ),
+    (
+      csv!("strata/robust"),
+      csv!("strata/robust_summary"),
+      true,
+      false,
+    ),
+    (
+      csv!("strata/cluster"),
+      csv!("strata/cluster_summary"),
+      false,
+      true,
+    ),
+  ] {
+    let (p, a) = example(cluster);
+    let sampling = CoxSampling {
+      entry: Some(("start", &a)),
+      cluster_variable: cluster.then_some("id"),
+    };
+    let opt = CoxOptions {
+      robust,
+      ..Default::default()
+    };
+    let fit = fit_cox_stratified(&p, &opt, true, sampling, Some(("g", &labels))).unwrap();
+    assert!(fit.has_product_limit());
+    assert!(
+      fit.baseline.is_empty()
+        && fit.baseline_reference_values.is_empty()
+        && fit.kp_baseline.is_none()
+    );
+    assert!(fit.baseline_for(None).is_err() && fit.baseline_for(Some("unseen")).is_err());
+    assert!(cox_predict_interval(&fit, &p.design_matrix[0], 0., 1., Survival).is_err());
+    assert!(cox_predict_row(&fit, &p.design_matrix[0], None, Xb).is_ok());
+    let r = &rows(summary, 0)[0];
+    check(fit.null_log_likelihood, r[4]);
+    check(fit.log_likelihood, r[5]);
+    check(fit.likelihood_ratio, r[6]);
+    assert_eq!(fit.robust, robust || cluster);
+    if robust || cluster {
+      assert!(fit.likelihood_ratio_p_value.is_none() && fit.ph_diagnostics.is_none());
+    } else {
+      check(fit.likelihood_ratio_p_value.unwrap(), r[7]);
+      let expected = rows(csv!("strata/ph"), 2);
+      for (j, scale) in [
+        CoxTimeScale::Identity,
+        CoxTimeScale::Log,
+        CoxTimeScale::Rank,
+        CoxTimeScale::Km,
+      ]
+      .into_iter()
+      .enumerate()
+      {
+        let report = fit.ph_test(scale, true).unwrap();
+        assert_eq!(report.distinct_failure_times, 12);
+        check(report.statistic, expected[j * 3 + 2][0]);
+        check(report.p_value, expected[j * 3 + 2][2]);
+        for (i, t) in report.terms.iter().enumerate() {
+          check(t.statistic, expected[j * 3 + i][0]);
+          check(t.p_value, expected[j * 3 + i][2]);
+        }
+      }
+    }
+    check(fit.omnibus_wald.statistic.unwrap(), r[8]);
+    check(fit.omnibus_wald.p_value.unwrap(), r[9]);
+    for (j, row) in rows(covariance, 1).iter().enumerate() {
+      let c = &fit.coefficients[j];
+      for (i, x) in [
+        c.value,
+        c.standard_error,
+        c.statistic.unwrap(),
+        c.p_value.unwrap(),
+        c.confidence_lower.unwrap(),
+        c.confidence_upper.unwrap(),
+        fit.covariance_matrix[j][0],
+        fit.covariance_matrix[j][1],
+      ]
+      .into_iter()
+      .enumerate()
+      {
+        check(x, row[i]);
+      }
+    }
+    let strata = fit.strata.as_ref().unwrap();
+    assert_eq!(strata.variable, "g");
+    assert_eq!(strata.levels.len(), 2);
+    for (j, level) in strata.levels.iter().enumerate() {
+      assert_eq!(level.key, j.to_string());
+      assert_eq!(level.observation_count, 36);
+      assert_eq!(level.failure_count, [14, 16][j]);
+      assert_eq!(
+        level.retained_indices,
+        (0..72)
+          .filter(|&i| labels[i] == level.key)
+          .collect::<Vec<_>>()
+      );
+      let expected = knots
+        .iter()
+        .filter(|row| row[0] == j as f64)
+        .collect::<Vec<_>>();
+      assert_eq!(level.baseline.len(), expected.len());
+      for (i, row) in expected.iter().enumerate() {
+        let knot = &level.baseline[i];
+        let kp = &level.kp_baseline.as_ref().unwrap()[i];
+        assert_eq!(
+          (knot.time, knot.risk_count, knot.event_count),
+          (row[1], row[2] as usize, row[3] as usize)
+        );
+        check(knot.increment.unwrap(), row[4]);
+        check(knot.cumulative_hazard.unwrap(), row[5]);
+        check(knot.survival, row[6]);
+        check(kp.survival, row[7]);
+      }
+    }
+    for (i, row) in points.iter().enumerate() {
+      assert_eq!(row[0], (i + 1) as f64);
+      assert_eq!(labels[i], row[1].to_string());
+      let level = fit.baseline_for(Some(&labels[i])).unwrap();
+      for (j, kind) in [Xb, CumulativeHazard, Survival, KpSurvival, HazardJump]
+        .into_iter()
+        .enumerate()
+      {
+        check(
+          level
+            .predict_interval(&p.design_matrix[i], a[i], p.time[i], kind)
+            .unwrap(),
+          row[j + 2],
+        );
+      }
+      check(fit.fitted_cumulative_hazard[i], row[3]);
+      check(fit.fitted_survival[i], row[4]);
+      check(fit.fitted_martingale[i], row[7]);
+    }
+  }
+}
+
+#[test]
+fn separate_centering_removes_stratum_intercepts_and_rejects_aliases() {
+  use tabdat_stats::fit_cox_stratified;
+  let (mut p, a) = example(false);
+  let labels = (0..72).map(|i| (i % 2).to_string()).collect::<Vec<_>>();
+  let fit = |p: &CoxProblem, name: &str, keys: &[String]| {
+    fit_cox_stratified(
+      p,
+      &Default::default(),
+      false,
+      CoxSampling {
+        entry: Some(("start", &a)),
+        cluster_variable: None,
+      },
+      Some((name, keys)),
+    )
+  };
+  let original = fit(&p, "stratum", &labels).unwrap();
+  for (i, row) in p.design_matrix.iter_mut().enumerate() {
+    row[0] += if i % 2 == 0 { 10000. } else { -50000. };
+  }
+  let moved = fit(&p, "stratum", &labels).unwrap();
+  check(moved.log_likelihood, original.log_likelihood);
+  for (h, ref_h) in moved
+    .fitted_cumulative_hazard
+    .iter()
+    .zip(&original.fitted_cumulative_hazard)
+  {
+    check(*h, *ref_h);
+  }
+  for bad in ["", "start", "stop", "event", "x", "z"] {
+    assert!(fit(&p, bad, &labels).is_err());
+  }
+  assert!(fit(&p, "g", &labels[..71]).is_err());
+  for (i, row) in p.design_matrix.iter_mut().enumerate() {
+    row[1] = (i % 2) as f64;
+  }
+  assert!(fit(&p, "g", &labels).is_err());
+  for (i, row) in p.design_matrix.iter_mut().enumerate() {
+    row[0] = (i % 17) as f64;
+    row[1] = row[0] + (i % 2) as f64;
+  }
+  assert!(fit(&p, "g", &labels).is_err());
+}
+
+#[test]
+fn stratified_baseline_only_uses_local_risk_counts_and_preserves_event_free_levels() {
+  use tabdat_stats::fit_cox_stratified;
+  let p = base(&[1., 1., 2., 1., 2., 1., 3.], &[1., 0., 1., 1., 1., 0., 0.]);
+  let keys = ["a", "a", "a", "b", "b", "c", "c"].map(String::from);
+  let fit = fit_cox_stratified(
+    &p,
+    &Default::default(),
+    true,
+    Default::default(),
+    Some(("g", &keys)),
+  )
+  .unwrap();
+  assert!(CoxBaselineCurve::new(&fit, Survival, 95.).is_err());
+  for (key, d) in [("a", 3.), ("b", 2.), ("c", f64::INFINITY)] {
+    let level = fit.baseline_for(Some(key)).unwrap();
+    let h = CoxBaselineCurve::from_baseline(level, CumulativeHazard, 95.)
+      .unwrap()
+      .at(1.)
+      .unwrap();
+    let kp = CoxBaselineCurve::from_baseline(level, KpSurvival, 95.)
+      .unwrap()
+      .at(1.)
+      .unwrap();
+    check(h.value, 1. / d);
+    check(h.standard_error.unwrap(), 1. / d);
+    check(kp.value, 1. - 1. / d);
+    check(
+      level.predict_row(&[], Some(1.), Survival).unwrap(),
+      (-1. / d).exp(),
+    );
+    check(
+      level.predict_row(&[], Some(4.), KpSurvival).unwrap(),
+      if key == "c" { 1. } else { 0. },
+    );
+  }
+}

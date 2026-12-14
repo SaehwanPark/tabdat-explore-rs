@@ -1999,13 +1999,42 @@ fail. The command preserves the retained model and data. See the
 
 ## Cox baseline predictions
 
-`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [robust | cluster(group)] [kp]`
 uses Breslow ties. Entry defaults to zero with independent single spells. The joint finite sample must have positive times,
 exact binary events and at least one failure. Each failure knot includes censors
 at that time in its risk set. The `CoxResult` owns the reference means and
 baseline from this fit. `kp` also retains product-limit steps. The
 [adjusted example](../../examples/mma17p4duration/cox.md) documents partial
 likelihood, scale, convergence and model-based and robust slope inference.
+
+### Stratified Cox fits
+
+`strata(group)` is available both with an explicit time and after `stset`.
+Supply one numeric, text or Boolean key distinct from time, entry, failure
+and all predictors. Missing or nonfinite keys exclude the row before
+support checks. The common slopes must have full within-stratum rank.
+A risk set uses only its own stratum. Entry, tied failures and censors
+follow the same rules in each stratum. `cluster()` still pools a subject's
+scores across strata. A level without failures has no jumps.
+
+The optional `strata` object carries `variable`, its DuckDB `key_type`
+and `levels` sorted by the exact string key. DECIMAL keys use the
+unscaled integer followed by `e-` and the scale. Each level has `key`,
+`observation_count`, `failure_count`, original zero-based `retained_indices`,
+`baseline_reference_values`, `baseline` and optional `kp_baseline`. CLI
+reports omit the corresponding pooled arrays. The reference vector is
+the within-stratum mean of each retained predictor. The zero-slope null
+uses the same strata. `hr` compares profiles in the same stratum. The
+PH score test uses pooled transforms and counts distinct failure times
+once across strata. It accumulates scores and information from local
+risk sets. See [the UI example](../../examples/mma17p4duration/strata.md).
+
+`xb` needs only current predictors. Other predictions require the
+current stratum variable with its original type. A missing or nonfinite
+key yields NULL. A previously unseen key on an otherwise complete row
+fails the command before writing. A stratum with no failures gives zero
+hazard and unit survival. Baseline-only uncertainty is computed separately
+within each stratum.
 
 ### Risk intervals and cluster inference
 
@@ -2038,7 +2067,7 @@ to 20 million each. A failed fit clears stale estimates.
 
 `predict out, martingale` returns the current event indicator minus
 the fitted cumulative hazard. It requires the current event to be exactly
-zero or one. The cluster variable is never required for scoring.
+zero or one. Clustering alone does not require the key for scoring.
 
 With `enter(start)`, `prediction_time_convention` is
 `conditional_on_entry_increments_in_open_left_closed_right_interval`.
@@ -2081,7 +2110,7 @@ three estimands on their distinct scales.
 
 ## Proportional hazards checks
 
-`estat phtest [, detail log | rank | km]` after a model-based Cox fit
+`estat phtest [, detail] [log | rank | km]` after a model-based Cox fit
 returns `CoxPhTestResult`. The optional `detail` flag is independent of
 the choice of one transform. `time_scale` is `identity` by default or
 `log`, `rank` or `km`. The `method` is `breslow_time_interaction_score`

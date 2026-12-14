@@ -11847,6 +11847,14 @@ fn parse_use_parenthesized_value(
     return Ok(UseOptionValue::Number(tokens[0].text.clone()));
   }
 
+  // Cox takes one strata variable. Matching and its bootstrap still
+  // require the numeric count form in their own command parsers.
+  if name == "strata"
+    && let [token] = tokens.as_slice()
+    && matches!(token.kind, UseTokenKind::Identifier { .. })
+  {
+    return Ok(UseOptionValue::Identifiers(vec![token.text.clone()]));
+  }
   if matches!(name, "pmf" | "cdf")
     && tokens.len() == 1
     && matches!(tokens[0].kind, UseTokenKind::Identifier { .. })

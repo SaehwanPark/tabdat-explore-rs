@@ -5422,42 +5422,78 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Cox(r) => {
       let table = ph_table(&r.coefficients, r.hazard_ratios.as_deref(), false);
-      let mut baseline =
-        String::from("Baseline reference (all retained covariate means, including dummy means):\n");
-      for (name, value) in r.predictor_names.iter().zip(&r.baseline_reference_values) {
-        writeln!(baseline, "{}\t{}", name.escape_debug(), value).unwrap();
-      }
-      baseline.push_str("Failure time\tAt risk\tFailures\tlog increment\tIncrement\tlog cumulative H\tCumulative H\tNet survival\n");
-      for b in &r.baseline {
-        writeln!(
-          baseline,
-          "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-          b.time,
-          b.risk_count,
-          b.event_count,
-          b.log_increment,
-          optional_number(b.increment),
-          b.log_cumulative_hazard,
-          optional_number(b.cumulative_hazard),
-          b.survival
-        )
-        .unwrap();
-      }
-      if let Some(steps) = &r.kp_baseline {
-        baseline.push_str(
-          "Kalbfleisch–Prentice product-limit baseline (all retained covariate means):\nFailure time\tlog(-log survival)\tNet survival\n",
-        );
-        for step in steps {
+      let mut baseline = String::new();
+      let mut append = |level: Option<&tabdat_stats::CoxStratum>| {
+        let (center, steps, kp) = if let Some(level) = level {
           writeln!(
             baseline,
-            "{}\t{}\t{}",
-            step.time,
-            optional_number(step.log_negative_log_survival),
-            step.survival
+            "Stratum {:?}   Rows {}   Failures {}",
+            level.key, level.observation_count, level.failure_count
+          )
+          .unwrap();
+          baseline.push_str("Baseline reference within this stratum including dummy means\n");
+          (
+            &level.baseline_reference_values,
+            &level.baseline,
+            &level.kp_baseline,
+          )
+        } else {
+          baseline.push_str(
+            "Baseline reference (all retained covariate means, including dummy means):\n",
+          );
+          (&r.baseline_reference_values, &r.baseline, &r.kp_baseline)
+        };
+        for (name, value) in r.predictor_names.iter().zip(center) {
+          writeln!(baseline, "{}\t{}", name.escape_debug(), value).unwrap();
+        }
+        baseline.push_str("Failure time\tAt risk\tFailures\tlog increment\tIncrement\tlog cumulative H\tCumulative H\tNet survival\n");
+        for b in steps {
+          writeln!(
+            baseline,
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            b.time,
+            b.risk_count,
+            b.event_count,
+            b.log_increment,
+            optional_number(b.increment),
+            b.log_cumulative_hazard,
+            optional_number(b.cumulative_hazard),
+            b.survival
           )
           .unwrap();
         }
-      }
+        if let Some(steps) = kp {
+          let scope = if level.is_some() {
+            "within stratum"
+          } else {
+            "(all retained covariate means)"
+          };
+          writeln!(baseline,"Kalbfleisch–Prentice product-limit baseline {scope}:\nFailure time\tlog(-log survival)\tNet survival").unwrap();
+          for step in steps {
+            writeln!(
+              baseline,
+              "{}\t{}\t{}",
+              step.time,
+              optional_number(step.log_negative_log_survival),
+              step.survival
+            )
+            .unwrap();
+          }
+        }
+      };
+      let strata = if let Some(s) = &r.strata {
+        for level in &s.levels {
+          append(Some(level));
+        }
+        format!(
+          "Stratified by {}   {} strata   Separate baselines and common slopes\nHazard ratios compare profiles within a stratum.\n",
+          s.variable.escape_debug(),
+          s.levels.len()
+        )
+      } else {
+        append(None);
+        String::new()
+      };
       let design = r.entry_variable.as_ref().map_or_else(
         || "entry-zero, single spell".to_string(),
         |a| {
@@ -5487,7 +5523,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         "xb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation."
       };
       format!(
-        "Cox proportional hazards (Breslow ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the Breslow increment at an exact failure time and zero elsewhere. Breslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
+        "Cox proportional hazards (Breslow ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{strata}{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the Breslow increment at an exact failure time and zero elsewhere. Breslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
         r.time_variable.escape_debug(),
         r.failure_variable.escape_debug(),
         r.observation_count,
@@ -5521,7 +5557,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         baseline,
         if r.robust || !r.predictor_names.is_empty() {
           "Baseline uncertainty unavailable."
-        } else if r.kp_baseline.is_some() {
+        } else if r.has_product_limit() {
           "Pointwise baseline inference via predict se or interval (Aalen log H and Greenwood log-log survival)."
         } else {
           "Pointwise baseline inference via predict se or interval (Aalen log H)."

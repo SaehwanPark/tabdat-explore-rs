@@ -1822,6 +1822,10 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       } else {
         object.remove("kp_baseline");
       }
+      if result.strata.is_some() {
+        object.remove("baseline");
+        object.remove("baseline_reference_values");
+      }
       data["estimator"] = json!("stcox_breslow");
       if result.hazard_ratios.is_some() {
         data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
@@ -1854,11 +1858,23 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       );
       data["omnibus_wald_reference_distribution"] =
         json!(result.omnibus_wald.p_value.map(|_| "asymptotic_chi_square"));
-      data["baseline_reference"] =
-        json!("all_retained_predictor_means_in_predictor_order_including_dummy_means");
+      if result.strata.is_some() {
+        data["baseline_reference"] =
+          json!("within_stratum_retained_predictor_means_including_dummy_means");
+        data["convergence_coordinate_system"] =
+          json!("within_stratum_centered_pooled_rms_predictors");
+        data["null_model"] = json!("all_beta_zero_same_sample_and_strata");
+        if result.hazard_ratios.is_some() {
+          data["hazard_ratio_scale"] = json!("one_unit_within_stratum_at_fixed_other_predictors");
+        }
+      } else {
+        data["baseline_reference"] =
+          json!("all_retained_predictor_means_in_predictor_order_including_dummy_means");
+        data["convergence_coordinate_system"] = json!("centered_rms_predictors");
+      }
       data["baseline_uncertainty"] =
         json!(if !result.robust && result.predictor_names.is_empty() {
-          if result.kp_baseline.is_some() {
+          if result.has_product_limit() {
             "pointwise_via_predict_aalen_log_and_greenwood_log_log"
           } else {
             "pointwise_via_predict_aalen_log"
@@ -1874,7 +1890,6 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["survival_interpretation"] =
         json!("net_cause_specific_not_all_cause_survival_or_competing_risk_cumulative_incidence");
       data["converged"] = json!(true);
-      data["convergence_coordinate_system"] = json!("centered_rms_predictors");
       data["convergence_score_normalization"] = json!("per_observation_mean");
       data["convergence_step_normalization"] = json!("1_plus_abs_parameter");
       data["convergence_tolerance"] = json!(1e-10);
