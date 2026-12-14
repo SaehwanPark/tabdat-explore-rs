@@ -98,6 +98,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "stcox",
   "streg",
   "summarize",
+  "sureg",
   "svy",
   "svyset",
   "tabulate",
@@ -533,6 +534,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
       name: "summarize".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "sureg".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1769,6 +1774,7 @@ fn get_command_schema(
           required: false,
         },
         OptionDescriptor { name: "stdp".to_string(), required: false },
+        OptionDescriptor { name: "equation".to_string(), required: false },
         OptionDescriptor { name: "xbu".to_string(), required: false },
         OptionDescriptor { name: "u".to_string(), required: false },
         OptionDescriptor { name: "e".to_string(), required: false },
@@ -1811,7 +1817,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
+      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2258,6 +2264,13 @@ fn get_command_schema(
         },
       ],
       syntax: "streg time vars, failure(var) dist(name) [frailty(invgauss)]".to_string(),
+    }),
+    "sureg" => Ok(CommandSchemaResult {
+      arguments:vec![ArgumentDescriptor {name:"equations".into(), required:true}],
+      help_topic,
+      name:"sureg".into(),
+      options:vec![OptionDescriptor{name:"corr".into(),required:false}],
+      syntax:"sureg (outcome predictors) (outcome predictors) [...] [, corr]".into(),
     }),
     "svy" => Ok(CommandSchemaResult {
       arguments: ["statistic", "variables"]

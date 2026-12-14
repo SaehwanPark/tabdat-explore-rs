@@ -129,6 +129,7 @@ pub enum EstimationFamily {
   PanelLinear,
   PanelLogit,
   SurveyRegression,
+  Sureg,
   Did,
   DrDid,
   Dml,
@@ -472,6 +473,7 @@ pub enum EstimationState {
   PanelLogitFit(Box<tabdat_stats::PanelLogitResult>),
   PanelLogit(ModelState),
   SurveyRegression(Box<crate::SurveyRegressionResult>),
+  Sureg(Box<crate::SuregResult>),
   DidFit(Box<tabdat_stats::DidResult>),
   Did(ModelState),
   DrDidFit(Box<tabdat_stats::DrDidResult>),
@@ -592,6 +594,7 @@ impl EstimationState {
       | Self::RandomEffects(..)
       | Self::HausmanTaylor(..) => EstimationFamily::PanelLinear,
       Self::PanelLogitFit(..) | Self::PanelLogit(..) => EstimationFamily::PanelLogit,
+      Self::Sureg(..) => EstimationFamily::Sureg,
       Self::SurveyRegression(..) => EstimationFamily::SurveyRegression,
       Self::DidFit(..) | Self::Did(..) => EstimationFamily::Did,
       Self::DrDidFit(..) | Self::DrDid(..) => EstimationFamily::DrDid,

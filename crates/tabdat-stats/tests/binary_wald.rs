@@ -116,3 +116,25 @@ fn binary_wald_test_reuses_the_existing_slope_omnibus_and_rejects_singular_input
     Err(StatsError::SingularMatrix(_))
   ));
 }
+
+#[test]
+fn changing_units_of_individual_nonzero_restrictions_preserves_the_joint_test() {
+  let result = fit(&problem(true), "logit", "cluster");
+  let (mut r, mut values) = restriction("joint");
+  let reference = binary_wald_test(&result, &r, &values).unwrap();
+  for (i, scale) in [1e-12, -1e12].into_iter().enumerate() {
+    for coefficient in &mut r[i] {
+      *coefficient *= scale;
+    }
+    values[i] *= scale;
+  }
+  let rescaled = binary_wald_test(&result, &r, &values).unwrap();
+  assert!((rescaled.statistic - reference.statistic).abs() <= 1e-12 * (1. + reference.statistic));
+  assert!((rescaled.p_value - reference.p_value).abs() <= 1e-12);
+  assert_eq!(rescaled.degrees_of_freedom, 2);
+  r[1] = r[0].iter().map(|v| v * 1e24).collect();
+  assert!(matches!(
+    binary_wald_test(&result, &r, &values),
+    Err(StatsError::SingularMatrix(_))
+  ));
+}

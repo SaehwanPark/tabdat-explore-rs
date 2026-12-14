@@ -67,6 +67,7 @@ mod statistics;
 mod stcif;
 mod stcox;
 mod streg;
+mod sureg;
 mod survey;
 mod tobit;
 mod transforms;
@@ -216,6 +217,7 @@ impl Session {
       Command::Panel { command } => self.execute_panel(command),
       Command::Svyset { command } => self.execute_svyset(command),
       Command::Svy { command } => self.execute_svy(command),
+      Command::Sureg { command } => self.execute_sureg(command),
       Command::SvyRegress { command } => self.execute_svyregress(command),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
@@ -330,6 +332,9 @@ impl Session {
       Command::Lowess { command } => self.execute_lowess(&command),
       Command::Lpoly { command } => self.execute_lpoly(&command),
       Command::Mkspline { command } => self.execute_mkspline(&command),
+      Command::PredictEquation { command, equation } => {
+        self.execute_sur_prediction(&command, Some(&equation))
+      }
       Command::Predict { command } => self.execute_predict(&command),
       Command::Lincom { command } => self.execute_lincom(&command),
       Command::Test { command } => self.execute_test(&command),

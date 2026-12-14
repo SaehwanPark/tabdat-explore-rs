@@ -202,6 +202,12 @@ fn same_regressors_recover_ols_and_coefficient_units_follow_input_scale() {
     }
   }
   check(after.independence_chi2, fit.independence_chi2);
+  let restrictions = [vec![0., 1., 0., 0.], vec![0., 0., 0., 1.]];
+  let before = fit.test(&restrictions, &[0.; 2]).unwrap();
+  let changed = after.test(&restrictions, &[0.; 2]).unwrap();
+  check(changed.statistic, before.statistic);
+  assert!(fit.test(&[vec![0.; 4]], &[0.]).is_err());
+  assert!(fit.test(&restrictions, &[1.]).is_err());
 }
 
 #[test]

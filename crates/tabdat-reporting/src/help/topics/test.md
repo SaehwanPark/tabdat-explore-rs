@@ -1,5 +1,9 @@
 # test
 
+After `sureg`, use `outcome__variable` or `outcome__intercept`.
+For example, `test y1__x1 y2__x2` jointly tests two slopes using the full
+system covariance and a Wald chi-square reference.
+
 After `svy: regress`, `test age age2` tests both coefficients jointly.
 For q independent restrictions, design df d (PSUs minus strata) and Wald
 quadratic W, adjusted F equals (d−q+1)W/(qd) on q and d−q+1 degrees of

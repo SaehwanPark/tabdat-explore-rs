@@ -20,7 +20,12 @@ sur_reference <- function(d, formulas, key, contrast, tests) {
   score <- function(z) as.vector(z)
   W <- kronecker(solve(S),diag(n))
   V <- solve(crossprod(X,W%*%X))
-  b <- score(V%*%crossprod(X,W%*%Y))
+  # Solve the full stacked system under the upper Cholesky factor of
+  # precision. Do not multiply an explicit inverse by the score for beta.
+  U <- kronecker(chol(solve(S)),diag(n))
+  b <- score(qr.solve(U%*%X,U%*%Y))
+  err <- max(abs(crossprod(X,W%*%(Y-X%*%b))))
+  stopifnot(err < 1e-12 * max(abs(crossprod(X,W%*%Y))))
   se <- sqrt(diag(V))
   z <- b/se
   lower <- b-qnorm(.975)*se
