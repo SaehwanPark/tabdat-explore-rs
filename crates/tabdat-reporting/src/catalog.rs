@@ -718,7 +718,7 @@ fn get_command_schema(
         OptionDescriptor { name: "rseed".to_string(), required: false },
         OptionDescriptor { name: "prior".to_string(), required: false },
       ],
-      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant]".to_string(),
+      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant] | bayes [, options]: sureg (y1 x1) (y2 x2)".to_string(),
     }),
     "bayesplot" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1817,7 +1817,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]".to_string(),
+      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] [equation(outcome)] | posterior_predictive saving(path) [equation(outcome)]]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![

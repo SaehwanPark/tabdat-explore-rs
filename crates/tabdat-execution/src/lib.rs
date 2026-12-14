@@ -333,7 +333,11 @@ impl Session {
       Command::Lpoly { command } => self.execute_lpoly(&command),
       Command::Mkspline { command } => self.execute_mkspline(&command),
       Command::PredictEquation { command, equation } => {
-        self.execute_sur_prediction(&command, Some(&equation))
+        if matches!(self.estimation, Some(EstimationState::BayesMcmcFit(_))) {
+          self.execute_bayes_mcmc_prediction(&command, Some(&equation))
+        } else {
+          self.execute_sur_prediction(&command, Some(&equation))
+        }
       }
       Command::Predict { command } => self.execute_predict(&command),
       Command::Lincom { command } => self.execute_lincom(&command),

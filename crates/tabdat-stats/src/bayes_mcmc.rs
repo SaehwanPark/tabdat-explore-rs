@@ -159,15 +159,22 @@ fn summarize(
   let ranked = diagnostic(chains);
   let ess = effective_size(&split(chains)).filter(|v| v.is_finite() && *v > 0.);
   let mcse = ess.map(|size| sd / size.sqrt()).filter(|v| v.is_finite());
-  // Match the split mean ESS used by the reference MCSE for SD. Use
-  // standardized deviations to avoid overflow of the fourth moment.
+  // The uncertainty of SD depends on the autocorrelation of squared
+  // deviations, which can be quite different from that of the draws.
+  // Standardize first so the fourth moment cannot overflow.
+  let squared = chains
+    .iter()
+    .map(|chain| {
+      chain
+        .iter()
+        .map(|x| ((x - center) / sd).powi(2))
+        .collect::<Vec<_>>()
+    })
+    .collect::<Vec<_>>();
   let m2 = (all.len() - 1) as f64 / all.len() as f64;
-  let v2 = sum(
-    all
-      .iter()
-      .map(|x| (((x - center) / sd).powi(2) - m2).powi(2)),
-  ) / all.len() as f64;
-  let mcse_sd = ess
+  let v2 = sum(squared.iter().flatten().map(|x| (x - m2).powi(2))) / all.len() as f64;
+  let mcse_sd = effective_size(&split(&squared))
+    .filter(|v| v.is_finite() && *v > 0.)
     .map(|size| sd * (v2 / (4. * m2 * size)).sqrt())
     .filter(|v| v.is_finite());
   all.sort_unstable_by(f64::total_cmp);
@@ -311,7 +318,7 @@ mod tests {
 
   #[test]
   fn diagnostics_match_arviz_for_continuous_chains() {
-    // arviz_stats 1.1.0, array_stats on four 100-draw rows. Rank R-hat,
+    // arviz_stats 1.3.3, array_stats on four 100-draw rows. Rank R-hat,
     // bulk ESS, tail ESS (.05, .95), MCSE mean and SD. Allow for the
     // inverse Gaussian CDF approximation and summation order.
     let chains = (1..=4)
@@ -331,7 +338,7 @@ mod tests {
       (d.ess_bulk, 304.07430645538784),
       (d.ess_tail, 336.22031358081597),
       (d.mcse_mean, 0.016150163573345262),
-      (d.mcse_sd, 0.007378515006175307),
+      (d.mcse_sd, 0.00625600456474967),
     ] {
       assert!(
         (value.unwrap() - target).abs() < 1e-8 * target,

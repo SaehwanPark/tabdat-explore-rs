@@ -6244,15 +6244,15 @@ fn bayes_prefix_rejects_malformed_syntax_and_unsupported_commands() {
   let cases = [
     (
       "bayes: codebook",
-      "bayes prefix only supports regress and logit commands",
+      "bayes prefix only supports regress, logit and sureg commands",
     ),
     (
       "bayes: summarize",
-      "bayes prefix only supports regress and logit commands",
+      "bayes prefix only supports regress, logit and sureg commands",
     ),
     (
       "bayes: probit y x",
-      "bayes prefix only supports regress and logit commands",
+      "bayes prefix only supports regress, logit and sureg commands",
     ),
     ("bayes:", "bayes expects a command after :"),
     ("bayes: ", "bayes expects a command after :"),
@@ -6290,7 +6290,7 @@ fn bayes_prefix_rejects_malformed_syntax_and_unsupported_commands() {
     ),
     (
       "bayes, prior(x, normal): codebook",
-      "bayes prefix only supports regress and logit commands",
+      "bayes prefix only supports regress, logit and sureg commands",
     ),
     (
       "bayes,",

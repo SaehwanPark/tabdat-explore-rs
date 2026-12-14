@@ -2,6 +2,9 @@
 
 `sureg (outcome predictors) (outcome predictors) [...] [, corr]`
 
+For paired Bayesian sampling with one predictor per equation see
+`help bayes_prefix` and `bayes: sureg (y1 x1) (y2 x2)`.
+
 Estimate two to eight seemingly unrelated linear regressions by one-step
 feasible GLS. Each equation needs a distinct numeric outcome and at least
 one numeric predictor. Intercepts are automatic. A predictor may be shared.

@@ -17,11 +17,16 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - After `fracreg`, `mean` or `pr` gives the conditional share, `xb` the index,
   `pr se` the delta SE and `pr interval [level(95)]` pointwise confidence limits
   for the mean on current rows. Only the predictor columns are required.
+- After `bayes: sureg`, select `equation(outcome)` or use the first equation
+  by default. `xb` gives the posterior mean of the regression function.
+  `xb interval` adds pointwise credible limits. Only the selected predictor
+  is needed. `posterior_predictive` includes correlated errors. Preserve
+  the current row order between requests for the two responses.
 - After `bayes: logit`, `predict p, pr interval` reports the posterior
   mean of the fitted probability and pointwise equal-tail credible limits.
   Omit `interval` for the mean alone. `posterior_predictive` simulates
   binary choices, so its mean is the fraction of ones across simulations.
-- After `bayes: regress` or `bayes: logit`, use `predict name, posterior_predictive`.
+- After `bayes: regress`, `bayes: logit` or `bayes: sureg`, use `predict name, posterior_predictive`.
   Each retained draw contributes one simulated response per complete
   predictor row. The mean goes in `name`. Add `interval level(90)` for
   `name_lower` and `name_upper` (central 90%, default 95%) and/or `std`

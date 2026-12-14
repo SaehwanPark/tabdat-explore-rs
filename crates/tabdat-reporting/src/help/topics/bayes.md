@@ -1,9 +1,10 @@
 # bayes
 
-`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant]`
+`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant] | bayes [, options]: sureg (y1 x1) (y2 x2)`
 
 Use `bayes: regress` to sample the full Gaussian posterior and
-`bayes: logit` for binary responses. See
+`bayes: logit` for binary responses. For two related outcomes use
+`bayes: sureg (y1 x1) (y2 x2)` with one predictor in each equation. See
 `help bayes_prefix` for priors, diagnostics, prediction and limits.
 
 ## bayes linear

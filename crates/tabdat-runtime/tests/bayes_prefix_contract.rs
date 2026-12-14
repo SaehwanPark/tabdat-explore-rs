@@ -118,13 +118,19 @@ fn retained_posterior_preserves_sample_chain_order_diagnostics_and_current_predi
       CellValue::Null
     ]
   );
+  let ExecutionResult::BayesLincom(contrast) = run(&mut s, "lincom x") else {
+    panic!()
+  };
+  assert_eq!(contrast.estimate, r.estimates[1]);
+  assert_eq!(contrast.diagnostics, r.diagnostics[1]);
+  assert_eq!(s.state(), expected);
   for line in [
     "predict p, xb",
     "predict foo, pr",
     "predict y, posterior_predictive",
     "predict fail, posterior_predictive std interval",
     "estat vif",
-    "lincom x",
+    "lincom missing_coefficient",
     "estimates store blocked",
   ] {
     error(&mut s, line);

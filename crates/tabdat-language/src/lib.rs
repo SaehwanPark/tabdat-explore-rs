@@ -7331,9 +7331,19 @@ fn parse_bayes_prefix_command(command: &str, depth: usize) -> Result<Command, Pa
   let inner_command = parse_command_with_depth(after, depth + 1)?;
   match &inner_command {
     Command::Regress { .. } | Command::Logit { .. } => {}
+    Command::Sureg { command } => {
+      if command.corr
+        || command.equations.len() != 2
+        || command.equations.iter().any(|eq| eq.predictors.len() != 1)
+      {
+        return Err(ParseError::new(
+          "bayes: sureg expects (y1 x1) (y2 x2) without corr",
+        ));
+      }
+    }
     _ => {
       return Err(ParseError::new(
-        "bayes prefix only supports regress and logit commands",
+        "bayes prefix only supports regress, logit and sureg commands",
       ));
     }
   }
@@ -17145,15 +17155,15 @@ mod tests {
     let cases = [
       (
         "bayes: codebook",
-        "bayes prefix only supports regress and logit commands",
+        "bayes prefix only supports regress, logit and sureg commands",
       ),
       (
         "bayes: summarize",
-        "bayes prefix only supports regress and logit commands",
+        "bayes prefix only supports regress, logit and sureg commands",
       ),
       (
         "bayes: probit y x",
-        "bayes prefix only supports regress and logit commands",
+        "bayes prefix only supports regress, logit and sureg commands",
       ),
       ("bayes:", "bayes expects a command after :"),
       ("bayes: ", "bayes expects a command after :"),
@@ -17191,7 +17201,7 @@ mod tests {
       ),
       (
         "bayes, prior(x, normal): codebook",
-        "bayes prefix only supports regress and logit commands",
+        "bayes prefix only supports regress, logit and sureg commands",
       ),
       (
         "bayes,",

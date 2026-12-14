@@ -258,6 +258,7 @@ fn header(
   let model = match fit.command_name.as_str() {
     "regress" => "Gaussian regression",
     "logit" => "Bernoulli logit",
+    "sureg" => "Paired Gaussian regression",
     _ => return Err("unknown posterior model".into()),
   };
   write!(svg,r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" role="img" aria-labelledby="title description" data-kind="{}" data-chains="{}" data-draws="{}" data-thin="{}" data-seed="{}">
@@ -300,7 +301,9 @@ pub fn render_bayes_svg(
         .any(|v| !v.is_finite())
     })
     || !(1..=8).contains(&fit.chains)
-    || !(12..=10_000).contains(&fit.draws)
+    || !(12..=100_000).contains(&fit.draws)
+    || (fit.sur.is_none() && fit.draws > 10_000)
+    || fit.chains * fit.draws > 100_000
     || fit.samples.len() != fit.chains
     || fit.samples.iter().any(|c| {
       c.len() != fit.draws

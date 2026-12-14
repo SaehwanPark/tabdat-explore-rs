@@ -98,6 +98,18 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
+    // MIG-0049 extends this rejection's enumerated commands only.
+    if input == "bayes: codebook" {
+      assert_eq!(
+        case["error"],
+        "bayes prefix only supports regress and logit commands"
+      );
+      assert_eq!(
+        result.unwrap_err().message(),
+        "bayes prefix only supports regress, logit and sureg commands"
+      );
+      continue;
+    }
     // MIG-0017: native Poisson enables intercept-only fitting. Keep all three
     // historical records intact and check the bounded acceptance/diagnostic delta.
     if input == "poisson y" {

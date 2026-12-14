@@ -129,7 +129,9 @@ impl Command {
       Self::Cvlasso { .. } | Self::Cvridge { .. } | Self::Cvelasticnet { .. } => {
         required.extend([Data, ClassicalStatistics, FileIo]);
       }
-      Self::Predict { command } if command.kind == crate::PredictKind::PosteriorPredictive => {
+      Self::Predict { command } | Self::PredictEquation { command, .. }
+        if command.kind == crate::PredictKind::PosteriorPredictive =>
+      {
         required.extend([Data, Bayesian]);
         if command.saving.is_some() {
           required.insert(FileIo);

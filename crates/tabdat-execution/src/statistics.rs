@@ -927,6 +927,28 @@ impl Session {
     if matches!(self.estimation, Some(EstimationState::RandomEffects(_))) {
       return Err(RuntimeError::LincomFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
+    if let Some(EstimationState::BayesMcmcFit(fit)) = &self.estimation {
+      let names = fit
+        .estimates
+        .iter()
+        .map(|e| e.name.clone())
+        .collect::<Vec<_>>();
+      let combination = affine_lincom_expression(
+        &command.expression,
+        &self.inference_parameter_indices(&names),
+        names.len(),
+      )?;
+      let contrast = fit
+        .contrast(
+          &format_lincom_expression(&command.expression),
+          &combination.weights,
+          combination.offset,
+        )
+        .map_err(|error| RuntimeError::LincomFailed {
+          message: error.to_string(),
+        })?;
+      return Ok(ExecutionResult::BayesLincom(Box::new(contrast)));
+    }
     let normal_target = match &self.estimation {
       Some(EstimationState::Sureg(state)) => Some(NormalLincomTarget::Sur(&state.fit)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
@@ -1905,6 +1927,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(&self.estimation,Some(EstimationState::BayesMcmcFit(fit)) if fit.sur.is_some()) {
+      return self.execute_bayes_mcmc_prediction(command, None);
+    }
     if matches!(self.estimation, Some(EstimationState::Sureg(_))) {
       return self.execute_sur_prediction(command, None);
     }
@@ -1955,7 +1980,7 @@ impl Session {
     if command.kind == PredictKind::PosteriorPredictive
       || matches!(self.estimation, Some(EstimationState::BayesMcmcFit(_)))
     {
-      return self.execute_bayes_mcmc_prediction(command);
+      return self.execute_bayes_mcmc_prediction(command, None);
     }
     if command.kind == PredictKind::HurdlePositiveMean
       && !matches!(self.estimation, Some(EstimationState::HurdleFit(_)))

@@ -52,6 +52,26 @@ impl Session {
     c: &BayesPrefixCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     self.estimation = None;
+    if let Command::Sureg { command } = c.command.as_ref() {
+      if command.corr
+        || command.equations.len() != 2
+        || command.equations.iter().any(|eq| eq.predictors.len() != 1)
+      {
+        return Err(failed("bayes: sureg expects (y1 x1) (y2 x2) without corr"));
+      }
+      if self
+        .active_dataset
+        .as_ref()
+        .is_some_and(|d| d.row_count > 10_000)
+      {
+        return Err(failed("bayes: sureg requires at most 10000 input rows"));
+      }
+      let opts = options(c)?;
+      let (rows, sample) = self.sur_sample(command).map_err(failed)?;
+      let fit =
+        tabdat_stats::fit_bayes_sur(&command.equations, &rows, sample, &opts).map_err(failed)?;
+      return Ok(self.retain_mcmc(fit));
+    }
     let (name, outcome, predictors, intercept, binary) = match c.command.as_ref() {
       Command::Regress { command }
         if command.estimator == RegressEstimator::Ols
@@ -89,8 +109,12 @@ impl Session {
       fit_bayes_gaussian(&problem, &opts)
     }
     .map_err(failed)?;
+    Ok(self.retain_mcmc(fit))
+  }
+
+  fn retain_mcmc(&mut self, fit: BayesMcmcResult) -> ExecutionResult {
     self.estimation = Some(EstimationState::BayesMcmcFit(Box::new(fit.clone())));
-    Ok(ExecutionResult::BayesMcmc(Box::new(fit)))
+    ExecutionResult::BayesMcmc(Box::new(fit))
   }
 
   pub(crate) fn execute_estat_bayes(&self) -> Result<ExecutionResult, RuntimeError> {
@@ -128,6 +152,7 @@ impl Session {
   pub(crate) fn execute_bayes_mcmc_prediction(
     &mut self,
     c: &PredictCommand,
+    selected: Option<&str>,
   ) -> Result<ExecutionResult, RuntimeError> {
     let data = self
       .active_dataset
@@ -138,12 +163,30 @@ impl Session {
         "posterior_predictive requires a prior successful MCMC fit",
       ));
     };
+    let equation = match (&fit.sur, selected) {
+      (Some(design), Some(y)) => Some(
+        design
+          .equations
+          .iter()
+          .position(|eq| eq.outcome == y)
+          .ok_or_else(|| failed(format!("unknown equation {y:?}")))?,
+      ),
+      (Some(_), None) => Some(0),
+      (None, Some(_)) => return Err(failed("equation() requires sureg")),
+      (None, None) => None,
+    };
+    let mean = equation.is_some() && c.kind == PredictKind::Xb;
     let probability = fit.command_name == "logit" && c.kind == PredictKind::Pr;
-    if (!probability && c.kind != PredictKind::PosteriorPredictive)
-      || (probability && (c.std || c.saving.is_some()))
+    if (!probability && !mean && c.kind != PredictKind::PosteriorPredictive)
+      || ((probability || mean) && (c.std || c.saving.is_some()))
       || c.count_cutoff_variable.is_some()
       || c.saving.is_some() && (c.std || c.interval)
     {
+      if equation.is_some() {
+        return Err(failed(
+          "after bayes: sureg use xb [interval] or posterior_predictive [std] [interval] or posterior_predictive saving(path)",
+        ));
+      }
       return Err(failed(
         "use posterior_predictive with std and/or interval or saving(path) alone, or pr [interval] after bayes: logit",
       ));
@@ -170,11 +213,23 @@ impl Session {
       .backend
       .as_mut()
       .ok_or(RuntimeError::BackendInitialization)?;
-    let rows = current_rows(db, data, fit, c.saving.is_some())?;
+    let predictors = if let (Some(design), Some(i)) = (&fit.sur, equation) {
+      &design.equations[i].predictors
+    } else {
+      &fit.predictors
+    };
+    let rows = current_rows(db, data, fit, predictors, c.saving.is_some())?;
     if let Some(path) = &c.saving {
       let sampled = rows
         .iter()
-        .map(|(i, x)| Ok((*i, fit.predictive_draws(*i, x).map_err(failed)?)))
+        .map(|(i, x)| {
+          let draws = match equation {
+            Some(j) => fit.sur_predictive_draws(*i, j, x[0]),
+            None => fit.predictive_draws(*i, x),
+          }
+          .map_err(failed)?;
+          Ok((*i, draws))
+        })
         .collect::<Result<Vec<_>, RuntimeError>>()?;
       tabdat_io::publish_parquet(Path::new(path), |stage| {
         db.stage_posterior_draws(stage, fit.chains, fit.draws, &sampled)
@@ -189,7 +244,9 @@ impl Session {
     }
     let mut columns = vec![vec![None; data.row_count as usize]; targets.len()];
     for (row, x) in rows {
-      let v = if probability {
+      let v = if let Some(j) = equation {
+        fit.sur_summary(row, j, x[0], !mean, level)
+      } else if probability {
         fit.probability_summary(&x, level)
       } else {
         fit.predictive_summary(row, &x, level)
@@ -218,10 +275,11 @@ fn current_rows(
   db: &DuckDbBackend,
   data: &DatasetInfo,
   fit: &BayesMcmcResult,
+  predictors: &[String],
   saving: bool,
 ) -> Result<Vec<(usize, Vec<f64>)>, RuntimeError> {
   let mut projection = Vec::new();
-  for name in &fit.predictors {
+  for name in predictors {
     let Some(col) = data.columns.iter().find(|col| col.name == *name) else {
       return Err(RuntimeError::PredictUnknownVariable {
         variables: vec![name.clone()],
