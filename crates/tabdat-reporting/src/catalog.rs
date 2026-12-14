@@ -1806,6 +1806,7 @@ fn get_command_schema(
         OptionDescriptor { name: "sigma".to_string(), required: false },
         OptionDescriptor { name: "hazard".to_string(), required: false },
         OptionDescriptor { name: "hazjump".to_string(), required: false },
+        OptionDescriptor { name: "martingale".to_string(), required: false },
         OptionDescriptor { name: "cumhaz".to_string(), required: false },
         OptionDescriptor { name: "survival".to_string(), required: false },
         OptionDescriptor { name: "kpsurvival".to_string(), required: false },
@@ -1823,7 +1824,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | mu [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] [equation(outcome)] | posterior_predictive saving(path) [equation(outcome)]]".to_string(),
+      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | mu [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] [equation(outcome)] | posterior_predictive saving(path) [equation(outcome)]]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2246,8 +2247,8 @@ fn get_command_schema(
       arguments: vec![ArgumentDescriptor { name: "time_variable".to_string(), required: true }, ArgumentDescriptor { name: "variables".to_string(), required: false }],
       help_topic,
       name: "stcox".to_string(),
-      options: vec![OptionDescriptor { name: "failure".to_string(), required: true }, OptionDescriptor { name: "robust".to_string(), required: false }, OptionDescriptor { name: "kp".to_string(), required: false }],
-      syntax: "stcox time [vars], failure(event) [robust] [kp]".to_string(),
+      options: ["failure","enter","robust","cluster","kp"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:name=="failure"}).collect(),
+      syntax: "stcox time [vars], failure(event) [enter(start)] [robust | cluster(group)] [kp]".to_string(),
     }),
     "streg" => Ok(CommandSchemaResult {
       arguments: vec![

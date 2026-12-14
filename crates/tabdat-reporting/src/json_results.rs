@@ -1800,10 +1800,14 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["predictors"] = json!(result.predictor_names);
       data["ties"] = json!("breslow");
       data["include_intercept"] = json!(false);
-      data["support"] = json!(
+      data["support"] = json!(if result.entry_variable.is_some() {
+        "counting_process_joint_finite_then_nonnegative_entry_before_exit_exact_binary_event_or_error"
+      } else {
         "entry_zero_single_spell_joint_finite_then_positive_time_exact_binary_event_or_error"
-      );
-      data["covariance"] = json!(if result.robust {
+      });
+      data["covariance"] = json!(if result.cluster_variable.is_some() {
+        "clustered_full_efficient_martingale_score_sandwich"
+      } else if result.robust {
         "full_efficient_martingale_score_sandwich"
       } else {
         "inverse_partial_likelihood_observed_information"
@@ -1833,8 +1837,11 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         } else {
           "unavailable"
         });
-      data["prediction_time_convention"] =
-        json!("right_continuous_step_including_ties_zero_before_first_hold_after_last");
+      data["prediction_time_convention"] = json!(if result.entry_variable.is_some() {
+        "conditional_on_entry_increments_in_open_left_closed_right_interval"
+      } else {
+        "right_continuous_step_including_ties_zero_before_first_hold_after_last"
+      });
       data["survival_interpretation"] =
         json!("net_cause_specific_not_all_cause_survival_or_competing_risk_cumulative_incidence");
       data["converged"] = json!(true);

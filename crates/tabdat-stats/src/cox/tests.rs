@@ -164,7 +164,7 @@ fn cox_full_efficient_row_scores_match_r_not_naive_martingale_meat() {
     .collect();
   let mut order: Vec<usize> = (0..400).collect();
   order.sort_by(|&i, &j| p.time[i].total_cmp(&p.time[j]));
-  let (e, steps) = evaluate(&z, &p.time, &p.events, &order, &beta, true).unwrap();
+  let (e, steps) = evaluate(&z, &p.time, &p.events, &order, &beta, true, None).unwrap();
   let (_, steps) = baseline(steps).unwrap();
   let (_, expected) = csv(SCORES);
   let mut wrong_difference = 0.0;
@@ -197,15 +197,15 @@ fn cox_score_information_finite_differences_and_dynamic_late_risks() {
   let d = vec![1.0, 0.0, 1.0, 0.0, 1.0, 1.0];
   let order = vec![0, 1, 2, 3, 4, 5];
   let theta = vec![0.2, -0.3];
-  let e = evaluate(&z, &t, &d, &order, &theta, false).unwrap().0;
+  let e = evaluate(&z, &t, &d, &order, &theta, false, None).unwrap().0;
   let h = 1e-5;
   for j in 0..2 {
     let mut plus = theta.clone();
     let mut minus = theta.clone();
     plus[j] += h;
     minus[j] -= h;
-    let a = evaluate(&z, &t, &d, &order, &plus, false).unwrap().0;
-    let b = evaluate(&z, &t, &d, &order, &minus, false).unwrap().0;
+    let a = evaluate(&z, &t, &d, &order, &plus, false, None).unwrap().0;
+    let b = evaluate(&z, &t, &d, &order, &minus, false, None).unwrap().0;
     assert!(((a.log_likelihood - b.log_likelihood) / (2.0 * h) - e.score[j]).abs() < 1e-8);
     for l in 0..2 {
       assert!(((a.score[l] - b.score[l]) / (2.0 * h) + e.information[l][j]).abs() < 1e-8);
@@ -219,6 +219,7 @@ fn cox_score_information_finite_differences_and_dynamic_late_risks() {
     &[0, 1, 2, 3],
     &[1000.0],
     true,
+    None,
   )
   .unwrap();
   close(e.log_likelihood, -2.0 * 2.0_f64.ln(), "adaptive risk LL");
@@ -578,4 +579,80 @@ fn cox_prediction_support_zero_and_after_last_steps_and_probability_endpoints() 
   let mut bad = x.clone();
   bad[0] = f64::NAN;
   assert!(cox_predict_row(&r, &bad, Some(1.0), CoxPredictionKind::Survival).is_err());
+}
+
+#[test]
+fn delayed_score_and_information_match_tied_risk_set_differences() {
+  let x = vec![
+    vec![1., 0.2],
+    vec![0.5, -0.4],
+    vec![-1., 0.7],
+    vec![3., 1.],
+    vec![0.8, 0.],
+    vec![1., 2.],
+    vec![-0.3, -1.],
+  ];
+  let a = [0., 0., 1., 2., 1., 2., 3.];
+  let t = [2., 2., 2., 3., 4., 4., 5.];
+  let d = [1., 0., 1., 1., 1., 0., 1.];
+  let order = [0, 1, 2, 3, 4, 5, 6];
+  let theta = [0.38, -0.23];
+  let eval = |b: &[f64]| evaluate(&x, &t, &d, &order, b, true, Some(&a)).unwrap();
+  let (e, risks) = eval(&theta);
+  assert_eq!(
+    risks
+      .iter()
+      .map(|s| (s.risk_count, s.event_count))
+      .collect::<Vec<_>>(),
+    [(4, 2), (3, 1), (3, 1), (1, 1)]
+  );
+  // Central differences have O(h² + eps/h) error. The entries here are O(1).
+  let h = 1e-5;
+  for j in 0..theta.len() {
+    let (mut plus, mut minus) = (theta, theta);
+    plus[j] += h;
+    minus[j] -= h;
+    let (a, b) = (eval(&plus).0, eval(&minus).0);
+    assert!(((a.log_likelihood - b.log_likelihood) / (2. * h) - e.score[j]).abs() < 1e-8);
+    for k in 0..theta.len() {
+      assert!(((a.score[k] - b.score[k]) / (2. * h) + e.information[j][k]).abs() < 1e-8);
+    }
+  }
+  let (_, steps) = baseline(risks).unwrap();
+  let mut total = [0.; 2];
+  for i in order {
+    let (u, _) = interval::score(&x[i], dot(&x[i], &theta), a[i], t[i], d[i], &steps).unwrap();
+    for j in 0..2 {
+      total[j] += u[j];
+    }
+  }
+  for (v, w) in total.iter().zip(&e.score) {
+    assert!((v - w).abs() < 1e-12);
+  }
+}
+
+#[test]
+fn delayed_kp_uses_only_present_risks_even_at_extreme_indices() {
+  let knots = kp::baseline(
+    &[1., 1., 2., 2.],
+    &[1., 0., 1., 0.],
+    &[1000., -1000., -1000., 1000.],
+    &[0, 1, 2, 3],
+    Some(&[0., 0., 1., 1.]),
+  )
+  .unwrap();
+  let a = knots[0].log_hazard_increment.unwrap();
+  let b = knots[1].log_hazard_increment.unwrap();
+  assert!((a - (2000_f64.ln() - 1000.)).abs() < 1e-12);
+  assert!((b + 1000.).abs() < 1e-12);
+  // Even finite indices can have a difference outside the f64 log range.
+  let err = kp::baseline(
+    &[2., 2.],
+    &[1., 0.],
+    &[f64::MAX, -f64::MAX],
+    &[0, 1],
+    Some(&[1., 0.]),
+  )
+  .unwrap_err();
+  assert!(err.to_string().contains("relative risk"));
 }

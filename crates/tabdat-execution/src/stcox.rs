@@ -25,6 +25,7 @@ impl Session {
     ]
     .into_iter()
     .chain(command.predictors.iter().map(String::as_str))
+    .chain(command.entry_variable.as_deref())
     .collect();
     for name in &names {
       let column = dataset
@@ -36,16 +37,28 @@ impl Session {
         return Err(cox_error(format!("numeric variable required: {name}")));
       }
     }
+    if let Some(cluster) = &command.cluster_variable {
+      if command.robust {
+        return Err(cox_error("choose robust or cluster(), not both".into()));
+      }
+      if !dataset.columns.iter().any(|c| c.name == *cluster) {
+        return Err(cox_error(format!("unknown cluster variable {cluster:?}")));
+      }
+    }
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
       names
         .iter()
-        .map(|s| quote_identifier(s))
+        .copied()
+        .chain(command.cluster_variable.as_deref())
+        .map(quote_identifier)
         .collect::<Vec<_>>()
         .join(", ")
     );
     let mut total = 0;
     let mut retained = Vec::new();
+    let mut start = Vec::new();
+    let mut groups = command.cluster_variable.as_ref().map(|_| Vec::new());
     let mut time = Vec::new();
     let mut events = Vec::new();
     let mut design_matrix = Vec::new();
@@ -67,6 +80,24 @@ impl Session {
               return Ok(());
             };
             values.push(value);
+          }
+          if let Some(groups) = &mut groups {
+            let cell = row
+              .cell(names.len())
+              .map_err(|_| cox_error("could not read cluster key".into()))?;
+            let Some(label) =
+              crate::row_conversion::cluster_key(cell).map_err(|e| cox_error(e.into()))?
+            else {
+              return Ok(());
+            };
+            groups.push(label);
+          }
+          if command.entry_variable.is_some() {
+            start.push(
+              values
+                .pop()
+                .ok_or_else(|| cox_error("missing entry time".into()))?,
+            );
           }
           if retained.len() >= tabdat_stats::MAX_COX_OBSERVATIONS {
             return Err(cox_error(
@@ -96,7 +127,7 @@ impl Session {
         cox_error,
       )?;
     let sample =
-      tabdat_stats::EstimationSample::new(retained, total, total - time.len(), None, None)
+      tabdat_stats::EstimationSample::new(retained, total, total - time.len(), None, groups)
         .map_err(|e| cox_error(e.to_string()))?;
     let problem = tabdat_stats::CoxProblem {
       time_variable: command.time_variable.clone(),
@@ -111,12 +142,15 @@ impl Session {
       robust: command.robust,
       ..Default::default()
     };
-    let result = if command.kp {
-      tabdat_stats::fit_cox_with_kp(&problem, &options)
-    } else {
-      tabdat_stats::fit_cox(&problem, &options)
-    }
-    .map_err(|e| cox_error(e.to_string()))?;
+    let sampling = tabdat_stats::CoxSampling {
+      entry: command
+        .entry_variable
+        .as_deref()
+        .map(|name| (name, start.as_slice())),
+      cluster_variable: command.cluster_variable.as_deref(),
+    };
+    let result = tabdat_stats::fit_cox_intervals(&problem, &options, command.kp, sampling)
+      .map_err(|e| cox_error(e.to_string()))?;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
     Ok(ExecutionResult::Cox(Box::new(result)))
   }
@@ -130,19 +164,22 @@ impl Session {
     let (kind, se) = match command.kind {
       Xb => (Kind::Xb,false),
       CoxHazardJump => (Kind::HazardJump,false),
+      CoxMartingale => (Kind::CumulativeHazard,false),
       CumulativeHazard => (Kind::CumulativeHazard,false),
       CoxCumulativeHazardStandardError => (Kind::CumulativeHazard,true),
       Survival => (Kind::Survival,false),
       CoxSurvivalStandardError => (Kind::Survival,true),
       KpSurvival => (Kind::KpSurvival,false),
       CoxKpSurvivalStandardError => (Kind::KpSurvival,true),
-      _ => return Err(cox_error("Cox prediction supports xb, hazjump, cumhaz, survival or kpsurvival. Breslow jumps do not identify an instantaneous hazard".into())),
+      _ => return Err(cox_error("Cox prediction supports xb, hazjump, martingale, cumhaz, survival or kpsurvival. Breslow jumps do not identify an instantaneous hazard".into())),
     };
     let level = command
       .level
       .parse::<f64>()
       .map_err(|_| cox_error("invalid confidence level".into()))?;
-    if command.std
+    let residual = command.kind == CoxMartingale;
+    if (residual && command.interval)
+      || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
       || (command.interval && (se || matches!(kind, Kind::Xb | Kind::HazardJump)))
@@ -182,6 +219,16 @@ impl Session {
     let mut names = state.predictor_names.clone();
     if command.kind != PredictKind::Xb {
       names.push(state.time_variable.clone());
+    }
+    let conditional = state
+      .entry_variable
+      .as_ref()
+      .filter(|_| !matches!(kind, Kind::Xb | Kind::HazardJump));
+    if let Some(name) = conditional {
+      names.push(name.clone());
+    }
+    if residual {
+      names.push(state.failure_variable.clone());
     }
     let missing: Vec<String> = names
       .iter()
@@ -231,24 +278,58 @@ impl Session {
             };
             values.push(value);
           }
+          let event = if residual {
+            values.pop();
+            let cell = row
+              .cell(names.len() - 1)
+              .map_err(|_| RuntimeError::PredictFailed)?;
+            match exact_integer_code(cell) {
+              Some(0) => Some(0.),
+              Some(1) => Some(1.),
+              _ => {
+                return Err(cox_error(
+                  "current failure codes must be exactly 0 or 1".into(),
+                ));
+              }
+            }
+          } else {
+            None
+          };
+          let start = if conditional.is_some() {
+            values.pop()
+          } else {
+            None
+          };
           let time = if command.kind == PredictKind::Xb {
             None
           } else {
             values.pop()
           };
           let prediction = if let Some(curve) = &curve {
-            let point = curve
-              .at(time.ok_or(RuntimeError::PredictFailed)?)
-              .map_err(|e| cox_error(e.to_string()))?;
+            let t = time.ok_or(RuntimeError::PredictFailed)?;
+            let point = match start {
+              Some(a) => curve.between(a, t),
+              None => curve.at(t),
+            }
+            .map_err(|e| cox_error(e.to_string()))?;
             if se {
               (point.standard_error, None, None)
             } else {
               (Some(point.value), point.lower, point.upper)
             }
           } else {
-            let point = tabdat_stats::cox_predict_row(state, &values, time, kind)
-              .map_err(|e| cox_error(e.to_string()))?;
-            (Some(point), None, None)
+            let point = match start {
+              Some(a) => tabdat_stats::cox_predict_interval(
+                state,
+                &values,
+                a,
+                time.ok_or(RuntimeError::PredictFailed)?,
+                kind,
+              ),
+              None => tabdat_stats::cox_predict_row(state, &values, time, kind),
+            }
+            .map_err(|e| cox_error(e.to_string()))?;
+            (Some(event.map_or(point, |d| d - point)), None, None)
           };
           output.push(prediction);
           Ok(())

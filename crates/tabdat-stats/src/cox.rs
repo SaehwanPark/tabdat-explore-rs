@@ -1,4 +1,4 @@
-//! Entry-zero Cox PH with Breslow ties, owned reference-baseline and efficient scores.
+//! Cox PH with optional delayed entry, clustering, Breslow ties, owned reference-baseline and efficient scores.
 //! No intercept: the unspecified baseline absorbs every constant design direction.
 #![allow(clippy::needless_range_loop)]
 
@@ -15,7 +15,9 @@ pub const MAX_COX_PARAMETERS: usize = 64;
 pub const MAX_COX_WORK: usize = 20_000_000;
 const NORMAL_95: f64 = 1.959963984540054;
 
+mod interval;
 mod kp;
+pub use interval::{CoxSampling, cox_predict_interval};
 mod uncertainty;
 pub use kp::CoxKpBaselineStep;
 pub use uncertainty::{CoxBaselineCurve, CoxBaselineEstimate};
@@ -70,6 +72,12 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub entry_variable: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cluster_variable: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cluster_count: Option<usize>,
   pub time_variable: String,
   pub failure_variable: String,
   pub predictor_names: Vec<String>,
@@ -171,6 +179,7 @@ struct RiskStep {
   mean: Vec<f64>,
 }
 struct ScoreStep {
+  log_increment: f64,
   time: f64,
   mean: Vec<f64>,
   log_cumulative: f64,
@@ -186,6 +195,7 @@ fn evaluate(
   order: &[usize],
   theta: &[f64],
   retain: bool,
+  entry: Option<&[f64]>,
 ) -> Result<(Evaluation, Vec<RiskStep>), StatsError> {
   let k = theta.len();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, theta)).collect();
@@ -211,7 +221,34 @@ fn evaluate(
     while start > 0 && time[order[start - 1]] == t {
       start -= 1;
     }
-    for &i in &order[start..end] {
+    let d = order[start..end]
+      .iter()
+      .filter(|&&i| events[i] == 1.0)
+      .count();
+    let risk_end = if entry.is_some() {
+      if d == 0 {
+        end = start;
+        continue;
+      }
+      // A later entrant can leave the reverse sweep. Recompute a bounded
+      // risk set so removing a dominant weight cannot erase smaller ones.
+      s0 = 0.;
+      s0c = 0.;
+      maximum = f64::NEG_INFINITY;
+      risk_count = 0;
+      s1.fill(0.);
+      s1c.fill(0.);
+      for row in s2.iter_mut().chain(&mut s2c) {
+        row.fill(0.);
+      }
+      order.len()
+    } else {
+      end
+    };
+    for &i in &order[start..risk_end] {
+      if entry.is_some_and(|start| start[i] >= t) {
+        continue;
+      }
       if eta[i] > maximum {
         let factor = (maximum - eta[i]).exp();
         s0 *= factor;
@@ -236,10 +273,6 @@ fn evaluate(
       }
       risk_count += 1;
     }
-    let d = order[start..end]
-      .iter()
-      .filter(|&&i| events[i] == 1.0)
-      .count();
     if d > 0 {
       let log_sum = maximum + s0.ln();
       let mean: Vec<f64> = s1.iter().map(|v| v / s0).collect();
@@ -333,6 +366,7 @@ fn baseline(steps: Vec<RiskStep>) -> Result<(Vec<CoxBaselineStep>, Vec<ScoreStep
       survival: survival(next),
     });
     scoring.push(ScoreStep {
+      log_increment: increment,
       time: step.time,
       mean: step.mean,
       log_cumulative: next,
@@ -370,7 +404,7 @@ fn efficient_score(
 /// Fit Cox/Breslow with an unspecified baseline and no intercept. Missingness is
 /// resolved by the caller before this explicit retained-sample support validation.
 pub fn fit_cox(problem: &CoxProblem, options: &CoxOptions) -> Result<CoxResult, StatsError> {
-  fit_cox_internal(problem, options, false)
+  fit_cox_intervals(problem, options, false, CoxSampling::default())
 }
 
 /// Fit the same Cox/Breslow model and also retain the product-limit survivor.
@@ -378,13 +412,16 @@ pub fn fit_cox_with_kp(
   problem: &CoxProblem,
   options: &CoxOptions,
 ) -> Result<CoxResult, StatsError> {
-  fit_cox_internal(problem, options, true)
+  fit_cox_intervals(problem, options, true, CoxSampling::default())
 }
 
-fn fit_cox_internal(
+/// Fit a Cox model for optional start-stop intervals or one-way clusters.
+/// Grouping affects inference only. Each retained row is a risk interval.
+pub fn fit_cox_intervals(
   problem: &CoxProblem,
   options: &CoxOptions,
   product_limit: bool,
+  sampling: CoxSampling<'_>,
 ) -> Result<CoxResult, StatsError> {
   let n = problem.time.len();
   let k = problem.predictor_names.len();
@@ -431,11 +468,15 @@ fn fit_cox_internal(
   if failures == 0 {
     return Err(invalid("requires at least one observed failure"));
   }
+  let cluster_count = sampling.validate(problem, options)?;
+  let entry = sampling
+    .entry
+    .map(|(_, v)| v)
+    .filter(|v| v.iter().any(|&t| t > 0.));
+  let use_sandwich = options.robust || cluster_count.is_some();
   if let Some(s) = &problem.sample {
-    if s.weights.is_some() || s.cluster_groups.is_some() {
-      return Err(invalid(
-        "only unweighted independent-spell inference is implemented",
-      ));
+    if s.weights.is_some() {
+      return Err(invalid("only unweighted Cox fits are implemented"));
     }
     if s.retained_indices.len() != n
       || s.retained_indices.iter().collect::<BTreeSet<_>>().len() != n
@@ -489,13 +530,30 @@ fn fit_cox_internal(
   let mut order: Vec<usize> = (0..n).collect();
   order.sort_by(|&i, &j| problem.time[i].total_cmp(&problem.time[j]));
   let zero = vec![0.0; k];
-  let null = evaluate(&z, &problem.time, &problem.events, &order, &zero, false)?
-    .0
-    .log_likelihood;
+  let null = evaluate(
+    &z,
+    &problem.time,
+    &problem.events,
+    &order,
+    &zero,
+    false,
+    entry,
+  )?
+  .0
+  .log_likelihood;
   let solution = if k == 0 {
     Solution {
       theta: Vec::new(),
-      evaluation: evaluate(&z, &problem.time, &problem.events, &order, &zero, false)?.0,
+      evaluation: evaluate(
+        &z,
+        &problem.time,
+        &problem.events,
+        &order,
+        &zero,
+        false,
+        entry,
+      )?
+      .0,
       inverse: Vec::new(),
       iterations: 0,
       score_bound: 0.0,
@@ -503,7 +561,16 @@ fn fit_cox_internal(
     }
   } else {
     crate::gaussian_mle::maximize(zero, n, options.max_iterations, "cox", |theta| {
-      evaluate(&z, &problem.time, &problem.events, &order, theta, false).map(|v| v.0)
+      evaluate(
+        &z,
+        &problem.time,
+        &problem.events,
+        &order,
+        theta,
+        false,
+        entry,
+      )
+      .map(|v| v.0)
     })?
   };
   let (_, risk_steps) = evaluate(
@@ -513,6 +580,7 @@ fn fit_cox_internal(
     &order,
     &solution.theta,
     true,
+    entry,
   )?;
   let (reported, scoring) = baseline(risk_steps)?;
   let beta: Vec<f64> = solution
@@ -523,42 +591,51 @@ fn fit_cox_internal(
     .collect();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, &solution.theta)).collect();
   let kp_baseline = product_limit
-    .then(|| kp::baseline(&problem.time, &problem.events, &eta, &order))
+    .then(|| {
+      kp::baseline(
+        &problem.time,
+        &problem.events,
+        &eta,
+        &order,
+        sampling.entry.map(|(_, v)| v),
+      )
+    })
     .transpose()?;
-  let correction = if options.robust {
-    n as f64 / (n - 1) as f64
+  let units = cluster_count.unwrap_or(n);
+  let correction = if use_sandwich {
+    units as f64 / (units - 1) as f64
   } else {
-    1.0
+    1.
   };
-  let mut covariance = solution.inverse.clone();
-  let mut robust = vec![vec![0.0; k]; k];
-  let mut robust_c = robust.clone();
   let mut fitted_h = Vec::with_capacity(n);
+  let mut scores = Vec::new();
   for i in 0..n {
-    let (score, h) = efficient_score(&z[i], eta[i], problem.time[i], problem.events[i], &scoring)?;
+    let (score, h) = interval::score(
+      &z[i],
+      eta[i],
+      entry.map_or(0., |s| s[i]),
+      problem.time[i],
+      problem.events[i],
+      &scoring,
+    )?;
     fitted_h.push(h);
-    if options.robust {
-      let influence: Vec<f64> = solution.inverse.iter().map(|r| dot(r, &score)).collect();
-      for j in 0..k {
-        for l in 0..=j {
-          add_compensated(
-            &mut robust[j][l],
-            &mut robust_c[j][l],
-            influence[j] * influence[l],
-          );
-        }
-      }
+    if use_sandwich {
+      scores.push(score);
     }
   }
-  if options.robust {
-    for j in 0..k {
-      for l in 0..=j {
-        robust[j][l] *= correction;
-        robust[l][j] = robust[j][l];
-      }
-    }
-    covariance = robust;
-  }
+  let mut covariance = if use_sandwich {
+    interval::sandwich(
+      scores,
+      problem
+        .sample
+        .as_ref()
+        .and_then(|s| s.cluster_groups.as_deref()),
+      &solution.inverse,
+      correction,
+    )
+  } else {
+    solution.inverse
+  };
   for j in 0..k {
     for l in 0..=j {
       let value = covariance[j][l] / scales[j] / scales[l];
@@ -580,7 +657,7 @@ fn fit_cox_internal(
     return Err(failed("converged likelihood below zero-beta null"));
   }
   let lr = 2.0 * (ll - null).max(0.0);
-  let lr_p = (!options.robust && k > 0).then(|| chi_square_tail(lr, k));
+  let lr_p = (!use_sandwich && k > 0).then(|| chi_square_tail(lr, k));
   let mut exits = problem.time.clone();
   exits.sort_by(f64::total_cmp);
   exits.dedup();
@@ -588,13 +665,16 @@ fn fit_cox_internal(
     time_variable: problem.time_variable.clone(),
     failure_variable: problem.failure_variable.clone(),
     predictor_names: problem.predictor_names.clone(),
-    robust: options.robust,
+    robust: use_sandwich,
+    entry_variable: sampling.entry.map(|(name, _)| name.to_string()),
+    cluster_variable: sampling.cluster_variable.map(str::to_owned),
+    cluster_count,
     observation_count: n,
     failure_count: failures,
     censored_count: n - failures,
     distinct_exit_times: exits.len(),
     coefficients,
-    omnibus_wald: omnibus_wald(&beta, &covariance, false, None),
+    omnibus_wald: omnibus_wald(&beta, &covariance, false, cluster_count),
     covariance_matrix: covariance,
     covariance_correction: correction,
     baseline_reference_values: center,
@@ -653,6 +733,11 @@ pub fn cox_predict_row(
   let t = time
     .filter(|t| t.is_finite() && *t >= 0.0)
     .ok_or_else(|| invalid("current prediction time must be finite and nonnegative"))?;
+  if result.entry_variable.is_some() && kind != CoxPredictionKind::HazardJump {
+    return Err(invalid(
+      "use cox_predict_interval with the current entry and exit times",
+    ));
+  }
   let baseline_log_h = if kind == CoxPredictionKind::KpSurvival {
     let steps = result.kp_baseline.as_ref().ok_or_else(|| {
       invalid("Kalbfleisch–Prentice prediction requires a retained product-limit baseline")
@@ -684,12 +769,22 @@ pub fn cox_predict_row(
       step.log_cumulative_hazard
     }
   };
+  scaled_prediction(result, predictors, &beta, kind, baseline_log_h)
+}
+
+fn scaled_prediction(
+  result: &CoxResult,
+  predictors: &[f64],
+  beta: &[f64],
+  kind: CoxPredictionKind,
+  baseline_log_h: f64,
+) -> Result<f64, StatsError> {
   let centered: Vec<f64> = predictors
     .iter()
     .zip(&result.baseline_reference_values)
     .map(|(x, m)| x - m)
     .collect();
-  let eta = dot(&centered, &beta);
+  let eta = dot(&centered, beta);
   let log_h = baseline_log_h + eta;
   if !eta.is_finite() || !log_h.is_finite() {
     return Err(failed(

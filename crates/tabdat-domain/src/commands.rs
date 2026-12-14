@@ -357,7 +357,7 @@ pub enum Command {
   Nl { command: NlCommand },
   /// Fit bounded entry-zero Weibull/Gompertz PH; other parsed variants remain unsupported.
   Streg { command: StregCommand },
-  /// Fit entry-zero Cox proportional hazards with Breslow ties and no intercept.
+  /// Fit Cox proportional hazards with Breslow ties and no intercept.
   Stcox { command: StcoxCommand },
   /// Report entry-zero Aalen–Johansen competing incidence.
   Stcif {
@@ -1110,9 +1110,13 @@ pub struct NlCommand {
   pub include_intercept: bool,
 }
 
-/// Entry-zero single-spell Cox PH with Breslow ties and independent-spell inference.
+/// Cox PH with Breslow ties, optional start times and one-way clusters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StcoxCommand {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub entry_variable: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cluster_variable: Option<String>,
   pub time_variable: String,
   pub failure_variable: String,
   pub predictors: Vec<String>,
@@ -1488,6 +1492,8 @@ pub enum PredictKind {
   KpSurvival,
   /// Cox/Breslow cumulative-hazard jump at the current time.
   CoxHazardJump,
+  /// Current event less the Cox compensator over the observed risk interval.
+  CoxMartingale,
   /// Independent-spell inference on the predictor-free Cox baseline.
   CoxCumulativeHazardStandardError,
   CoxSurvivalStandardError,

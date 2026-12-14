@@ -212,8 +212,9 @@ pub use competing_incidence::{
 };
 pub use cox::{
   CoxBaselineCurve, CoxBaselineEstimate, CoxBaselineStep, CoxEstimate, CoxKpBaselineStep,
-  CoxOptions, CoxPredictionKind, CoxProblem, CoxResult, MAX_COX_OBSERVATIONS, MAX_COX_PARAMETERS,
-  MAX_COX_WORK, cox_predict_row, fit_cox, fit_cox_with_kp,
+  CoxOptions, CoxPredictionKind, CoxProblem, CoxResult, CoxSampling, MAX_COX_OBSERVATIONS,
+  MAX_COX_PARAMETERS, MAX_COX_WORK, cox_predict_interval, cox_predict_row, fit_cox,
+  fit_cox_intervals, fit_cox_with_kp,
 };
 
 pub use gompertz::{

@@ -1877,13 +1877,56 @@ not a historical coefficient/table or whole-Chapter16 certification.
 
 ## Cox baseline predictions
 
-`stcox time [xvars], failure(event) [robust] [kp]` fits entry-zero, independent
-single spells with Breslow ties. The joint finite sample must have positive times,
+`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`
+uses Breslow ties. Entry defaults to zero with independent single spells. The joint finite sample must have positive times,
 exact binary events and at least one failure. Each failure knot includes censors
 at that time in its risk set. The `CoxResult` owns the reference means and
 baseline from this fit. `kp` also retains product-limit steps. The
 [adjusted example](../../examples/mma17p4duration/cox.md) documents partial
 likelihood, scale, convergence and model-based and robust slope inference.
+
+### Risk intervals and cluster inference
+
+`enter(start)` adds `entry_variable` and sets the `support` field to
+`counting_process_joint_finite_then_nonnegative_entry_before_exit_exact_binary_event_or_error`.
+Include entry and any cluster key in the common sample. Missing keys and
+nonfinite numeric values drop their row before support checks. Every
+retained row needs 0 ≤ entry < exit and an exact 0/1 event. An event at t
+uses rows with entry < t ≤ exit. Covariates are fixed within each interval.
+A non-event can mark a covariate change. `observation_count` and
+`censored_count` count rows and non-event rows. Cluster keys identify
+covariance groups and do not enforce nonoverlapping subject histories.
+
+`cluster(group)` sets `robust` true and returns `cluster_variable`,
+`cluster_count` and `covariance="clustered_full_efficient_martingale_score_sandwich"`.
+It is mutually exclusive with `robust`. Numeric, text or Boolean groups
+retain exact identity. Sum full martingale scores within G independent
+groups before the outer product. `covariance_correction` is G/(G−1), with
+G ≥ 2. The unclustered `robust` option uses N/(N−1). Both use asymptotic
+normal coefficients, suppress likelihood-ratio p-values and withhold
+baseline uncertainty. The joint Wald chi-square is unavailable for
+K ≥ G or a singular slope covariance.
+
+Use at most 10,000 retained rows, 64 predictors and 20 million rows times
+squared predictor count. For positive entry times, also limit N times the
+number of distinct failure times and the sum of at-risk counts times K²
+to 20 million each. A failed fit clears stale estimates.
+
+### Current observations
+
+`predict out, martingale` returns the current event indicator minus
+the fitted cumulative hazard. It requires the current event to be exactly
+zero or one. The cluster variable is never required for scoring.
+
+With `enter(start)`, `prediction_time_convention` is
+`conditional_on_entry_increments_in_open_left_closed_right_interval`.
+`cumhaz`, `survival`, `kpsurvival` and `martingale` integrate from current
+entry (exclusive) through current exit (inclusive). Confidence limits use
+the same increments. Each retained `kp_baseline` step with a finite
+local negative-log survival increment also has `log_hazard_increment`.
+If all at risk fail, origin survival remains zero. Local factors allow a
+later interval to have positive conditional survival. Zero-length and
+reversed prediction intervals fail atomically. See the [Stanford example](../../examples/heart-cox/README.md).
 
 `predict out, hazjump` reports the reference Breslow increment multiplied by
 exp((current X − reference means)β) at an exact failure knot. Elsewhere it
