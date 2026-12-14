@@ -3776,7 +3776,16 @@ fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
   for option in &options {
     if !matches!(
       option.name.as_str(),
-      "coefficient" | "quantiles" | "seed" | "reps" | "noconstant" | "saving" | "noopen" | "title"
+      "coefficient"
+        | "quantiles"
+        | "seed"
+        | "reps"
+        | "noconstant"
+        | "saving"
+        | "noopen"
+        | "title"
+        | "simultaneous"
+        | "cluster"
     ) {
       return Err(ParseError::new(format!(
         "qregplot unsupported option: {}",
@@ -3794,8 +3803,10 @@ fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
         option.name
       )));
     }
-    if matches!(option.name.as_str(), "noconstant" | "noopen")
-      && option.value != UseOptionValue::Flag
+    if matches!(
+      option.name.as_str(),
+      "noconstant" | "noopen" | "simultaneous"
+    ) && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
         "qregplot {} does not accept a value",
@@ -3855,6 +3866,11 @@ fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
     ));
   }
 
+  let cluster_variable = match parse_identifier_option("qregplot", &options, "cluster")? {
+    None => None,
+    Some(mut names) if names.len() == 1 => names.pop(),
+    Some(_) => return Err(ParseError::new("qregplot cluster expects one variable")),
+  };
   let coefficient_values = parse_identifier_option("qregplot", &options, "coefficient")?;
   let coefficient = coefficient_values
     .and_then(|mut values| (values.len() == 1).then(|| values.pop().unwrap()))
@@ -3901,7 +3917,7 @@ fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
           estimator: RegressEstimator::Ols,
           weight_variable: None,
           robust: false,
-          cluster_variable: None,
+          cluster_variable,
           include_intercept: !options.iter().any(|option| option.name == "noconstant"),
         },
         replications: replications as usize,
@@ -3909,6 +3925,7 @@ fn parse_qregplot_command(body: &str) -> Result<Command, ParseError> {
       },
       quantiles,
       coefficient,
+      simultaneous: options.iter().any(|o| o.name == "simultaneous"),
       saving,
       title,
       open_artifact: !options.iter().any(|option| option.name == "noopen"),

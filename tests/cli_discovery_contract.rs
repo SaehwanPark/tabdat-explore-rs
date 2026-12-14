@@ -294,7 +294,7 @@ fn qregplot_cli_schema_and_help_match_the_installed_contract() {
   assert_eq!(schema["help_topic"], "qregplot");
   assert_eq!(
     schema["syntax"],
-    "qregplot y xvars, coefficient(x) quantiles(values) seed(integer) [reps(200) noconstant] saving(\"file.svg\") noopen [title(\"text\")]"
+    "qregplot y xvars, coefficient(x) quantiles(values) seed(integer) [reps(200) noconstant cluster(unit) simultaneous] saving(\"file.svg\") noopen [title(\"text\")]"
   );
   assert_eq!(
     schema["options"],
@@ -304,6 +304,8 @@ fn qregplot_cli_schema_and_help_match_the_installed_contract() {
       {"name":"seed","required":true},
       {"name":"reps","required":false},
       {"name":"noconstant","required":false},
+      {"name":"cluster","required":false},
+      {"name":"simultaneous","required":false},
       {"name":"saving","required":true},
       {"name":"noopen","required":true},
       {"name":"title","required":false}

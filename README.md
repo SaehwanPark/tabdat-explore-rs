@@ -66,6 +66,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   and test joint restrictions at the median and quartiles.
   [Compare slopes across quantiles](examples/mma04p2qreg/joint.md)
   and estimate the interquartile spread with `sqreg`.
+  [Plot simultaneous bands](examples/mma04p2qreg/bands.md) for one
+  slope and compare household with commune resampling.
 - [How precise is the fitted wage at each grade?](examples/mma09p1np/linear.md)
   Compare classical, HC1 and clustered standard errors, plot pointwise
   confidence limits and test whether schooling slopes differ across groups.

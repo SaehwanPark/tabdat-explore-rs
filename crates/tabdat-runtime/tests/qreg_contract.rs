@@ -378,3 +378,49 @@ fn quantile_without_a_constant_and_real_cons_regressor_are_unambiguous() {
   };
   assert_eq!(c.estimate, fit.coefficients[0].value);
 }
+
+#[test]
+fn cluster_grid_preserves_quantile_state_on_publication_failure_and_success() {
+  let path = std::env::temp_dir().join(format!(
+    "tabdat-grid-{}-{:?}.svg",
+    std::process::id(),
+    std::thread::current().id()
+  ));
+  let _ = fs::remove_file(&path);
+  let mut s = Session::new();
+  let input = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../tabdat-stats/tests/fixtures/cluster-quantile-bootstrap/inputs.csv"
+  );
+  execute(&mut s, &format!("use \"{input}\""));
+  execute(&mut s, "label variable z \"control\"");
+  execute(
+    &mut s,
+    "sqreg y x z, quantiles(.25 .75) seed(918273) reps(4) cluster(group)",
+  );
+  let before = s.state();
+  let cmd = format!(
+    "qregplot y x z, coefficient(z) quantiles(.25 .5 .75) cluster(group) seed(918273) reps(20) simultaneous saving(\"{}\") noopen",
+    path.display()
+  );
+  fail(&mut s, &cmd.replace("cluster(group)", "cluster(absent)"));
+  assert!(!path.exists());
+  assert_eq!(s.state(), before);
+  let ExecutionResult::QuantileSlopePlot(plot) = execute(&mut s, &cmd) else {
+    panic!()
+  };
+  assert_eq!(s.state(), before);
+  let a = plot.analysis;
+  assert_eq!(
+    a.sample.unwrap().retained_indices,
+    (0..100).collect::<Vec<_>>()
+  );
+  assert_eq!(a.cluster_count, Some(20));
+  assert!(a.simultaneous_coverage);
+  let svg = fs::read_to_string(&path).unwrap();
+  assert!(svg.contains("95% simultaneous"));
+  fail(&mut s, &cmd);
+  assert_eq!(s.state(), before);
+  assert_eq!(fs::read_to_string(&path).unwrap(), svg);
+  fs::remove_file(&path).unwrap();
+}

@@ -2990,8 +2990,26 @@ fn quantile_slope_plot(result: &tabdat_domain::QuantileSlopePlotResult) -> Strin
     .map_or((analysis.observation_count, 0), |sample| {
       (sample.total_observations, sample.dropped_observations)
     });
+  let mut bands = if analysis.simultaneous_coverage {
+    format!(
+      "Approximate simultaneous 95% sup-t bands for one slope on {} requested quantiles only.\nCritical value = {} from the empirical 95th percentile of paired maxima (type 1).",
+      analysis.points.len(),
+      inference_number(analysis.critical_value)
+    )
+  } else {
+    "Pointwise 95% normal-approximation bands use estimate ± 1.96 bootstrap SE; no simultaneous-coverage guarantee.".to_owned()
+  };
+  if let (Some(key), Some(count)) = (&analysis.cluster_variable, analysis.cluster_count) {
+    write!(
+      bands,
+      "\nWhole-cluster pairs on {} (G = {}). Assumes many independent groups.",
+      key.escape_debug(),
+      count
+    )
+    .unwrap();
+  }
   let mut output = format!(
-    "SVG quantile slope plot saved to {} ({} x {})\nOutcome: {}; coefficient: {}; N = {}; candidate rows = {}; excluded joint missing/nonfinite = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\nPointwise 95% normal-approximation bands use estimate ± 1.96 bootstrap SE; no simultaneous-coverage guarantee.\nOLS slope on the same sample = {}\n",
+    "SVG quantile slope plot saved to {} ({} x {})\nOutcome: {}; coefficient: {}; N = {}; candidate rows = {}; excluded joint missing/nonfinite = {}; quantiles = {:?}; replications = {}; seed = {}; RNG = {}\n{bands}\nOLS slope on the same sample = {}\n",
     result.path.to_string_lossy().escape_debug(),
     result.width,
     result.height,

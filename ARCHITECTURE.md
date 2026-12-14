@@ -83,9 +83,10 @@ Batch CLI / line session / future MCP transport
 
 For SVG artifacts, execution additionally calls reporting's pure,
 backend-independent SVG builders, then publishes the completed string through
-I/O. The `qregplot` path passes the owned pointwise quantile-slope band result;
-its joint IID pairs bootstrap and same-sample OLS reference are calculated by
-`tabdat-stats`. For histogram kernel overlays, execution groups identical finite
+I/O. The `qregplot` path passes an owned pointwise or finite-grid
+quantile-slope band result. `tabdat-stats` computes the joint row or
+whole-cluster pairs bootstrap, optional sup-t calibration and same-sample
+OLS reference. For histogram kernel overlays, execution groups identical finite
 values in DuckDB. The statistics crate uses these frequencies to compute a
 bandwidth and density coordinates independently of the displayed bars.
 For `bar`, DuckDB groups and orders native category keys before display

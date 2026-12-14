@@ -110,7 +110,7 @@ impl Domain {
 fn finite(value: Option<f64>) -> Option<f64> {
   value.filter(|v| v.is_finite())
 }
-fn tick(value: f64) -> String {
+pub(crate) fn tick(value: f64) -> String {
   if value != 0.0 && (value.abs() < 0.01 || value.abs() >= 1e4) {
     format!("{value:.2e}")
   } else {
@@ -132,7 +132,7 @@ fn py(domain: Domain, value: f64) -> f64 {
 
 // Use decimal steps so comparison graphs show zero and readable physical units.
 // Bound iteration even for adjacent float64 inputs at very large offsets.
-fn line_ticks(domain: Domain) -> Vec<f64> {
+pub(crate) fn line_ticks(domain: Domain) -> Vec<f64> {
   let target = (domain.high - domain.low) / 8.0;
   let unit = 10.0_f64.powf(target.log10().floor());
   let mut ticks = Vec::new();

@@ -21,11 +21,9 @@ impl Session {
     if regression.estimator != RegressEstimator::Ols
       || regression.weight_variable.is_some()
       || regression.robust
-      || regression.cluster_variable.is_some()
     {
       return Err(error(
-        "supports unweighted IID row pairs only; robust, weighted and clustered requests are unsupported"
-          .into(),
+        "use unweighted row pairs or cluster(unit) for whole-cluster pairs".into(),
       ));
     }
     let quantiles = command
@@ -35,19 +33,21 @@ impl Session {
       .collect::<Result<Vec<_>, _>>()
       .map_err(|_| error("quantiles must be finite numeric values".into()))?;
     let problem = self
-      .prepare_regression_problem(regression, None, false)
+      .prepare_regression_problem(regression, None, regression.cluster_variable.is_some())
       .map_err(|e| match e {
         RuntimeError::NoActiveDataset { .. } => RuntimeError::NoActiveDataset {
           command: "qregplot",
         },
         other => error(other.to_string()),
       })?;
-    let analysis = tabdat_stats::quantile_slope_bands(
+    let analysis = tabdat_stats::quantile_slope_bands_with_options(
       &problem,
       &quantiles,
       &command.coefficient,
       command.bootstrap.replications,
       command.bootstrap.seed,
+      regression.cluster_variable.as_deref(),
+      command.simultaneous,
     )
     .map_err(|e| error(e.to_string()))?;
     let rendered = tabdat_reporting::quantile_slope_svg::render_quantile_slope_svg(

@@ -1,5 +1,6 @@
+use crate::scatter_svg::{Domain, label as checked_label, line_ticks, tick};
 use std::fmt::Write;
-use tabdat_stats::QuantileSlopeBandResult;
+use tabdat_stats::{GRID_SUP_T_METHOD, POINTWISE_NORMAL_METHOD, QuantileSlopeBandResult};
 
 const WIDTH: u32 = 900;
 const HEIGHT: u32 = 660;
@@ -18,95 +19,11 @@ pub struct RenderedQuantileSlopeSvg {
   pub height: u32,
 }
 
-fn xml(value: &str) -> Result<String, String> {
-  let mut escaped = String::new();
-  for character in value.chars() {
-    if !(matches!(character, '\t' | '\n' | '\r')
-      || ('\u{20}'..='\u{d7ff}').contains(&character)
-      || ('\u{e000}'..='\u{fffd}').contains(&character)
-      || ('\u{10000}'..='\u{10ffff}').contains(&character))
-    {
-      return Err("plot label contains an invalid XML character".into());
-    }
-    match character {
-      '\t' => escaped.push_str("&#x9;"),
-      '\n' => escaped.push_str("&#xA;"),
-      '\r' => escaped.push_str("&#xD;"),
-      '&' => escaped.push_str("&amp;"),
-      '<' => escaped.push_str("&lt;"),
-      '>' => escaped.push_str("&gt;"),
-      '"' => escaped.push_str("&quot;"),
-      '\'' => escaped.push_str("&apos;"),
-      _ => escaped.push(character),
-    }
-  }
-  Ok(escaped)
-}
-
-fn checked_label(value: &str) -> Result<String, String> {
-  if value.is_empty() || value.chars().count() > 80 {
-    return Err("plot labels must contain 1 to 80 characters".into());
-  }
-  xml(value)
-}
-
-fn tick(value: f64) -> String {
-  if value != 0.0 && (value.abs() < 0.01 || value.abs() >= 1e4) {
-    format!("{value:.2e}")
-  } else {
-    let text = format!("{value:.3}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" {
-      "0".into()
-    } else {
-      text.into()
-    }
-  }
-}
-
-#[derive(Clone, Copy)]
-struct Domain {
-  low: f64,
-  high: f64,
-}
-
 #[derive(Clone, Copy)]
 struct SeriesStyle {
   name: &'static str,
   color: &'static str,
   dash: &'static str,
-}
-
-impl Domain {
-  fn padded(values: impl Iterator<Item = f64>) -> Result<Self, String> {
-    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
-    for value in values {
-      if !value.is_finite() {
-        return Err("plot coordinates must be finite".into());
-      }
-      low = low.min(value);
-      high = high.max(value);
-    }
-    let span = high - low;
-    if !span.is_finite() || span < 0.0 {
-      return Err("plot range has no finite span".into());
-    }
-    let padding = if span == 0.0 {
-      low.abs().max(1.0) * 0.05
-    } else {
-      span * 0.05
-    };
-    low -= padding;
-    high += padding;
-    if !low.is_finite() || !high.is_finite() || high <= low || !(high - low).is_finite() {
-      return Err("plot range cannot be represented with positive finite padding".into());
-    }
-    Ok(Self { low, high })
-  }
-
-  fn fraction(self, value: f64) -> f64 {
-    (value - self.low) / (self.high - self.low)
-  }
 }
 
 fn map_x(domain: Domain, value: f64) -> f64 {
@@ -162,8 +79,51 @@ pub fn render_quantile_slope_svg(
       .chain([result.ols_coefficient]),
   )?;
 
+  let joint = result.simultaneous_coverage;
+  let method = if joint {
+    GRID_SUP_T_METHOD
+  } else {
+    POINTWISE_NORMAL_METHOD
+  };
+  if result.band_method != method
+    || !result.critical_value.is_finite()
+    || result.critical_value <= 0.
+    || result.confidence_level != 95.
+    || (!joint && result.critical_value != 1.96)
+    || result.cluster_count.is_some() != result.cluster_variable.is_some()
+  {
+    return Err("inconsistent slope-band calibration".into());
+  }
+  let calibration = if joint {
+    "Approximate 95% simultaneous sup-t bands for one slope on the requested quantile grid only. Lines connect the evaluated points."
+  } else {
+    "Pointwise 95% normal-approximation coefficient bands, estimate plus or minus 1.96 bootstrap standard errors. No simultaneous-coverage guarantee."
+  };
+  let sampling = if let (Some(key), Some(groups)) = (&result.cluster_variable, result.cluster_count)
+  {
+    format!(
+      "Whole-cluster pairs, {} groups on {}.",
+      groups,
+      checked_label(key)?
+    )
+  } else {
+    "IID row pairs.".to_owned()
+  };
+  let extended = joint || result.cluster_count.is_some();
+  let (extra, description) = if extended {
+    let value = result.critical_value;
+    (
+      format!(
+        " data-critical-value=\"{value:e}\" data-replications=\"{}\"",
+        result.replications
+      ),
+      format!("{calibration} {sampling} Critical value {value}."),
+    )
+  } else {
+    (String::new(), calibration.to_owned())
+  };
   let mut svg = format!(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{WIDTH}\" height=\"{HEIGHT}\" viewBox=\"0 0 {WIDTH} {HEIGHT}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{PLOT_WIDTH}\" data-plot-height=\"{PLOT_HEIGHT}\" data-point-count=\"{}\" data-outcome=\"{outcome}\" data-coefficient=\"{coefficient}\" data-band-method=\"pointwise_normal_fixed_1.96\" data-simultaneous-coverage=\"false\"><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">Pointwise 95% normal-approximation coefficient bands, estimate plus or minus 1.96 bootstrap standard errors. No simultaneous-coverage guarantee. Outcome {outcome}; coefficient {coefficient}.</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{WIDTH}\" height=\"{HEIGHT}\" viewBox=\"0 0 {WIDTH} {HEIGHT}\" role=\"img\" aria-labelledby=\"plot-title plot-description\" data-x-min=\"{:e}\" data-x-max=\"{:e}\" data-y-min=\"{:e}\" data-y-max=\"{:e}\" data-plot-left=\"{LEFT}\" data-plot-top=\"{TOP}\" data-plot-width=\"{PLOT_WIDTH}\" data-plot-height=\"{PLOT_HEIGHT}\" data-point-count=\"{}\" data-outcome=\"{outcome}\" data-coefficient=\"{coefficient}\" data-band-method=\"{method}\" data-simultaneous-coverage=\"{joint}\"{extra}><title id=\"plot-title\">{title}</title><desc id=\"plot-description\">{description} Outcome {outcome}; coefficient {coefficient}.</desc><rect width=\"100%\" height=\"100%\" fill=\"white\"/><g font-family=\"sans-serif\" font-size=\"12\" fill=\"#222\">",
     x_domain.low,
     x_domain.high,
     y_domain.low,
@@ -175,18 +135,37 @@ pub fn render_quantile_slope_svg(
     "<text x=\"450\" y=\"30\" text-anchor=\"middle\" font-size=\"18\">{title}</text>"
   )
   .unwrap();
-  for index in 0..=5 {
-    let fraction = f64::from(index) / 5.0;
-    let (x, y) = (
-      LEFT + PLOT_WIDTH * fraction,
-      TOP + PLOT_HEIGHT * (1.0 - fraction),
+  if extended {
+    let label = if joint {
+      "95% simultaneous at marked quantiles"
+    } else {
+      "Pointwise 95% bands"
+    };
+    let unit = result.cluster_count.map_or_else(
+      || "IID row pairs".to_owned(),
+      |g| format!("{g} whole groups"),
     );
     writeln!(
+      svg,
+      "<text x=\"450\" y=\"54\" text-anchor=\"middle\" font-size=\"13\" fill=\"#374b60\">{label}  ·  {unit}  ·  {} draws  ·  critical value {:.3}</text>",
+      result.replications, result.critical_value
+    ).unwrap();
+  }
+  if extended {
+    grid_axes(&mut svg, x_domain, y_domain, &result.quantiles);
+  } else {
+    for index in 0..=5 {
+      let fraction = f64::from(index) / 5.0;
+      let (x, y) = (
+        LEFT + PLOT_WIDTH * fraction,
+        TOP + PLOT_HEIGHT * (1.0 - fraction),
+      );
+      writeln!(
       svg,
       "<path d=\"M{LEFT} {y}h{PLOT_WIDTH}M{x} {TOP}v{PLOT_HEIGHT}\" fill=\"none\" stroke=\"#ddd\"/>"
     )
     .unwrap();
-    writeln!(
+      writeln!(
       svg,
       "<text x=\"{}\" y=\"{}\" text-anchor=\"end\">{}</text><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{}</text>",
       LEFT - 8.0,
@@ -196,6 +175,7 @@ pub fn render_quantile_slope_svg(
       tick(x_domain.low + (x_domain.high - x_domain.low) * fraction)
     )
     .unwrap();
+    }
   }
   writeln!(
     svg,
@@ -203,6 +183,17 @@ pub fn render_quantile_slope_svg(
   )
   .unwrap();
 
+  if joint {
+    // Mark the finite family explicitly. Connecting lines are visual guides.
+    for point in &result.points {
+      let x = map_x(x_domain, point.quantile);
+      let top = map_y(y_domain, point.upper);
+      let bottom = map_y(y_domain, point.lower);
+      writeln!(svg,
+        "<path class=\"grid-interval\" d=\"M{x} {top}V{bottom}\" stroke=\"#9ecae0\" stroke-width=\"3\"/>"
+      ).unwrap();
+    }
+  }
   for (style, value) in [
     (
       SeriesStyle {
@@ -265,6 +256,15 @@ pub fn render_quantile_slope_svg(
     y_domain,
   );
 
+  if joint {
+    for p in &result.points {
+      writeln!(
+        svg, "<circle class=\"grid-estimate\" cx=\"{}\" cy=\"{}\" r=\"4\" fill=\"#0072B2\" stroke=\"white\"><title>Quantile {} · {:.5} [{:.5}, {:.5}]</title></circle>",
+        map_x(x_domain, p.quantile), map_y(y_domain, p.estimate), p.quantile, p.estimate, p.lower, p.upper
+      ).unwrap();
+    }
+  }
+
   for (index, (name, color, dash)) in [
     ("Upper 95% confidence band", "#999999", "5 3"),
     ("Quantile slope coefficient", "#0072B2", "none"),
@@ -289,6 +289,52 @@ pub fn render_quantile_slope_svg(
     width: WIDTH,
     height: HEIGHT,
   })
+}
+
+// Show the actual grid. Skip only labels that would overlap, keeping a
+// tick and a full-precision tooltip for every requested quantile.
+fn grid_axes(svg: &mut String, xd: Domain, yd: Domain, quantiles: &[f64]) {
+  let mut edge = 0.;
+  let bottom = TOP + PLOT_HEIGHT;
+  for &tau in quantiles {
+    let x = map_x(xd, tau);
+    let label = tau.to_string();
+    let half = 3.6 * label.len() as f64;
+    writeln!(
+      svg,
+      "<path d=\"M{x} {bottom}v5\" stroke=\"#444\"><title>{label}</title></path>"
+    )
+    .unwrap();
+    if x - half >= edge && x + half < f64::from(WIDTH) {
+      writeln!(
+        svg,
+        "<text class=\"grid-quantile\" x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{label}</text>",
+        bottom + 20.
+      )
+      .unwrap();
+      edge = x + half + 5.;
+    }
+  }
+  let values = line_ticks(yd);
+  let precise = values.windows(2).any(|pair| tick(pair[0]) == tick(pair[1]));
+  for value in values {
+    let y = map_y(yd, value);
+    let label = if precise {
+      format!("{value:e}")
+    } else {
+      tick(value)
+    };
+    let color = if value == 0. { "#899baa" } else { "#e0e5e9" };
+    let fit = if label.len() > 8 {
+      " textLength=\"55\" lengthAdjust=\"spacingAndGlyphs\""
+    } else {
+      ""
+    };
+    writeln!(svg,
+      "<path d=\"M{LEFT} {y}h{PLOT_WIDTH}\" stroke=\"{color}\"/><text x=\"{}\" y=\"{}\" text-anchor=\"end\"{fit}>{label}</text>",
+      LEFT - 8., y + 4.
+    ).unwrap();
+  }
 }
 
 fn write_series(

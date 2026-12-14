@@ -16,6 +16,10 @@ fn result() -> QuantileSlopeBandResult {
     band_method: "pointwise_normal_fixed_1.96".into(),
     covariance_convention: "common_iid_pairs_b_minus_1".into(),
     simultaneous_coverage: false,
+    cluster_variable: None,
+    cluster_count: None,
+    cluster_sizes: None,
+    replicate_observation_counts: None,
     ols_coefficient: 0.55,
     points: vec![
       QuantileSlopeBandPoint {
@@ -110,5 +114,36 @@ fn rejects_misaligned_or_invalid_band_rows_before_svg_publication() {
   assert!(render_quantile_slope_svg(&data, None).is_err());
   let mut data = result();
   data.outcome = "bad\u{1}".into();
+  assert!(render_quantile_slope_svg(&data, None).is_err());
+}
+
+#[test]
+fn simultaneous_svg_marks_only_evaluated_quantiles_and_explains_resampling() {
+  let mut data = result();
+  data.simultaneous_coverage = true;
+  data.critical_value = 2.5;
+  data.band_method = tabdat_stats::GRID_SUP_T_METHOD.into();
+  data.reference_distribution = "bootstrap_max_absolute_standardized_deviation".into();
+  data.covariance_convention = "common_whole_cluster_pairs_b_minus_1".into();
+  data.cluster_variable = Some("A&B".into());
+  data.cluster_count = Some(5);
+  for p in &mut data.points {
+    p.lower = p.estimate - 2.5 * p.standard_error;
+    p.upper = p.estimate + 2.5 * p.standard_error;
+  }
+  let svg = render_quantile_slope_svg(&data, None).unwrap().svg;
+  assert_eq!(svg.matches("class=\"grid-estimate\"").count(), 2);
+  assert_eq!(svg.matches("class=\"grid-interval\"").count(), 2);
+  assert!(svg.contains("data-simultaneous-coverage=\"true\""));
+  assert!(svg.contains("requested quantile grid only"));
+  assert!(svg.contains("5 groups on A&amp;B"));
+  assert_eq!(svg.matches("class=\"grid-quantile\"").count(), 2);
+  assert!(svg.contains(">0.25</text>"));
+  assert!(svg.contains(">0.75</text>"));
+  assert!(!svg.contains("1.96"));
+  data.cluster_variable = None;
+  assert!(render_quantile_slope_svg(&data, None).is_err());
+  data.cluster_count = None;
+  data.band_method = "invalid".into();
   assert!(render_quantile_slope_svg(&data, None).is_err());
 }

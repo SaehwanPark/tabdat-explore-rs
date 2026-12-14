@@ -2,6 +2,8 @@
 
 See the [original Stata-file replay](original_dta.md) to reproduce both
 figures without ASCII rounding and inspect all paired coefficient draws.
+For approximate joint coverage on the requested grid, see the
+[simultaneous band extension](bands.md).
 
 This native workflow implements the bounded Figure 4.1 analysis in the
 Cameron–Trivedi (2005) §4.6.4 author program

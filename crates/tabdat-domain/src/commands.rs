@@ -1432,6 +1432,9 @@ pub struct QregPlotCommand {
   pub quantiles: Vec<String>,
   /// Listed predictor whose coefficient is plotted.
   pub coefficient: String,
+  /// Calibrate one sup-t critical value on the requested quantiles.
+  #[serde(default, skip_serializing_if = "is_false")]
+  pub simultaneous: bool,
   /// Required SVG output path; publication never replaces an existing file.
   pub saving: Option<String>,
   /// Optional plot title; the renderer rejects invalid XML text or labels.
