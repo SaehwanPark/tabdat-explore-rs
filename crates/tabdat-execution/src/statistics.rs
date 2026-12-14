@@ -1807,8 +1807,11 @@ impl Session {
         message: "predict positive requires a prior successful hurdle fit".into(),
       });
     }
-    if matches!(self.estimation, Some(EstimationState::BayesLinearFit(_))) {
-      return self.execute_bayesian_linear_prediction(command);
+    if matches!(
+      self.estimation,
+      Some(EstimationState::RegularizedFit(_) | EstimationState::BayesLinearFit(_))
+    ) {
+      return self.execute_shrinkage_prediction(command);
     }
     if matches!(self.estimation, Some(EstimationState::DidFit(_))) {
       return self.execute_did_prediction(command);

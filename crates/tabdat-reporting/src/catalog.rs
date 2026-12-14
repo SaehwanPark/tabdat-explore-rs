@@ -984,7 +984,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -1003,7 +1003,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "elasticnet model y x".to_string(),
+      syntax: "elasticnet linear y xvars [, alpha(1) l1_ratio(0.5) noconstant]".to_string(),
     }),
     "encode" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1340,7 +1340,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -1355,7 +1355,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "lasso model y x".to_string(),
+      syntax: "lasso linear y xvars [, alpha(1) noconstant]".to_string(),
     }),
     "lincom" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1626,7 +1626,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -1645,7 +1645,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "postlasso model y x".to_string(),
+      syntax: "postlasso linear y xvars [, alpha(1) robust noconstant]".to_string(),
     }),
     "predict" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {
@@ -1934,7 +1934,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -1949,7 +1949,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "ridge model y x".to_string(),
+      syntax: "ridge linear y xvars [, alpha(1) noconstant]".to_string(),
     }),
     "run" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

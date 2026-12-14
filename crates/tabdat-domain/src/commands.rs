@@ -340,13 +340,13 @@ pub enum Command {
   },
   /// Fit a spatial autoregressive regression model (execution is deferred).
   Spregress { command: SpregressCommand },
-  /// Fit a lasso regularized regression model (execution is deferred).
+  /// Fit a lasso regularized regression model.
   Lasso { command: LassoCommand },
-  /// Fit a post-lasso OLS regression model (execution is deferred).
+  /// Fit a post-lasso OLS regression model.
   Postlasso { command: PostlassoCommand },
-  /// Fit a ridge regularized regression model (execution is deferred).
+  /// Fit a ridge regularized regression model.
   Ridge { command: RidgeCommand },
-  /// Fit an elastic net regularized regression model (execution is deferred).
+  /// Fit an elastic net regularized regression model.
   Elasticnet { command: ElasticnetCommand },
   /// Fit a cross-validated lasso model (execution is deferred).
   Cvlasso { command: CvlassoCommand },
@@ -1179,8 +1179,7 @@ pub struct SpregressCommand {
   pub robust: bool,
 }
 
-/// The parser-only `lasso` form retained for a later statistical runtime
-/// slice.
+/// Options for Lasso linear regression.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LassoCommand {
   /// The dependent variable.
@@ -1189,12 +1188,11 @@ pub struct LassoCommand {
   pub predictors: Vec<String>,
   /// Regularization penalty parameter, retained as string spelling.
   pub alpha: String,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether to include an unpenalized intercept.
   pub include_intercept: bool,
 }
 
-/// The parser-only `postlasso` form retained for a later statistical runtime
-/// slice.
+/// Options for Lasso selection and a least-squares refit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PostlassoCommand {
   /// The dependent variable.
@@ -1203,14 +1201,13 @@ pub struct PostlassoCommand {
   pub predictors: Vec<String>,
   /// Regularization penalty parameter, retained as string spelling.
   pub alpha: String,
-  /// Request robust covariance in the eventual runtime.
+  /// Request HC1 covariance for the selected OLS refit.
   pub robust: bool,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether to include an unpenalized intercept.
   pub include_intercept: bool,
 }
 
-/// The parser-only `ridge` form retained for a later statistical runtime
-/// slice.
+/// Options for ridge linear regression.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RidgeCommand {
   /// The dependent variable.
@@ -1219,12 +1216,11 @@ pub struct RidgeCommand {
   pub predictors: Vec<String>,
   /// Regularization penalty parameter, retained as string spelling.
   pub alpha: String,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether to include an unpenalized intercept.
   pub include_intercept: bool,
 }
 
-/// The parser-only `elasticnet` form retained for a later statistical runtime
-/// slice.
+/// Options for elastic net linear regression.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ElasticnetCommand {
   /// The dependent variable.
@@ -1235,7 +1231,7 @@ pub struct ElasticnetCommand {
   pub alpha: String,
   /// Elastic net mixing parameter between 0 and 1 inclusive, retained as string spelling.
   pub l1_ratio: String,
-  /// Whether the eventual runtime should include an intercept.
+  /// Whether to include an unpenalized intercept.
   pub include_intercept: bool,
 }
 

@@ -50,7 +50,8 @@ pub struct BayesianRidgeResult {
   pub posterior_covariance: Vec<Vec<f64>>,
 }
 
-struct Spectrum {
+/// Orthogonal design shared by fixed and empirical ridge penalties.
+pub(crate) struct Spectrum {
   x_mean: Vec<f64>,
   y_mean: f64,
   axes: Vec<Vec<f64>>,
@@ -72,7 +73,7 @@ fn failed(reason: &str) -> StatsError {
 }
 
 impl Spectrum {
-  fn new(problem: &EstimationProblem, y_bar: f64) -> Result<Self, StatsError> {
+  pub(crate) fn new(problem: &EstimationProblem, y_bar: f64) -> Result<Self, StatsError> {
     let x = &problem.design_matrix;
     let p = problem.predictor_names.len();
     let mut x_mean = vec![0.; p];
@@ -192,6 +193,17 @@ impl Spectrum {
       rss,
       inverse,
     })
+  }
+
+  /// Solve a fixed penalty on the unscaled RSS, without a prior update.
+  pub(crate) fn ridge_slopes(
+    &self,
+    problem: &EstimationProblem,
+    penalty: f64,
+  ) -> Result<Vec<f64>, StatsError> {
+    self.check_resolution(penalty)?;
+    let step = self.solve(problem, penalty)?;
+    Ok(step.slopes)
   }
 
   fn covariance(&self, inverse: &[f64], alpha: f64) -> Result<Vec<Vec<f64>>, StatsError> {

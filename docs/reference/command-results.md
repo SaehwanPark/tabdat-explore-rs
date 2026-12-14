@@ -800,6 +800,56 @@ each retained period. A failed fit clears stale estimation.
   declaration. It omits absorbed effects. Failed predictions preserve data
   and estimation. See the [independent comparison](../../examples/mma25p1treatment/did.md).
 
+## Fixed-penalty linear models
+
+Use unweighted numeric columns, a positive finite alpha (default 1)
+and an optional `noconstant`. The CLI-v1 result names are as follows.
+All models use the same complete finite rows across y and every candidate.
+
+| Command | Result | L1 weight | L2 weight |
+| --- | --- | ---: | ---: |
+| `lasso linear y xvars` | `LassoRegressionResult` | alpha | 0 |
+| `ridge linear y xvars` | `RidgeRegressionResult` | 0 | alpha/N |
+| `elasticnet linear y xvars` | `ElasticnetRegressionResult` | alpha × r | alpha × (1−r) |
+| `postlasso linear y xvars` | `PostlassoRegressionResult` | alpha | 0 |
+
+- `penalized_objective` is RSS/(2N) plus `l1_penalty` times the sum of
+  absolute slopes plus `l2_penalty` times half the sum of squared slopes.
+  `alpha` uses the command's native scale. `l1_ratio` is r in [0,1] for
+  elastic net (default 0.5) and null otherwise. An included intercept
+  is unpenalized. Slopes retain the input units.
+- `estimator`, `outcome`, `predictors`, `include_intercept`, `observation_count`
+  and `sample` describe the fitted design, retained N and the total and
+  dropped counts. `penalized_intercept` and `penalized_slopes` report the
+  first fit in candidate order. `selected_predictors` lists slopes with
+  magnitude above `selection_threshold` (1e-12). Only `postlasso` uses
+  the list to reduce the design.
+- `solver` is `jacobi_svd` for a purely quadratic penalty, otherwise
+  `cyclic_coordinate_descent`. For the latter, `sweeps` counts full passes.
+  `kkt_error` measures the maximum coordinate violation on the internally
+  scaled columns relative to the largest absolute scaled response cross
+  product per row. Require at most 1e-12 within 10,000 sweeps. On collinear
+  Lasso designs the chosen solution can depend on column order.
+- `coefficients`, `rss` and `r_squared` describe the final model.
+  The three penalized fits use centered R² even with `noconstant`.
+  Zero total variation gives null. Direct fits give no sampling uncertainty.
+- `postlasso` refits OLS on the screen without changing rows. `covariance`
+  is `nonrobust` or `robust` (HC1), with a full `covariance_matrix` in
+  coefficient order. `residual_df` is N−K, `root_mse` uses that divisor
+  and `adjusted_r_squared` uses centered or uncentered total variation
+  according to the intercept. Each coefficient has a standard error,
+  t statistic and two-sided p-value when defined. `inference` is
+  `fixed_selected_design_only`. Selection uncertainty is ignored.
+  No-intercept empty screens, rank failures and N ≤ K stop the refit.
+- `predict name [, xb | residuals]` uses the current rows. A direct model
+  requires all original predictors. The selected OLS refit requires only
+  its retained columns. Only residuals require the outcome. Missing or
+  nonfinite required values give NULL. Prediction errors preserve the
+  fit. A failed fit clears active inference and leaves named reports alone.
+- Up to 100,000 source rows and 1 to 64 distinct predictors, with
+  N × P² ≤ 20 million for P candidate slopes. Unresolved numeric scales
+  and nonconvergence fail. See [RAND spending](../../examples/mma16p3selection/regularized.md).
+
 ## Direct Bayesian ridge
 
 `bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]` returns

@@ -161,6 +161,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-RAND-DESIGN | §16.6, `mma16p3selection.do` §§2C and 2D | [Condition indices, auxiliary regressions and manual second stages](../../examples/mma16p3selection/diagnostics.md) on the full and positive-spender designs. All four printed indices and 398 other direct fields agree. Nine R interval endpoints differ |
 | MMA-RAND-LEVELS | §16.6, `mma16p3selection.do` §§2A, 2B and 4 | Validated [joint ML and two-step lognormal moments](../../examples/mma16p3selection/levels.md) on 5,574 year-2 records. Independent R integration checks 22,296 predictions. Historical approximation agrees on 269 of 276 printed values. Seven differences involve four ML extrema |
 | MMA-RAND-RIDGE | §16.6 pp. 553–556, positive-spending design from `mma16p3selection.do` §1 | Validated [empirical Bayes method extension](../../examples/mma16p3selection/bayes.md). Independent R checks of conditional slope posteriors and precision updates across three specifications. No printed target for ridge |
+| MMA-RAND-PENALTY | §16.6 pp. 553–556, 17 predictors of positive log spending in the original year-two DTA | Validated [fixed-penalty method extension](../../examples/mma16p3selection/regularized.md). Two age units change the Lasso selection from ten to eleven predictors. The HC1 refits condition on the selected columns. No historical regularization target |
 | MMA-RAND-TWO-PART | §16.6 pp. 553–556, `mma16p3selection.do` §1 | Validated [two-part dollar comparisons](../../examples/mma16p3selection/twopart.md) on the original `randdata.dta`. Independent R extraction, 5,574 ordered records, both fits, 4,281 positive outcomes, 48 matrix cells, 60 printed fields. Separate ASCII replay identifies five input precision differences. No household adjustment |
 | MMA-RAND-REPORTS | §16.6 Table 16.1 p. 554, `mma16p3selection.do` §3 | Validated [four named analyses and two report panels](../../examples/mma16p3selection/reports.md) with separate 5,574 and 4,281 row samples, 111 coefficient rows, 239 printed fields, nine unavailable cells, joint ML covariance, independence LR and coefficient-count AIC and BIC. No cluster correction |
 | MMA-SELECTION | pp. 553–556, 565, RAND; `randdata.dta` / `mma16p3selection.asc` | Partial — independently validated source-pinned two-part probit/selected OLS, default joint IID Gaussian Heckman ML, explicit corrected two-step and current point projections | [Reproduction and limits](../../examples/mma16p3selection/README.md): year-2 ordered 5,574×20 ASCII export, 4,281 selected/1,293 unselected; base-R full joint likelihood/score/observed information, exact source membership, every 38×38 ML covariance entry, two-part and two-step covariance, likelihood/scale/correlation/LR values, and all 55,740 prediction cells checked. Printed author ML points agree to displayed precision; no exclusion restriction, IID rather than household-cluster covariance, and zero-filled log expenditure interpretation remain explicit. General two-part estimation, other selection illustrations, prediction uncertainty and Chapter16 remain required |
@@ -1164,6 +1165,18 @@ precisions. Six synthetic cases cover both intercept choices, a capped
 update, rank loss and more predictors than rows. Extreme scale failures
 and atomic prediction failures have separate tests. The extension neither
 adjusts for selection nor carries a historical table target.
+
+### MMA-RAND-PENALTY
+
+[The fixed-penalty extension](../../examples/mma16p3selection/regularized.md)
+uses the same 5,574 source rows and 4,281 positive spenders. An independent
+bounded optimizer, direct stationarity checks and R OLS refits verify eight
+designs, 571 fit fields including 265 covariance entries, all projections
+and residuals with their missing masks. The 16-row fixture adds 176
+checks including classical and HC1 uncertainty, a no-intercept refit and
+an empty screen. Tests also cover collinear columns, missing candidates,
+failed predictions and failed refits. The selected OLS t tests ignore
+variable selection. The reported R² values describe the estimation sample.
 
 ### MMA-RAND-TWO-PART
 

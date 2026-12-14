@@ -17,6 +17,10 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - `predict name, posterior_predictive saving("draws.parquet")` writes
   one new file and leaves the table unchanged. Omit `interval` and `std`.
   See `help bayes_prefix` for the file schema and limits.
+- After `lasso`, `ridge` or `elasticnet`, `xb` uses all current candidate
+  predictors even for a zero slope. After `postlasso`, it uses only
+  selected predictors and the OLS refit. `residuals` also requires
+  the current outcome. Nonfinite or missing inputs give NULL.
 - After `bayes linear`, `xb` (default) uses current predictors and the
   empirical Bayes slope means and plug-in intercept. `residuals` requires
   the current outcome. See `help bayes`.

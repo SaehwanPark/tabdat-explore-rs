@@ -1,18 +1,29 @@
 # lasso
 
-How to invoke:
-`lasso linear y x1 x2 [, alpha(<num>) noconstant]`
+`lasso linear y xvars [, alpha(1) noconstant]`
 
-What it does:
-Fit a bounded L1-penalized linear model using a fixed penalty level.
+Lasso uses a fixed positive `alpha` on unweighted numeric data.
+The penalty applies to slopes in the supplied predictor units. An included
+intercept is unpenalized. Changing measurement units can change the fit.
 
-What problem it answers:
-How do I shrink coefficients and perform basic linear regularization in one command?
+The objective is RSS/(2N) + alpha × sum(abs(b)). A larger penalty can set
+more slopes to zero. With correlated or redundant columns several minimizers
+can have identical predictions. Coordinate updates follow command order.
 
-Examples:
-- `lasso linear wage educ exper`
-- `lasso linear wage educ exper, alpha(0.25)`
-- `lasso linear wage educ exper, noconstant`
+```text
+lasso linear wage educ exper, alpha(0.05)
+predict fitted, xb
+predict error, residuals
+```
 
-Links:
-- `docs/microecometrics_topics.md`
+The sample excludes rows missing any candidate or the outcome, including
+nonfinite entries. Up to 100,000 source rows and 64 distinct predictors
+are supported, with N × P² at most 20 million on complete rows. Coordinate
+descent checks relative stationarity to 1e-12 in at most 10,000 sweeps.
+
+`predict` requires all supplied predictors, including those with zero slopes.
+`xb` is the default and uses the current data. Only `residuals` needs
+the current outcome. Incomplete inputs yield NULL. Prediction errors
+preserve the fit. A failed estimation clears the active fit.
+Penalized slopes are point estimates. No coefficient tests are reported.
+Use `help postlasso` for a related fixed-penalty workflow.
