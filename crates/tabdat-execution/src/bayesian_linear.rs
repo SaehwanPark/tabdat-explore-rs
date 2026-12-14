@@ -17,6 +17,7 @@ impl Session {
     outcome: &str,
     predictors: &[String],
     include_intercept: bool,
+    binary: bool,
     fail: impl Fn(String) -> RuntimeError,
   ) -> Result<EstimationProblem, RuntimeError> {
     let dataset = self
@@ -53,14 +54,23 @@ impl Session {
           let i = total;
           total += 1;
           cells.clear();
+          let mut exact = true;
           for j in 0..projection.len() {
             let value = row
               .cell(j)
               .map_err(|_| fail("could not read numeric input".into()))?;
+            if binary && j == 0 {
+              exact = crate::binary::exact_binary_outcome(value);
+            }
             let Some(v) = cell_to_f64(value).filter(|v| v.is_finite()) else {
               return Ok(());
             };
             cells.push(v);
+          }
+          if !exact {
+            return Err(fail(
+              "logit requires binary responses coded as 0 or 1".into(),
+            ));
           }
           retained.push(i);
           y.push(cells[0]);
@@ -90,6 +100,7 @@ impl Session {
       &c.outcome,
       &c.predictors,
       c.include_intercept,
+      false,
       failed,
     )?;
     let max = usize::try_from(c.n_iter).map_err(|_| failed("invalid iteration limit"))?;

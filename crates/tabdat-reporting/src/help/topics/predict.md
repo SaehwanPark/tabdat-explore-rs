@@ -4,7 +4,11 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
-- After `bayes: regress`, use `predict name, posterior_predictive`.
+- After `bayes: logit`, `predict p, pr interval` reports the posterior
+  mean of the fitted probability and pointwise equal-tail credible limits.
+  Omit `interval` for the mean alone. `posterior_predictive` simulates
+  binary choices, so its mean is the fraction of ones across simulations.
+- After `bayes: regress` or `bayes: logit`, use `predict name, posterior_predictive`.
   Each retained draw contributes one simulated response per complete
   predictor row. The mean goes in `name`. Add `interval level(90)` for
   `name_lower` and `name_upper` (central 90%, default 95%) and/or `std`

@@ -1,5 +1,7 @@
 use crate::*;
-use tabdat_stats::{BayesMcmcOptions, BayesMcmcResult, BayesPrior, fit_bayes_gaussian};
+use tabdat_stats::{
+  BayesMcmcOptions, BayesMcmcResult, BayesPrior, fit_bayes_gaussian, fit_bayes_logit,
+};
 
 fn failed(message: impl ToString) -> RuntimeError {
   RuntimeError::BayesMcmcFailed {
@@ -50,27 +52,43 @@ impl Session {
     c: &BayesPrefixCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     self.estimation = None;
-    let Command::Regress { command } = c.command.as_ref() else {
-      return Err(failed("posterior simulation currently requires regress"));
+    let (name, outcome, predictors, intercept, binary) = match c.command.as_ref() {
+      Command::Regress { command }
+        if command.estimator == RegressEstimator::Ols
+          && command.weight_variable.is_none()
+          && !command.robust
+          && command.cluster_variable.is_none() =>
+      {
+        (
+          "bayes: regress",
+          &command.outcome,
+          &command.predictors,
+          command.include_intercept,
+          false,
+        )
+      }
+      Command::Logit { command } if !command.robust && command.cluster_variable.is_none() => (
+        "bayes: logit",
+        &command.outcome,
+        &command.predictors,
+        command.include_intercept,
+        true,
+      ),
+      _ => {
+        return Err(failed(
+          "requires unweighted regress or logit without robust or cluster",
+        ));
+      }
     };
-    if command.estimator != RegressEstimator::Ols
-      || command.weight_variable.is_some()
-      || command.robust
-      || command.cluster_variable.is_some()
-    {
-      return Err(failed(
-        "requires unweighted regress without robust or cluster",
-      ));
-    }
     let opts = options(c)?;
-    let problem = self.numeric_linear_sample(
-      "bayes: regress",
-      &command.outcome,
-      &command.predictors,
-      command.include_intercept,
-      failed,
-    )?;
-    let fit = fit_bayes_gaussian(&problem, &opts).map_err(failed)?;
+    let problem =
+      self.numeric_linear_sample(name, outcome, predictors, intercept, binary, failed)?;
+    let fit = if binary {
+      fit_bayes_logit(&problem, &opts)
+    } else {
+      fit_bayes_gaussian(&problem, &opts)
+    }
+    .map_err(failed)?;
     self.estimation = Some(EstimationState::BayesMcmcFit(Box::new(fit.clone())));
     Ok(ExecutionResult::BayesMcmc(Box::new(fit)))
   }
@@ -120,12 +138,14 @@ impl Session {
         "posterior_predictive requires a prior successful MCMC fit",
       ));
     };
-    if c.kind != PredictKind::PosteriorPredictive
+    let probability = fit.command_name == "logit" && c.kind == PredictKind::Pr;
+    if (!probability && c.kind != PredictKind::PosteriorPredictive)
+      || (probability && (c.std || c.saving.is_some()))
       || c.count_cutoff_variable.is_some()
       || c.saving.is_some() && (c.std || c.interval)
     {
       return Err(failed(
-        "use predict name, posterior_predictive with std and/or interval, or saving(path) alone",
+        "use posterior_predictive with std and/or interval or saving(path) alone, or pr [interval] after bayes: logit",
       ));
     }
     if data.row_count > 100_000 {
@@ -169,7 +189,12 @@ impl Session {
     }
     let mut columns = vec![vec![None; data.row_count as usize]; targets.len()];
     for (row, x) in rows {
-      let v = fit.predictive_summary(row, &x, level).map_err(failed)?;
+      let v = if probability {
+        fit.probability_summary(&x, level)
+      } else {
+        fit.predictive_summary(row, &x, level)
+      }
+      .map_err(failed)?;
       columns[0][row] = Some(v.mean);
       if let Some((lower, upper)) = v.interval {
         columns[1][row] = Some(lower);

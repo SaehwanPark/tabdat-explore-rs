@@ -1,8 +1,9 @@
 # bayes
 
-`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant]`
+`bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant]`
 
-Use `bayes: regress` to sample the full Gaussian posterior. See
+Use `bayes: regress` to sample the full Gaussian posterior and
+`bayes: logit` for binary responses. See
 `help bayes_prefix` for priors, diagnostics, prediction and limits.
 
 ## bayes linear
