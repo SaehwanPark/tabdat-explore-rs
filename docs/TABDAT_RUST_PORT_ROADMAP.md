@@ -121,7 +121,10 @@ The [companion-program index](reference/mma-program-inventory.md) covers the
 indexes all 145 numbered items in the first edition. Use
 `python3 tools/check_mma_inventory.py --open` for unresolved calculations.
 Continue identifying worked examples outside the numbered lists and checking
-remaining outputs against the original designs. For every selected illustration,
+remaining outputs against the original designs. For example,
+[Figure 12.1](../examples/mma12p3draws/halton.md) checks 100 printed
+Halton locations and specifies the three comparison streams.
+For every selected illustration,
 record the edition and locator, source and provenance, preparation, estimation
 sample, design and estimand, inference/reference, post-estimation outputs,
 failure case, executable entry point and independent evidence. Mark it planned,
