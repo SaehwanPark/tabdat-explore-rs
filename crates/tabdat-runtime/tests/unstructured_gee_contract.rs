@@ -506,3 +506,112 @@ fn group_adjustment_does_not_change_working_fits_and_follows_saved_covariance() 
     assert_eq!(before, s.state());
   }
 }
+
+#[test]
+fn gaussian_draw_tables_match_paired_refits_and_leave_the_source_model_intact() {
+  use CellValue::{Float, SignedInteger, Text};
+  use tabdat_domain::BootstrapDrawsReport;
+  let fixture = Fixture::new();
+  for (method, rows) in [
+    ("model(gaussian_ar1_gee) time(year)", "true"),
+    ("model(gaussian_exchangeable_gee)", "year > 0 OR id % 2 = 0"),
+  ] {
+    let mut session = Session::new();
+    run(
+      &mut session,
+      &format!("use \"{}\"", fixture.0.join("input.csv").display()),
+    );
+    run(
+      &mut session,
+      &format!("sql SELECT * FROM active WHERE {rows} ORDER BY year DESC, id DESC into source"),
+    );
+    run(&mut session, "regress y x");
+    run(&mut session, "estimates store original");
+    let base = format!("bootstrap y x, {method} cluster(id) seed(10001) reps(8)");
+    let original = run(&mut session, &base);
+    let mut before = session.state();
+    rejected(
+      &mut session,
+      &format!("{base} coefdraws(source)"),
+      "already exists",
+    );
+    let command = format!("{base} coefdraws(pairs)");
+    let ExecutionResult::BootstrapDraws(output) = run(&mut session, &command) else {
+      panic!()
+    };
+    assert_eq!(output.dataset.row_count, 16);
+    before.named_tables.insert("pairs".into(), output.dataset);
+    assert_eq!(session.state(), before);
+    let (coefficients, counts) = match (original, output.report) {
+      (ExecutionResult::Ar1GeeBootstrap(expected), BootstrapDrawsReport::Ar1Gee(r)) => {
+        assert_eq!(*expected, r);
+        (r.replicate_coefficients, vec![320; 8])
+      }
+      (
+        ExecutionResult::ExchangeableGeeBootstrap(expected),
+        BootstrapDrawsReport::ExchangeableGee(r),
+      ) => {
+        assert_eq!(*expected, r);
+        assert!(r.replicate_observation_counts.iter().any(|&n| n != 280));
+        for (draw, &n) in r
+          .replicate_cluster_indices
+          .iter()
+          .zip(&r.replicate_observation_counts)
+        {
+          assert_eq!(draw.iter().map(|&i| r.cluster_sizes[i]).sum::<usize>(), n);
+        }
+        (r.replicate_coefficients, r.replicate_observation_counts)
+      }
+      _ => panic!(),
+    };
+    rejected(&mut session, &command, "already exists");
+    run(&mut session, "predict retained");
+    run(&mut session, "use pairs");
+    let ExecutionResult::Table(table) = run(&mut session, "sql SELECT * FROM active") else {
+      panic!()
+    };
+    assert_eq!(table.rows.len(), 16);
+    for (i, row) in table.rows.iter().enumerate() {
+      let (r, j) = (i / 2, i % 2);
+      assert_eq!(
+        row,
+        &[
+          SignedInteger((r + 1) as i128),
+          SignedInteger(counts[r] as i128),
+          SignedInteger(j as i128),
+          Text(["_cons", "x"][j].into()),
+          Float(coefficients[r][j])
+        ]
+      );
+    }
+    run(&mut session, "use source");
+    run(
+      &mut session,
+      "sql SELECT * REPLACE(NULL::DOUBLE AS x) FROM active into bad",
+    );
+    rejected(
+      &mut session,
+      &format!("{base} coefdraws(never)"),
+      "at least one complete observation",
+    );
+    let mut forged = parse_command(&command).unwrap();
+    match &mut forged {
+      tabdat_domain::Command::Ar1GeeBootstrap { command } => {
+        command.draw_table = Some("active".into())
+      }
+      tabdat_domain::Command::ExchangeableGeeBootstrap { command } => {
+        command.draw_table = Some("active".into())
+      }
+      _ => panic!(),
+    }
+    let state = session.state();
+    assert!(
+      session
+        .execute(forged)
+        .unwrap_err()
+        .to_string()
+        .contains("active")
+    );
+    assert_eq!(session.state(), state);
+  }
+}
