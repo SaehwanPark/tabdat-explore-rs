@@ -93,3 +93,67 @@ export power_summary.csv
 
 use shocks
 export power_shocks.csv
+
+# Six heading ratios. Keep the printed averages separate from the simulations.
+use power_summary
+sql """
+WITH reported(r,printed) AS (VALUES
+  (0.00025,0.393),(0.0025,0.383),(0.025,0.341),(0.25,0.217),(2.5,0.063),(25,0.020)
+), paired AS (
+  SELECT ratio,max(mean_slope) FILTER (WHERE sd_y=0.25) AS simulated,
+         max(slope_mcse) FILTER (WHERE sd_y=0.25) AS mcse,
+         max(mean_slope) FILTER (WHERE sd_y=0) AS no_y_noise,
+         max(mean_change) FILTER (WHERE sd_y=0.25) AS paired_change,
+         max(change_mcse) FILTER (WHERE sd_y=0.25) AS paired_mcse
+  FROM active WHERE grid='heading' GROUP BY ratio
+)
+SELECT ratio,log10(ratio) AS log_ratio,printed,simulated,simulated-printed AS difference,
+       mcse,no_y_noise,paired_change,paired_mcse
+FROM paired JOIN reported ON ratio=r::DOUBLE ORDER BY ratio
+""" into heading
+head 6
+export power_heading.csv
+label variable log_ratio "Log10 noise-to-signal variance ratio"
+label variable simulated "Fixed signal, response error SD 0.25"
+label variable no_y_noise "Fixed signal, response error SD 0"
+label variable printed "Printed mean slope"
+line simulated no_y_noise printed log_ratio, title("Mean log slope at the six table ratios") saving("power_heading.svg") noopen
+
+# Compare changes within replication. Connecting the points is a visual guide only.
+use power_fits
+sql """
+WITH pairs AS (
+  SELECT replicate,ratio,
+         max(slope) FILTER (WHERE signal='fixed') AS f,
+         max(slope) FILTER (WHERE signal='varying') AS v
+  FROM active WHERE grid='text' AND sd_y=0.25 GROUP BY replicate,ratio
+), paired AS (
+  SELECT ratio,log10(ratio) AS log_ratio,
+         avg(f ORDER BY replicate) AS fixed_signal,avg(v ORDER BY replicate) AS varying_signal,
+         0.4/(1+ratio) AS linear_reference,avg(v-f ORDER BY replicate) AS shift,
+         stddev_samp(v-f ORDER BY replicate)/sqrt(count(*)) AS shift_mcse
+  FROM pairs GROUP BY ratio
+)
+SELECT *,shift-2*shift_mcse AS lower,shift+2*shift_mcse AS upper FROM paired ORDER BY ratio
+""" into prose
+head 10
+export power_text.csv
+label variable log_ratio "Log10 noise-to-signal variance ratio"
+label variable shift "Mean slope change from varying signal variance"
+label variable lower "Change minus two paired Monte Carlo SEs"
+label variable upper "Change plus two paired Monte Carlo SEs"
+line shift lower upper log_ratio, title("Changing signal variance at the ten text ratios") saving("power_text.svg") noopen
+
+# Inspect one fit with the ordinary estimator. Its intervals condition on the measured design.
+use shocks
+sql """
+WITH latent AS (
+  SELECT row_id,100+uniform_x AS true_x,multiplier,noise_x,noise_y FROM active WHERE replicate=1
+)
+SELECT row_id,true_x,true_x+sqrt(0.25/12)*noise_x AS x,
+       4*true_x^0.4*multiplier+0.25*noise_y AS y,ln(x) AS ln_x,ln(y) AS ln_y
+FROM latent ORDER BY row_id
+""" into illustration
+regress ln_y ln_x
+predict fitted, xb interval
+export power_example.csv
