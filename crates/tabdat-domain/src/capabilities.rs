@@ -45,6 +45,7 @@ impl Command {
       Command::Exit => "exit",
       Command::Describe => "describe",
       Command::Doctor => "doctor",
+      Command::Correlate { .. } => "correlate",
       Command::Summarize { .. } | Command::SummarizeQuery { .. } => "summarize",
       Command::RowFilter { action, .. } => match action {
         crate::RowFilterAction::Keep => "keep",
@@ -172,7 +173,9 @@ impl Command {
       Command::Exit => &[CommandEffect::Control],
       Command::Describe => &[CommandEffect::Read],
       Command::Doctor => &[CommandEffect::Read],
-      Command::Summarize { .. } | Command::SummarizeQuery { .. } => &[CommandEffect::Read],
+      Command::Correlate { .. } | Command::Summarize { .. } | Command::SummarizeQuery { .. } => {
+        &[CommandEffect::Read]
+      }
       Command::PsMatch { .. }
       | Command::PsBalance { .. }
       | Command::XtSum { .. }

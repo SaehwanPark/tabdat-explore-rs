@@ -9,6 +9,10 @@ the original `.dta` file is neither needed nor committed.
 [Reproduce both panels of Table 16.1](reports.md) using four named
 reports, the full joint covariance and coefficient-count AIC and BIC.
 
+[Compare two-part dollar predictions](twopart.md) using native input
+from the original `randdata.dta`. That example also checks the five
+summary fields affected by ASCII rounding.
+
 ## Pinned source and preparation
 
 The three public author files are pinned by SHA-256 so a changed upstream file

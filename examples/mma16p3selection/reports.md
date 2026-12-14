@@ -122,6 +122,6 @@ use 1e−8.
 The independent likelihood and doubled criteria allow 1e−7 and 2e−7
 absolute respectively. Source rounding never enlarges those bounds.
 
-This report covers Table 16.1. Dollar-scale retransformation, extra
-auxiliary regressions and collinearity checks in the program require
-separate evidence.
+See the [two-part dollar predictions](twopart.md) for an original-file
+comparison. Selection retransformation, auxiliary regressions and
+collinearity checks require separate evidence.

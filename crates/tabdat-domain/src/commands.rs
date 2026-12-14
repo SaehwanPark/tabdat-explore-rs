@@ -46,6 +46,12 @@ pub enum Command {
   Describe,
   /// Inspect environment and capability health (execution is deferred).
   Doctor,
+  /// Listwise Pearson correlation or sample covariance in the requested order.
+  Correlate {
+    variables: Vec<String>,
+    condition: Option<GenerateExpression>,
+    covariance: bool,
+  },
   /// Compute descriptive statistics for selected columns.
   Summarize { variables: Vec<String> },
   /// Conditional/option-bearing summary syntax. Bounded predicates and one bare

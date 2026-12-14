@@ -1884,6 +1884,33 @@ and 90%/95% levels; values match within 2e-8 absolute tolerance. This validates
 the method contract, not an additional Cameron–Trivedi illustration. See the
 [workflow and reference](../../examples/binary-probability-inference/README.md).
 
+## Listwise correlations and sample covariance
+
+`correlate varlist [if expr] [, covariance]` and `corr` return CLI-v1
+**CorrelateResult** in batch and script mode. Specify 2 to 64 distinct
+numeric variables. A bounded Boolean condition selects true rows.
+The same complete cases enter every cell. Omit rows with NULL or
+nonfinite values in any requested column. Other columns are irrelevant.
+
+- `variables` preserves the request order on both axes. `matrix` is a
+  full symmetric numeric array. Text shows its lower triangle in blocks.
+- `total_rows` counts the active data and `eligible_rows` counts rows
+  passing the filter. `excluded_incomplete` counts incomplete eligible
+  rows. `observation_count` is the remaining N and `degrees_of_freedom`
+  is N − 1. This is the sample covariance denominator.
+- `covariance: false` selects Pearson correlations. Constant columns
+  have `null` correlations even on the diagonal. With `covariance: true`
+  those entries are zero. Integer and decimal offsets are taken before
+  float conversion. Centered cross-products use scaled, compensated
+  accumulation on the common sample.
+
+At least two complete rows are required. N times the squared variable
+count may not exceed 200,000,000. Invalid columns, an invalid condition
+or unrepresentable covariance fail before returning a matrix. Success
+and failure preserve data, labels, the current fit and named estimates.
+There are no weights, significance tests or pairwise deletion. See the
+[RAND dollar example](../../examples/mma16p3selection/twopart.md).
+
 ## Summaries and percentiles
 
 A summary uses `schema_version: 1`,

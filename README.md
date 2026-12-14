@@ -11,7 +11,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 
 - Persistent interactive sessions, readable batch output and sequential scripts.
 - Local eager CSV, Parquet and fixed-width Stata loading into DuckDB, inspection, summaries,
-  frequency tables and bounded data transformations.
+  frequency tables and bounded data transformations. [Compare observed and
+  predicted spending](examples/mma16p3selection/twopart.md) with
+  `correlate` (also `corr`) or sample covariance on a common sample.
 - Linear, IV, panel, binary and count regression with model-specific inference
   and prediction, including [two-way factor interactions](examples/factor-interactions/README.md),
   [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md)

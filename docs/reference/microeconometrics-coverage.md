@@ -155,6 +155,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-CLAD | §16.9.3 p. 565, author `mma16p1tobit.do` §3 | Validated [local one-predictor fits](../../examples/mma16p1tobit/clad.md) under two boundary rules, original simulation, 100 paired resamples each and a lower-loss witness. Only the strict sensitivity reproduces the historical final N, pseudo R² and stored points. All 16 historical resampling fields differ |
 | MMA-TRUNC | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A commented intended truncated MLE | Validated native extension — lower-truncated Gaussian likelihood on original130 positive observations | Author did NOT execute a correct truncated MLE and explicitly warned that censoring Tobit on ytrunc gives truncated OLS. No historical coefficient/table parity claim. Independent truncreg/base-R reference, native inference/effects/current prediction, state/failure controls, source reviews and local workspace gates pass; fixed lower IID scope only |
 | MMA-SELECT | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A Heckman comparison | Validated bounded corrected two-step native workflow/source audit on original200/130 selection/outcome rows |58 original R gates/1000 native predictions plus98 synthetic quantities/3600 predictions and49 closed-form actual-script gates/120 predictions; separate covariance blocks/no exclusion restriction; owned state/atomic five-mode prediction, failure controls, reverse checks and independent source reviews; distinct from RAND below |
+| MMA-RAND-TWO-PART | §16.6 pp. 553–556, `mma16p3selection.do` §1 | Validated [two-part dollar comparisons](../../examples/mma16p3selection/twopart.md) on the original `randdata.dta`. Independent R extraction, 5,574 ordered records, both fits, 4,281 positive outcomes, 48 matrix cells, 60 printed fields. Separate ASCII replay identifies five input precision differences. No household adjustment |
 | MMA-RAND-REPORTS | §16.6 Table 16.1 p. 554, `mma16p3selection.do` §3 | Validated [four named analyses and two report panels](../../examples/mma16p3selection/reports.md) with separate 5,574 and 4,281 row samples, 111 coefficient rows, 239 printed fields, nine unavailable cells, joint ML covariance, independence LR and coefficient-count AIC and BIC. No cluster correction |
 | MMA-SELECTION | pp. 553–556, 565, RAND; `randdata.dta` / `mma16p3selection.asc` | Partial — independently validated source-pinned two-part probit/selected OLS, default joint IID Gaussian Heckman ML, explicit corrected two-step and current point projections | [Reproduction and limits](../../examples/mma16p3selection/README.md): year-2 ordered 5,574×20 ASCII export, 4,281 selected/1,293 unselected; base-R full joint likelihood/score/observed information, exact source membership, every 38×38 ML covariance entry, two-part and two-step covariance, likelihood/scale/correlation/LR values, and all 55,740 prediction cells checked. Printed author ML points agree to displayed precision; no exclusion restriction, IID rather than household-cluster covariance, and zero-filled log expenditure interpretation remain explicit. General two-part estimation, other selection illustrations, prediction uncertainty and Chapter16 remain required |
 | MMA-DURATION | §17.2 pp.574–575/§17.5.1 pp.581–583, strikes; `mma17p1km.do` / `strkdur.asc` | Partial — validated native composed all566 uncensored-strike KM/Greenwood/log-log pointwise95% and Nelson–Aalen/SE table/step-plot workflow | Original141 distinct times/24,691 days;1,269 R cells/1,128 author printed facts/1,130 actual SVG vertices pass. Table17.2/17.3 source-comment numbering discrepancy explicit; Cox-baseline comparison/NA confidence graph/general censored survival remain required |
@@ -1105,6 +1106,20 @@ or parser widening. Workspace all-target Clippy/format/diff and completed doctes
 scope pass. CI disabled/other platforms unverified. This validates the bounded
 §16.2.1 source workflow, not a published coefficient table, a valid exclusion/
 causal claim, the separate RAND illustration or whole Chapter16.
+
+### MMA-RAND-TWO-PART
+
+The [two-part dollar comparison](../../examples/mma16p3selection/twopart.md)
+checks the full 20,190-row DTA import and 5,575 year-2 positions before
+excluding the single missing education record. All 111,480 selected cells
+agree with the independently extracted fields. The positive mean uses
+exp of the fitted log mean plus half the OLS residual mean square,
+with 4,263 residual df. Correlations with spending are 0.1669 on positive
+spenders and 0.1772 on everyone. The complete-sample matrices agree
+with independent R. Both printed summary and correlation panels agree
+on all 60 fields with the original input. A separate calculation on
+the rounded ASCII input explains five summary discrepancies.
+This comparison does not test residual normality or constant variance.
 
 ### MMA-RAND-REPORTS
 

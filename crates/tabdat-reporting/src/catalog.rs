@@ -15,6 +15,8 @@ pub const COMMAND_NAMES: &[&str] = &[
   "clogit",
   "codebook",
   "collapse",
+  "corr",
+  "correlate",
   "count",
   "cvelasticnet",
   "cvlasso",
@@ -179,6 +181,14 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
       name: "collapse".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "corr".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "correlate".into(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -717,6 +727,19 @@ fn get_command_schema(
         required: false,
       }],
       syntax: "collapse (stat) vars [, by(vars)]".to_string(),
+    }),
+    "corr" | "correlate" => Ok(CommandSchemaResult {
+      arguments: vec![ArgumentDescriptor {
+        name: "variables".into(),
+        required: true,
+      }],
+      help_topic,
+      name: name.to_owned(),
+      options: vec![OptionDescriptor {
+        name: "covariance".into(),
+        required: false,
+      }],
+      syntax: format!("{name} varlist [if expr] [, covariance]"),
     }),
     "count" => Ok(CommandSchemaResult {
       arguments: vec![],
