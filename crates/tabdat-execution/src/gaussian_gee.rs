@@ -481,7 +481,7 @@ impl Session {
       || !(response_mean || matches!(command.kind, PredictKind::Xb | PredictKind::Residuals))
     {
       return Err(error(
-        "supports marginal mean/xb or residuals only; no intervals, std, count or saved draws",
+        "Gaussian GEE supports xb, residuals and mean under log link. Select a covariance on xtgee for xb or mu uncertainty",
       ));
     }
     let (predictor_names, outcome, working) = match self.estimation.as_ref() {

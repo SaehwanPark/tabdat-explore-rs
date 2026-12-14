@@ -1,5 +1,11 @@
 # test
 
+After `xtgee` with `covariance(working)` or `covariance(sandwich)`,
+`test (_cons + 1.5 * logr = 3) (logr = 0.55)` jointly tests an index
+and a slope. Use independent restrictions on the linear predictor scale.
+The Wald chi-square uses the selected covariance with no denominator
+df or extra group adjustment. See `help xtgee`.
+
 After `qreg`, `test farm hhsize` jointly tests two slopes at one
 conditional quantile. The Wald chi-square uses the full selected
 covariance with one df per independent restriction and no denominator

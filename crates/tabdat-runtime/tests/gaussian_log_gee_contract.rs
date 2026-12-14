@@ -146,3 +146,112 @@ fn invalid_log_gee_options_refits_and_overflow_do_not_publish_partial_state() {
   rejected(&mut s, FIT);
   run(&mut s, "estimates table kept");
 }
+
+#[test]
+fn explicit_covariance_required_for_inference_and_independent_of_named_reports() {
+  let mut s = fixture();
+  run(&mut s, FIT);
+  for command in [
+    "lincom x",
+    "test z",
+    "predict missing, mu",
+    "predict missing, xb interval",
+    "predict missing, stdp",
+  ] {
+    let before = s.state();
+    let error = s.execute(parse_command(command).unwrap()).unwrap_err();
+    assert!(
+      error.to_string().contains("covariance(sandwich)"),
+      "{error}"
+    );
+    assert_eq!(s.state(), before);
+  }
+  let ExecutionResult::GaussianLogGee(r) = run(&mut s, &format!("{FIT} covariance(sandwich)"))
+  else {
+    panic!()
+  };
+  let retained = s.state().estimation;
+  run(&mut s, "estimates store work, covariance(working)");
+  rejected(&mut s, "estimates store ambiguous");
+  for bad in [
+    "lincom missing",
+    "test x x",
+    "lincom x - x",
+    "test missing",
+    "lincom x, hr",
+    "xtgee y x missing, family(gaussian) link(identity) corr(independent) id(id) covariance(working)",
+  ] {
+    rejected(&mut s, bad);
+  }
+  run(&mut s, "sql SELECT x,z FROM active INTO current_rows");
+  let ExecutionResult::Lincom(c) = run(&mut s, "lincom _cons + 1.25 * x - 0.5 * z - 1") else {
+    panic!()
+  };
+  let ExecutionResult::Test(t) = run(
+    &mut s,
+    "test (_cons + 1.25 * x - 0.5 * z = 1) (x - z = 0.5)",
+  ) else {
+    panic!()
+  };
+  // Full observed-Hessian R control in tabdat-stats/tests/gaussian_log_gee.rs.
+  assert!((c.standard_error - 0.123591970932531).abs() < 1e-10);
+  assert!((t.statistic - 82.2694194912563).abs() < 1e-8);
+  assert!(t.is_chi2 && t.df == 2 && t.df_residual.is_none());
+  assert!(c.df_residual.is_none());
+  assert_eq!(
+    s.state().stored_estimates["work"].covariance_matrix,
+    r.fit.working.covariance
+  );
+  run(&mut s, "predict e, xb interval level(90)");
+  run(&mut s, "predict m, mu interval level(90)");
+  run(&mut s, "predict s, xb se");
+  run(&mut s, "predict d, mu se");
+  run(&mut s, "predict p, mu");
+  run(&mut s, "predict old, mean");
+  run(
+    &mut s,
+    "sql SELECT CASE WHEN count(m)=37 AND count(*)=39 AND count(m_lower)=37 AND count(m_upper)=37 AND count(d)=37 AND max(abs(p-m)+abs(p-old)+abs(m-exp(e))+abs(m_lower-exp(e_lower))+abs(m_upper-exp(e_upper))+abs(d-m*s))<1e-12 THEN 1 ELSE error('log mean') END AS checked FROM active",
+  );
+  assert_eq!(s.state().estimation, retained);
+}
+
+#[test]
+fn log_mean_interval_failure_is_atomic_even_when_the_point_is_finite() {
+  let mut s = fixture();
+  run(&mut s, &format!("{FIT} covariance(sandwich)"));
+  let retained = s.state().estimation;
+  run(
+    &mut s,
+    "sql SELECT id,x,z,1 AS Conflict_Upper FROM active INTO collision",
+  );
+  rejected(&mut s, "predict conflict, mu interval");
+  // eta is near 585 on the extreme profiles. Its upper confidence
+  // bound overflows exp() even though exp(eta) is representable.
+  run(
+    &mut s,
+    "sql SELECT CASE WHEN id=13 THEN 2400.0 ELSE z END AS z,x FROM active INTO stress",
+  );
+  run(&mut s, "predict point, mu");
+  run(&mut s, "predict finite, xb interval");
+  run(
+    &mut s,
+    "sql SELECT CASE WHEN max(finite)<700 AND max(finite_upper)>710 THEN 1 ELSE error('stress profile') END AS checked FROM active",
+  );
+  rejected(&mut s, "predict bad, mu interval");
+  run(&mut s, "predict bad, stdp");
+  run(
+    &mut s,
+    "sql SELECT x, z FROM active CROSS JOIN range(1026) AS seq(i) INTO large",
+  );
+  rejected(&mut s, "predict huge, mu interval");
+  assert_eq!(s.state().estimation, retained);
+  run(
+    &mut s,
+    "sql SELECT x, z FROM active WHERE FALSE INTO empty_rows",
+  );
+  run(&mut s, "predict empty, mu interval");
+  run(
+    &mut s,
+    "sql SELECT empty,empty_lower,empty_upper FROM active",
+  );
+}

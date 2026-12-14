@@ -43,7 +43,7 @@ impl Session {
       )
     {
       return Err(error(
-        "Poisson GEE supports marginal n, xb or residuals only; no intervals, std, count probabilities or saved draws",
+        "Poisson GEE supports n, xb or residuals. Select a covariance on xtgee for xb or mu uncertainty. No count probabilities or future-count intervals",
       ));
     }
     let Some(EstimationState::PoissonGee(result)) = &self.estimation else {

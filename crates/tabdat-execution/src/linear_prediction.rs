@@ -73,20 +73,14 @@ impl Session {
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?;
     let level = command.interval.then_some(level);
     let mut fixed = None;
-    let (predictors, design_terms, include_intercept, count, fit): (
-      &[String],
-      &[LinearDesignTerm],
-      _,
-      _,
-      _,
-    ) = if let Some(state) = counts {
+    let (predictors, design_terms, include_intercept, count, fit) = if let Some(state) = counts {
       fixed = CountFixedTerm::from_options(
         state.family,
         state.offset_variable.map(String::as_str),
         state.exposure_variable.map(String::as_str),
       )?;
       (
-        &state.problem.predictor_names,
+        state.problem.predictor_names.as_slice(),
         &[][..],
         state.problem.include_intercept,
         state.estimates.len(),
@@ -104,7 +98,7 @@ impl Session {
     } else if let Some(EstimationState::RandomEffects(state)) = &self.estimation {
       let result = &state.result;
       (
-        &result.predictor_names,
+        result.predictor_names.as_slice(),
         &[][..],
         true,
         result.gls.coefficients.len(),
@@ -114,7 +108,7 @@ impl Session {
       let result = &state.result;
       let model = PostEstimationModel::from_least_squares(&result.regression);
       (
-        &result.predictor_names,
+        result.predictor_names.as_slice(),
         &[][..],
         true,
         model.parameters.len(),
@@ -133,7 +127,7 @@ impl Session {
         )
       })?;
       (
-        &result.within.parameter_names,
+        result.within.parameter_names.as_slice(),
         &[][..],
         true,
         model.parameters.len(),
@@ -141,7 +135,7 @@ impl Session {
       )
     } else if let Some(EstimationState::QuantileFit(state)) = &self.estimation {
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         &[][..],
         state.include_intercept,
         state.coefficients.len(),
@@ -149,7 +143,7 @@ impl Session {
       )
     } else if let Some(state) = survey {
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         &[][..],
         true,
         state.fit.coefficients.len(),
@@ -160,7 +154,7 @@ impl Session {
         .linear_state()
         .ok_or_else(|| failed("requires a compatible regression fit. See help predict"))?;
       (
-        &state.predictors,
+        state.predictors.as_slice(),
         state.design_terms.as_slice(),
         state.include_intercept,
         state.result.coefficients.len(),

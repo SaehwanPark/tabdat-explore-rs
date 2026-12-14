@@ -110,6 +110,10 @@ covariance includes `lnalpha` (gamma) or `lnsigma2` (normal) as the final
 parameter. Their z statistics test unit variance. All use normal z and
 leave R-squared and residual df unavailable.
 
+Choosing `covariance(sandwich)` or `covariance(working)` on `xtgee`
+controls subsequent tests and prediction uncertainty. Selecting a named
+report here makes an independent choice and leaves the fitted choice intact.
+
 Gaussian and Poisson GEE retain both inference variants, so **plain store is an
 error**. Choose `covariance(working)` for working inference or
 `covariance(sandwich)` for the unit sandwich. Gaussian identity-link GEE uses an uncorrected unit sandwich (multiplier 1) by default.

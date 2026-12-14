@@ -38,13 +38,52 @@ interpretation is implied.
 `predict mean`, `predict index, xb` and `predict residual, residuals` use the
 owned marginal mean model and current predictor values; mean and index coincide
 under the identity link. Residuals also require current y. Group IDs are not
-needed for prediction; no posterior group effects or prediction uncertainty are
-provided. A failed Gaussian GEE fit leaves the previous estimation state unchanged.
+needed for prediction. For mean uncertainty, select a covariance as described
+below. Posterior group effects are unavailable. A failed Gaussian GEE fit leaves the previous estimation state unchanged.
 
 Independent results identify `correlation_structure: independent`,
 `correlation: fixed_identity` and working covariance
 `rss_over_n_times_inverse_x_prime_x`. Named reports distinguish
 `working_gaussian_independent` from `unit_sandwich_uncorrected`.
+
+## Select a covariance for postestimation
+
+```text
+xtgee pat logr, family(poisson) link(log) corr(exchangeable) id(id) covariance(sandwich)
+lincom _cons + 1.5 * logr - 3
+test (_cons + 1.5 * logr = 3) (logr = 0.55)
+predict eta_se, stdp
+predict fitted, mu interval level(90)
+predict mean_se, mu se
+```
+
+Append `covariance(working)` or `covariance(sandwich)` to any supported
+`xtgee` fit. The report keeps both matrices and labels the choice for
+`lincom`, `test`, `stdp`, `xb se`, `xb interval` and `mu` predictions.
+Omitting it keeps point predictions and leaves inference unselected.
+Refit to switch. Named reports require their own covariance choice.
+
+Use `_cons` and the displayed slopes for affine restrictions. The
+example compares log expected patents at LOGR 1.5 with 3, then jointly
+tests that target and elasticity 0.55. `lincom` gives a normal z test
+and 95% limits. `test` gives a Wald chi-square with one df per
+independent restriction. The working matrix requires its variance and
+correlation assumptions. The sandwich requires many independent groups
+and uses exactly the fitted correction. Both assume a correct marginal
+mean. Rank-deficient restrictions and zero-variance contrasts fail.
+
+`predict m, mu` gives the marginal mean. Use `mu se` for its standard
+error or `mu interval [level(95)]` for pointwise limits. On the identity
+scale these agree with `xb`. With a log link the delta SE is exp(Xb)
+times `stdp` and the endpoints exponentiate the normal index limits.
+These limits describe uncertainty in a population mean. Future
+individual outcomes and group effects are outside their scope.
+
+Predictions use only current numeric regressors. Missing or nonfinite
+regressors give NULL. Name conflicts and unrepresentable limits fail
+before publishing columns. The limits are 40,000 current rows and
+20,000,000 rows times squared parameter count, including the constant.
+See examples/mma21p1panel/gee_intervals.md for hours and patent fits.
 
 ## Select the group correction for Gaussian identity-link models
 
@@ -57,7 +96,7 @@ Append `sandwich(adjusted)` to any Gaussian identity-link form below or
 above to multiply the full unit-score covariance by G/(G−1), with G the
 number of retained groups. The option applies to independent, exchangeable,
 AR(1) and both unstructured methods. Coefficients, scale, working covariance
-and predictions stay fixed. Sandwich standard errors multiply by the
+and point predictions stay fixed. Sandwich standard errors multiply by the
 square root of that factor. Normal z tests, intervals and the slope Wald
 chi-square test use the adjusted matrix. The correction does not supply
 Student t or few-cluster inference.
@@ -113,7 +152,7 @@ score. Failed fits preserve the data and retained model.
 The default report gives working and uncorrected entity-score covariance, normal95
 intervals and slope Wald chi-square inference. Use
 `estimates store NAME, covariance(working|sandwich)` to choose one covariance
-report. The model supports current-row marginal means/index and residuals
+report. The model supports current-row marginal means, linear indices and residuals
 and uses no time or entity keys for those predictions. The Chapter 21
 historical-comparison composition applies a G/(G−1) sandwich multiplier.
 Use `help bootstrap` for a whole-entity pairs bootstrap that refits rho.
@@ -210,7 +249,7 @@ pseudoinverse or fallback model. No joint likelihood, LR, R² or nuisance-rho SE
 owned GEE coefficients and current numeric predictors; residuals need current y.
 Current IDs are not required. Missing/nonfinite predictors yield missing output;
 unrepresentable mean/residual fails before adding a column. No group effects,
-PMF/CDF, prediction intervals/std or saved draws. To store one or both reports
+PMF/CDF, future-count intervals, `std` or saved draws. To store one or both reports
 from this fit, use `estimates store work, covariance(working)` and
 `estimates store robust, covariance(sandwich)`. The sandwich uses G/(G−1).
 Plain store is rejected. A failed new Poisson
