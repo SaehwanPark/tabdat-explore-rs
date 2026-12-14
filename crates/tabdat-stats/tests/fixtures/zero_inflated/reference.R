@@ -43,15 +43,54 @@ zi_fit <- function(data, count, inflate, dist, intercept = TRUE) {
     score
   }
   gradient <- function(b) colSums(scores(b))
+  # Form the reference using NB size derivatives of the gamma functions,
+  # then subtract the conditional score variance for observed zeros.
+  closed_information <- function(b) {
+    c <- components(b)
+    size <- c$size
+    mu <- c$mu
+    w <- 1 - c$posterior
+    s <- (y - mu) / (1 + mu / size)
+    I <- matrix(0, length(b), length(b))
+    ix <- seq_len(k)
+    iz <- k + seq_len(m)
+    I[ix, ix] <- crossprod(x, x * (w * mu * (1 + y / size) / (1 + mu / size)^2))
+    I[iz, iz] <- crossprod(z, z * (c$pi * (1 - c$pi)))
+    diff <- cbind(x * s, -z)
+    if (nb) {
+      ia <- k + m + 1
+      first <- digamma(y + size) - digamma(size) + log(size / (mu + size)) +
+        1 - (size + y) / (mu + size)
+      second <- trigamma(y + size) - trigamma(size) + 1 / size - 1 / (size + mu) -
+        (mu - y) / (size + mu)^2
+      I[ia, ia] <- -sum(w * (size * first + size^2 * second))
+      I[ia, ix] <- I[ix, ia] <- colSums(x * (w * s * mu / (size + mu)))
+      diff <- cbind(diff, -size * first)
+    }
+    I - crossprod(diff * sqrt(w * c$posterior))
+  }
+  # Use common perturbations in RMS-scaled index units. The default
+  # step proportional to |b_j| loses precision on tiny slopes, especially
+  # after inversion for weakly identified inflation terms.
+  steps <- 1 / sqrt(colMeans(cbind(x, z, if (nb) rep(1, n))^2))
+  information <- function(b, h = .02) {
+    G <- function(offset) gradient(b + steps * offset) * steps
+    -numDeriv::jacobian(G, rep(0, length(b)), method.args = list(eps = h, r = 4)) /
+      outer(steps, steps)
+  }
   b <- b0
   for (i in seq_len(6)) {
-    H <- -numDeriv::jacobian(gradient, b, method.args = list(r = 3))
+    H <- information(b)
     step <- solve(H, gradient(b))
-    b <- b + step
+    b <- unname(b + step)
     if (max(abs(step)) < 1e-10) break
   }
   c <- components(b)
-  H <- -numDeriv::jacobian(gradient, b)
+  H <- closed_information(b)
+  for (h in c(.02, .01)) {
+    H2 <- information(b, h)
+    stopifnot(max(abs(H - H2) / pmax(1, abs(H))) < 1e-7)
+  }
   H <- (H + t(H)) / 2
   stopifnot(max(abs(gradient(b))) < 1e-7, min(eigen(H, symmetric = TRUE)$values) > 0,
             abs(sum(c$loglik) - as.numeric(logLik(fit))) < 1e-5)
