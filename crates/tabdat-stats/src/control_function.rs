@@ -65,12 +65,12 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
   sum(a.iter().zip(b).map(|(x, y)| x * y))
 }
 
-struct Equation {
-  design: Vec<Vec<f64>>,
-  coefficients: Vec<f64>,
-  residuals: Vec<f64>,
-  inverse: Vec<Vec<f64>>,
-  r_squared: Option<f64>,
+pub(crate) struct Equation {
+  pub(crate) design: Vec<Vec<f64>>,
+  pub(crate) coefficients: Vec<f64>,
+  pub(crate) residuals: Vec<f64>,
+  pub(crate) inverse: Vec<Vec<f64>>,
+  pub(crate) r_squared: Option<f64>,
 }
 
 fn fit(design: Vec<Vec<f64>>, y: &[f64], intercept: bool) -> Result<Equation, StatsError> {
@@ -180,7 +180,7 @@ fn joint_covariance(
   Ok(inverse)
 }
 
-fn cluster_metadata(
+pub(crate) fn cluster_metadata(
   problem: &InstrumentalVariablesProblem,
   covariance: ControlFunctionCovariance<'_>,
 ) -> Result<Option<BinaryCluster>, StatsError> {
@@ -220,6 +220,55 @@ fn cluster_metadata(
   }
 }
 
+/// Shared one-endogenous Gaussian reduced form. Columns of Z and x
+/// have unit norm. Validate names, rank requirements and sample first.
+pub(crate) struct ScaledFirstStage {
+  pub(crate) first: Equation,
+  pub(crate) scales: Vec<f64>,
+  pub(crate) sx: f64,
+  pub(crate) x: Vec<f64>,
+}
+
+pub(crate) fn scaled_first_stage(
+  problem: &InstrumentalVariablesProblem,
+) -> Result<ScaledFirstStage, StatsError> {
+  let intercept = problem.include_intercept;
+  let p = problem.exogenous_names.len() + problem.instrument_names.len() + usize::from(intercept);
+  let mut z: Vec<Vec<f64>> = problem
+    .exogenous
+    .iter()
+    .zip(&problem.instruments)
+    .map(|(exog, iv)| {
+      intercept
+        .then_some(1.0)
+        .into_iter()
+        .chain(exog.iter().chain(iv).copied())
+        .collect()
+    })
+    .collect();
+  let scales = (0..p)
+    .map(|j| norm(z.iter().map(|row| row[j])))
+    .collect::<Result<Vec<_>, _>>()?;
+  for row in &mut z {
+    for (a, s) in row.iter_mut().zip(&scales) {
+      *a /= s;
+    }
+  }
+  let sx = norm(problem.endogenous.iter().map(|x| x[0]))?;
+  let x = problem
+    .endogenous
+    .iter()
+    .map(|x| x[0] / sx)
+    .collect::<Vec<_>>();
+  let first = fit(z, &x, intercept)?;
+  Ok(ScaledFirstStage {
+    first,
+    scales,
+    sx,
+    x,
+  })
+}
+
 /// One endogenous variable, one or more excluded instruments. Sample and
 /// cluster indices refer to the common complete cases in original row order.
 pub fn fit_control_function(
@@ -243,37 +292,15 @@ pub fn fit_control_function(
       parameters: p.max(k),
     });
   }
-  // Scale both responses and every design column. The control shares x's
-  // scale so its derivative with respect to scaled pi remains exactly -z.
-  let mut z: Vec<Vec<f64>> = problem
-    .exogenous
-    .iter()
-    .zip(&problem.instruments)
-    .map(|(exog, iv)| {
-      intercept
-        .then_some(1.0)
-        .into_iter()
-        .chain(exog.iter().chain(iv).copied())
-        .collect()
-    })
-    .collect();
-  let scales = (0..p)
-    .map(|j| norm(z.iter().map(|row| row[j])))
-    .collect::<Result<Vec<_>, _>>()?;
-  for row in &mut z {
-    for (a, s) in row.iter_mut().zip(&scales) {
-      *a /= s;
-    }
-  }
-  let sx = norm(problem.endogenous.iter().map(|x| x[0]))?;
+  let ScaledFirstStage {
+    first,
+    scales,
+    sx,
+    x,
+  } = scaled_first_stage(problem)?;
+  // The control shares x's scale, so its derivative with respect to scaled pi remains -z.
   let sy = norm(problem.response.iter().copied())?;
-  let x = problem
-    .endogenous
-    .iter()
-    .map(|x| x[0] / sx)
-    .collect::<Vec<_>>();
   let y = problem.response.iter().map(|u| u / sy).collect::<Vec<_>>();
-  let first = fit(z, &x, intercept)?;
   let w = first
     .design
     .iter()

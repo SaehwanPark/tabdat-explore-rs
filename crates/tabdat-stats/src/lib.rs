@@ -126,6 +126,8 @@ mod heckman;
 mod heckman_ml;
 pub mod hettest;
 pub mod iv;
+mod iv_probit;
+pub use iv_probit::{IvProbitCovariance, IvProbitResult, IvProbitTest, fit_iv_probit};
 mod iv_confidence;
 mod iv_endogenous;
 mod iv_overid;
