@@ -1,5 +1,6 @@
 use crate::*;
 
+mod limited;
 mod linear_panel;
 mod panel_poisson;
 
@@ -378,6 +379,7 @@ fn linear_snapshot(
     .log_likelihood
     .filter(|value| estimator == "ols" && value.is_finite());
   Ok(EstimateSnapshot {
+    limited_outcome: None,
     linear_specification,
     panel_poisson: None,
     linear_panel_statistics: None,
@@ -451,6 +453,8 @@ fn snapshot(
     ));
   }
   let mut report = match state {
+    EstimationState::TobitFit(state) => limited::tobit(name, state)?,
+    EstimationState::HeckmanTwoStepFit(state) => limited::heckman_two_step(name, state)?,
     EstimationState::Linear(state) => linear_snapshot(name, state, None)?,
     EstimationState::BetweenEffects(state) => linear_panel::between(name, state)?,
     EstimationState::InstrumentalVariables(state) => {
@@ -473,6 +477,7 @@ fn snapshot(
         "model_based_observed_information"
       };
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -573,6 +578,7 @@ fn snapshot(
         ("model_based_poisson_information", 1.0)
       };
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -730,6 +736,7 @@ fn snapshot(
         p_value: None,
       });
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -846,6 +853,7 @@ fn snapshot(
       }];
       coefficients.extend(fit.coefficients.clone());
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: Some(linear_panel::within(result)?),
@@ -928,6 +936,7 @@ fn snapshot(
         Method::GaussianMarginalMl => "gaussian_random_intercept_marginal_ml",
       };
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: linear_panel::random_effects(result)?,
@@ -1055,6 +1064,7 @@ fn snapshot(
         })
         .collect();
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -1170,6 +1180,7 @@ fn snapshot(
         })
         .collect();
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -1227,6 +1238,7 @@ fn snapshot(
         validate_gaussian_nls(result, g)?;
       }
       EstimateSnapshot {
+        limited_outcome: None,
         linear_specification: None,
         panel_poisson: None,
         linear_panel_statistics: None,
@@ -1303,7 +1315,7 @@ fn snapshot(
     }
     _ => {
       return Err(failure(
-        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
+        "store supports OLS, WLS, diagonal GLS, 2SLS, logit, probit, Tobit, Heckman two-step, Poisson, NB2, NLS, model-based FE/RE, between, panel Poisson and explicitly selected Gaussian or Poisson GEE reports",
       ));
     }
   };

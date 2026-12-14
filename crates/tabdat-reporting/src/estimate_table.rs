@@ -1,7 +1,10 @@
 //! Presentation of owned reports only: no fitting or current-data access.
 
 use std::fmt::Write;
-use tabdat_domain::{EstimateSnapshot, EstimateTableResult, LinearReportSpecification};
+use tabdat_domain::{
+  EstimateSnapshot, EstimateTableResult, LimitedOutcomeDetails, LinearReportSpecification,
+  SelectionStageReport,
+};
 
 fn number(value: Option<f64>) -> String {
   match value.filter(|v| v.is_finite()) {
@@ -21,6 +24,125 @@ fn row(
     write!(output, "\t{}", value(model).escape_debug()).unwrap();
   }
   output.push('\n');
+}
+
+fn selection(m: &EstimateSnapshot) -> Option<&SelectionStageReport> {
+  match &m.limited_outcome {
+    Some(LimitedOutcomeDetails::HeckmanTwoStep(s)) => Some(s),
+    _ => None,
+  }
+}
+
+fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
+  if models
+    .iter()
+    .any(|m| matches!(m.limited_outcome, Some(LimitedOutcomeDetails::Tobit { .. })))
+  {
+    row(output, "Tobit lower limit", models, |m| {
+      match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit { lower_limit, .. }) => number(Some(*lower_limit)),
+        _ => "NA".into(),
+      }
+    });
+    row(output, "Left-censored rows", models, |m| {
+      match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit {
+          left_censored_count,
+          ..
+        }) => left_censored_count.to_string(),
+        _ => "NA".into(),
+      }
+    });
+    row(output, "Uncensored rows", models, |m| {
+      match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit {
+          uncensored_count, ..
+        }) => uncensored_count.to_string(),
+        _ => "NA".into(),
+      }
+    });
+    row(output, "Tobit sigma", models, |m| {
+      match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit { scale, .. }) => number(Some(scale.value)),
+        _ => "NA".into(),
+      }
+    });
+    row(output, "Tobit sigma standard error", models, |m| {
+      match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit { scale, .. }) => number(Some(scale.standard_error)),
+        _ => "NA".into(),
+      }
+    });
+    row(
+      output,
+      "Tobit sigma / SE (descriptive)",
+      models,
+      |m| match &m.limited_outcome {
+        Some(LimitedOutcomeDetails::Tobit { scale, .. }) => {
+          number(Some(scale.value / scale.standard_error))
+        }
+        _ => "NA".into(),
+      },
+    );
+    output.push_str("Tobit uses normal z for coefficients. Joint covariance includes log sigma. The scale ratio has no zero-null test.\n");
+  }
+  if !models.iter().any(|m| selection(m).is_some()) {
+    return;
+  }
+  row(output, "Selection outcome", models, |m| {
+    selection(m).map_or_else(|| "NA".into(), |s| s.selection_outcome.clone())
+  });
+  row(output, "Selected rows", models, |m| {
+    selection(m).map_or_else(|| "NA".into(), |s| s.selected_count.to_string())
+  });
+  row(output, "Unselected rows", models, |m| {
+    selection(m).map_or_else(|| "NA".into(), |s| s.unselected_count.to_string())
+  });
+  row(output, "Selection log likelihood", models, |m| {
+    number(selection(m).map(|s| s.selection_log_likelihood))
+  });
+  row(output, "Selection exclusions", models, |m| {
+    selection(m).map_or_else(
+      || "NA".into(),
+      |s| {
+        if s.excluded_selection_predictors.is_empty() {
+          "none".into()
+        } else {
+          s.excluded_selection_predictors.join(", ")
+        }
+      },
+    )
+  });
+  let mut names = Vec::new();
+  for s in models.iter().filter_map(selection) {
+    for name in &s.selection_covariance_parameter_names {
+      if !names.contains(name) {
+        names.push(name.clone());
+      }
+    }
+  }
+  for name in names {
+    for field in ["coefficient", "standard error", "statistic"] {
+      row(output, &format!("Select {name} {field}"), models, |m| {
+        number(
+          selection(m)
+            .and_then(|s| s.selection_coefficients.iter().find(|c| c.name == name))
+            .map(|c| match field {
+              "coefficient" => c.value,
+              "standard error" => c.standard_error,
+              _ => c.statistic,
+            }),
+        )
+      });
+    }
+  }
+  row(output, "Two-step sigma", models, |m| {
+    number(selection(m).map(|s| s.sigma))
+  });
+  row(output, "Two-step rho", models, |m| {
+    number(selection(m).map(|s| s.rho))
+  });
+  output.push_str("Heckman two-step N counts selection rows. The corrected outcome includes the Mills coefficient. Separate probit and outcome blocks use normal z. There is no joint likelihood or cross-equation test.\n");
 }
 
 fn linear_panel_rows(output: &mut String, models: &[EstimateSnapshot]) {
@@ -507,6 +629,7 @@ pub fn render_estimate_table(table: &EstimateTableResult) -> String {
   row(&mut output, "OLS R-squared", models, |m| {
     number(m.r_squared.filter(|_| m.estimator == "ols"))
   });
+  limited_rows(&mut output, models);
   linear_panel_rows(&mut output, models);
   if models
     .iter()

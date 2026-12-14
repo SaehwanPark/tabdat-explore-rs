@@ -199,9 +199,42 @@ pub struct GaussianLogGeeDetails {
   pub covariance_correction: f64,
 }
 
+/// Additional fields for Gaussian censoring or two-step selection.
+/// The latter has separate covariance blocks. There is no joint test.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum LimitedOutcomeDetails {
+  Tobit {
+    lower_limit: f64,
+    left_censored_count: usize,
+    uncensored_count: usize,
+    scale: tabdat_stats::TobitScale,
+  },
+  HeckmanTwoStep(Box<SelectionStageReport>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SelectionStageReport {
+  pub selection_outcome: String,
+  pub selection_predictors: Vec<String>,
+  pub selection_coefficients: Vec<tabdat_stats::LogitEstimate>,
+  pub selection_covariance: String,
+  pub selection_covariance_parameter_names: Vec<String>,
+  pub selection_covariance_matrix: Vec<Vec<f64>>,
+  pub selection_log_likelihood: f64,
+  pub excluded_selection_predictors: Vec<String>,
+  pub selected_count: usize,
+  pub unselected_count: usize,
+  pub selected_sample: tabdat_stats::EstimationSample,
+  pub sigma: f64,
+  pub rho: f64,
+}
+
 /// Reporting uses retained inference, never refits or current-data reconstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstimateSnapshot {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub limited_outcome: Option<LimitedOutcomeDetails>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub linear_specification: Option<LinearReportSpecification>,
   #[serde(default, skip_serializing_if = "Option::is_none")]

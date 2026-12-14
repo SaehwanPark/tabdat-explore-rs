@@ -78,6 +78,7 @@ fn copies_fit_inference_and_sample_without_mutating_active_model_data_or_labels(
   );
   assert!(saved.mcfadden_r_squared.is_none());
   let legacy = serde_json::to_value(&saved).unwrap();
+  assert!(legacy.get("limited_outcome").is_none());
   assert!(legacy.get("linear_specification").is_none());
   assert!(legacy.get("nls_model").is_none());
   assert!(legacy.get("nls_centered_r_squared").is_none());

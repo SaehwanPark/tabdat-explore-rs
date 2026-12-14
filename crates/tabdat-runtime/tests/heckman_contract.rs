@@ -433,3 +433,62 @@ fn prediction_failures_are_atomic_and_preserve_owned_fit_and_labels() {
   run(&mut s, "predict zero, pr");
   assert_eq!(s.state().estimation, before.estimation);
 }
+
+#[test]
+fn two_step_reports_preserve_distinct_samples_inference_and_selection_equation() {
+  for case in ["exclusion", "no_constant"] {
+    let fixture = Fixture::new(case);
+    let mut s = fixture.load();
+    let f = fit(&mut s, case == "exclusion");
+    let before = s.state();
+    run(&mut s, "estimates store selected");
+    let mut after = s.state();
+    after.stored_estimates.clear();
+    assert_eq!(before, after);
+    let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table selected") else {
+      panic!("table")
+    };
+    let r = &table.models[0];
+    assert_eq!(r.observation_count, 360);
+    assert_eq!(r.include_intercept, case == "exclusion");
+    assert_eq!(r.sample, *f.selection.sample.as_ref().unwrap());
+    assert_eq!(r.covariance_matrix, f.covariance);
+    assert_eq!(r.coefficients.last().unwrap().name, "mills_coefficient");
+    assert!(r.log_likelihood.is_none() && r.inference_degrees_of_freedom.is_none());
+    let Some(tabdat_domain::LimitedOutcomeDetails::HeckmanTwoStep(detail)) = &r.limited_outcome
+    else {
+      panic!("two-step")
+    };
+    assert_eq!(detail.selection_predictors, ["w", "z"]);
+    assert_eq!(detail.selection_coefficients, f.selection.coefficients);
+    assert_eq!(detail.selection_covariance_matrix, f.selection.covariance);
+    assert_eq!(detail.selected_sample, *f.sample.as_ref().unwrap());
+    assert_eq!(detail.selected_count, f.selected_count);
+    assert_eq!(
+      detail.excluded_selection_predictors,
+      f.excluded_selection_predictors
+    );
+    assert_eq!(detail.rho, f.rho);
+    assert_eq!(detail.sigma, f.sigma);
+    let serialized = serde_json::to_value(r).unwrap();
+    assert_eq!(serialized["limited_outcome"]["method"], "heckman_two_step");
+    assert_eq!(
+      serde_json::from_value::<tabdat_domain::EstimateSnapshot>(serialized).unwrap(),
+      *r
+    );
+    run(&mut s, "predict mills_saved, mills");
+    let before = s.state();
+    fail(&mut s, "estimates store selected");
+    fail(&mut s, "estimates store wrong, covariance(sandwich)");
+    assert_eq!(s.state(), before);
+    fail(
+      &mut s,
+      "heckman y x, selectdep(d) select(w z) twostep robust",
+    );
+    fail(&mut s, "estimates store stale");
+    let ExecutionResult::EstimateTable(saved) = run(&mut s, "estimates table selected") else {
+      panic!("table")
+    };
+    assert_eq!(saved, table);
+  }
+}

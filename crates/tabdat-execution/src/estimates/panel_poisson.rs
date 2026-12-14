@@ -289,6 +289,7 @@ pub(super) fn snapshot(
     panel_poisson: Some(fit.details),
     linear_panel_statistics: None,
     gaussian_log_gee: None,
+    limited_outcome: None,
     linear_specification: None,
     linear_design_terms: Vec::new(),
     nls_model: None,
