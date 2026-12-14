@@ -1977,6 +1977,25 @@ selects SVG. Publication uses the same no-overwrite rule as other plots.
 Data, declaration and retained model are unchanged on success or failure.
 See the [examples and audit](../../examples/mma17p4duration/graphs.md).
 
+## Equality of survivor functions
+
+`sts test group [, logrank | wilcoxon | tware | peto] [strata(variable)]`
+returns `StsTestResult`. The default is log-rank. `by` is the comparison
+variable and `strata` the optional fixed stratification key. `stratum_keys`
+lists observed exact keys in text order or is empty without stratification.
+`groups` supplies ordered labels and subject and interval counts. The current
+`declaration` and `summary` record all eligible histories.
+
+In `statistics`, `observed` and `expected` are unweighted counts, `score`
+is the selected weighted sum of differences, and `covariance` is the full
+group-by-group conditional covariance. All arrays use group order. The
+result records `method`, `strata_count` (one when pooled), `failure_times`
+and `informative_times` counted within each stratum. `chi_square`, `df`
+and `p_value` describe a joint test with groups minus one degrees of
+freedom. Ties use sampling without replacement. Nonidentifiable contrasts
+fail. The command preserves the retained model and data. See the
+[assumptions and independent checks](../../examples/mma17p4duration/tests.md).
+
 ## Cox baseline predictions
 
 `stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp]`

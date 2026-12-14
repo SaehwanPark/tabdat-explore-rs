@@ -70,3 +70,63 @@ pub(super) fn render(r: &StsListResult) -> String {
   }
   out
 }
+
+pub(super) fn test(r: &tabdat_domain::StsTestResult) -> String {
+  let s = &r.statistics;
+  let mut out = format!(
+    "{} test of equal survivor functions by {}\n{} subjects   {} failures   {} excluded\n",
+    s.method.label(),
+    r.by.escape_debug(),
+    r.summary.subject_count,
+    r.summary.failure_count,
+    r.summary.sample.dropped_observations
+  );
+  if let Some(key) = &r.strata {
+    writeln!(
+      out,
+      "Strata {}   {} levels",
+      key.escape_debug(),
+      s.strata_count
+    )
+    .unwrap();
+  }
+  writeln!(
+    out,
+    "{} informative of {} failure times across strata",
+    s.informative_times, s.failure_times
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "{:<14} {:>8} {:>8} {:>12} {:>13}",
+    "Group", "Subjects", "Observed", "Expected", "Score"
+  )
+  .unwrap();
+  for (i, g) in r.groups.iter().enumerate() {
+    let label = if g.label.trim().is_empty() || g.label.trim() != g.label {
+      format!("{:?}", g.label)
+    } else {
+      g.label.escape_debug().to_string()
+    };
+    writeln!(
+      out,
+      "{:<14} {:>8} {:>8} {:>12.4} {:>13}",
+      label,
+      g.subjects,
+      s.observed[i],
+      s.expected[i],
+      show(Some(s.score[i]))
+    )
+    .unwrap();
+  }
+  writeln!(
+    out,
+    "chi2({}) = {:.6}   Pr > chi2 = {}",
+    s.df,
+    s.chi_square,
+    show(Some(s.p_value))
+  )
+  .unwrap();
+  out.push_str("Observed and expected are event counts. Scores use the selected weights.\n");
+  out
+}

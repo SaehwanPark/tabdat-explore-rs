@@ -2315,10 +2315,10 @@ fn get_command_schema(
       syntax: "streg time vars, failure(var) dist(name) [robust noconstant frailty(invgauss)] | streg vars, dist(name) [robust noconstant frailty(invgauss)] (after stset)".to_string(),
     }),
     "sts"=>Ok(CommandSchemaResult{
-      arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false}],
+      arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false},ArgumentDescriptor{name:"group".into(),required:false}],
       name:"sts".into(),help_topic,
-      options:["survival","failure","cumhaz","na","by","level","ci","gwood","cna","saving","noopen","title","xtitle","ytitle"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
-      syntax:"sts list [, survival | failure | na] [by(group) level(95)] | sts generate target = statistic [, by(group) level(95)] | sts graph [, failure | na] [ci by(group) level(95) saving(\"file.svg\") noopen]".into(),
+      options:["survival","failure","cumhaz","na","by","level","ci","gwood","cna","saving","noopen","title","xtitle","ytitle","logrank","wilcoxon","tware","peto","strata"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"sts test group [, logrank | wilcoxon | tware | peto] [strata(variable)] | sts list [, survival | failure | na] [by(group) level(95)] | sts generate target = statistic [, by(group) level(95)] | sts graph [, failure | na] [ci by(group) level(95) saving(\"file.svg\") noopen]".into(),
     }),
     "stset"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"time_variable".into(),required:false}],

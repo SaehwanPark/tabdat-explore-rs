@@ -63,6 +63,10 @@ impl StsStatistic {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum StsAction {
+  Test {
+    method: SurvivalTestMethod,
+    strata: Option<String>,
+  },
   Graph {
     options: StsGraphOptions,
   },
@@ -88,6 +92,15 @@ impl StsCommand {
       || matches!(&self.action,StsAction::Generate{target,..} if target.trim().is_empty())
     {
       return Err("use nonempty variable names");
+    }
+    if let StsAction::Test { strata, .. } = &self.action
+      && (self.by.is_none()
+        || self.level != "95"
+        || strata
+          .as_ref()
+          .is_some_and(|s| s.trim().is_empty() || Some(s) == self.by.as_ref()))
+    {
+      return Err("sts test needs one comparison variable, distinct optional strata and no level");
     }
     self
       .level
@@ -171,4 +184,23 @@ pub struct StsGraphResult {
   pub times: Vec<f64>,
   pub groups: Vec<StsGraphGroup>,
   pub estimates: StsListResult,
+}
+
+pub use tabdat_stats::SurvivalTestMethod;
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StsTestGroup {
+  pub label: String,
+  pub subjects: usize,
+  pub intervals: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StsTestResult {
+  pub declaration: crate::SurvivalDeclaration,
+  pub summary: crate::SurvivalSummary,
+  pub by: String,
+  pub strata: Option<String>,
+  pub stratum_keys: Vec<String>,
+  pub groups: Vec<StsTestGroup>,
+  pub statistics: tabdat_stats::SurvivalTest,
 }

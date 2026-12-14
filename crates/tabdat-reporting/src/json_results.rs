@@ -666,6 +666,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::Stdescribe(result) => (json!(result), "StdescribeResult"),
     ExecutionResult::Stsum(result) => (json!(result), "StsumResult"),
+    ExecutionResult::StsTest(result) => (json!(result), "StsTestResult"),
     ExecutionResult::StsGraph(result) => (json!(result), "StsGraphResult"),
     ExecutionResult::StsList(result) => (json!(result), "StsListResult"),
     ExecutionResult::StsGenerate(result) => {

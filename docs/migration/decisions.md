@@ -73,6 +73,7 @@ This log tracks authority changes and intentional deviations, not feature comple
 | MIG-0057 | Accepted | Unadjusted survival tables and columns | PR #666 adds `sts list` (read) and `sts generate` or `sts gen` (read and write). The discovery entry reports the union. `StsListResult` includes risk sets at every distinct exit. `StsGenerateResult` reports the new numeric column and sample. Both forms use the table's current declaration and preserve existing fitted results. No change to Cox prediction or legacy SQL workflows. |
 | MIG-0058 | Accepted | Survival time and subject summaries | PR #667 adds read-only `stsum` and `stdescribe` with alias `stdes`. Both description spellings select the same command. All require a current `stset` declaration and preserve fitted models. Nonattained quantiles and gap distributions without positive gaps are null. |
 | MIG-0059 | Accepted | Survival plots | PR #668 adds `sts graph` with read and plot effects and `StsGraphResult`. The `sts` discovery union now includes plot. Only `saving("new.svg") noopen` requires file access. Existing list and generation effects, contracts, samples and retained models are unchanged. |
+| MIG-0060 | Accepted | Compare survival curves | PR #669 adds read-only `sts test group` with optional `strata()` and four rank weights. `StsTestResult` includes counts, scores, full covariance and a joint chi-squared test. List, generation, graph and command effect discovery remain compatible. |
 
 MIG-0003 is limited to the
 bounded runtime evaluation; the recorded syntax ports establish Rust command

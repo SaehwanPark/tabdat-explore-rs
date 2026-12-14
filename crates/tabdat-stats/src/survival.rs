@@ -1,8 +1,12 @@
 //! Nonparametric survival at every observed exit, including ties, splits
 //! and censor-only times. The caller supplies one group at a time.
+mod rank;
 mod summary;
 use crate::matrix::add_compensated;
 use crate::{CoxBaselineEstimate, MAX_COX_OBSERVATIONS, StatsError, normal_quantile};
+pub use rank::{
+  MAX_SURVIVAL_TEST_GROUPS, RankInterval, SurvivalTest, SurvivalTestMethod, survival_test,
+};
 use serde::{Deserialize, Serialize};
 pub use summary::{
   SubjectDistribution, SurvivalDescription, SurvivalTimeSummary, describe_survival,
