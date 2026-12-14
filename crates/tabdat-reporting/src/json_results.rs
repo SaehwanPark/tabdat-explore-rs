@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::DrDid { .. }
     | Command::Did { .. }
     | Command::XtLogit { .. }
     | Command::XtData { .. }
@@ -172,6 +173,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
         EstatCommand {
           subcommand:
             EstatSubcommand::HetTest { .. }
+            | EstatSubcommand::Drdid
             | EstatSubcommand::Did
             | EstatSubcommand::Condition
             | EstatSubcommand::Vif
@@ -2084,6 +2086,43 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::DrDid(r) => {
+      let mut data = serde_json::to_value(r).expect("finite drdid result");
+      data.as_object_mut().unwrap().remove("influence");
+      data["sample"] = json!({"total_observations":r.sample.total_observations,"dropped_observations":r.sample.dropped_observations});
+      let mut notes = Vec::new();
+      if r.dropped_covariate_units > 0 {
+        notes.push(format!(
+          "Note: drdid dropped {} unit(s) because covariates had missing or non-finite values.",
+          r.dropped_covariate_units
+        ));
+      }
+      data["notes"] = json!(notes);
+      data["lci"] = json!(r.coefficients[0].confidence_lower);
+      data["uci"] = json!(r.coefficients[0].confidence_upper);
+      data["covariance"] = json!(if r.bootstrap.is_some() {
+        "bootstrap"
+      } else if r.robust {
+        "robust"
+      } else {
+        "nonrobust"
+      });
+      data["covariance_method"] = json!(if r.bootstrap.is_some() {
+        "paired_refit_iqr"
+      } else {
+        "paired_unit_influence"
+      });
+      data["reference_distribution"] = json!("standard_normal");
+      data["confidence_level"] = json!(95);
+      data["confidence_method"] = json!(if r.bootstrap.is_some() {
+        "paired_absolute_deviation"
+      } else {
+        "normal"
+      });
+      data["assumptions"] =
+        json!("stable_groups_no_anticipation_conditional_parallel_trends_overlap");
+      (data, "DrDidRegressionResult")
     }
     ExecutionResult::Did(result) => {
       use tabdat_stats::CovarianceType;

@@ -247,3 +247,46 @@ fn raw_panel_and_unidentified_nuisance_designs_are_rejected() {
       .contains("each group")
   );
 }
+
+#[test]
+fn trim_controls_only_and_do_not_report_an_exact_interval_for_zero_scale() {
+  let mut data = panel();
+  data.rows.clear();
+  data.controls.truncate(1);
+  // Two covariate strata have exact ML probabilities 1/2 and 399/400.
+  for id in 0..420 {
+    for post in [false, true] {
+      data.rows.push(TreatmentObservation {
+        unit: id.to_string(),
+        period: i128::from(post),
+        post: Some(post),
+        treated: Some((10..20).contains(&id) || id > 20),
+        controls: vec![Some(f64::from(id >= 20))],
+        outcome: Some(if post && id == 20 { 1. } else { 0. }),
+      });
+    }
+  }
+  let fit = fit_drdid(&data, Ipw, false, None).unwrap();
+  let ps = fit.overlap.unwrap();
+  check(ps.maximum, 399. / 400.);
+  assert_eq!(ps.trimmed_controls, 1);
+  check(ps.control_weight_sum, 10.);
+  check(ps.effective_controls, 10.);
+  check(ps.largest_control_share, 0.1);
+  check(fit.analytic.value, 0.);
+  assert_eq!(fit.treated_units, 409);
+  let mut data = panel();
+  for r in &mut data.rows {
+    r.outcome = Some(0.);
+  }
+  let fit = fit_drdid(&data, Aipw, false, Some((8, 12))).unwrap();
+  for row in [&fit.analytic, &fit.coefficients[0]] {
+    assert_eq!(row.standard_error, 0.);
+    assert!(
+      row.statistic.is_none()
+        && row.p_value.is_none()
+        && row.confidence_lower.is_none()
+        && row.confidence_upper.is_none()
+    );
+  }
+}

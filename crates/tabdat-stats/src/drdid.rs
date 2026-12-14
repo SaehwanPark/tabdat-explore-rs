@@ -454,8 +454,10 @@ pub fn fit_drdid(
   let primary = if let Some(ref boot) = bootstrap {
     let mut entry = normal_inference("ATT".into(), fit.att, boot.standard_error.powi(2))
       .ok_or_else(|| invalid("nonfinite bootstrap inference"))?;
-    entry.confidence_lower = Some(fit.att - boot.radius);
-    entry.confidence_upper = Some(fit.att + boot.radius);
+    if entry.standard_error > 0.0 {
+      entry.confidence_lower = Some(fit.att - boot.radius);
+      entry.confidence_upper = Some(fit.att + boot.radius);
+    }
     entry
   } else {
     analytic.clone()

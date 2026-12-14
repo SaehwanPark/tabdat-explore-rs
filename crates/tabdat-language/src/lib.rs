@@ -8040,6 +8040,36 @@ fn parse_did_command(body: &str) -> Result<Command, ParseError> {
   })
 }
 
+// Avoid rounding a seed through binary64. Decimal and scientific integer
+// spellings retain the same meaning as a plain integer.
+fn exact_option_integer(text: &str) -> Option<i64> {
+  let (raw, exponent) = match text.split_once(['e', 'E']) {
+    Some((raw, e)) => (raw, e.parse::<i32>().ok()?),
+    None => (text, 0),
+  };
+  let unsigned = raw.strip_prefix(['+', '-']).unwrap_or(raw);
+  let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+  let digits = format!("{whole}{fraction}");
+  if digits.is_empty() || !digits.bytes().all(|v| v.is_ascii_digit()) {
+    return None;
+  }
+  let digits = digits.trim_start_matches('0');
+  if digits.is_empty() {
+    return Some(0);
+  }
+  let mut power = exponent.checked_sub(i32::try_from(fraction.len()).ok()?)?;
+  let significant = digits.trim_end_matches('0');
+  power = power.checked_add(i32::try_from(digits.len() - significant.len()).ok()?)?;
+  if !(0..=18).contains(&power) {
+    return None;
+  }
+  let sign = if raw.starts_with('-') { "-" } else { "" };
+  format!("{sign}{significant}")
+    .parse::<i64>()
+    .ok()?
+    .checked_mul(10i64.pow(power as u32))
+}
+
 fn parse_drdid_command(body: &str) -> Result<Command, ParseError> {
   let trimmed = body.trim_start();
   if trimmed.starts_with("==") {
@@ -8209,18 +8239,9 @@ fn parse_drdid_command(body: &str) -> Result<Command, ParseError> {
         "drdid option {opt_name} expects an integer value"
       )));
     };
-    let parsed = value.parse::<f64>().ok().filter(|val| val.is_finite());
-    let Some(parsed) = parsed.filter(|val| val.fract() == 0.0) else {
-      return Err(ParseError::new(format!(
-        "drdid option {opt_name} expects an integer value"
-      )));
-    };
-    if parsed < i64::MIN as f64 || parsed > i64::MAX as f64 {
-      return Err(ParseError::new(format!(
-        "drdid option {opt_name} expects an integer value"
-      )));
-    }
-    let parsed = parsed as i64;
+    let parsed = exact_option_integer(value).ok_or_else(|| {
+      ParseError::new(format!("drdid option {opt_name} expects an integer value"))
+    })?;
     if parsed < minimum {
       return Err(ParseError::new(format!(
         "drdid option {opt_name} must be at least {minimum}"

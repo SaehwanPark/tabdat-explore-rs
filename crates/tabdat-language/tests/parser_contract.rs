@@ -1975,6 +1975,33 @@ fn drdid_parses_bounded_estimator_forms() {
 }
 
 #[test]
+fn drdid_integer_seeds_preserve_full_width_and_reject_rounded_fractions() {
+  let parse = |seed: &str| {
+    parse_command(&format!(
+      "drdid y, treat(d) post(t) bootstrap(20.0) seed({seed})"
+    ))
+  };
+  for (value, seed) in [
+    ("9007199254740993", 9007199254740993),
+    ("9223372036854775807.0", i64::MAX),
+    ("41.00", 41),
+  ] {
+    let Command::DrDid { command } = parse(value).unwrap() else {
+      panic!()
+    };
+    assert_eq!(command.seed, Some(seed));
+    assert_eq!(command.bootstrap, Some(20));
+  }
+  for value in [
+    "9223372036854775808",
+    "0.99999999999999999999",
+    "9007199254740993.1",
+  ] {
+    assert!(parse(value).is_err());
+  }
+}
+
+#[test]
 fn drdid_preserves_bounded_parser_diagnostics() {
   let cases = [
     (
