@@ -245,6 +245,7 @@ pub use distributions::{normal_cdf, normal_pdf, normal_quantile};
 pub use error::StatsError;
 pub use estimates::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationDiagnostics, FitStatistics,
+  NormalEstimate,
 };
 pub use fixed_effects::{FixedEffect, FixedEffectsResult, UnitEffectsFTest, fit_fixed_effects};
 pub use hausman_taylor::{HausmanTaylorResult, HausmanTaylorRole, fit_hausman_taylor};

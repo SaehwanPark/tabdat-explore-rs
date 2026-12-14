@@ -7,8 +7,10 @@ mod prediction;
 
 use crate::{
   EstimationProblem, EstimationSample, MAX_NB2_COUNT, Nb2Cluster, PoissonEstimate, StatsError,
-  matrix::add_compensated, multiply, multiply_vector, nb2::joint_score_sandwich,
-  poisson::inference, transpose,
+  matrix::{add_compensated, joint_score_sandwich},
+  multiply, multiply_vector,
+  poisson::inference,
+  transpose,
 };
 use design::Design;
 pub use prediction::{ZeroInflatedPrediction, zero_inflated_predict_row};

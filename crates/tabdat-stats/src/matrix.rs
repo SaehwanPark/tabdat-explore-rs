@@ -2,6 +2,7 @@
 #![allow(clippy::needless_range_loop)]
 
 use crate::error::StatsError;
+use std::collections::BTreeMap;
 
 pub(crate) fn add_compensated(sum: &mut f64, correction: &mut f64, value: f64) {
   let adjusted = value - *correction;
@@ -176,7 +177,6 @@ pub fn multiply_vector(matrix: &[Vec<f64>], vector: &[f64]) -> Result<Vec<f64>, 
       "cannot multiply empty matrix".into(),
     ));
   }
-  let rows = matrix.len();
   let cols = matrix[0].len();
   if cols != vector.len() {
     return Err(StatsError::DimensionMismatch(format!(
@@ -187,15 +187,64 @@ pub fn multiply_vector(matrix: &[Vec<f64>], vector: &[f64]) -> Result<Vec<f64>, 
 
   validate_row_lengths(matrix, cols, "matrix")?;
 
-  let mut result = vec![0.0; rows];
-  for (r, row) in matrix.iter().enumerate() {
-    let mut sum = 0.0;
-    for (c, &x) in row.iter().enumerate() {
-      sum += x * vector[c];
+  Ok(multiply_vector_unchecked(matrix, vector))
+}
+
+/// For already dimension-checked inputs to repeated score and optimizer steps.
+pub(crate) fn multiply_vector_unchecked(matrix: &[Vec<f64>], vector: &[f64]) -> Vec<f64> {
+  matrix
+    .iter()
+    .map(|row| row.iter().zip(vector).map(|(a, b)| a * b).sum())
+    .collect()
+}
+
+/// Sum full influence outer products. Precondition: at least two independent
+/// units (rows or aligned groups) and square inverse Jacobian matching each score.
+/// The inverse Jacobian need not be symmetric. Correct by units / (units - 1).
+pub(crate) fn joint_score_sandwich(
+  bread: &[Vec<f64>],
+  scores: &[Vec<f64>],
+  groups: Option<&[String]>,
+) -> Vec<Vec<f64>> {
+  let p = bread.len();
+  let grouped;
+  let (scores, multiplier) = if let Some(groups) = groups {
+    let mut sums: BTreeMap<&str, Vec<(f64, f64)>> = BTreeMap::new();
+    for (score, group) in scores.iter().zip(groups) {
+      let sum = sums
+        .entry(group.as_str())
+        .or_insert_with(|| vec![(0.0, 0.0); p]);
+      for ((sum, correction), value) in sum.iter_mut().zip(score) {
+        add_compensated(sum, correction, *value);
+      }
     }
-    result[r] = sum;
+    let g = sums.len();
+    // Aggregate each full score vector before outer products. Dropping
+    // cross parameters or within-group cross terms changes the covariance.
+    grouped = sums
+      .into_values()
+      .map(|row| row.into_iter().map(|(s, _)| s).collect())
+      .collect::<Vec<Vec<f64>>>();
+    (grouped.as_slice(), g as f64 / (g - 1) as f64)
+  } else {
+    (scores, scores.len() as f64 / (scores.len() - 1) as f64)
+  };
+  let mut v = vec![vec![0.0; p]; p];
+  let mut corrections = vec![vec![0.0; p]; p];
+  for score in scores {
+    let influence = multiply_vector_unchecked(bread, score);
+    for (i, row) in v.iter_mut().enumerate() {
+      for (j, cell) in row.iter_mut().enumerate() {
+        add_compensated(cell, &mut corrections[i][j], influence[i] * influence[j]);
+      }
+    }
   }
-  Ok(result)
+  for row in &mut v {
+    for value in row {
+      *value *= multiplier;
+    }
+  }
+  v
 }
 
 /// Scale all elements of a matrix by a scalar.

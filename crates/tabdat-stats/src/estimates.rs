@@ -4,6 +4,41 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::StatsError;
 
+/// Fixed 95% normal inference. Zero-variance or unrepresentable inference is
+/// unavailable, not a zero p-value or a spurious exact confidence interval.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NormalEstimate {
+  pub name: String,
+  pub value: f64,
+  pub standard_error: f64,
+  pub statistic: Option<f64>,
+  pub p_value: Option<f64>,
+  pub confidence_lower: Option<f64>,
+  pub confidence_upper: Option<f64>,
+}
+
+pub(crate) fn normal_inference(name: String, value: f64, variance: f64) -> Option<NormalEstimate> {
+  const NORMAL_95: f64 = 1.959963984540054;
+  if !value.is_finite() || !variance.is_finite() || variance < 0.0 {
+    return None;
+  }
+  let standard_error = variance.sqrt();
+  let z = value / standard_error;
+  let p = crate::distributions::chi_square_tail(z * z, 1);
+  let lower = value - NORMAL_95 * standard_error;
+  let upper = value + NORMAL_95 * standard_error;
+  let available = standard_error > 0.0 && [z, p, lower, upper].iter().all(|v| v.is_finite());
+  Some(NormalEstimate {
+    name,
+    value,
+    standard_error,
+    statistic: available.then_some(z),
+    p_value: available.then_some(p),
+    confidence_lower: available.then_some(lower),
+    confidence_upper: available.then_some(upper),
+  })
+}
+
 /// Individual parameter estimate and inferential statistics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoefficientEstimate {
