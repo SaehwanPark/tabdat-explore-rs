@@ -1193,6 +1193,7 @@ pub enum ExecutionResult {
   XtSum(XtSumResult),
   Panel(PanelResult),
   XtData(XtDataResult),
+  BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
   Dml(Box<tabdat_stats::DmlResult>),
   DrDid(Box<tabdat_stats::DrDidResult>),
   Did(Box<tabdat_stats::DidResult>),

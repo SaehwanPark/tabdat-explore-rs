@@ -63,6 +63,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
   across seven conditional quantiles.
+- [Shrinkage and measurement units in the RAND spending equation](examples/mma16p3selection/bayes.md)
+  compares empirical Bayes ridge posteriors and predictions with age
+  measured in years and decades.
 - [Any doctor visit and the number of visits](examples/mma20p1count/hurdle.md)
   separates participation from the size of positive counts using hurdle
   Poisson and NB2 with person-level inference.

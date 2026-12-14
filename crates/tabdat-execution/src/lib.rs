@@ -12,6 +12,7 @@ use tabdat_language::script::{
   ControlFlowDirective, ScriptBlockState, ScriptContext, ScriptDirective, expand_script_macros,
   parse_control_flow_directive, parse_script_directive, read_script,
 };
+mod bayesian_linear;
 mod binary;
 mod bootstrap;
 mod clad;
@@ -195,6 +196,7 @@ impl Session {
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),
+      Command::Bayes { command } => self.execute_bayesian_linear(&command),
       Command::Dml { command } => self.execute_dml(&command),
       Command::DrDid { command } => self.execute_drdid(&command),
       Command::Did { command } => self.execute_did(&command),

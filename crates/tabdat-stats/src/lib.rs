@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+mod bayesian_ridge;
+pub use bayesian_ridge::{BayesianRidgeResult, PosteriorSlope, fit_bayesian_ridge};
 mod between_effects;
 mod binary;
 mod treatment_panel;
