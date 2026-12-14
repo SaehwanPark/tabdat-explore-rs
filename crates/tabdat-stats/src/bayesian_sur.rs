@@ -86,14 +86,38 @@ fn draw_coefficients(
   Ok(beta)
 }
 
+// For Z = [1, x1, x2, y1, y2] and any draw, E = Z A(beta). Orthogonal
+// rotations preserve E'E. Reduce Z once to five rows and form residuals
+// from those rows to avoid subtracting large, nearly equal sums of squares.
+// Use incremental Givens rotations so short or rank-deficient samples are
+// valid under a proper prior. A zero pivot requires no division or jitter.
+fn residual_factor(rows: &[BayesianSurRow]) -> [[f64; 5]; 5] {
+  let mut r = [[0.0_f64; 5]; 5];
+  for row in rows {
+    let mut next = [1., row.x1, row.x2, row.y1, row.y2];
+    for (j, target) in r.iter_mut().enumerate() {
+      if next[j] == 0. {
+        continue;
+      }
+      let norm = target[j].hypot(next[j]);
+      let (c, s) = (target[j] / norm, next[j] / norm);
+      target[j] = norm;
+      for (x, y) in target[j + 1..].iter_mut().zip(&mut next[j + 1..]) {
+        (*x, *y) = (c * *x + s * *y, c * *y - s * *x);
+      }
+    }
+  }
+  r
+}
+
 fn posterior_scale(
-  rows: &[BayesianSurRow],
+  factor: &[[f64; 5]; 5],
   [intercept1, slope1, intercept2, slope2]: [f64; 4],
 ) -> [f64; 3] {
   let mut scale = [1.0, 0.0, 1.0];
-  for row in rows {
-    let e1 = row.y1 - (intercept1 + slope1 * row.x1);
-    let e2 = row.y2 - (intercept2 + slope2 * row.x2);
+  for &[one, x1, x2, y1, y2] in factor {
+    let e1 = y1 - (intercept1 * one + slope1 * x1);
+    let e2 = y2 - (intercept2 * one + slope2 * x2);
     scale[0] += e1 * e1;
     scale[1] += e1 * e2;
     scale[2] += e2 * e2;
@@ -176,6 +200,7 @@ pub fn sample_bayesian_sur(
   if cross.iter().flatten().any(|value| !value.is_finite()) {
     return Err(invalid("nonrepresentable cross-products"));
   }
+  let factor = residual_factor(rows);
   let stream = |role| Variates::new(options.seed.wrapping_add(role));
   let mut coefficients = stream(30_000);
   let mut first_diagonal = stream(40_000);
@@ -204,7 +229,7 @@ pub fn sample_bayesian_sur(
         .map_err(chi_square_failure)?
         .sqrt(),
     ];
-    let covariance = draw_covariance(posterior_scale(rows, beta), bartlett)?;
+    let covariance = draw_covariance(posterior_scale(&factor, beta), bartlett)?;
     precision = covariance.precision;
     if sweep >= options.burn {
       let [s11, s12, s22] = covariance.covariance;
@@ -217,6 +242,105 @@ pub fn sample_bayesian_sur(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  fn data(size: usize) -> Vec<BayesianSurRow> {
+    (0..size)
+      .map(|i| {
+        let x1 = (i % 13) as f64 / 4. - 1.;
+        let x2 = (i % 7) as f64 / 3. + 0.5;
+        let u = (i % 17) as f64 / 5. - 1.5;
+        BayesianSurRow {
+          x1,
+          x2,
+          y1: 2. + 1.5 * x1 + u,
+          y2: -1. - 0.5 * x2 - 0.75 * u + (i % 5) as f64 / 4.,
+        }
+      })
+      .collect()
+  }
+
+  #[test]
+  fn bayesian_sur_factor_preserves_raw_residual_products_for_each_equation() {
+    let data = data(10_000);
+    for n in [1, 2, 3, 4, 5, 17, 1000, 10_000] {
+      let rows = &data[..n];
+      let factor = residual_factor(rows);
+      for beta in [[0.; 4], [2., 1.5, -1., -0.5], [-1.5, 3., 0.5, 1.]] {
+        let [a, b, c, d] = beta;
+        let mut expected = [1., 0., 1.];
+        for row in rows {
+          let x = row.y1 - (a + b * row.x1);
+          let y = row.y2 - (c + d * row.x2);
+          expected[0] += x * x;
+          expected[1] += x * y;
+          expected[2] += y * y;
+        }
+        let scale = posterior_scale(&factor, beta);
+        for (x, y) in scale.into_iter().zip(expected) {
+          // Ten thousand rotations versus direct row-order summation.
+          assert!((x - y).abs() < 2e-12 * (1. + y.abs()), "n={n}: {x} vs {y}");
+        }
+      }
+    }
+  }
+
+  #[test]
+  fn bayesian_sur_nearly_exact_fit_keeps_the_unit_prior_scale() {
+    let mut rows = data(1000);
+    let beta = [1e6, 1e5, -1e7, 5e5];
+    for row in &mut rows {
+      row.y1 = beta[0] + beta[1] * row.x1;
+      row.y2 = beta[2] + beta[3] * row.x2;
+    }
+    let actual = posterior_scale(&residual_factor(&rows), beta);
+    for (x, y) in actual.into_iter().zip([1., 0., 1.]) {
+      // The direct residuals vanish. Factorization roundoff enters squared.
+      assert!((x - y).abs() < 1e-10, "{x} vs {y}");
+    }
+  }
+
+  #[test]
+  fn bayesian_sur_longer_chain_preserves_prefix_and_burn_in() {
+    let rows = data(100);
+    let options = BayesianSurOptions {
+      burn: 5,
+      retained: 25,
+      prior_variance: 0.1,
+      seed: 10101,
+    };
+    let draws = sample_bayesian_sur(&rows, options).unwrap();
+    let longer = sample_bayesian_sur(
+      &rows,
+      BayesianSurOptions {
+        burn: 0,
+        retained: 50,
+        ..options
+      },
+    )
+    .unwrap();
+    assert_eq!(draws, &longer[5..30]);
+    let other = sample_bayesian_sur(
+      &rows,
+      BayesianSurOptions {
+        prior_variance: 1.,
+        ..options
+      },
+    )
+    .unwrap();
+    assert_ne!(draws, other);
+    for bad in [0., -1., f64::NAN, f64::INFINITY] {
+      assert!(
+        sample_bayesian_sur(
+          &rows,
+          BayesianSurOptions {
+            prior_variance: bad,
+            ..options
+          }
+        )
+        .is_err()
+      );
+    }
+  }
 
   #[test]
   fn bayesian_sur_retains_the_lower_bartlett_orientation() {
