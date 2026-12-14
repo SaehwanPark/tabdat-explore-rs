@@ -226,10 +226,11 @@ pub use competing_incidence::{
   CauseIncidence, CompetingIncidence, CompetingIncidenceStep, competing_incidence,
 };
 pub use cox::{
-  CoxBaselineCurve, CoxBaselineEstimate, CoxBaselineStep, CoxEstimate, CoxKpBaselineStep,
-  CoxOptions, CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxPredictionKind, CoxProblem, CoxResult,
-  CoxSampling, CoxTimeScale, MAX_COX_OBSERVATIONS, MAX_COX_PARAMETERS, MAX_COX_WORK,
-  cox_predict_interval, cox_predict_row, fit_cox, fit_cox_intervals, fit_cox_with_kp,
+  CoxBaseline, CoxBaselineCurve, CoxBaselineEstimate, CoxBaselineStep, CoxEstimate,
+  CoxKpBaselineStep, CoxOptions, CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxPredictionKind,
+  CoxProblem, CoxResult, CoxSampling, CoxStrata, CoxStratum, CoxTimeScale, MAX_COX_OBSERVATIONS,
+  MAX_COX_PARAMETERS, MAX_COX_WORK, cox_predict_interval, cox_predict_row, fit_cox,
+  fit_cox_intervals, fit_cox_stratified, fit_cox_with_kp,
 };
 
 pub use gompertz::{

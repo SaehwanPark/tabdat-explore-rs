@@ -88,7 +88,7 @@ pub(super) fn baseline(
   order: &[usize],
   entry: Option<&[f64]>,
 ) -> Result<Vec<CoxKpBaselineStep>, StatsError> {
-  let delayed = entry.filter(|a| a.iter().any(|&v| v > 0.));
+  let delayed = entry.filter(|a| order.iter().any(|&i| a[i] > 0.));
   let mut increments = Vec::new();
   let mut log_risk_mass = f64::NEG_INFINITY;
   let mut failures = Vec::new();

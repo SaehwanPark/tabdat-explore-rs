@@ -166,43 +166,55 @@ pub fn cox_predict_interval(
   exit: f64,
   kind: CoxPredictionKind,
 ) -> Result<f64, StatsError> {
-  validate_interval(entry, exit)?;
-  if matches!(kind, CoxPredictionKind::Xb | CoxPredictionKind::HazardJump) {
+  if kind == CoxPredictionKind::Xb {
+    validate_interval(entry, exit)?;
     return cox_predict_row(fit, predictors, Some(exit), kind);
   }
-  if predictors.len() != fit.coefficients.len() || predictors.iter().any(|x| !x.is_finite()) {
-    return Err(invalid(
-      "prediction requires every finite current predictor",
-    ));
-  }
-  let first = fit.baseline.partition_point(|s| s.time <= entry);
-  let end = fit.baseline.partition_point(|s| s.time <= exit);
-  let log_h = if kind == CoxPredictionKind::KpSurvival {
-    let knots = fit
-      .kp_baseline
-      .as_ref()
-      .filter(|s| s.len() == fit.baseline.len() && fit.entry_variable.is_some())
-      .ok_or_else(|| invalid("interval product limits require stcox with enter() and kp"))?;
-    let mut sum = f64::NEG_INFINITY;
-    for s in &knots[first..end] {
-      let Some(increment) = s.log_hazard_increment else {
-        return Ok(0.);
-      };
-      sum = log_add(sum, increment);
+  fit
+    .baseline_for(None)?
+    .predict_interval(predictors, entry, exit, kind)
+}
+
+impl CoxBaseline<'_> {
+  pub fn predict_interval(
+    self,
+    predictors: &[f64],
+    entry: f64,
+    exit: f64,
+    kind: CoxPredictionKind,
+  ) -> Result<f64, StatsError> {
+    validate_interval(entry, exit)?;
+    if matches!(kind, CoxPredictionKind::Xb | CoxPredictionKind::HazardJump) {
+      return self.predict_row(predictors, Some(exit), kind);
     }
-    sum
-  } else {
-    fit.baseline[first..end]
-      .iter()
-      .fold(f64::NEG_INFINITY, |h, s| log_add(h, s.log_increment))
-  };
-  if first == end {
-    return Ok(if kind == CoxPredictionKind::CumulativeHazard {
-      0.
+    validate_predictors(self.fit, predictors)?;
+    let first = self.steps.partition_point(|s| s.time <= entry);
+    let end = self.steps.partition_point(|s| s.time <= exit);
+    let log_h = if kind == CoxPredictionKind::KpSurvival {
+      let knots = self
+        .product_limit
+        .filter(|s| s.len() == self.steps.len() && self.fit.entry_variable.is_some())
+        .ok_or_else(|| invalid("interval product limits require stcox with enter() and kp"))?;
+      let mut sum = f64::NEG_INFINITY;
+      for s in &knots[first..end] {
+        let Some(increment) = s.log_hazard_increment else {
+          return Ok(0.);
+        };
+        sum = log_add(sum, increment);
+      }
+      sum
     } else {
-      1.
-    });
+      self.steps[first..end]
+        .iter()
+        .fold(f64::NEG_INFINITY, |h, s| log_add(h, s.log_increment))
+    };
+    if first == end {
+      return Ok(if kind == CoxPredictionKind::CumulativeHazard {
+        0.
+      } else {
+        1.
+      });
+    }
+    self.scaled_prediction(predictors, kind, log_h)
   }
-  let beta = fit.coefficients.iter().map(|c| c.value).collect::<Vec<_>>();
-  scaled_prediction(fit, predictors, &beta, kind, log_h)
 }

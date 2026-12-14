@@ -15,6 +15,9 @@ pub const MAX_COX_PARAMETERS: usize = 64;
 pub const MAX_COX_WORK: usize = 20_000_000;
 const NORMAL_95: f64 = 1.959963984540054;
 
+mod strata;
+use strata::Group;
+pub use strata::{CoxBaseline, CoxStrata, CoxStratum};
 mod ph;
 pub use ph::{CoxPhDiagnostics, CoxPhTerm, CoxPhTest, CoxTimeScale};
 mod interval;
@@ -65,6 +68,9 @@ pub struct CoxBaselineStep {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CoxResult {
+  /// When present, all reference values and baselines live on their strata.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub strata: Option<CoxStrata>,
   /// Time-interaction score summaries. Held in session state only.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub ph_diagnostics: Option<CoxPhDiagnostics>,
@@ -190,6 +196,7 @@ struct ScoreStep {
 
 // Reverse-time risk accumulation uses its OWN adaptive maximum at each risk set.
 // A single global maximum would erase low-eta late risks after early exits.
+#[cfg(test)]
 fn evaluate(
   z: &[Vec<f64>],
   time: &[f64],
@@ -199,15 +206,22 @@ fn evaluate(
   retain: bool,
   entry: Option<&[f64]>,
 ) -> Result<(Evaluation, Vec<RiskStep>), StatsError> {
-  evaluate_collect(
+  let group = Group {
+    key: String::new(),
+    rows: Vec::new(),
+    order: order.to_vec(),
+    center: Vec::new(),
+  };
+  let (e, mut steps) = evaluate_collect(
     z,
     time,
     events,
-    order,
+    &[group],
     theta,
     Collection { retain, ph: None },
     entry,
-  )
+  )?;
+  Ok((e, steps.pop().unwrap_or_default()))
 }
 
 struct Collection<'a> {
@@ -219,11 +233,11 @@ fn evaluate_collect(
   z: &[Vec<f64>],
   time: &[f64],
   events: &[f64],
-  order: &[usize],
+  groups: &[Group],
   theta: &[f64],
   mut out: Collection<'_>,
   entry: Option<&[f64]>,
-) -> Result<(Evaluation, Vec<RiskStep>), StatsError> {
+) -> Result<(Evaluation, Vec<Vec<RiskStep>>), StatsError> {
   let k = theta.len();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, theta)).collect();
   if theta.iter().chain(&eta).any(|v| !v.is_finite()) {
@@ -234,112 +248,120 @@ fn evaluate_collect(
   let mut sc = vec![0.0; k];
   let mut information = vec![vec![0.0; k]; k];
   let mut ic = information.clone();
-  let (mut s0, mut s0c, mut maximum) = (0.0, 0.0, f64::NEG_INFINITY);
-  let mut s1 = vec![0.0; k];
-  let mut s1c = s1.clone();
-  let mut s2 = information.clone();
-  let mut s2c = s2.clone();
-  let mut steps = Vec::new();
-  let mut end = order.len();
-  let mut risk_count = 0;
-  while end > 0 {
-    let t = time[order[end - 1]];
-    let mut start = end - 1;
-    while start > 0 && time[order[start - 1]] == t {
-      start -= 1;
-    }
-    let d = order[start..end]
-      .iter()
-      .filter(|&&i| events[i] == 1.0)
-      .count();
-    let risk_end = if entry.is_some() {
-      if d == 0 {
-        end = start;
-        continue;
+  let mut all_steps = Vec::new();
+  for group in groups {
+    let order = &group.order;
+    let (mut s0, mut s0c, mut maximum) = (0.0, 0.0, f64::NEG_INFINITY);
+    let mut s1 = vec![0.0; k];
+    let mut s1c = s1.clone();
+    let mut s2 = vec![vec![0.; k]; k];
+    let mut s2c = s2.clone();
+    let mut steps = Vec::new();
+    let mut end = order.len();
+    let mut risk_count = 0;
+    while end > 0 {
+      let t = time[order[end - 1]];
+      let mut start = end - 1;
+      while start > 0 && time[order[start - 1]] == t {
+        start -= 1;
       }
-      // A later entrant can leave the reverse sweep. Recompute a bounded
-      // risk set so removing a dominant weight cannot erase smaller ones.
-      s0 = 0.;
-      s0c = 0.;
-      maximum = f64::NEG_INFINITY;
-      risk_count = 0;
-      s1.fill(0.);
-      s1c.fill(0.);
-      for row in s2.iter_mut().chain(&mut s2c) {
-        row.fill(0.);
-      }
-      order.len()
-    } else {
-      end
-    };
-    for &i in &order[start..risk_end] {
-      if entry.is_some_and(|start| start[i] >= t) {
-        continue;
-      }
-      if eta[i] > maximum {
-        let factor = (maximum - eta[i]).exp();
-        s0 *= factor;
-        s0c *= factor;
+      let d = order[start..end]
+        .iter()
+        .filter(|&&i| events[i] == 1.0)
+        .count();
+      let risk_end = if entry.is_some() {
+        if d == 0 {
+          end = start;
+          continue;
+        }
+        // A later entrant can leave the reverse sweep. Recompute a bounded
+        // risk set so removing a dominant weight cannot erase smaller ones.
+        s0 = 0.;
+        s0c = 0.;
+        maximum = f64::NEG_INFINITY;
+        risk_count = 0;
+        s1.fill(0.);
+        s1c.fill(0.);
+        for row in s2.iter_mut().chain(&mut s2c) {
+          row.fill(0.);
+        }
+        order.len()
+      } else {
+        end
+      };
+      for &i in &order[start..risk_end] {
+        if entry.is_some_and(|start| start[i] >= t) {
+          continue;
+        }
+        if eta[i] > maximum {
+          let factor = (maximum - eta[i]).exp();
+          s0 *= factor;
+          s0c *= factor;
+          for j in 0..k {
+            s1[j] *= factor;
+            s1c[j] *= factor;
+            for l in 0..=j {
+              s2[j][l] *= factor;
+              s2c[j][l] *= factor;
+            }
+          }
+          maximum = eta[i];
+        }
+        let w = (eta[i] - maximum).exp();
+        add_compensated(&mut s0, &mut s0c, w);
         for j in 0..k {
-          s1[j] *= factor;
-          s1c[j] *= factor;
+          add_compensated(&mut s1[j], &mut s1c[j], w * z[i][j]);
           for l in 0..=j {
-            s2[j][l] *= factor;
-            s2c[j][l] *= factor;
+            add_compensated(&mut s2[j][l], &mut s2c[j][l], w * z[i][j] * z[i][l]);
           }
         }
-        maximum = eta[i];
+        risk_count += 1;
       }
-      let w = (eta[i] - maximum).exp();
-      add_compensated(&mut s0, &mut s0c, w);
-      for j in 0..k {
-        add_compensated(&mut s1[j], &mut s1c[j], w * z[i][j]);
-        for l in 0..=j {
-          add_compensated(&mut s2[j][l], &mut s2c[j][l], w * z[i][j] * z[i][l]);
+      if d > 0 {
+        if let Some(ph) = &mut out.ph {
+          ph.begin(t);
         }
-      }
-      risk_count += 1;
-    }
-    if d > 0 {
-      if let Some(ph) = &mut out.ph {
-        ph.begin();
-      }
-      let log_sum = maximum + s0.ln();
-      let mean: Vec<f64> = s1.iter().map(|v| v / s0).collect();
-      // Subtract the shared risk maximum before summing event likelihoods.
-      add_compensated(&mut ll, &mut llc, -(d as f64) * s0.ln());
-      for &i in &order[start..end] {
-        if events[i] == 1.0 {
-          add_compensated(&mut ll, &mut llc, eta[i] - maximum);
-          for j in 0..k {
-            let residual = z[i][j] - mean[j];
-            add_compensated(&mut score[j], &mut sc[j], residual);
-            if let Some(ph) = &mut out.ph {
-              ph.score(j, residual);
+        let log_sum = maximum + s0.ln();
+        let mean: Vec<f64> = s1.iter().map(|v| v / s0).collect();
+        // Subtract the shared risk maximum before summing event likelihoods.
+        add_compensated(&mut ll, &mut llc, -(d as f64) * s0.ln());
+        for &i in &order[start..end] {
+          if events[i] == 1.0 {
+            add_compensated(&mut ll, &mut llc, eta[i] - maximum);
+            for j in 0..k {
+              let residual = z[i][j] - mean[j];
+              add_compensated(&mut score[j], &mut sc[j], residual);
+              if let Some(ph) = &mut out.ph {
+                ph.score(j, residual);
+              }
             }
           }
         }
-      }
-      for j in 0..k {
-        for l in 0..=j {
-          let contribution = d as f64 * (s2[j][l] / s0 - mean[j] * mean[l]);
-          add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
-          if let Some(ph) = &mut out.ph {
-            ph.information(j, l, contribution);
+        for j in 0..k {
+          for l in 0..=j {
+            let contribution = d as f64 * (s2[j][l] / s0 - mean[j] * mean[l]);
+            add_compensated(&mut information[j][l], &mut ic[j][l], contribution);
+            if let Some(ph) = &mut out.ph {
+              ph.information(j, l, contribution);
+            }
           }
         }
+        if out.retain {
+          steps.push(RiskStep {
+            time: t,
+            risk_count,
+            event_count: d,
+            log_sum,
+            mean,
+          });
+        }
       }
-      if out.retain {
-        steps.push(RiskStep {
-          time: t,
-          risk_count,
-          event_count: d,
-          log_sum,
-          mean,
-        });
-      }
+      end = start;
     }
-    end = start;
+    if out.retain {
+      steps.reverse();
+      all_steps.push(steps);
+    }
   }
   for j in 0..k {
     for l in 0..j {
@@ -354,14 +376,13 @@ fn evaluate_collect(
   {
     return Err(failed("non-finite partial likelihood/derivatives"));
   }
-  steps.reverse();
   Ok((
     Evaluation {
       log_likelihood: ll,
       score,
       information,
     },
-    steps,
+    all_steps,
   ))
 }
 
@@ -457,6 +478,19 @@ pub fn fit_cox_intervals(
   product_limit: bool,
   sampling: CoxSampling<'_>,
 ) -> Result<CoxResult, StatsError> {
+  fit_cox_stratified(problem, options, product_limit, sampling, None)
+}
+
+/// Maximize the sum of stratum-specific partial log likelihoods. Keys are
+/// supplied in retained row order. One subject can contribute to several
+/// strata and all its score contributions enter the same cluster.
+pub fn fit_cox_stratified(
+  problem: &CoxProblem,
+  options: &CoxOptions,
+  product_limit: bool,
+  sampling: CoxSampling<'_>,
+  strata: Option<(&str, &[String])>,
+) -> Result<CoxResult, StatsError> {
   let n = problem.time.len();
   let k = problem.predictor_names.len();
   if n == 0
@@ -524,96 +558,72 @@ pub fn fit_cox_intervals(
       return Err(invalid("inconsistent retained original sample identities"));
     }
   }
-  let center: Vec<f64> = (0..k)
-    .map(|j| {
-      let (mut sum, mut c) = (0.0, 0.0);
-      for row in &problem.design_matrix {
-        add_compensated(&mut sum, &mut c, row[j] / n as f64);
+  let groups = strata::groups(problem, sampling, strata)?;
+  let mut z = problem.design_matrix.clone();
+  for group in &groups {
+    for &i in &group.rows {
+      for (x, m) in z[i].iter_mut().zip(&group.center) {
+        *x -= m;
       }
-      sum
-    })
-    .collect();
+    }
+  }
   let root_n = (n as f64).sqrt();
-  let scales: Vec<f64> = (0..k)
-    .map(|j| {
-      problem
-        .design_matrix
-        .iter()
-        .fold(0.0_f64, |s, r| s.hypot((r[j] - center[j]) / root_n))
-    })
-    .collect();
-  if center.iter().any(|v| !v.is_finite()) || scales.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+  let scales = (0..k)
+    .map(|j| z.iter().fold(0_f64, |s, r| s.hypot(r[j] / root_n)))
+    .collect::<Vec<_>>();
+  if scales.iter().any(|v| !v.is_finite() || *v <= 0.0) {
     return Err(invalid(
       "constant or unrepresentable centered predictor scale; no Cox intercept",
     ));
   }
-  let z: Vec<Vec<f64>> = problem
-    .design_matrix
-    .iter()
-    .map(|r| {
-      r.iter()
-        .zip(&center)
-        .zip(&scales)
-        .map(|((x, m), s)| (x - m) / s)
-        .collect()
-    })
-    .collect();
+  for r in &mut z {
+    for (x, s) in r.iter_mut().zip(&scales) {
+      *x /= s;
+    }
+  }
   if k > 0 {
     qr_decompose_with_response(&z, &vec![0.0; n])?;
   }
-  let mut order: Vec<usize> = (0..n).collect();
-  order.sort_by(|&i, &j| problem.time[i].total_cmp(&problem.time[j]));
-  let zero = vec![0.0; k];
-  let null = evaluate(
-    &z,
-    &problem.time,
-    &problem.events,
-    &order,
-    &zero,
-    false,
-    entry,
-  )?
-  .0
-  .log_likelihood;
+  let evaluate = |theta: &[f64]| {
+    evaluate_collect(
+      &z,
+      &problem.time,
+      &problem.events,
+      &groups,
+      theta,
+      Collection {
+        retain: false,
+        ph: None,
+      },
+      entry,
+    )
+    .map(|v| v.0)
+  };
+  let zero = vec![0.; k];
+  let initial = evaluate(&zero)?;
+  let null = initial.log_likelihood;
   let solution = if k == 0 {
     Solution {
       theta: Vec::new(),
-      evaluation: evaluate(
-        &z,
-        &problem.time,
-        &problem.events,
-        &order,
-        &zero,
-        false,
-        entry,
-      )?
-      .0,
+      evaluation: initial,
       inverse: Vec::new(),
       iterations: 0,
-      score_bound: 0.0,
-      step_bound: 0.0,
+      score_bound: 0.,
+      step_bound: 0.,
     }
   } else {
-    crate::gaussian_mle::maximize(zero, n, options.max_iterations, "cox", |theta| {
-      evaluate(
-        &z,
-        &problem.time,
-        &problem.events,
-        &order,
-        theta,
-        false,
-        entry,
-      )
-      .map(|v| v.0)
-    })?
+    crate::gaussian_mle::maximize(zero, n, options.max_iterations, "cox", evaluate)?
   };
-  let mut diagnostics =
-    (k > 0 && !use_sandwich).then(|| ph::Accumulator::new(problem, &order, entry));
+  let mut diagnostics = (k > 0 && !use_sandwich).then(|| {
+    let mut order = (0..n).collect::<Vec<_>>();
+    order.sort_by(|&i, &j| problem.time[i].total_cmp(&problem.time[j]));
+    ph::Accumulator::new(problem, &order, entry)
+  });
   let (_, risk_steps) = evaluate_collect(
     &z,
     &problem.time,
     &problem.events,
-    &order,
+    &groups,
     &solution.theta,
     Collection {
       retain: true,
@@ -622,7 +632,6 @@ pub fn fit_cox_intervals(
     entry,
   )?;
   let ph_diagnostics = diagnostics.map(|a| a.finish(&solution.evaluation.information, problem));
-  let (reported, scoring) = baseline(risk_steps)?;
   let beta: Vec<f64> = solution
     .theta
     .iter()
@@ -630,37 +639,63 @@ pub fn fit_cox_intervals(
     .map(|(b, s)| b / s)
     .collect();
   let eta: Vec<f64> = z.iter().map(|r| dot(r, &solution.theta)).collect();
-  let kp_baseline = product_limit
-    .then(|| {
-      kp::baseline(
-        &problem.time,
-        &problem.events,
-        &eta,
-        &order,
-        sampling.entry.map(|(_, v)| v),
-      )
-    })
-    .transpose()?;
   let units = cluster_count.unwrap_or(n);
   let correction = if use_sandwich {
     units as f64 / (units - 1) as f64
   } else {
     1.
   };
-  let mut fitted_h = Vec::with_capacity(n);
-  let mut scores = Vec::new();
-  for i in 0..n {
-    let (score, h) = interval::score(
-      &z[i],
-      eta[i],
-      entry.map_or(0., |s| s[i]),
-      problem.time[i],
-      problem.events[i],
-      &scoring,
-    )?;
-    fitted_h.push(h);
-    if use_sandwich {
-      scores.push(score);
+  let mut fitted_h = vec![0.; n];
+  let mut scores = if use_sandwich {
+    vec![Vec::new(); n]
+  } else {
+    Vec::new()
+  };
+  let mut levels = Vec::new();
+  let (mut center, mut reported, mut kp_baseline) = (Vec::new(), Vec::new(), None);
+  for (group, steps) in groups.into_iter().zip(risk_steps) {
+    let (curve, scoring) = baseline(steps)?;
+    let kp = product_limit
+      .then(|| {
+        kp::baseline(
+          &problem.time,
+          &problem.events,
+          &eta,
+          &group.order,
+          sampling.entry.map(|(_, v)| v),
+        )
+      })
+      .transpose()?;
+    for &i in &group.rows {
+      let (score, h) = interval::score(
+        &z[i],
+        eta[i],
+        entry.map_or(0., |s| s[i]),
+        problem.time[i],
+        problem.events[i],
+        &scoring,
+      )?;
+      fitted_h[i] = h;
+      if use_sandwich {
+        scores[i] = score;
+      }
+    }
+    if strata.is_some() {
+      levels.push(CoxStratum {
+        key: group.key,
+        observation_count: group.rows.len(),
+        failure_count: curve.iter().map(|s| s.event_count).sum(),
+        retained_indices: group
+          .rows
+          .iter()
+          .map(|&i| problem.sample.as_ref().map_or(i, |s| s.retained_indices[i]))
+          .collect(),
+        baseline_reference_values: group.center,
+        baseline: curve,
+        kp_baseline: kp,
+      });
+    } else {
+      (center, reported, kp_baseline) = (group.center, curve, kp);
     }
   }
   let mut covariance = if use_sandwich {
@@ -702,6 +737,11 @@ pub fn fit_cox_intervals(
   exits.sort_by(f64::total_cmp);
   exits.dedup();
   Ok(CoxResult {
+    strata: strata.map(|(name, _)| CoxStrata {
+      variable: name.into(),
+      key_type: None,
+      levels,
+    }),
     ph_diagnostics,
     all_failures: false,
     hazard_ratios: None,
@@ -759,13 +799,13 @@ pub fn cox_predict_row(
   time: Option<f64>,
   kind: CoxPredictionKind,
 ) -> Result<f64, StatsError> {
-  if predictors.len() != result.coefficients.len() || predictors.iter().any(|v| !v.is_finite()) {
-    return Err(invalid(
-      "prediction requires every finite current predictor",
-    ));
-  }
-  let beta: Vec<f64> = result.coefficients.iter().map(|c| c.value).collect();
   if kind == CoxPredictionKind::Xb {
+    validate_predictors(result, predictors)?;
+    let beta = result
+      .coefficients
+      .iter()
+      .map(|c| c.value)
+      .collect::<Vec<_>>();
     let eta = dot(predictors, &beta);
     return if eta.is_finite() {
       Ok(eta)
@@ -773,74 +813,106 @@ pub fn cox_predict_row(
       Err(failed("unrepresentable current PH index"))
     };
   }
-  let t = time
-    .filter(|t| t.is_finite() && *t >= 0.0)
-    .ok_or_else(|| invalid("current prediction time must be finite and nonnegative"))?;
-  if result.entry_variable.is_some() && kind != CoxPredictionKind::HazardJump {
-    return Err(invalid(
-      "use cox_predict_interval with the current entry and exit times",
-    ));
-  }
-  let baseline_log_h = if kind == CoxPredictionKind::KpSurvival {
-    let steps = result.kp_baseline.as_ref().ok_or_else(|| {
-      invalid("Kalbfleisch–Prentice prediction requires a retained product-limit baseline")
-    })?;
-    let end = steps.partition_point(|b| b.time <= t);
-    if end == 0 {
-      return Ok(1.0);
-    }
-    let Some(log_h) = steps[end - 1].log_negative_log_survival else {
-      return Ok(0.0);
-    };
-    log_h
-  } else {
-    let end = result.baseline.partition_point(|b| b.time <= t);
-    if end == 0 {
-      return Ok(if kind == CoxPredictionKind::Survival {
-        1.0
-      } else {
-        0.0
-      });
-    }
-    let step = &result.baseline[end - 1];
-    if kind == CoxPredictionKind::HazardJump {
-      if step.time != t {
-        return Ok(0.0);
-      }
-      step.log_increment
-    } else {
-      step.log_cumulative_hazard
-    }
-  };
-  scaled_prediction(result, predictors, &beta, kind, baseline_log_h)
+  result
+    .baseline_for(None)?
+    .predict_row(predictors, time, kind)
 }
 
-fn scaled_prediction(
-  result: &CoxResult,
-  predictors: &[f64],
-  beta: &[f64],
-  kind: CoxPredictionKind,
-  baseline_log_h: f64,
-) -> Result<f64, StatsError> {
-  let centered: Vec<f64> = predictors
-    .iter()
-    .zip(&result.baseline_reference_values)
-    .map(|(x, m)| x - m)
-    .collect();
-  let eta = dot(&centered, beta);
-  let log_h = baseline_log_h + eta;
-  if !eta.is_finite() || !log_h.is_finite() {
-    return Err(failed(
-      "unrepresentable current centered PH index/log hazard",
+fn validate_predictors(fit: &CoxResult, predictors: &[f64]) -> Result<(), StatsError> {
+  if predictors.len() != fit.coefficients.len() || predictors.iter().any(|v| !v.is_finite()) {
+    return Err(invalid(
+      "prediction requires every finite current predictor",
     ));
   }
-  if matches!(
-    kind,
-    CoxPredictionKind::Survival | CoxPredictionKind::KpSurvival
-  ) {
-    Ok(survival(log_h))
-  } else {
-    finite_exp(log_h).ok_or_else(|| failed("unrepresentable current cumulative hazard"))
+  Ok(())
+}
+
+impl CoxBaseline<'_> {
+  pub fn predict_row(
+    self,
+    predictors: &[f64],
+    time: Option<f64>,
+    kind: CoxPredictionKind,
+  ) -> Result<f64, StatsError> {
+    if kind == CoxPredictionKind::Xb {
+      return cox_predict_row(self.fit, predictors, time, kind);
+    }
+    validate_predictors(self.fit, predictors)?;
+    let t = time
+      .filter(|t| t.is_finite() && *t >= 0.0)
+      .ok_or_else(|| invalid("current prediction time must be finite and nonnegative"))?;
+    if self.fit.entry_variable.is_some() && kind != CoxPredictionKind::HazardJump {
+      return Err(invalid(
+        "use cox_predict_interval with the current entry and exit times",
+      ));
+    }
+    let baseline_log_h = if kind == CoxPredictionKind::KpSurvival {
+      let steps = self.product_limit.ok_or_else(|| {
+        invalid("Kalbfleisch–Prentice prediction requires a retained product-limit baseline")
+      })?;
+      let end = steps.partition_point(|b| b.time <= t);
+      if end == 0 {
+        return Ok(1.0);
+      }
+      let Some(log_h) = steps[end - 1].log_negative_log_survival else {
+        return Ok(0.0);
+      };
+      log_h
+    } else {
+      let end = self.steps.partition_point(|b| b.time <= t);
+      if end == 0 {
+        return Ok(if kind == CoxPredictionKind::Survival {
+          1.0
+        } else {
+          0.0
+        });
+      }
+      let step = &self.steps[end - 1];
+      if kind == CoxPredictionKind::HazardJump {
+        if step.time != t {
+          return Ok(0.0);
+        }
+        step.log_increment
+      } else {
+        step.log_cumulative_hazard
+      }
+    };
+    self.scaled_prediction(predictors, kind, baseline_log_h)
+  }
+
+  fn scaled_prediction(
+    self,
+    predictors: &[f64],
+
+    kind: CoxPredictionKind,
+    baseline_log_h: f64,
+  ) -> Result<f64, StatsError> {
+    let beta = self
+      .fit
+      .coefficients
+      .iter()
+      .map(|c| c.value)
+      .collect::<Vec<_>>();
+    let centered: Vec<f64> = predictors
+      .iter()
+      .zip(self.reference)
+      .map(|(x, m)| x - m)
+      .collect();
+    let eta = dot(&centered, &beta);
+    let log_h = baseline_log_h + eta;
+    if !eta.is_finite() || !log_h.is_finite() {
+      return Err(failed(
+        "unrepresentable current centered PH index/log hazard",
+      ));
+    }
+    if matches!(
+      kind,
+      CoxPredictionKind::Survival | CoxPredictionKind::KpSurvival
+    ) {
+      Ok(survival(log_h))
+    } else {
+      finite_exp(log_h).ok_or_else(|| failed("unrepresentable current cumulative hazard"))
+    }
   }
 }
 

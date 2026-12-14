@@ -57,7 +57,16 @@ impl CoxResult {
     if self.predictor_names.is_empty() {
       return Err(invalid("PH score tests require at least one predictor"));
     }
-    if self.baseline.len() < 2 {
+    let multiple = if let Some(s) = &self.strata {
+      let mut times = s
+        .levels
+        .iter()
+        .flat_map(|l| l.baseline.iter().map(|b| b.time));
+      times.next().is_some_and(|first| times.any(|t| t != first))
+    } else {
+      self.baseline.len() >= 2
+    };
+    if !multiple {
       return Err(invalid(
         "PH score tests require at least two distinct failure times",
       ));
@@ -168,14 +177,16 @@ impl Moments {
 }
 
 pub(super) struct Accumulator {
-  // Sorted by failure time. The likelihood sweep visits these in reverse.
+  // All groups use the same pooled time transform, with separate risk sets.
+  times: Vec<f64>,
   weights: Vec<[f64; 4]>,
-  remaining: usize,
+  index: usize,
   moments: [Moments; 4],
 }
 
 impl Accumulator {
   pub(super) fn new(p: &CoxProblem, order: &[usize], entry: Option<&[f64]>) -> Self {
+    let mut times = Vec::new();
     let mut weights = Vec::new();
     let mut counts = Vec::new();
     let mut log_survival = 0.0f64;
@@ -192,6 +203,7 @@ impl Accumulator {
         end += 1;
       }
       if d > 0 {
+        times.push(t);
         let first = *first.get_or_insert(t);
         let relative = (t - first) / first;
         let log = if relative.is_finite() {
@@ -242,31 +254,32 @@ impl Accumulator {
       }
     }
     Self {
-      remaining: weights.len(),
+      times,
+      index: 0,
       weights,
       moments: std::array::from_fn(|_| Moments::new(p.predictor_names.len())),
     }
   }
 
-  pub(super) fn begin(&mut self) {
-    self.remaining -= 1;
+  pub(super) fn begin(&mut self, time: f64) {
+    self.index = self.times.partition_point(|&t| t < time);
+    debug_assert_eq!(self.times[self.index], time);
   }
 
   pub(super) fn score(&mut self, j: usize, residual: f64) {
-    for (m, g) in self.moments.iter_mut().zip(self.weights[self.remaining]) {
+    for (m, g) in self.moments.iter_mut().zip(self.weights[self.index]) {
       add_compensated(&mut m.score[j], &mut m.score_c[j], g * residual);
     }
   }
 
   pub(super) fn information(&mut self, i: usize, j: usize, value: f64) {
-    for (m, g) in self.moments.iter_mut().zip(self.weights[self.remaining]) {
+    for (m, g) in self.moments.iter_mut().zip(self.weights[self.index]) {
       add_compensated(&mut m.cross[i][j], &mut m.cross_c[i][j], g * value);
       add_compensated(&mut m.time[i][j], &mut m.time_c[i][j], g * g * value);
     }
   }
 
   pub(super) fn finish(self, info: &[Vec<f64>], p: &CoxProblem) -> CoxPhDiagnostics {
-    debug_assert_eq!(self.remaining, 0);
     let reports = SCALES
       .into_iter()
       .zip(self.moments)

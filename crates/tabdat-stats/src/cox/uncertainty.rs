@@ -66,6 +66,15 @@ pub struct CoxBaselineCurve {
 
 impl CoxBaselineCurve {
   pub fn new(fit: &CoxResult, kind: CoxPredictionKind, level: f64) -> Result<Self, StatsError> {
+    Self::from_baseline(fit.baseline_for(None)?, kind, level)
+  }
+
+  pub fn from_baseline(
+    baseline: super::CoxBaseline<'_>,
+    kind: CoxPredictionKind,
+    level: f64,
+  ) -> Result<Self, StatsError> {
+    let fit = baseline.fit;
     if !fit.predictor_names.is_empty() || !fit.coefficients.is_empty() || fit.robust {
       return Err(invalid(
         "baseline uncertainty requires stcox without predictors or robust",
@@ -85,7 +94,7 @@ impl CoxBaselineCurve {
     let start = match kind {
       CumulativeHazard => 0.0,
       Survival => 1.0,
-      KpSurvival if fit.kp_baseline.as_ref().map(Vec::len) == Some(fit.baseline.len()) => 1.0,
+      KpSurvival if baseline.product_limit.map(<[_]>::len) == Some(baseline.steps.len()) => 1.0,
       KpSurvival => return Err(invalid("product-limit uncertainty requires stcox ..., kp")),
       _ => {
         return Err(invalid(
@@ -93,10 +102,10 @@ impl CoxBaselineCurve {
         ));
       }
     };
-    let mut steps = Vec::with_capacity(fit.baseline.len() + 1);
+    let mut steps = Vec::with_capacity(baseline.steps.len() + 1);
     steps.push((0.0, CoxBaselineEstimate::bounded(start, 0.0, start, start)?));
     let mut variance = 0.0_f64;
-    for (i, knot) in fit.baseline.iter().enumerate() {
+    for (i, knot) in baseline.steps.iter().enumerate() {
       if !knot.time.is_finite()
         || knot.time <= steps[i].0
         || knot.event_count == 0
@@ -107,9 +116,8 @@ impl CoxBaselineCurve {
       let d = knot.event_count as f64;
       let n = knot.risk_count as f64;
       let estimate = if kind == KpSurvival {
-        let k = fit
-          .kp_baseline
-          .as_ref()
+        let k = baseline
+          .product_limit
           .and_then(|steps| steps.get(i))
           .ok_or_else(|| invalid("missing product-limit baseline"))?;
         if k.time != knot.time {
@@ -162,8 +170,8 @@ impl CoxBaselineCurve {
       steps.push((knot.time, estimate));
     }
     let intervals = fit.entry_variable.as_ref().map(|_| {
-      fit
-        .baseline
+      baseline
+        .steps
         .iter()
         .map(|s| (s.risk_count, s.event_count))
         .collect()
