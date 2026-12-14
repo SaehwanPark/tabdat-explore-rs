@@ -9,6 +9,12 @@
 
 mod between_effects;
 mod binary;
+mod treatment_panel;
+pub use treatment_panel::{
+  TREATMENT_PANEL_MAX_CONTROLS, TREATMENT_PANEL_MAX_ROWS, TreatmentObservation, TreatmentPanel,
+};
+mod did;
+pub use did::{DidCell, DidCoefficient, DidResult, fit_did};
 mod panel_logit;
 pub use panel_logit::{
   PANEL_LOGIT_MAX_PREDICTORS, PANEL_LOGIT_MAX_ROWS, PanelLogitResult, fit_panel_logit,
