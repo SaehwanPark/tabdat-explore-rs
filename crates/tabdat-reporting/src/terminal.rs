@@ -424,6 +424,91 @@ fn bayes_mcmc_report(r: &tabdat_stats::BayesMcmcResult) -> String {
   out
 }
 
+fn regularized_report(r: &tabdat_stats::RegularizedResult) -> String {
+  let mut out = format!(
+    "{} linear for {}\nN = {}, dropped = {}, unpenalized intercept = {}\nalpha = {}",
+    r.estimator.name(),
+    r.outcome.escape_debug(),
+    r.observation_count,
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    r.include_intercept,
+    r.alpha
+  );
+  if let Some(ratio) = r.l1_ratio {
+    write!(out, ", l1_ratio = {ratio}").unwrap();
+  }
+  writeln!(out,"\nNormalized penalized objective = {:.9}\nWeights on |b| and |b|²/2 in input units   L1 = {}   L2 = {}",
+    r.penalized_objective,r.l1_penalty,r.l2_penalty).unwrap();
+  if let (Some(sweeps), Some(kkt)) = (r.sweeps, r.kkt_error) {
+    writeln!(
+      out,
+      "Coordinate sweeps = {sweeps}, relative KKT error = {kkt:.3e}"
+    )
+    .unwrap();
+  } else {
+    out.push_str("Ridge solution by Jacobi SVD\n");
+  }
+  writeln!(
+    out,
+    "Slopes above {} in absolute value = {} of {}",
+    r.selection_threshold,
+    r.selected_predictors.len(),
+    r.predictors.len()
+  )
+  .unwrap();
+  if let (Some(df), Some(covariance)) = (r.residual_df, r.covariance.as_deref()) {
+    writeln!(
+      out,
+      "Selected OLS refit   {}   residual df = {df}   root MSE = {}",
+      if covariance == "robust" {
+        "HC1"
+      } else {
+        "classical"
+      },
+      optional_number(r.root_mse)
+    )
+    .unwrap();
+    out.push_str("Inference treats selected predictors as fixed. Standard errors and p-values ignore selection uncertainty.\n");
+    writeln!(
+      out,
+      "{:<20} {:>14} {:>14} {:>12} {:>12}",
+      "Variable", "Coefficient", "Std. error", "t", "P>|t|"
+    )
+    .unwrap();
+    for c in &r.coefficients {
+      writeln!(
+        out,
+        "{:<20} {:>14.7} {:>14} {:>12} {:>12}",
+        c.name.escape_debug().to_string(),
+        c.value,
+        optional_inference(c.standard_error),
+        optional_inference(c.statistic),
+        optional_inference(c.p_value)
+      )
+      .unwrap();
+    }
+  } else {
+    writeln!(out, "{:<20} {:>14}", "Variable", "Coefficient").unwrap();
+    for c in &r.coefficients {
+      writeln!(
+        out,
+        "{:<20} {:>14.7}",
+        c.name.escape_debug().to_string(),
+        c.value
+      )
+      .unwrap();
+    }
+  }
+  writeln!(
+    out,
+    "Residual SS = {}   R-squared = {}",
+    r.rss,
+    optional_number(r.r_squared)
+  )
+  .unwrap();
+  out
+}
+
 fn bayesian_ridge_report(r: &tabdat_stats::BayesianRidgeResult) -> String {
   let mut out = format!(
     "Bayesian ridge (empirical Bayes) for {}\nN = {}, dropped = {}, unpenalized intercept = {}\n",
@@ -5328,6 +5413,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       draws
     ),
     ExecutionResult::BayesLinear(result) => bayesian_ridge_report(result),
+    ExecutionResult::Regularized(result) => regularized_report(result),
     ExecutionResult::Dml(result) => dml_report(result),
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),

@@ -1,4 +1,4 @@
-//! Cyclic coordinate descent for unweighted squared-error Lasso.
+//! Cyclic coordinate descent for Lasso and elastic net.
 //! Center and normalize within training rows only. Adjust penalty weights
 //! to keep the objective defined in the supplied covariate units.
 use crate::{StatsError, matrix::add_compensated, panel_means::average};
@@ -97,6 +97,18 @@ impl TrainingDesign {
   }
 
   pub fn lasso(&self, y: &[f64], alpha: f64, work: &mut usize) -> Result<LassoFit, StatsError> {
+    self.elastic_net(y, alpha, 0., work)
+  }
+
+  /// Minimize RSS/(2n) + l1 * |b|_1 + l2 * |b|²/2 in input units.
+  /// Positive l1 is required. Pure ridge uses the shared spectral solver.
+  pub fn elastic_net(
+    &self,
+    y: &[f64],
+    l1: f64,
+    l2: f64,
+    work: &mut usize,
+  ) -> Result<LassoFit, StatsError> {
     let p = self.columns.len();
     let n = self.rows.len() as f64;
     let center = if self.constant {
@@ -110,7 +122,14 @@ impl TrainingDesign {
       .iter()
       .map(|c| dot(c, &response) / n)
       .collect::<Vec<_>>();
-    let penalty = self.scales.iter().map(|s| alpha / s).collect::<Vec<_>>();
+    let penalty = self.scales.iter().map(|s| l1 / s).collect::<Vec<_>>();
+    let quadratic = self.scales.iter().map(|s| (l2 / s) / s).collect::<Vec<_>>();
+    if quadratic
+      .iter()
+      .any(|v| !v.is_finite() || (l2 > 0. && *v <= 0.))
+    {
+      return Err(invalid("quadratic penalty out of range"));
+    }
     if !xy.iter().all(|v| v.is_finite()) || penalty.iter().any(|v| !v.is_finite() || *v <= 0.) {
       return Err(invalid("penalty or cross-product out of range"));
     }
@@ -130,7 +149,7 @@ impl TrainingDesign {
           continue;
         }
         let score = xy[j] - dot(&self.gram[j], &beta) + norm * beta[j];
-        beta[j] = score.signum() * (score.abs() - penalty[j]).max(0.) / norm;
+        beta[j] = score.signum() * (score.abs() - penalty[j]).max(0.) / (norm + quadratic[j]);
         if !score.is_finite() || !beta[j].is_finite() {
           return Err(invalid("nonfinite Lasso step"));
         }
@@ -139,7 +158,7 @@ impl TrainingDesign {
       // including any changes induced by later correlated columns.
       let mut kkt_error = 0.0_f64;
       for j in 0..p {
-        let gradient = dot(&self.gram[j], &beta) - xy[j];
+        let gradient = dot(&self.gram[j], &beta) - xy[j] + quadratic[j] * beta[j];
         if !gradient.is_finite() {
           return Err(invalid("nonfinite Lasso gradient"));
         }

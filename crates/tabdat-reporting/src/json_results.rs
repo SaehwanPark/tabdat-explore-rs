@@ -54,6 +54,10 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsBalance { .. }
     | Command::Panel { .. }
     | Command::BayesPrefix { .. }
+    | Command::Lasso { .. }
+    | Command::Ridge { .. }
+    | Command::Elasticnet { .. }
+    | Command::Postlasso { .. }
     | Command::Bayes { .. }
     | Command::Dml { .. }
     | Command::DrDid { .. }
@@ -2134,6 +2138,26 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "format":"parquet"}),
       "PosteriorDrawsSavedResult",
     ),
+    ExecutionResult::Regularized(r) => {
+      use tabdat_stats::RegularizedEstimator::*;
+      let mut data = serde_json::to_value(r).expect("finite regularized result");
+      if let Some(sample) = &r.sample {
+        data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
+      }
+      let name = match r.estimator {
+        Lasso => "LassoRegressionResult",
+        Ridge => "RidgeRegressionResult",
+        Elasticnet => "ElasticnetRegressionResult",
+        Postlasso => "PostlassoRegressionResult",
+      };
+      data["solver"] = json!(if r.sweeps.is_some() {
+        "cyclic_coordinate_descent"
+      } else {
+        "jacobi_svd"
+      });
+      data["inference"] = json!((r.estimator == Postlasso).then_some("fixed_selected_design_only"));
+      (data, name)
+    }
     ExecutionResult::BayesLinear(r) => {
       let mut data = serde_json::to_value(r).expect("finite empirical Bayes result");
       if let Some(sample) = &r.sample {

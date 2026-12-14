@@ -379,6 +379,7 @@ pub struct ModelState {
 #[serde(tag = "family", content = "state", rename_all = "snake_case")]
 pub enum EstimationState {
   Linear(Box<LinearRegressionState>),
+  RegularizedFit(Box<tabdat_stats::RegularizedResult>),
   Lasso(ModelState),
   Postlasso(ModelState),
   Ridge(ModelState),
@@ -506,6 +507,12 @@ impl EstimationState {
   pub fn family(&self) -> EstimationFamily {
     match self {
       Self::Linear(..) => EstimationFamily::Linear,
+      Self::RegularizedFit(fit) => match fit.estimator {
+        tabdat_stats::RegularizedEstimator::Lasso => EstimationFamily::Lasso,
+        tabdat_stats::RegularizedEstimator::Ridge => EstimationFamily::Ridge,
+        tabdat_stats::RegularizedEstimator::Elasticnet => EstimationFamily::Elasticnet,
+        tabdat_stats::RegularizedEstimator::Postlasso => EstimationFamily::Postlasso,
+      },
       Self::Lasso(..) => EstimationFamily::Lasso,
       Self::Postlasso(..) => EstimationFamily::Postlasso,
       Self::Ridge(..) => EstimationFamily::Ridge,

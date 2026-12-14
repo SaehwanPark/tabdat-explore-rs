@@ -113,12 +113,36 @@ impl Session {
     Ok(ExecutionResult::BayesLinear(Box::new(fit)))
   }
 
-  pub(crate) fn execute_bayesian_linear_prediction(
+  pub(crate) fn execute_shrinkage_prediction(
     &mut self,
     c: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let Some(EstimationState::BayesLinearFit(fit)) = &self.estimation else {
-      return Err(RuntimeError::PredictRequiresPriorRegression);
+    let (model, outcome, names, coefficients, constant) = match self.estimation.as_ref() {
+      Some(EstimationState::BayesLinearFit(fit)) => (
+        "bayes linear",
+        &fit.outcome,
+        fit.predictors.as_slice(),
+        &fit.coefficients,
+        fit.include_intercept,
+      ),
+      Some(EstimationState::RegularizedFit(fit)) => (
+        fit.estimator.name(),
+        &fit.outcome,
+        fit.prediction_names(),
+        &fit.coefficients,
+        fit.include_intercept,
+      ),
+      _ => return Err(RuntimeError::PredictRequiresPriorRegression),
+    };
+    let failure = |message: String| {
+      if model == "bayes linear" {
+        failed(message)
+      } else {
+        RuntimeError::RegularizedFailed {
+          command: model,
+          message,
+        }
+      }
     };
     if !matches!(c.kind, PredictKind::Xb | PredictKind::Residuals)
       || c.std
@@ -126,9 +150,9 @@ impl Session {
       || c.saving.is_some()
       || c.count_cutoff_variable.is_some()
     {
-      return Err(failed(
-        "predict only supports xb and residuals after bayes linear",
-      ));
+      return Err(failure(format!(
+        "predict only supports xb and residuals after {model}"
+      )));
     }
     let data = self
       .active_dataset
@@ -144,28 +168,28 @@ impl Session {
       });
     }
     let residuals = c.kind == PredictKind::Residuals;
-    for name in fit
-      .predictors
-      .iter()
-      .chain(residuals.then_some(&fit.outcome))
-    {
+    for name in names.iter().chain(residuals.then_some(outcome)) {
       let Some(col) = data.columns.iter().find(|v| v.name == *name) else {
         return Err(RuntimeError::PredictUnknownVariable {
           variables: vec![name.clone()],
         });
       };
       if !is_numeric_data_type(&col.data_type) {
-        return Err(failed(format!("numeric variable required: {name}")));
+        return Err(failure(format!("numeric variable required: {name}")));
       }
     }
-    let slopes = fit.posterior.iter().map(|b| b.mean).collect::<Vec<_>>();
+    let slopes = coefficients
+      .iter()
+      .skip(usize::from(constant))
+      .map(|b| b.value)
+      .collect::<Vec<_>>();
     let prediction = LinearPrediction {
       target_variable: &c.target_variable,
-      predictor_names: &fit.predictors,
+      predictor_names: names,
       predictor_coefficients: &slopes,
       exposure_variable: None,
-      intercept: fit.include_intercept.then(|| fit.coefficients[0].value),
-      outcome_variable: &fit.outcome,
+      intercept: constant.then(|| coefficients[0].value),
+      outcome_variable: outcome,
       residuals,
     };
     let added = self

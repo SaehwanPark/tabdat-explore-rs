@@ -39,6 +39,8 @@ mod conditional_logit;
 mod conditional_poisson;
 mod dml;
 mod penalized;
+mod regularized;
+pub use regularized::{RegularizedEstimator, RegularizedResult, fit_regularized};
 mod shuffled_folds;
 pub use dml::{DmlFold, DmlOptions, DmlResult, fit_linear_dml};
 mod difference_gmm;

@@ -34,6 +34,7 @@ mod multinomial;
 mod nested_logit;
 mod poisson_gee;
 mod random_effects;
+mod regularized;
 mod row_conversion;
 use row_conversion::*;
 mod condition;
@@ -203,6 +204,10 @@ impl Session {
       Command::Panel { command } => self.execute_panel(command),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
+      Command::Lasso { .. }
+      | Command::Ridge { .. }
+      | Command::Elasticnet { .. }
+      | Command::Postlasso { .. } => self.execute_regularized(&command),
       Command::Dml { command } => self.execute_dml(&command),
       Command::DrDid { command } => self.execute_drdid(&command),
       Command::Did { command } => self.execute_did(&command),
