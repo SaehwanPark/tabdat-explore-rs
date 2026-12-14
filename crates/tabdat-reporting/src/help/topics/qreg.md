@@ -1,7 +1,7 @@
 # qreg
 
 Installed syntax:
-`qreg y x1 x2 [, quantile(value) noconstant]`
+`qreg y xvars [, quantile(value) robust | cluster(unit) noconstant]`
 
 Fit an unweighted linear conditional quantile, minimizing the check loss
 `sum(r * (tau - I[r < 0]))`. The default is the median (`tau=0.5`); supported
@@ -11,22 +11,39 @@ quantiles, not means. An intercept is included unless `noconstant` is requested.
 Examples:
 - `qreg cost age bmi`
 - `qreg cost age bmi, quantile(0.25)`
+- `qreg cost age bmi, quantile(0.25) robust`
+- `qreg cost age bmi, quantile(0.25) cluster(household)`
 - `predict fitted_quantile`
 - `predict residual, residuals`
 - `export predictions.csv`
 
-The joint complete-finite-case sample follows current row order. Variables must
-be numeric; no weights, factors, interactions or clustered `qreg` fit are
-installed.
-The parsed `robust` option fails explicitly. A new fit attempt clears the previous
-fit even on failure; data, labels and named reports remain unchanged.
+The joint complete-finite-case sample follows current row order. The response
+and predictors must be numeric. A cluster key can be numeric, text or boolean.
+Missing and nonfinite keys drop those rows only for a clustered fit. Weights,
+factors, interactions and survey inference are unsupported. A failed new fit
+clears previous inference. Data, labels and named reports stay unchanged.
 
-SEs/covariance use IID location errors: Hall–Sheather bandwidth, local residual
-spacing median regression, and `tau*(1-tau)*sparsity^2*inv(X'X)`, matching
-R quantreg `summary.rq(se="iid", hs=TRUE)` covariance. Reported z tests and 95%
-intervals use the asymptotic standard normal, with no finite-sample t correction.
-This inference assumes a common error density independent of the design; it is
-not heteroskedastic-robust, clustered, weighted or survey inference.
+All three covariance choices give asymptotic standard normal z tests and 95%
+intervals. There is no finite-sample or cluster degrees of freedom correction.
+
+- The default assumes IID location errors with a common density independent
+  of the design. Hall–Sheather local residual spacing median regression and
+  `tau*(1-tau)*sparsity^2*inv(X'X)` match R quantreg
+  `summary.rq(se="iid", hs=TRUE)` covariance.
+- `robust` uses independent observation scores and permits heteroskedasticity.
+- `cluster(unit)` sums scores within each distinct retained unit. At least two
+  clusters are required. Inference assumes many independent clusters and may
+  be unreliable with few clusters. The key is unnecessary for prediction.
+
+Both sandwich choices use a uniform kernel. Let `h` be the Hall–Sheather
+probability bandwidth, `u` a residual, `s` the raw residual MAD and `Q` the
+standard normal inverse CDF. Use half-width `d=s*(Q(tau+h)-Q(tau-h))`.
+The Jacobian is the design cross-product for `abs(u)<=d` divided by `2*d`.
+Scores use `x*(tau-I[u<0])`, treating `abs(u)<=sqrt(eps)*s` as zero.
+Sandwich this score outer-product sum between inverse Jacobians. The marginal
+reciprocal density `2*d*N/local_count` is descriptive. An endpoint outside
+the open unit interval, zero MAD, deficient local rank or degenerate SE fails.
+
 Separate fits do not supply cross-quantile covariance. Use
 `bootstrap y x, quantiles(.25 .75) seed(7) coefdraws(refits)` to save
 paired coefficients for each draw. See `help bootstrap`. The optional
@@ -35,8 +52,7 @@ higher-minus-lower coefficient contrast for exactly two quantiles, with shared
 IID-row or whole-cluster pairs and asymptotic normal inference; it is not a
 general `test`/`lincom` interface for the retained qreg fit. Add
 `cluster(unit)` to request whole-cluster resampling. That separate report assumes
-independent sampled clusters with many-cluster asymptotics and does not make the
-analytic `qreg` covariance clustered or survey-adjusted.
+many independent sampled clusters and preserves the active fit.
 
 The sparse dual LP uses Clarabel 0.11.1 with QR polishing and explicit numerical
 optimality checks. If the first active rows lack full rank, identical
@@ -60,10 +76,11 @@ median is half the absolute-deviation sum; it is not a likelihood.
 
 See `examples/mma04p2qreg/README.md` for the original-source household workflow,
 independent references and historical Stata input/convention differences.
+`examples/mma04p2qreg/sandwich.md` compares all three SEs using commune keys.
 
 For heteroskedastic IID-row or whole-cluster pairs uncertainty and
 cross-quantile covariance, see
 `help bootstrap`: `bootstrap y x, quantiles(.25 .5 .75) seed(10101)` or
 `bootstrap y x, quantiles(.25 .5 .75) cluster(unit) seed(10101)`.
 This separate read-only report preserves qreg's retained fit and does not change
-its IID-location covariance, prediction behavior or post-estimation support.
+its covariance, prediction behavior or post-estimation support.

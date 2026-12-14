@@ -150,9 +150,10 @@ pub(super) fn estimate(
       }
     }
   }
-  for i in 0..k {
-    for j in 0..i {
-      covariance[j][i] = covariance[i][j];
+  for i in 1..k {
+    let (previous, rest) = covariance.split_at_mut(i);
+    for (row, &value) in previous.iter_mut().zip(&rest[0]) {
+      row[i] = value;
     }
   }
   // Marginal reciprocal density is descriptive only. Inference uses the
