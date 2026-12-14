@@ -209,8 +209,13 @@ pub(super) fn ph_test(r: &tabdat_stats::CoxPhTest) -> String {
     CoxTimeScale::Rank => "midrank of exit time",
     CoxTimeScale::Km => "1 - KM just before each failure",
   };
+  let ties = if r.ties.is_breslow() {
+    "Breslow"
+  } else {
+    "Efron"
+  };
   let mut out = format!(
-    "Cox proportional hazards score test   Breslow ties\nTime transform   {scale}\nRows {}   Failures {}   Distinct failure times {}\n",
+    "Cox proportional hazards score test   {ties} ties\nTime transform   {scale}\nRows {}   Failures {}   Distinct failure times {}\n",
     r.observation_count, r.failure_count, r.distinct_failure_times
   );
   writeln!(

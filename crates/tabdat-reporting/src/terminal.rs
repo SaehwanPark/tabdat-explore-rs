@@ -5517,13 +5517,24 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       } else {
         "inverse partial-likelihood observed information".into()
       };
-      let convention = if r.entry_variable.is_some() {
+      let ties = if r.ties.is_breslow() {
+        "Breslow"
+      } else {
+        "Efron"
+      };
+      let convention = if !r.ties.is_breslow() {
+        if r.entry_variable.is_some() {
+          "cumhaz and survival use full Efron steps in (entry, exit]. At a tied failure, martingale uses fractional exposure for the last step."
+        } else {
+          "cumhaz and survival use full Efron steps through exit. At a tied failure, martingale uses fractional exposure for the last step."
+        }
+      } else if r.entry_variable.is_some() {
         "xb uses current X. cumhaz and survival use increments in (entry, exit] at fixed X. martingale is the current event minus the interval hazard integral."
       } else {
         "xb uses current X; cumhaz/survival use current X/time with right-continuous baseline steps, H0/S1 before first failure and last-step hold after final failure, not validated tail extrapolation."
       };
       format!(
-        "Cox proportional hazards (Breslow ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{strata}{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the Breslow increment at an exact failure time and zero elsewhere. Breslow jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
+        "Cox proportional hazards ({ties} ties; {design}; no intercept)\nTime: {}; event: {}; N = {}; failures = {}; non-events = {}\nCandidate rows = {}; excluded joint missing/nonfinite = {}; Newton iterations = {}\nPartial log likelihood = {}; same-sample zero-beta null = {}\nSlope LR chi2({}) = {}; p-value = {}{}\nSlope Wald chi2({}) = {}; p-value = {}; availability = {}\nCovariance: {}; multiplier = {}; asymptotic normal95, not Student t.\n{strata}{}{}{} NA = unavailable or unrepresentable natural scale; finite log baseline is retained.\n{convention}\nhazjump returns the {ties} increment at an exact failure time and zero elsewhere. {ties} jumps do not identify instantaneous hazard. Net cause-specific survival is NOT all-cause survival or competing-risk incidence; associations are NOT causal effects. PH adequacy is not tested.\n",
         r.time_variable.escape_debug(),
         r.failure_variable.escape_debug(),
         r.observation_count,

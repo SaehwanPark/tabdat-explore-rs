@@ -29,14 +29,23 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.missing_condition_expression
   {
     return Err(ParseError::new(
-      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [strata(group)] [robust | cluster(group)] [kp]",
+      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [strata(group)] [breslow | efron] [robust | cluster(group)] [kp]",
     ));
   }
   for option in &mut options {
     option.name.make_ascii_lowercase();
     if !matches!(
       option.name.as_str(),
-      "failure" | "robust" | "kp" | "enter" | "strata" | "cluster" | "hr" | "nohr"
+      "breslow"
+        | "efron"
+        | "failure"
+        | "robust"
+        | "kp"
+        | "enter"
+        | "strata"
+        | "cluster"
+        | "hr"
+        | "nohr"
     ) {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
@@ -57,6 +66,20 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
       "stcox option robust may only be supplied once",
     ));
   }
+  let mut ties = options
+    .iter()
+    .filter(|o| matches!(o.name.as_str(), "breslow" | "efron"));
+  let efron = match ties.next() {
+    None => false,
+    Some(option) if option.value == UseOptionValue::Flag && ties.next().is_none() => {
+      option.name == "efron"
+    }
+    _ => {
+      return Err(ParseError::new(
+        "stcox accepts breslow or efron once without a value",
+      ));
+    }
+  };
   let explicit_time = options.iter().any(|o| o.name == "failure");
   let hazard_ratios = ratio_option(&options, parts.arguments.len() > usize::from(explicit_time))?;
   if options.iter().filter(|o| o.name == "kp").count() > 1 {
@@ -93,6 +116,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::DeclaredStcox {
       command: DeclaredStcoxCommand {
+        efron,
         strata_variable,
         hazard_ratios,
         predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
@@ -126,6 +150,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   }
   Ok(Command::Stcox {
     command: StcoxCommand {
+      efron,
       strata_variable,
       hazard_ratios,
       entry_variable,

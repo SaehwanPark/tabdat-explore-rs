@@ -412,3 +412,65 @@ fn invalid_stratifications_clear_only_the_failed_fit() {
     assert_eq!(sig, run(&mut s, "datasignature"));
   }
 }
+
+#[test]
+fn efron_current_martingales_change_with_the_event_but_full_curves_do_not() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT * FROM (VALUES (1,1),(1,1),(1,0),(2,1),(3,1)) t(t,d)""" into sample"#,
+  );
+  let ExecutionResult::Cox(fit) = run(&mut s, "stcox t, failure(d) efron kp") else {
+    panic!()
+  };
+  assert_eq!(fit.ties, tabdat_stats::CoxTies::Efron);
+  let saved = s.state().estimation;
+  run(&mut s, "predict h, cumhaz interval");
+  run(&mut s, "predict m, martingale");
+  run(&mut s, "predict hazardse, cumhaz se");
+  run(&mut s, "predict k, kpsurvival");
+  run(&mut s, "replace d = 0 if t == 1");
+  run(&mut s, "predict m2, martingale");
+  run(&mut s, "drop d");
+  run(&mut s, "predict h2, cumhaz");
+  let rows = values(&mut s);
+  for i in 0..3 {
+    check(number(&rows[i][1]), 0.45);
+    check(number(&rows[i][4]), if i < 2 { 0.675 } else { -0.45 });
+    check(number(&rows[i][5]), (0.04_f64 + 0.0625).sqrt());
+    check(number(&rows[i][6]), 0.6);
+    check(number(&rows[i][7]), -0.45);
+    check(number(&rows[i][8]), 0.45);
+  }
+  fail(&mut s, "predict invalid, martingale");
+  assert_eq!(s.state().estimation, saved);
+}
+
+#[test]
+fn efron_after_stset_uses_fractional_exposure_only_at_the_interval_exit() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *,(id+start)%2 AS g FROM active""" into strata"#,
+  );
+  run(&mut s, "stset stop, failure(event) enter(start)");
+  run(&mut s, "stcox x z, strata(g) efron kp");
+  let ExecutionResult::CoxPhTest(checks) = run(&mut s, "estat phtest, km detail") else {
+    panic!()
+  };
+  assert_eq!(checks.ties, tabdat_stats::CoxTies::Efron);
+  check(checks.statistic, 1.534_754_594_976_376);
+  run(&mut s, "predict m, martingale");
+  run(&mut s, "predict h, cumhaz");
+  let reference = include_str!("../../tabdat-stats/tests/fixtures/cox_intervals/efron/points.csv");
+  let mut count = 0;
+  for (row, line) in values(&mut s).iter().zip(reference.lines().skip(1)) {
+    let cells = line.split(',').collect::<Vec<_>>();
+    check(number(&row[7]), cells[7].parse().unwrap());
+    check(number(&row[8]), cells[3].parse().unwrap());
+    count += 1;
+  }
+  assert_eq!(count, 72);
+  run(&mut s, "replace start = stop if x > 0");
+  fail(&mut s, "predict bad, martingale");
+}

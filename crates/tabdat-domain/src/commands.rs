@@ -1129,6 +1129,8 @@ pub struct NlCommand {
 /// Cox PH with Breslow ties, optional start times and one-way clusters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StcoxCommand {
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub efron: bool,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub strata_variable: Option<String>,
   /// Display one-unit hazard ratios while retaining PH coefficients.
