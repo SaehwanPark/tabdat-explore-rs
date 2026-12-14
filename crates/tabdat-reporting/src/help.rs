@@ -235,7 +235,18 @@ mod tests {
 
   #[test]
   fn test_all_help_topics_loadable() {
-    assert_eq!(available_help_topics().len(), 108);
+    // "help" lists the topics. Two extra pages document command variants.
+    let mut expected = crate::catalog::COMMAND_NAMES
+      .iter()
+      .copied()
+      .filter(|name| *name != "help")
+      .chain(["bayes_prefix", "estat_report"])
+      .collect::<Vec<_>>();
+    expected.sort_unstable();
+    let mut actual = available_help_topics().to_vec();
+    actual.sort_unstable();
+    assert_eq!(actual, expected);
+    assert!(available_help_topics().contains(&"hurdle"));
     assert_eq!(
       load_help_topic_text("corr"),
       load_help_topic_text("correlate")
