@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub const TOBIT_LOG_LIKELIHOOD_CONVENTION: &str =
+  "gaussian_uncensored_density_and_left_censor_probability";
 pub const MAX_STORED_ESTIMATES: usize = 32;
 pub const MAX_COMPARISON_MODELS: usize = 8;
 pub const MAX_COMPARISON_TERMS: usize = 64;
@@ -199,9 +201,65 @@ pub struct GaussianLogGeeDetails {
   pub covariance_correction: f64,
 }
 
+/// Additional fields for Gaussian censoring or two-step selection.
+/// The latter has separate covariance blocks. There is no joint test.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum LimitedOutcomeDetails {
+  Tobit {
+    lower_limit: f64,
+    left_censored_count: usize,
+    uncensored_count: usize,
+    scale: tabdat_stats::TobitScale,
+  },
+  HeckmanTwoStep(Box<SelectionStageReport>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SelectionStageReport {
+  pub selection_outcome: String,
+  pub selection_predictors: Vec<String>,
+  pub selection_coefficients: Vec<tabdat_stats::LogitEstimate>,
+  pub selection_covariance: String,
+  pub selection_covariance_parameter_names: Vec<String>,
+  pub selection_covariance_matrix: Vec<Vec<f64>>,
+  pub selection_log_likelihood: f64,
+  pub excluded_selection_predictors: Vec<String>,
+  pub selected_count: usize,
+  pub unselected_count: usize,
+  pub selected_sample: tabdat_stats::EstimationSample,
+  pub sigma: f64,
+  pub rho: f64,
+}
+
+impl EstimateSnapshot {
+  pub fn selection_stage(&self) -> Option<&SelectionStageReport> {
+    match &self.limited_outcome {
+      Some(LimitedOutcomeDetails::HeckmanTwoStep(s)) => Some(s),
+      _ => None,
+    }
+  }
+
+  /// First-seen probit terms, in their own equation even when a name
+  /// already occurs in the outcome block.
+  pub fn selection_names(models: &[Self]) -> Vec<&str> {
+    let mut names = Vec::new();
+    for s in models.iter().filter_map(Self::selection_stage) {
+      for name in &s.selection_covariance_parameter_names {
+        if !names.contains(&name.as_str()) {
+          names.push(name.as_str());
+        }
+      }
+    }
+    names
+  }
+}
+
 /// Reporting uses retained inference, never refits or current-data reconstruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstimateSnapshot {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub limited_outcome: Option<LimitedOutcomeDetails>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub linear_specification: Option<LinearReportSpecification>,
   #[serde(default, skip_serializing_if = "Option::is_none")]

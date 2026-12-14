@@ -12,7 +12,9 @@ No observations are deleted or altered by fitting.
 Use when an underlying continuous outcome is observed only above a known limit.
 Distributional/homoskedasticity assumptions are substantive; this does not by
 itself identify causal effects. Upper censoring, robust/cluster inference,
-weights, factors, generic test/lincom and named-model storage are not installed.
+weights, factors and generic test/lincom are unavailable.
+Use `estimates store NAME` and `estimates table NAME` for an immutable
+comparison with the joint beta/log-sigma covariance and censoring counts.
 The legacy parser accepts ul(), robust and cluster(), but runtime rejects them,
 never silently ignores them. Do not remove an inference option merely to obtain
 a fit when its assumptions are inappropriate.

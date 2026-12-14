@@ -72,7 +72,7 @@ does not invent covariance, operation or materialization tracking. See `help sta
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
-session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, Poisson, NB2,
+session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, lower Gaussian Tobit, corrected Heckman two-step, Poisson, NB2,
 ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
 or Poisson GEE inference. `estimates table NAME [NAME ...]`
@@ -108,6 +108,33 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   ordinary OLS R². Weighted fit measures depend on the weights. Structural
   residuals use observed endogenous regressors. WLS, diagonal GLS and 2SLS
   have null likelihood and convention. See the [source and R checks](../../examples/mma04linear/README.md).
+  Gaussian Tobit and corrected two-step reports add `limited_outcome`.
+  Other families omit this optional field. Normal coefficient inference
+  has no residual df. The union limit of 64 counts probit selection terms
+  separately from outcome terms even when names match. `parameter_names`
+  keeps the first-seen union of the main coefficient rows.
+  See [the four original comparisons](../../examples/mma16p1tobit/comparisons.md).
+
+  For `estimator: "tobit"`, `limited_outcome.method` is `tobit`. It carries
+  `lower_limit`, `left_censored_count`, `uncensored_count` and the full
+  `scale` record with σ, its log, both SEs and the log-Wald bounds.
+  The main coefficient vector contains beta only. The joint covariance
+  order adds `lnsigma` last. Ambiguous names fail at store. The text
+  ratio σ/SE is descriptive with no zero-null test.
+
+  For `estimator: "heckman_two_step"`, `limited_outcome.method` is
+  `heckman_two_step`. The common sample and N cover the eligible selection
+  equation. The common coefficients and covariance are the augmented
+  outcome block through `mills_coefficient` with generated-regressor
+  correction. The extra block has `selected_sample`, `selected_count`,
+  `unselected_count`, `selection_outcome`, `selection_predictors`,
+  `selection_coefficients`, `selection_covariance`,
+  `selection_covariance_parameter_names`, `selection_covariance_matrix`,
+  `selection_log_likelihood`, `excluded_selection_predictors`, `sigma`
+  and `rho`. The two equations share the intercept setting. Joint log
+  likelihood and its convention are null. No cross-equation covariance
+  or test is supplied.
+
   NB2 additionally adds an optional `nb2` block with fixed-term offset/exposure identity, selected
   covariance correction, zero/count sum, refitted-dispersion null metadata,
   alpha/SE/interval, McFadden pseudo-R² and the retained boundary-LR object.
@@ -1024,7 +1051,8 @@ Phi*X beta+alpha*phi, respectively. The last is zero-filled contribution, not
 imputation/Tobit/count mean. Relevant missing/nonfinite values give NULL;
 nonrepresented Mills/numerical failure aborts before typed atomic publication.
 Failure preserves fit/data/labels. At most10000 current rows. Auxiliary options,
-margins, generic tests/lincom and named storage remain unsupported. Model limits:
+margins and generic tests/lincom remain unsupported. Named reports retain
+both stages with separate covariance blocks. Model limits:
 10000 eligible rows,32 parameters/stage including Mills/intercepts,
 N*q²+N_selected*p²<=20million, more rows than stage parameters, full rank,
 positive corrected covariance, abs(rho)<1 and relative sigma>1e-12 (selected
@@ -1285,7 +1313,8 @@ column without changing order, labels or fit. Prediction envelopes remain the
 ordinary **PredictionResult** dataset metadata.
 
 Upper censoring/robust/cluster options still parse but explicitly fail at runtime.
-Weights, factors, generic test/lincom and named-model storage are not installed.
+Weights, factors and generic test/lincom remain unsupported. Named reports
+retain censoring counts, the joint covariance and scale.
 See the [source-bound workflow/reference](../../examples/mma16p1tobit/README.md);
 this author-program extension is not a whole-Chapter16 completion claim.
 

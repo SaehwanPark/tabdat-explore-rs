@@ -1,5 +1,8 @@
 # Corrected Heckman two-step selection workflow
 
+[Compare the corrected fit with the manual second stage](comparisons.md) on the
+original binary32 simulation. The ASCII analysis below is a separate check.
+
 This bounded native terminal/script workflow is independently validated. It is
 not whole-Chapter16/release certification or a published coefficient-table replay.
 Exact author analysis:

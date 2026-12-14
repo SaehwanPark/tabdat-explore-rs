@@ -393,3 +393,58 @@ fn prediction_failures_are_atomic_and_failed_new_fits_clear_stale_inference() {
     )
   );
 }
+
+#[test]
+fn stored_tobit_retains_joint_scale_and_rejects_ambiguous_names_without_mutation() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "label variable x1 \"Predictor\"");
+  let ExecutionResult::Tobit(fit) = run(&mut s, "tobit y x1 x2, ll(0)") else {
+    panic!("tobit")
+  };
+  let before = s.state();
+  run(&mut s, "estimates store censor");
+  let mut after = s.state();
+  after.stored_estimates.clear();
+  assert_eq!(before, after);
+  let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table censor") else {
+    panic!("table")
+  };
+  let report = &table.models[0];
+  assert_eq!(
+    report.covariance_parameter_names,
+    ["intercept", "x1", "x2", "lnsigma"]
+  );
+  assert_eq!(report.covariance_matrix, fit.covariance);
+  assert_eq!(report.sample, fit.sample.unwrap());
+  assert_eq!(report.log_likelihood, Some(fit.log_likelihood));
+  assert_eq!(report.reference_distribution, "asymptotic_standard_normal");
+  assert!(report.df_residual.is_none() && report.inference_degrees_of_freedom.is_none());
+  assert_eq!(
+    report.limited_outcome,
+    Some(tabdat_domain::LimitedOutcomeDetails::Tobit {
+      lower_limit: 0.0,
+      left_censored_count: fit.left_censored_count,
+      uncensored_count: fit.uncensored_count,
+      scale: fit.scale
+    })
+  );
+  let roundtrip: tabdat_domain::EstimateSnapshot =
+    serde_json::from_value(serde_json::to_value(report).unwrap()).unwrap();
+  assert_eq!(roundtrip, *report);
+  run(&mut s, "predict latent, xb");
+  run(&mut s, "generate lnsigma = x1");
+  run(&mut s, "tobit y lnsigma x2, ll(0)");
+  let before = s.state();
+  assert!(
+    fail(&mut s, "estimates store ambiguous")
+      .to_string()
+      .contains("ambiguous covariance")
+  );
+  assert_eq!(s.state(), before);
+  run(&mut s, "predict still_active, mean");
+  let ExecutionResult::EstimateTable(saved) = run(&mut s, "estimates table censor") else {
+    panic!("table")
+  };
+  assert_eq!(saved, table);
+}
