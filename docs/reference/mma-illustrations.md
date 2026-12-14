@@ -150,7 +150,7 @@ without changing any locator.
 | --- | ---: | --- | --- |
 | Figure 17.1 | 575 | Validated | Verify the strike survival steps on the original durations. [Evidence](../../examples/mma17p4duration/graphs.md) |
 | Table 17.1 | 577 | Context | Terminology for events, hazards and survivors. |
-| Table 17.2 | 582 | In progress | The companion example uses 80 spells. Check the three printed risk rows separately. [Evidence](../../examples/mma17p2kmextra/README.md) |
+| Table 17.2 | 582 | Validated | [Three printed failure intervals and two later rows](../../examples/mma17p2kmextra/intervals.md) from the same 80 spells. Exact fractions and R survival curves agree. |
 | Table 17.3 | 583 | Validated | Verify failure sets and the survivor estimate on 566 strike durations. [Evidence](../../examples/mma17p1km/README.md) |
 | Table 17.4 | 584 | Context | Distribution identities and moments for the baseline models. |
 | Figure 17.2 | 585 | Validated | Trace four Weibull functions under the specified shape and scale. [Evidence](../../examples/mma-curves/README.md) |

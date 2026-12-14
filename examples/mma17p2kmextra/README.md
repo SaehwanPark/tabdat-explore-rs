@@ -1,5 +1,8 @@
 # Artificial right-censoring: bounded survival workflow
 
+[Reconstruct Table 17.2](intervals.md) by counting censored spells from
+each failure time to just before the next one.
+
 Compare the [observed exit and estimated survival medians](summary.md)
 with `stdes` and `stsum`. For the authors’ two risk tables and generated columns, see the
 [native `sts` workflow](sts.md). For a fitted model on the same input, follow the
