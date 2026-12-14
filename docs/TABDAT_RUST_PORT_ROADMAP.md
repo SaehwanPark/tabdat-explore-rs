@@ -133,7 +133,10 @@ example inventories are authoritative for which bounded slices already exist.
   Improve completion and editing when real analyses expose friction.
 - Use the [performance harness](performance/core-workflow.md) for measurements.
   Packaging, licensing and platform claims require named-platform evidence.
-- MCP transport, remote/lazy engines, spatial modeling, regularization and extra
+- [Fixed-penalty linear models](../examples/mma16p3selection/regularized.md)
+  cover Lasso, Ridge, elastic net and selected OLS refits on one RAND
+  sample. Model tuning needs explicit train and validation cohorts.
+- MCP transport, remote/lazy engines, spatial modeling and extra
   integrations are optional until a required analysis demonstrates a need.
   ReadStat, libgretl and plotting adapters are implementation choices.
 

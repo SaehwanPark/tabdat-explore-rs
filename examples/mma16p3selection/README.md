@@ -26,6 +26,10 @@ auxiliary regressions, condition indices and manual second stages.
 [Check variance and normality](residuals.md) with the original spending
 summaries and residuals from the positive-spender log regression.
 
+[Fixed-penalty prediction](regularized.md) uses the same positive-spending
+design on the original DTA to compare Lasso, Ridge and elastic net with
+two age units and OLS after variable selection.
+
 ## Pinned source and preparation
 
 The three public author files are pinned by SHA-256 so a changed upstream file

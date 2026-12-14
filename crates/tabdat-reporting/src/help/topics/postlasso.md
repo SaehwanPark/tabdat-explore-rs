@@ -1,20 +1,35 @@
 # postlasso
 
-## How to invoke
+`postlasso linear y xvars [, alpha(1) robust noconstant]`
 
-`postlasso linear y x1 x2 [, alpha(<num>) robust noconstant]`
+Post-Lasso uses a fixed positive `alpha` on unweighted numeric data.
+The penalty applies to slopes in the supplied predictor units. An included
+intercept is unpenalized. Changing measurement units can change the fit.
 
-## What it does
+Select slopes larger than 1e-12 in absolute value using the `lasso`
+objective RSS/(2N) + alpha × sum(abs(b)). Refit OLS on the same rows,
+including an intercept unless `noconstant` is set. An empty selection
+allows only the intercept-only refit. Rank failure or zero residual
+degrees of freedom stops the fit.
 
-Runs Lasso over the candidate predictors, keeps predictors with nonzero selected coefficients,
-and refits an ordinary least-squares model on the selected predictors for coefficient inference.
+Standard errors are classical by default. `robust` uses HC1 with N/(N-K).
+The two-sided t tests use N-K residual degrees of freedom for K refit
+coefficients. These results treat the chosen variables as fixed and
+ignore selection uncertainty. For treatment effects see `help dml`.
 
-If no predictors are selected, `postlasso` fits an intercept-only model unless `noconstant` is
-specified.
+```text
+postlasso linear wage educ exper, alpha(0.05) robust
+predict fitted, xb
+predict error, residuals
+```
 
-## Examples
+The sample excludes rows missing any candidate or the outcome, including
+nonfinite entries. Up to 100,000 source rows and 64 distinct predictors
+are supported, with N × P² at most 20 million on complete rows. Coordinate
+descent checks relative stationarity to 1e-12 in at most 10,000 sweeps.
 
-- `postlasso linear wage educ exper tenure`
-- `postlasso linear wage educ exper tenure, alpha(0.05)`
-- `postlasso linear wage educ exper tenure, robust`
-- `postlasso linear wage educ exper tenure, noconstant`
+After the refit, `predict` needs only selected predictors.
+`xb` is the default and uses the current data. Only `residuals` needs
+the current outcome. Incomplete inputs yield NULL. Prediction errors
+preserve the fit. A failed estimation clears the active fit.
+Use `help lasso` for a related fixed-penalty workflow.

@@ -425,6 +425,15 @@ fn bayes_mcmc_report(r: &tabdat_stats::BayesMcmcResult) -> String {
 }
 
 fn regularized_report(r: &tabdat_stats::RegularizedResult) -> String {
+  // Keep the table aligned while retaining small nonzero slopes and p-values.
+  let display = |v: f64| {
+    if v != 0. && !(1e-4..1e4).contains(&v.abs()) {
+      format!("{v:.4e}")
+    } else {
+      format!("{v:.6}")
+    }
+  };
+  let field = |v: Option<f64>| v.map(display).unwrap_or_else(|| "NA".into());
   let mut out = format!(
     "{} linear for {}\nN = {}, dropped = {}, unpenalized intercept = {}\nalpha = {}",
     r.estimator.name(),
@@ -465,10 +474,10 @@ fn regularized_report(r: &tabdat_stats::RegularizedResult) -> String {
       } else {
         "classical"
       },
-      optional_number(r.root_mse)
+      field(r.root_mse)
     )
     .unwrap();
-    out.push_str("Inference treats selected predictors as fixed. Standard errors and p-values ignore selection uncertainty.\n");
+    out.push_str("Inference treats selected predictors as fixed.\nStandard errors and p-values ignore selection uncertainty.\n");
     writeln!(
       out,
       "{:<20} {:>14} {:>14} {:>12} {:>12}",
@@ -478,12 +487,12 @@ fn regularized_report(r: &tabdat_stats::RegularizedResult) -> String {
     for c in &r.coefficients {
       writeln!(
         out,
-        "{:<20} {:>14.7} {:>14} {:>12} {:>12}",
+        "{:<20} {:>14} {:>14} {:>12} {:>12}",
         c.name.escape_debug().to_string(),
-        c.value,
-        optional_inference(c.standard_error),
-        optional_inference(c.statistic),
-        optional_inference(c.p_value)
+        display(c.value),
+        field(c.standard_error),
+        field(c.statistic),
+        field(c.p_value)
       )
       .unwrap();
     }
@@ -492,18 +501,21 @@ fn regularized_report(r: &tabdat_stats::RegularizedResult) -> String {
     for c in &r.coefficients {
       writeln!(
         out,
-        "{:<20} {:>14.7}",
+        "{:<20} {:>14}",
         c.name.escape_debug().to_string(),
-        c.value
+        display(c.value)
       )
       .unwrap();
     }
   }
+  if r.residual_df.is_some() && !r.include_intercept {
+    out.push_str("Uncentered R-squared for the no-intercept OLS refit\n");
+  }
   writeln!(
     out,
     "Residual SS = {}   R-squared = {}",
-    r.rss,
-    optional_number(r.r_squared)
+    display(r.rss),
+    field(r.r_squared)
   )
   .unwrap();
   out
