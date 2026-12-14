@@ -37,6 +37,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   The [manual panel comparison](examples/mma21p1panel/manual_comparisons.md)
   includes both RE transformations, person-clustered wage tests and
   [four fixed-design bootstrap matrices](examples/mma21p1panel/manual_bootstrap_matrices.md).
+- [Estimate difference in differences](examples/mma25p1treatment/did.md)
+  with unit and period effects, display all four group means and compare
+  row and unit-clustered uncertainty.
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
   classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.

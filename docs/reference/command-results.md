@@ -768,6 +768,38 @@ and `splits` follow the full-sample score grid. Its occupied `blocks` have
 missing arm leaves its mean, difference and SE null. A singleton leaves
 the block SE and aggregate SE null when both arms contribute.
 
+## Two-way panel difference in differences
+
+`did y [controls], treat(var) post(var) [robust | cluster(id)]` returns
+`DidRegressionResult` with `estimator` equal to `did_twfe`. Declare
+`panel id time` first. Only the time key can double as the binary post
+indicator. Treatment group must be fixed within each unit. Post must be
+common by period with one transition from zero to one. Only units with
+jointly complete pre and post rows contribute. Both arms must appear at
+each retained period. A failed fit clears stale estimation.
+
+- `sample` reports candidate and dropped rows. `complete_observations`,
+  `observation_count`, `candidate_group_count`, `group_count`, `treated_units`,
+  `period_count` and `pre_period_count` separate selection and timing.
+  The result identifies the outcome, controls, treatment, post and panel
+  variables. `cells` contains `treated`, `post`, `count` and `mean`
+  for each arm-period pair. `treated_change`, `untreated_change` and
+  `raw_diff_in_diff` describe the unadjusted comparison.
+- `coefficients`, `covariance_parameter_names` and `covariance_matrix`
+  cover controls in order then `did_interaction`. `covariance` is
+  `nonrobust`, `robust` or `cluster(id)`. `covariance_method`,
+  `covariance_multiplier`, `df_residual` and `inference_degrees_of_freedom`
+  identify the correction and reference. With N rows, G units and p slopes
+  including time indicators, classical and HC1 use N−G−p df. Unit CR1
+  uses G/(G−1) × (N−1)/(N−p) with G−1 df. Coefficient `statistic`,
+  `p_value`, `confidence_lower` and `confidence_upper` use Student t and
+  95% intervals, with nulls for unavailable inference.
+- `estat did` returns the 16-row `TableResult` on the retained sample.
+  `test` and `lincom` accept only the public slopes. `predict v, xb`
+  applies current controls and treatment times post with the matching panel
+  declaration. It omits absorbed effects. Failed predictions preserve data
+  and estimation. See the [independent comparison](../../examples/mma25p1treatment/did.md).
+
 ## Resampled matching comparisons
 
 [`bootstrap y treatment xvars, model(psmatch)`](../commands/psmatch.md#iid-resampling)
