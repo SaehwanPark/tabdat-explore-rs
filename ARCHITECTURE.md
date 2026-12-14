@@ -86,6 +86,13 @@ the shared normal contrast, Wald and pointwise prediction routines.
 The response link comes from the retained model. A named report has
 its own selector and cannot alter this choice.
 
+`generate` accepts a bounded set of numeric functions. The data adapter
+lowers each argument using the arithmetic type checks and creates a private
+DuckDB projection for its `DOUBLE` result. A position column restores input
+order after correlated expressions. Temporary names avoid existing and target
+names. Only the final schema and row count pass through staging. Predicate and
+`replace` expressions keep their independent admission rules.
+
 ## Data and execution flow
 
 ```text

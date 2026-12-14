@@ -508,24 +508,14 @@ impl DuckDbBackend {
   pub fn generate_column(
     &mut self,
     dataset: &DatasetInfo,
-    variable: &str,
-    expression: &AssertExpression,
+    plan: GeneratePlan,
   ) -> Result<DatasetInfo, DataError> {
     self.drop_staging();
-    let expression_sql = compile_generate_expression(expression, dataset)?;
-    let expression_sql = match expression_domain(expression, dataset).map_err(|_| DataError)? {
-      ExpressionDomain::Numeric => expression_sql,
-      ExpressionDomain::Boolean => {
-        // Comparison indicators are numeric 0/1 columns; casting preserves SQL NULL.
-        format!("CAST(({expression_sql}) AS TINYINT)")
-      }
-      _ => return Err(DataError),
-    };
-    let target_sql = quote_identifier(variable);
     if self
       .connection
       .execute_batch(&format!(
-        "CREATE TEMP TABLE {STAGING_TABLE} AS SELECT *, {expression_sql} AS {target_sql} FROM {ACTIVE_TABLE}"
+        "CREATE TEMP TABLE {STAGING_TABLE} AS {}",
+        plan.query
       ))
       .is_err()
     {
@@ -547,7 +537,12 @@ impl DuckDbBackend {
         return Err(DataError);
       }
     };
-    if self.publish_staging().is_err() {
+    if row_count != dataset.row_count
+      || columns.len() != dataset.columns.len() + 1
+      || !columns.starts_with(&dataset.columns)
+      || columns.last().is_none_or(|c| c.name != plan.target)
+      || self.publish_staging().is_err()
+    {
       self.drop_staging();
       return Err(DataError);
     }

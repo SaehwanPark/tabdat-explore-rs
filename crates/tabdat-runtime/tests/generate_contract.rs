@@ -388,7 +388,7 @@ fn generate_rejects_invalid_forms_before_mutating_metadata_or_rows() {
     (
       "generate test = abs(age)",
       RuntimeError::GenerateUnsupportedExpression {
-        message: "generate does not support function calls".to_owned(),
+        message: "generate supports only ln, log, sqrt and exp functions".to_owned(),
       },
     ),
   ];
@@ -462,4 +462,115 @@ fn generate_rejects_unsafe_unsigned_arithmetic_before_staging() {
     }
   );
   assert_eq!(session.active_dataset(), Some(&before));
+}
+
+#[test]
+fn generate_composes_double_transforms_preserving_missing_values_and_column_order() {
+  let fixture = Fixture::new();
+  let data = fixture.write_parquet(
+    "functions.parquet",
+    r#"
+    SELECT i, x AS "x value", i*10 AS "__TABDAT_value_0", -i AS "__tabdat_generate_order"
+    FROM (VALUES (4, 100.0::DOUBLE), (2, -1.), (1, 0.), (3, NULL), (5, 1./0.),
+                 (6, -1./0.), (7, 0./0.), (8, 1e-4)) t(i,x)
+  "#,
+  );
+  let mut session = Session::new();
+  session.execute(use_command(&data)).unwrap();
+  for source in [
+    "generate natural = ln(`x value`)",
+    "generate base10 = LOG(`x value`)",
+    "generate root = sqrt(`x value`)",
+    "generate recovered = exp(ln(`x value`))",
+    "generate small = exp(`x value`) < 2",
+    "generate composed = -sqrt(`x value` * 4) + ln(exp(2))",
+    "generate failed = 1 / exp(1000) + i",
+    "generate still_missing = exp(1 / (`x value` - `x value`))",
+  ] {
+    session
+      .execute(parse_command(source).unwrap())
+      .unwrap_or_else(|e| panic!("{source} {e:?}"));
+  }
+  let d = session.active_dataset().unwrap();
+  assert_eq!(d.row_count, 8);
+  assert_eq!(d.columns.len(), 12);
+  assert_eq!(d.columns[8].data_type, "TINYINT");
+  for (i, col) in d.columns.iter().enumerate().skip(4) {
+    if i != 8 {
+      assert_eq!(col.data_type, "DOUBLE");
+    }
+  }
+  let ExecutionResult::Head(h) = session.execute(parse_command("head 8").unwrap()).unwrap() else {
+    panic!()
+  };
+  for (index, (&key, row)) in [4, 2, 1, 3, 5, 6, 7, 8].iter().zip(&h.rows).enumerate() {
+    assert_eq!(row[0], CellValue::SignedInteger(key));
+    assert_eq!(row[2], CellValue::SignedInteger(10 * key));
+    assert_eq!(row[3], CellValue::SignedInteger(-key));
+    assert_eq!(&row[10..], &[CellValue::Null, CellValue::Null]);
+    if [3, 4, 5, 6].contains(&index) {
+      assert!(row[4..].iter().all(|x| *x == CellValue::Null));
+      continue;
+    }
+    let x = [100.0_f64, -1., 0., 0., 0., 0., 0., 1e-4][index];
+    let near = |at: usize, expected: f64| {
+      if !expected.is_finite() {
+        assert_eq!(row[at], CellValue::Null);
+        return;
+      }
+      let CellValue::Float(actual) = row[at] else {
+        panic!("{row:?}")
+      };
+      assert!(
+        (actual - expected).abs() < 2e-14 * (1. + expected.abs()),
+        "{actual} {expected}"
+      );
+    };
+    near(4, x.ln());
+    near(5, x.log10());
+    near(6, x.sqrt());
+    near(7, if x > 0. { x } else { f64::NAN });
+    assert_eq!(row[8], CellValue::SignedInteger(i128::from(x.exp() < 2.)));
+    near(9, 2. - (x * 4.).sqrt());
+  }
+}
+
+#[test]
+fn generate_checks_arity_domain_and_collisions_before_staging_and_preserves_fit() {
+  let fixture = Fixture::new();
+  let mut session = Session::new();
+  session.execute(use_command(&fixture.parquet)).unwrap();
+  let run = |s: &mut Session, cmd: &str| s.execute(parse_command(cmd).unwrap());
+  run(&mut session, "panel sex age").unwrap();
+  run(&mut session, "label variable age \"Age in years\"").unwrap();
+  run(&mut session, "regress bmi age").unwrap();
+  let fit = run(&mut session, "lincom age").unwrap();
+  let before = session.state();
+  let rows = run(&mut session, "head 3").unwrap();
+  for bad in [
+    "generate bad = log(sex)",
+    "generate bad = exp(age>20)",
+    "generate bad = ln(sqrt(missing))",
+    "generate bad = sqrt(age,age)",
+    "generate bad = ln(null)",
+    "generate bad = lower(age)",
+    "generate AGE = ln(age)",
+    "replace age = ln(age)",
+  ] {
+    assert!(run(&mut session, bad).is_err(), "{bad}");
+    assert_eq!(session.state(), before);
+    assert_eq!(run(&mut session, "head 3").unwrap(), rows);
+  }
+  run(&mut session, "generate log_age = ln(age)").unwrap();
+  assert_eq!(session.state().labels, before.labels);
+  assert_eq!(session.state().panel, before.panel);
+  assert!(before.panel.is_some());
+  assert_eq!(run(&mut session, "lincom age").unwrap(), fit);
+  let empty = fixture.write_parquet("empty_fn.parquet", "SELECT 1 AS x WHERE false");
+  let mut other = Session::new();
+  other.execute(use_command(&empty)).unwrap();
+  run(&mut other, "generate fun = ln(x)").unwrap();
+  let d = other.active_dataset().unwrap();
+  assert_eq!(d.row_count, 0);
+  assert_eq!(d.columns[1].data_type, "DOUBLE");
 }

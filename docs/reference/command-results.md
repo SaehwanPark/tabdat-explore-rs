@@ -3580,9 +3580,15 @@ checks pass; this is bounded-column evidence, not whole-method/table coverage.
 `generate` and `replace` return additive `GenerateResult`/`ReplaceResult`
 envelopes with `data.dataset` post-transform metadata. Source path, total row
 count and ordered native schema are supplied, not changed-cell counts or overflow
-diagnostics. Inspect values with `head`/`tail`. Numeric arithmetic generate and
-numeric/string/NULL replace with boolean/NULL conditions use existing runtime
-rules; function calls remain unsupported. Failed transforms preserve prior state.
+diagnostics. Inspect values with `head`/`tail`. Numeric `generate` supports
+one-argument `ln` (natural), `log` (base ten), `sqrt` and `exp` within
+arithmetic and comparisons. Each call converts its input to `DOUBLE` and
+returns `DOUBLE`. Arguments must be numeric. NULL, nonfinite inputs or
+results, nonpositive log arguments and negative roots produce NULL per row.
+A comparison still appends a `TINYINT` indicator. Target names must be new
+under ASCII case folding. Numeric/string/NULL `replace` with boolean/NULL
+conditions and other predicates retain their earlier rules and reject
+function calls. Failed transforms preserve prior state.
 Successful transforms retain the cached fit without refitting; replace removes
 the target value-label attachment under existing rules. Metadata label/panel
 fields remain null placeholders. See `help generate`/`help replace`.

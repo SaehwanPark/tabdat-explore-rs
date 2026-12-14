@@ -119,48 +119,184 @@ pub fn map_replace_error(error: RuntimeError) -> RuntimeError {
   }
 }
 
-pub fn generate_expression_to_assert(
-  expression: &GenerateExpression,
-) -> Result<AssertExpression, RuntimeError> {
-  match expression {
-    GenerateExpression::Identifier(name) => Ok(AssertExpression::Identifier(name.clone())),
-    GenerateExpression::Number(value) => Ok(AssertExpression::Number(value.clone())),
-    GenerateExpression::String(_) => Err(RuntimeError::GenerateUnsupportedExpression {
-      message: "generate does not support string expressions".to_owned(),
-    }),
-    GenerateExpression::Null => Err(RuntimeError::GenerateUnsupportedExpression {
-      message: "generate does not support NULL expressions".to_owned(),
-    }),
-    GenerateExpression::UnaryMinus(operand) => Ok(AssertExpression::UnaryMinus(Box::new(
-      generate_expression_to_assert(operand)?,
-    ))),
-    GenerateExpression::Binary {
-      left,
-      operator,
-      right,
-    } => {
-      let operator = match operator {
-        GenerateBinaryOperator::Add => AssertBinaryOperator::Add,
-        GenerateBinaryOperator::Subtract => AssertBinaryOperator::Subtract,
-        GenerateBinaryOperator::Multiply => AssertBinaryOperator::Multiply,
-        GenerateBinaryOperator::Divide => AssertBinaryOperator::Divide,
-        GenerateBinaryOperator::Equal => AssertBinaryOperator::Equal,
-        GenerateBinaryOperator::NotEqual => AssertBinaryOperator::NotEqual,
-        GenerateBinaryOperator::Less => AssertBinaryOperator::Less,
-        GenerateBinaryOperator::LessOrEqual => AssertBinaryOperator::LessOrEqual,
-        GenerateBinaryOperator::Greater => AssertBinaryOperator::Greater,
-        GenerateBinaryOperator::GreaterOrEqual => AssertBinaryOperator::GreaterOrEqual,
-      };
-      Ok(AssertExpression::Binary {
-        left: Box::new(generate_expression_to_assert(left)?),
-        operator,
-        right: Box::new(generate_expression_to_assert(right)?),
-      })
+/// A checked projection. SQL and temporary names stay inside the data adapter.
+pub struct GeneratePlan {
+  pub(crate) query: String,
+  pub(crate) target: String,
+}
+
+fn generate_domain(
+  expression: &AssertExpression,
+  dataset: &DatasetInfo,
+) -> Result<ExpressionDomain, RuntimeError> {
+  let domain = match expression_domain(expression, dataset) {
+    Ok(domain @ (ExpressionDomain::Numeric | ExpressionDomain::Boolean)) => domain,
+    Ok(_) => {
+      return Err(RuntimeError::GenerateTypeMismatch {
+        message: "generate requires a numeric expression or numeric comparison".to_owned(),
+      });
     }
-    GenerateExpression::FunctionCall { .. } => Err(RuntimeError::GenerateUnsupportedExpression {
-      message: "generate does not support function calls".to_owned(),
-    }),
+    Err(RuntimeError::AssertTypeMismatch { message }) => {
+      return Err(RuntimeError::GenerateTypeMismatch { message });
+    }
+    Err(RuntimeError::AssertUnknownVariable { variables }) => {
+      return Err(RuntimeError::GenerateUnknownVariable { variables });
+    }
+    Err(_) => return Err(RuntimeError::GenerateFailed),
+  };
+  validate_generate_expression(expression, dataset)?;
+  Ok(domain)
+}
+
+struct GenerateCompiler<'a> {
+  schema: std::borrow::Cow<'a, DatasetInfo>,
+  used: HashSet<String>,
+  functions: Vec<(String, String)>,
+}
+
+impl GenerateCompiler<'_> {
+  fn transform(
+    &mut self,
+    name: &str,
+    arguments: &[GenerateExpression],
+  ) -> Result<AssertExpression, RuntimeError> {
+    // Fix SQL spellings here. User-provided tokens never become function names.
+    let function = match name.to_ascii_lowercase().as_str() {
+      "ln" => "ln",
+      "log" => "log10",
+      "sqrt" => "sqrt",
+      "exp" => "exp",
+      _ => {
+        return Err(RuntimeError::GenerateUnsupportedExpression {
+          message: "generate supports only ln, log, sqrt and exp functions".to_owned(),
+        });
+      }
+    };
+    let [argument] = arguments else {
+      return Err(RuntimeError::GenerateUnsupportedExpression {
+        message: "generate functions require exactly one argument".to_owned(),
+      });
+    };
+    let operand = self.lower(argument)?;
+    if generate_domain(&operand, &self.schema)? != ExpressionDomain::Numeric {
+      return Err(RuntimeError::GenerateTypeMismatch {
+        message: "generate functions require a numeric argument".to_owned(),
+      });
+    }
+    let raw = compile_assert_expression_raw(&operand, &self.schema)
+      .map_err(|_| RuntimeError::GenerateFailed)?;
+    // The outer TRY in safe_numeric_sql covers arithmetic and domain errors.
+    // Filter the input too, since exp(-infinity) would otherwise become zero.
+    let value = format!("CAST(({raw}) AS DOUBLE)");
+    let sql = safe_numeric_sql(&format!(
+      "{function}(CASE WHEN isfinite({value}) THEN {value} END)"
+    ));
+    if self.functions.is_empty() {
+      self
+        .used
+        .extend(self.schema.columns.iter().map(|c| c.name.clone()));
+    }
+    let alias = unique_internal_name(
+      &format!("__tabdat_value_{}", self.functions.len()),
+      &self.used,
+    );
+    self.used.insert(alias.clone());
+    self.schema.to_mut().columns.push(ColumnInfo {
+      name: alias.clone(),
+      data_type: "DOUBLE".into(),
+    });
+    self.functions.push((quote_identifier(&alias), sql));
+    Ok(AssertExpression::Identifier(alias))
   }
+
+  fn lower(&mut self, expression: &GenerateExpression) -> Result<AssertExpression, RuntimeError> {
+    match expression {
+      GenerateExpression::Identifier(name) => Ok(AssertExpression::Identifier(name.clone())),
+      GenerateExpression::Number(value) => Ok(AssertExpression::Number(value.clone())),
+      GenerateExpression::String(_) => Err(RuntimeError::GenerateUnsupportedExpression {
+        message: "generate does not support string expressions".to_owned(),
+      }),
+      GenerateExpression::Null => Err(RuntimeError::GenerateUnsupportedExpression {
+        message: "generate does not support NULL expressions".to_owned(),
+      }),
+      GenerateExpression::UnaryMinus(operand) => {
+        Ok(AssertExpression::UnaryMinus(Box::new(self.lower(operand)?)))
+      }
+      GenerateExpression::Binary {
+        left,
+        operator,
+        right,
+      } => {
+        let operator = match operator {
+          GenerateBinaryOperator::Add => AssertBinaryOperator::Add,
+          GenerateBinaryOperator::Subtract => AssertBinaryOperator::Subtract,
+          GenerateBinaryOperator::Multiply => AssertBinaryOperator::Multiply,
+          GenerateBinaryOperator::Divide => AssertBinaryOperator::Divide,
+          GenerateBinaryOperator::Equal => AssertBinaryOperator::Equal,
+          GenerateBinaryOperator::NotEqual => AssertBinaryOperator::NotEqual,
+          GenerateBinaryOperator::Less => AssertBinaryOperator::Less,
+          GenerateBinaryOperator::LessOrEqual => AssertBinaryOperator::LessOrEqual,
+          GenerateBinaryOperator::Greater => AssertBinaryOperator::Greater,
+          GenerateBinaryOperator::GreaterOrEqual => AssertBinaryOperator::GreaterOrEqual,
+        };
+        Ok(AssertExpression::Binary {
+          left: Box::new(self.lower(left)?),
+          operator,
+          right: Box::new(self.lower(right)?),
+        })
+      }
+      GenerateExpression::FunctionCall { name, arguments } => self.transform(name, arguments),
+    }
+  }
+}
+
+/// Each function consumes a validated argument from the previous projection.
+/// Nested expressions stay linear in SQL size. Only the final column is staged.
+pub fn prepare_generate_column(
+  dataset: &DatasetInfo,
+  target: &str,
+  expression: &GenerateExpression,
+) -> Result<GeneratePlan, RuntimeError> {
+  let mut compiler = GenerateCompiler {
+    used: HashSet::from([target.to_owned()]),
+    schema: std::borrow::Cow::Borrowed(dataset),
+    functions: Vec::new(),
+  };
+  let expression = compiler.lower(expression)?;
+  let domain = generate_domain(&expression, &compiler.schema)?;
+  let sql = compile_generate_expression(&expression, &compiler.schema)
+    .map_err(|_| RuntimeError::GenerateFailed)?;
+  let column = if domain == ExpressionDomain::Boolean {
+    format!("CAST(({sql}) AS TINYINT)")
+  } else {
+    sql
+  };
+  let plan = |query| GeneratePlan {
+    query,
+    target: target.to_owned(),
+  };
+  let target = quote_identifier(target);
+  if compiler.functions.is_empty() {
+    return Ok(plan(format!(
+      "SELECT *, {column} AS {target} FROM {ACTIVE_TABLE}"
+    )));
+  }
+  // Correlated scalar subqueries may be rewritten as joins. Use explicit
+  // input positions so a projection cannot reorder the active relation.
+  let order = quote_identifier(&unique_internal_name(
+    "__tabdat_generate_order",
+    &compiler.used,
+  ));
+  let mut query = format!("SELECT *, row_number() OVER () AS {order} FROM {ACTIVE_TABLE}");
+  let mut hidden = vec![order.clone()];
+  for (alias, value) in compiler.functions {
+    query = format!("SELECT *, {value} AS {alias} FROM ({query})");
+    hidden.push(alias);
+  }
+  Ok(plan(format!(
+    "SELECT * EXCLUDE ({}), {column} AS {target} FROM ({query}) ORDER BY {order}",
+    hidden.join(", ")
+  )))
 }
 
 pub fn validate_generate_expression(
