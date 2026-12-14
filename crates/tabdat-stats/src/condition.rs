@@ -166,17 +166,17 @@ pub fn design_condition(
     .windows(2)
     .all(|p| p[0] - p[1] > rank_tolerance);
   let variance_proportions = if rank == k && distinct {
-    let mut fractions = Vec::with_capacity(k);
-    for i in 0..k {
-      let mut row = order
-        .iter()
-        .map(|&j| (right[j][i] / norms[j]).powi(2))
-        .collect::<Vec<_>>();
+    let mut fractions = vec![vec![0.0; k]; k];
+    for (component, &j) in order.iter().enumerate() {
+      for (row, &loading) in fractions.iter_mut().zip(&right[j]) {
+        row[component] = (loading / norms[j]).powi(2);
+      }
+    }
+    for row in &mut fractions {
       let sum = row.iter().sum::<f64>();
-      for value in &mut row {
+      for value in row {
         *value /= sum;
       }
-      fractions.push(row);
     }
     Some(fractions)
   } else {
