@@ -1,7 +1,8 @@
 # PSID density and centred-rank LOWESS workflows
 
 The [linear reference curve](linear.md) adds pointwise confidence limits
-to the same schooling and log-wage sample.
+to the same schooling and log-wage sample. [Test for curvature](spline.md)
+with a restricted cubic spline and inspect the fitted profile by marital status.
 
 ## Bounded outcome and source
 

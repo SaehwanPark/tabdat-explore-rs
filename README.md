@@ -66,6 +66,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [How precise is the fitted wage at each grade?](examples/mma09p1np/linear.md)
   Compare classical, HC1 and clustered standard errors, plot pointwise
   confidence limits and test whether schooling slopes differ across groups.
+- [Does a straight line fit the wage data?](examples/mma09p1np/spline.md)
+  Build a restricted cubic spline, test curvature jointly and reuse the fit
+  on a finer grid of schooling values.
 - [Compare survival curves on 566 strikes](examples/mma17p1km/baseline.md).
   Check the Cox baseline against direct failure counts, export both survivor
   estimates and graph the Nelson–Aalen cumulative hazard with pointwise limits.
