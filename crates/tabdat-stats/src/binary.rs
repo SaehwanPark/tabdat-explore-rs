@@ -1,8 +1,10 @@
-//! Shared unweighted Bernoulli binary-response maximum likelihood: logit and
+//! Unweighted Bernoulli ML and fractional-response quasi-ML: logit and
 //! probit over one scaled Newton/QR core with family-specific link, observed
 //! information, and marginal-effect conventions.
 
-use crate::distributions::{chi_square_tail, normal_cdf, normal_pdf, normal_quantile};
+use crate::distributions::{
+  chi_square_tail, normal_cdf, normal_pdf, normal_quantile, upper_mills_spacing,
+};
 use crate::matrix::{
   add_compensated, invert, qr_decompose_with_response, solve_upper_triangular, xtx_inverse_from_r,
 };
@@ -298,13 +300,28 @@ pub fn binary_probability_prediction(
   design: &[f64],
   interval_level: Option<f64>,
 ) -> Result<BinaryProbabilityPrediction, StatsError> {
-  let parameter_count = result.coefficients.len();
+  response_mean_prediction(
+    result.model,
+    &result.coefficients,
+    &result.covariance,
+    design,
+    interval_level,
+  )
+}
+
+/// Mean and parameter uncertainty for either Bernoulli ML or fractional QML.
+/// The design row must already include the intercept column when fitted.
+pub fn response_mean_prediction(
+  model: BinaryModel,
+  coefficients: &[LogitEstimate],
+  covariance: &[Vec<f64>],
+  design: &[f64],
+  interval_level: Option<f64>,
+) -> Result<BinaryProbabilityPrediction, StatsError> {
+  let parameter_count = coefficients.len();
   if design.len() != parameter_count
-    || result.covariance.len() != parameter_count
-    || result
-      .covariance
-      .iter()
-      .any(|row| row.len() != parameter_count)
+    || covariance.len() != parameter_count
+    || covariance.iter().any(|row| row.len() != parameter_count)
   {
     return Err(StatsError::DimensionMismatch(
       "binary prediction design and covariance dimensions must match coefficients".into(),
@@ -316,15 +333,10 @@ pub fn binary_probability_prediction(
     ));
   }
   if design.iter().any(|value| !value.is_finite())
-    || result
-      .coefficients
+    || coefficients
       .iter()
       .any(|coefficient| !coefficient.value.is_finite())
-    || result
-      .covariance
-      .iter()
-      .flatten()
-      .any(|value| !value.is_finite())
+    || covariance.iter().flatten().any(|value| !value.is_finite())
   {
     return Err(StatsError::NonFiniteValue(
       "binary prediction design, coefficients and covariance must be finite".into(),
@@ -340,7 +352,7 @@ pub fn binary_probability_prediction(
 
   let mut eta = 0.0;
   let mut eta_correction = 0.0;
-  for (coefficient, value) in result.coefficients.iter().zip(design) {
+  for (coefficient, value) in coefficients.iter().zip(design) {
     let term = coefficient.value * value;
     if !term.is_finite() {
       return Err(StatsError::EstimationFailed(
@@ -358,8 +370,7 @@ pub fn binary_probability_prediction(
   let design_scale = design
     .iter()
     .fold(0.0_f64, |maximum, value| maximum.max(value.abs()));
-  let covariance_scale = result
-    .covariance
+  let covariance_scale = covariance
     .iter()
     .flatten()
     .fold(0.0_f64, |maximum, value| maximum.max(value.abs()));
@@ -376,9 +387,8 @@ pub fn binary_probability_prediction(
     let mut magnitude_correction = 0.0;
     for row in 0..parameter_count {
       for column in 0..parameter_count {
-        let term = scaled_design[row]
-          * (result.covariance[row][column] / covariance_scale)
-          * scaled_design[column];
+        let term =
+          scaled_design[row] * (covariance[row][column] / covariance_scale) * scaled_design[column];
         add_compensated(&mut variance, &mut variance_correction, term);
         add_compensated(&mut magnitude, &mut magnitude_correction, term.abs());
       }
@@ -407,7 +417,7 @@ pub fn binary_probability_prediction(
       standard_error
     }
   };
-  let (estimate, derivative) = binary_link_and_derivative(result.model, eta);
+  let (estimate, derivative) = binary_link_and_derivative(model, eta);
   let standard_error = derivative * standard_error_eta;
   if !estimate.is_finite() || !(0.0..=1.0).contains(&estimate) || !standard_error.is_finite() {
     return Err(StatsError::EstimationFailed(
@@ -427,8 +437,8 @@ pub fn binary_probability_prediction(
         "binary prediction interval width is not finite".into(),
       ));
     }
-    let lower = binary_link_and_derivative(result.model, eta - half_width).0;
-    let upper = binary_link_and_derivative(result.model, eta + half_width).0;
+    let lower = binary_link_and_derivative(model, eta - half_width).0;
+    let upper = binary_link_and_derivative(model, eta + half_width).0;
     if !lower.is_finite()
       || !upper.is_finite()
       || lower < 0.0
@@ -887,14 +897,8 @@ struct Evaluation {
   probabilities: Vec<f64>,
   /// Stable p*(1-p) result payload; a probit step may use another diagonal.
   response_variances: Vec<f64>,
-  /// Working diagonal for this iteration's information: the per-observation
-  /// observed-information diagonal for probit's Newton step while every
-  /// entry keeps positivity, the Fisher diagonal otherwise, and logit's
-  /// stable p*(1-p) response variance.
+  /// Observed negative second derivatives with respect to the linear index.
   weights: Vec<f64>,
-  /// Probit only: per-observation observed-information diagonal, reused for
-  /// the converged covariance check.
-  curvature_diagonal: Option<Vec<f64>>,
   /// Score residuals X'(these): logit y-p; probit (y-p)*phi/(p(1-p)).
   residuals: Vec<f64>,
   log_likelihood: f64,
@@ -909,14 +913,7 @@ fn evaluate(
   let mut probabilities = Vec::with_capacity(y.len());
   let mut response_variances = Vec::with_capacity(y.len());
   let mut residuals = Vec::with_capacity(y.len());
-  let mut curvature_diagonal = match model {
-    BinaryModel::Logit => None,
-    BinaryModel::Probit => Some(Vec::with_capacity(y.len())),
-  };
-  let mut fisher_diagonal = match model {
-    BinaryModel::Logit => None,
-    BinaryModel::Probit => Some(Vec::with_capacity(y.len())),
-  };
+  let mut weights = Vec::with_capacity(y.len());
   let mut log_likelihood = 0.0;
   for (row, &outcome) in x.iter().zip(y) {
     let eta: f64 = row.iter().zip(beta).map(|(a, b)| a * b).sum();
@@ -933,69 +930,99 @@ fn evaluate(
           (tail / denominator, 1.0 / denominator)
         };
         probabilities.push(p);
-        residuals.push(if outcome == 1.0 { q } else { -p });
-        // Neither log(p) at saturation nor eta-softplus(eta) cancellation.
-        let signed_eta = if outcome == 1.0 { -eta } else { eta };
-        log_likelihood -= signed_eta.max(0.0) + tail.ln_1p();
-        response_variances.push(tail / denominator.powi(2));
+        let complement = 1.0 - outcome;
+        // Preserve a vanishing complement even when p rounds to one.
+        residuals.push(outcome * q - complement * p);
+        log_likelihood -= outcome * (-eta).max(0.0) + complement * eta.max(0.0) + tail.ln_1p();
+        let variance = tail / denominator.powi(2);
+        response_variances.push(variance);
+        weights.push(variance);
       }
       BinaryModel::Probit => {
-        // Complementary half-tails: p and q sum to exactly one, and a tiny
-        // tail holds its own precision instead of 1 - p cancellation.
-        let p = normal_cdf(eta);
-        if !p.is_finite() {
-          return Err(failed(model, "fitted probability is non-finite"));
-        }
-        let q = normal_cdf(-eta);
-        if !q.is_finite() {
-          return Err(failed(model, "fitted probability is non-finite"));
-        }
-        // Density-to-probability ratio a = phi/(p q); the density and a
-        // saturated tail underflow together, so a vanishing variance gives
-        // a vanishing score contribution with finite, non-NaN pieces.
-        let variance = p * q;
-        let pdf = normal_pdf(eta);
-        let score_slope = if variance > 0.0 { pdf / variance } else { 0.0 };
-        let fisher = pdf * score_slope;
+        let small = normal_cdf(-eta.abs());
+        let large = 1.0 - small;
+        let (p, q) = if eta < 0.0 {
+          (small, large)
+        } else {
+          (large, small)
+        };
         probabilities.push(p);
-        response_variances.push(variance);
-        residuals.push((outcome - p) * score_slope);
-        curvature_diagonal
-          .as_mut()
-          .unwrap()
-          .push(fisher + (outcome - p) * score_slope * (eta + (1.0 - 2.0 * p) * score_slope));
-        fisher_diagonal.as_mut().unwrap().push(fisher);
-        // p = 1 - q is exact, so the log density is ln1p(-q) for events and
-        // ln(q) otherwise; both are negative, and accumulating them keeps
-        // no log(p) at saturation and no 1 - p cancellation.
-        log_likelihood += if outcome == 1.0 { (-q).ln_1p() } else { q.ln() };
+        response_variances.push(p * q);
+        // Evaluate both terms of y log Phi(eta) + (1-y) log Phi(-eta).
+        // Weighting the two *positive* curvatures avoids cancellation in
+        // almost pure cells. Skip zero mass before any log-tail arithmetic.
+        let density = normal_pdf(eta);
+        let (mut score, mut curvature) = (0.0, 0.0);
+        for (mass, sign, probability, complement) in
+          [(outcome, 1.0, p, q), (1.0 - outcome, -1.0, q, p)]
+        {
+          if mass == 0.0 {
+            continue;
+          }
+          let z = sign * eta;
+          let (log_p, mills, spacing) = if z < -8.0 {
+            let spacing = upper_mills_spacing(-z);
+            let mills = spacing - z;
+            // Phi(z) = phi(z) / mills, even after Phi(z) underflows.
+            (crate::distributions::log_normal_upper(-z), mills, spacing)
+          } else {
+            let log_p = if z > 0.0 {
+              (-complement).ln_1p()
+            } else {
+              probability.ln()
+            };
+            let mills = density / probability;
+            (log_p, mills, mills + z)
+          };
+          log_likelihood += mass * log_p;
+          score += sign * mass * mills;
+          curvature += mass * mills * spacing;
+        }
+        residuals.push(score);
+        weights.push(curvature);
       }
     }
   }
   if !log_likelihood.is_finite() {
     return Err(failed(model, "log likelihood is non-finite"));
   }
-  // Logit scores the Fisher information. Probit takes Newton on the observed
-  // information while every per-observation diagonal keeps positivity; a
-  // negative diagonal is a legitimate nonconcavity of the observed
-  // information, so that iteration falls back to Fisher scoring entirely.
-  let weights = if let Some(curvature) = &curvature_diagonal {
-    if curvature.iter().any(|&j| !j.is_finite() || j < 0.0) {
-      fisher_diagonal.as_ref().unwrap().clone()
-    } else {
-      curvature.clone()
-    }
-  } else {
-    response_variances.clone()
-  };
+  if weights
+    .iter()
+    .any(|&value| !value.is_finite() || value < 0.0)
+  {
+    return Err(failed(model, "observed curvature is invalid"));
+  }
   Ok(Evaluation {
     probabilities,
     response_variances,
-    curvature_diagonal,
     residuals,
     weights,
     log_likelihood,
   })
+}
+
+#[test]
+fn probit_uses_both_tail_scores_past_probability_roundoff_and_underflow() {
+  // R dnorm(10), pnorm(-40, log.p=TRUE), and
+  // exp(dnorm(40, log=TRUE)-pnorm(-40,log.p=TRUE)) give the reference.
+  // The final subtraction of 40 in R loses precision in the curvature.
+  for sign in [1.0, -1.0] {
+    let evaluate_at = |z, y| {
+      evaluate(
+        &[vec![1.]],
+        &[if sign > 0. { y } else { 1. - y }],
+        &[sign * z],
+        BinaryModel::Probit,
+      )
+      .unwrap()
+    };
+    let pure = evaluate_at(10., 1.);
+    assert!((sign * pure.residuals[0] / 7.69459862670642e-23 - 1.).abs() < 1e-14);
+    let mixed = evaluate_at(40., 0.75);
+    assert!((mixed.log_likelihood / 0.25 + 804.6084420137538).abs() < 2e-12);
+    assert!((sign * mixed.residuals[0] / 0.25 + 40.02496884720634).abs() < 5e-12);
+    assert!((mixed.weights[0] / 0.25 - 0.9993773315843453).abs() < 2e-10);
+  }
 }
 
 fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
@@ -1186,19 +1213,172 @@ fn logit_damped_fraction(x: &[Vec<f64>], step: &[f64]) -> Option<f64> {
   (largest > 0.).then(|| largest.ln_1p() / largest)
 }
 
-/// Scaled Newton/QR with deterministic backtracking for both binary families.
-/// A small likelihood change or score alone does not establish convergence
-/// under separation: the *full* Newton step must also be small. Singular
-/// information or exhaustion fails without publishing coefficients. This is
-/// not an analytic separation classifier. Logit scores the Fisher
-/// information; probit takes Newton on the observed information with a
-/// Fisher-scoring fallback when a per-observation diagonal loses positivity.
+#[derive(Clone, Copy, PartialEq)]
+enum Response {
+  Binary,
+  Fractional,
+}
+
+// Common numerical solution. Only the ML wrapper computes binary event
+// counts, LR inference and McFadden's statistic.
+struct MeanSolution {
+  coefficients: Vec<LogitEstimate>,
+  covariance: Vec<Vec<f64>>,
+  cluster: Option<BinaryCluster>,
+  omnibus_wald: Option<BinaryOmnibusWald>,
+  log_likelihood: f64,
+  null_log_likelihood: f64,
+  iterations: usize,
+  max_abs_scaled_score: f64,
+  max_abs_scaled_newton_step: f64,
+  fitted_probabilities: Vec<f64>,
+  fitted_weights: Vec<f64>,
+}
+
 fn fit_binary_mle(
   problem: &EstimationProblem,
   model: BinaryModel,
   max_iterations: usize,
   covariance_type: BinaryCovariance<'_>,
 ) -> Result<BinaryMleResult, StatsError> {
+  let fit = fit_mean(
+    problem,
+    model,
+    max_iterations,
+    covariance_type,
+    Response::Binary,
+  )?;
+  let robust = !matches!(covariance_type, BinaryCovariance::ModelBased);
+  let likelihood_ratio = (2.0 * (fit.log_likelihood - fit.null_log_likelihood)).max(0.0);
+  let df = problem.predictor_names.len();
+  let likelihood_ratio_p_value = (df > 0 && !robust).then(|| chi_square_tail(likelihood_ratio, df));
+  if likelihood_ratio_p_value.is_some_and(|p| !p.is_finite()) {
+    return Err(failed(
+      model,
+      "likelihood-ratio chi-square inference is unavailable",
+    ));
+  }
+  Ok(BinaryMleResult {
+    model,
+    outcome: problem.outcome.clone(),
+    predictor_names: problem.predictor_names.clone(),
+    include_intercept: problem.include_intercept,
+    observation_count: problem.observation_count(),
+    event_count: problem.response.iter().filter(|&&v| v == 1.0).count(),
+    coefficients: fit.coefficients,
+    covariance: fit.covariance,
+    robust,
+    cluster: fit.cluster,
+    omnibus_wald: fit.omnibus_wald,
+    log_likelihood: fit.log_likelihood,
+    null_log_likelihood: fit.null_log_likelihood,
+    likelihood_ratio,
+    likelihood_ratio_df: df,
+    likelihood_ratio_p_value,
+    mcfadden_r_squared: -likelihood_ratio / (2.0 * fit.null_log_likelihood),
+    iterations: fit.iterations,
+    max_abs_scaled_score: fit.max_abs_scaled_score,
+    max_abs_scaled_newton_step: fit.max_abs_scaled_newton_step,
+    fitted_probabilities: fit.fitted_probabilities,
+    fitted_weights: fit.fitted_weights,
+    sample: problem.sample.clone(),
+  })
+}
+
+/// Equal-row Bernoulli quasi-maximum likelihood for shares, including 0 and 1.
+/// Inference always uses an observed-bread sandwich. Endpoint counts refer to
+/// retained rows and do not imply Bernoulli trial denominators.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FractionalResult {
+  pub model: BinaryModel,
+  pub outcome: String,
+  pub predictor_names: Vec<String>,
+  pub include_intercept: bool,
+  pub observation_count: usize,
+  pub zero_count: usize,
+  pub one_count: usize,
+  pub response_mean: f64,
+  pub coefficients: Vec<LogitEstimate>,
+  pub covariance: Vec<Vec<f64>>,
+  pub cluster: Option<BinaryCluster>,
+  pub omnibus_wald: BinaryOmnibusWald,
+  pub quasi_log_likelihood: f64,
+  pub null_quasi_log_likelihood: f64,
+  pub mean_squared_error: f64,
+  pub iterations: usize,
+  pub max_abs_scaled_score: f64,
+  pub max_abs_scaled_newton_step: f64,
+  pub fitted_means: Vec<f64>,
+  pub sample: Option<EstimationSample>,
+}
+
+pub fn fit_fractional(
+  problem: &EstimationProblem,
+  model: BinaryModel,
+  cluster_variable: Option<&str>,
+) -> Result<FractionalResult, StatsError> {
+  let covariance = cluster_variable.map_or(BinaryCovariance::Robust, BinaryCovariance::Cluster);
+  let fit = fit_mean(
+    problem,
+    model,
+    LogitOptions::default().max_iterations,
+    covariance,
+    Response::Fractional,
+  )?;
+  let n = problem.observation_count();
+  let mean_squared_error = problem
+    .response
+    .iter()
+    .zip(&fit.fitted_probabilities)
+    .map(|(y, p)| (y - p).powi(2))
+    .sum::<f64>()
+    / n as f64;
+  Ok(FractionalResult {
+    model,
+    outcome: problem.outcome.clone(),
+    predictor_names: problem.predictor_names.clone(),
+    include_intercept: problem.include_intercept,
+    observation_count: n,
+    zero_count: problem.response.iter().filter(|&&v| v == 0.0).count(),
+    one_count: problem.response.iter().filter(|&&v| v == 1.0).count(),
+    response_mean: response_sum(&problem.response) / n as f64,
+    coefficients: fit.coefficients,
+    covariance: fit.covariance,
+    cluster: fit.cluster,
+    omnibus_wald: fit
+      .omnibus_wald
+      .expect("fractional inference always uses a sandwich"),
+    quasi_log_likelihood: fit.log_likelihood,
+    null_quasi_log_likelihood: fit.null_log_likelihood,
+    mean_squared_error,
+    iterations: fit.iterations,
+    max_abs_scaled_score: fit.max_abs_scaled_score,
+    max_abs_scaled_newton_step: fit.max_abs_scaled_newton_step,
+    fitted_means: fit.fitted_probabilities,
+    sample: problem.sample.clone(),
+  })
+}
+
+fn response_sum(y: &[f64]) -> f64 {
+  let (mut sum, mut correction) = (0.0, 0.0);
+  for &value in y {
+    add_compensated(&mut sum, &mut correction, value);
+  }
+  sum
+}
+
+/// Scaled Newton/QR with deterministic backtracking for both binary families.
+/// A small likelihood change or score alone does not establish convergence
+/// under separation: the *full* Newton step must also be small. Singular
+/// information or exhaustion fails without publishing coefficients. This is
+/// not an analytic separation classifier. Both use observed information.
+fn fit_mean(
+  problem: &EstimationProblem,
+  model: BinaryModel,
+  max_iterations: usize,
+  covariance_type: BinaryCovariance<'_>,
+  response: Response,
+) -> Result<MeanSolution, StatsError> {
   problem.validate()?;
   if max_iterations == 0 {
     return Err(invalid(model, "max_iterations must be positive"));
@@ -1242,7 +1422,20 @@ fn fit_binary_mle(
     }
   };
   let robust = !matches!(covariance_type, BinaryCovariance::ModelBased);
-  if problem.response.iter().any(|v| *v != 0.0 && *v != 1.0) {
+  if response == Response::Fractional {
+    if problem.response.iter().any(|v| !(0.0..=1.0).contains(v)) {
+      return Err(invalid(
+        model,
+        "fractional response must be in [0, 1] on the estimation sample",
+      ));
+    }
+    if problem.response.windows(2).all(|v| v[0] == v[1]) {
+      return Err(invalid(
+        model,
+        "fractional response must vary on the estimation sample",
+      ));
+    }
+  } else if problem.response.iter().any(|v| *v != 0.0 && *v != 1.0) {
     return Err(invalid(
       model,
       "outcome must be exactly 0 or 1 on the estimation sample",
@@ -1256,8 +1449,8 @@ fn fit_binary_mle(
       model.label()
     )));
   }
-  let events = problem.response.iter().filter(|&&v| v == 1.0).count();
-  if events == 0 || events == n {
+  let total = response_sum(&problem.response);
+  if response == Response::Binary && (total == 0.0 || total == n as f64) {
     return Err(invalid(
       model,
       "this bounded workflow requires both outcome classes",
@@ -1289,15 +1482,21 @@ fn fit_binary_mle(
   // Reject a deficient original design separately from vanishing information.
   qr_decompose_with_response(&x, &zero_response)?;
   let mut beta = vec![0.0; k];
-  let proportion = events as f64 / n as f64;
+  let proportion = total / n as f64;
+  if !(proportion > 0.0 && proportion < 1.0) {
+    return Err(invalid(
+      model,
+      "response mean must be representably inside (0, 1)",
+    ));
+  }
   let null_log_likelihood = if problem.include_intercept {
-    // The start inverts the family link at the event proportion, in
+    // The start inverts the family link at the response mean, in
     // unit-column-norm coordinates; everything else starts at zero.
     beta[0] = match model {
       BinaryModel::Logit => (proportion / (1.0 - proportion)).ln() * scales[0],
       BinaryModel::Probit => normal_quantile(proportion) * scales[0],
     };
-    events as f64 * proportion.ln() + (n - events) as f64 * (-proportion).ln_1p()
+    total * proportion.ln() + (n as f64 - total) * (-proportion).ln_1p()
   } else {
     -(n as f64) * std::f64::consts::LN_2
   };
@@ -1341,21 +1540,7 @@ fn fit_binary_mle(
     // Absolute in unit-column-norm coordinates: another large coefficient
     // must not relax the bound on a still-diverging separation direction.
     if step_norm <= TOLERANCE && score_norm <= TOLERANCE {
-      let scaled_covariance = match model {
-        BinaryModel::Logit => xtx_inverse_from_r(&qr.r)?,
-        BinaryModel::Probit => {
-          let curvature = current.curvature_diagonal.as_ref().unwrap();
-          if curvature.iter().any(|&j| !j.is_finite() || j < 0.0) {
-            return Err(failed(
-              model,
-              "observed information has nonpositive curvature",
-            ));
-          }
-          // This evaluation's step diagonal is the observed information, so
-          // the converged QR is itself R'R = observed information.
-          xtx_inverse_from_r(&qr.r)?
-        }
-      };
+      let scaled_covariance = xtx_inverse_from_r(&qr.r)?;
       let scaled_covariance = if robust {
         // Sum outer products of bread * individual score. Work in the same
         // unit-column-norm coordinates as the Newton core, then transform
@@ -1428,16 +1613,6 @@ fn fit_binary_mle(
           "fitted likelihood is below the nested null model",
         ));
       }
-      let likelihood_ratio = likelihood_ratio.max(0.0);
-      let df = problem.predictor_names.len();
-      let likelihood_ratio_p_value =
-        (df > 0 && !robust).then(|| chi_square_tail(likelihood_ratio, df));
-      if likelihood_ratio_p_value.is_some_and(|p| !p.is_finite()) {
-        return Err(failed(
-          model,
-          "likelihood-ratio chi-square inference is unavailable",
-        ));
-      }
       let omnibus_wald = robust.then(|| {
         omnibus_wald(
           &coefficients.iter().map(|c| c.value).collect::<Vec<_>>(),
@@ -1446,30 +1621,18 @@ fn fit_binary_mle(
           cluster.as_ref().map(|c| c.group_count),
         )
       });
-      return Ok(BinaryMleResult {
-        model,
-        outcome: problem.outcome.clone(),
-        predictor_names: problem.predictor_names.clone(),
-        include_intercept: problem.include_intercept,
-        observation_count: n,
-        event_count: events,
+      return Ok(MeanSolution {
         coefficients,
         covariance,
-        robust,
         cluster,
         omnibus_wald,
         log_likelihood: current.log_likelihood,
         null_log_likelihood,
-        likelihood_ratio,
-        likelihood_ratio_df: df,
-        likelihood_ratio_p_value,
-        mcfadden_r_squared: -likelihood_ratio / (2.0 * null_log_likelihood),
         iterations: iteration,
         max_abs_scaled_score: score_norm,
         max_abs_scaled_newton_step: step_norm,
         fitted_probabilities: current.probabilities,
         fitted_weights: current.response_variances,
-        sample: problem.sample.clone(),
       });
     }
     let directional: f64 = step.iter().zip(&score).map(|(a, b)| a * b).sum();
