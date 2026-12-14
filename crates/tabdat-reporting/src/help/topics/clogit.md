@@ -6,7 +6,8 @@ Fit unweighted single-choice McFadden conditional logit on long-format data:
 isid person alternative
 clogit chosen price catch, group(person) alternative(alternative)
 estat margins
-predict probability, pr
+predict probability, pr interval level(90)
+predict uncertainty, pr se
 ```
 
 Every row represents one available alternative in one choice set. `chosen` must
@@ -45,7 +46,13 @@ but every current group must contain exactly the complete retained alternative
 universe. A missing/nonfinite predictor produces NULL for **every row of that
 group**. Structural/current-schema errors or nonfinite utility arithmetic fail
 atomically, preserving the fit and data. Prediction has the same row/group caps.
-Bare/xb, outcome-selector, interval and other prediction kinds are not supported.
+
+Use `pr se` for delta standard errors and `pr interval [level(95)]`
+for probabilities and pointwise confidence limits. The limits transform
+a normal interval for log odds against all other alternatives back to
+the probability scale, using the full joint fitted covariance conditional
+on the current set. The target, `_lower` and `_upper` appear together.
+Each row selects its own alternative. Omit `outcome()` and `xb`.
 
 After `clogit`, `estat margins` reports the average derivative of each
 alternative's probability when one alternative's numeric attribute varies.

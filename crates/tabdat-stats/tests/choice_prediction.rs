@@ -116,6 +116,7 @@ fn saturated_probabilities_do_not_erase_tail_uncertainty() {
   assert_eq!(zero.standard_error, 0.);
   let (lo, hi) = zero.interval.unwrap();
   assert_eq!(lo, hi);
+  assert_eq!(lo, zero.estimate);
 }
 
 #[test]
@@ -123,6 +124,8 @@ fn malformed_or_indefinite_retained_covariance_and_bad_inputs_fail_explicitly() 
   let fit = fit_multinomial_logit(&wide(), &Default::default()).unwrap();
   for v in [
     vec![vec![1.]],
+    vec![vec![0., 0.]; 2],
+    vec![vec![1., 0.], vec![0., 0.]],
     vec![vec![1., 0.8], vec![0.2, 1.]],
     vec![vec![1., 1.], vec![1., 1.]],
     vec![vec![1., 0.], vec![0., f64::NAN]],
@@ -131,6 +134,9 @@ fn malformed_or_indefinite_retained_covariance_and_bad_inputs_fail_explicitly() 
     bad.covariance = v;
     assert!(MultinomialInference::new(&bad, 1, None).is_err());
   }
+  let mut bad = fit.clone();
+  bad.coefficients[1].estimate.name = "wrong intercept".into();
+  assert!(MultinomialInference::new(&bad, 1, None).is_err());
   assert!(MultinomialInference::new(&fit, 1, Some(100.)).is_err());
   assert!(MultinomialInference::new(&fit, 2, None).is_err());
   assert!(
@@ -142,4 +148,24 @@ fn malformed_or_indefinite_retained_covariance_and_bad_inputs_fail_explicitly() 
   let mut cl = fit_conditional_logit(&long(), &Default::default()).unwrap();
   cl.coefficients.swap(0, 1);
   assert!(ConditionalChoiceInference::new(&cl, None).is_err());
+}
+
+#[test]
+fn conditional_inference_is_invariant_to_predictor_units() {
+  let mut fit = fit_conditional_logit(&long(), &Default::default()).unwrap();
+  let factors = [1e-90, 1e90];
+  for i in 0..2 {
+    fit.coefficients[i].value /= factors[i];
+    for j in 0..2 {
+      fit.covariance[i][j] /= factors[i] * factors[j];
+    }
+  }
+  let design = [vec![0., 0.], vec![factors[0], 0.], vec![0., factors[1]]];
+  let pred = ConditionalChoiceInference::new(&fit, Some(90.))
+    .unwrap()
+    .predict_set(&design, &CODES)
+    .unwrap();
+  for (p, n) in pred.into_iter().zip(COUNTS) {
+    check_probability(p, n as f64);
+  }
 }

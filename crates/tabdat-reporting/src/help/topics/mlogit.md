@@ -4,8 +4,10 @@ Fit an unweighted multinomial logit with a shared person-level numeric design:
 
 ```text
 mlogit mode income, baseoutcome(1)
-predict beach_probability, pr outcome(1)
-predict pier_index, xb outcome(2)
+predict beach_probability, pr outcome(1) interval level(90)
+predict beach_se, pr outcome(1) se
+predict pier_index, xb outcome(2) interval
+predict pier_se, stdp outcome(2)
 estat margins
 estat margins, atmeans
 estat iia, exclude(1)
@@ -44,7 +46,15 @@ base). The category selector is required. Prediction uses current finite
 predictors, not current outcomes or estimation-sample membership, and writes
 NULL where a predictor is missing/nonfinite. Existing targets, absent retained
 categories and incompatible predictor schemas fail without publishing a column.
-Predictions have no intervals; retain the fit's joint covariance for inference.
+
+Add `se` for a delta standard error or `interval [level(95)]` to append
+the estimate, `_lower` and `_upper` in one operation. Both use the full
+joint fitted covariance conditional on current predictors. Probability
+limits transform a pointwise normal interval for log odds against all other
+outcomes back to the probability scale. Index limits are normal on the
+base-relative index scale. `stdp outcome(code)` is equivalent to
+`xb outcome(code) se`. The base index, its SE and its limits are zero,
+while the base probability depends on all estimated coefficients.
 
 `estat margins` averages continuous predictor-column derivatives across the
 retained estimation rows for every category. `estat margins, atmeans` evaluates

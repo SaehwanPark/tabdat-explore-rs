@@ -351,3 +351,87 @@ fn unavailable_iia_comparisons_preserve_data_and_the_full_fit() {
     assert_same_rows(&rows(&mut session), &data);
   }
 }
+
+#[test]
+fn multinomial_intervals_follow_current_rows_and_keep_the_fixed_base_index() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  run(&mut s, "mlogit choice x, baseoutcome(1)");
+  let fit = s.state().estimation;
+  run(
+    &mut s,
+    r#"sql """SELECT id,x FROM active ORDER BY id DESC""" into reversed"#,
+  );
+  for cmd in [
+    "predict p, pr interval outcome(1) level(90)",
+    "predict sp, pr se outcome(1)",
+    "predict base, xb outcome(1) interval",
+    "predict sbase, stdp outcome(1)",
+    "predict eta, xb outcome(2) interval",
+    "predict seta, xb se outcome(2)",
+  ] {
+    run(&mut s, cmd);
+  }
+  let data = rows(&mut s);
+  assert_eq!(data.len(), 50);
+  for (i, row) in data.iter().enumerate() {
+    if matches!(i, 1 | 2) {
+      assert!(row[2..].iter().all(|v| *v == CellValue::Null));
+      continue;
+    }
+    let values = row[2..]
+      .iter()
+      .map(|c| {
+        if let CellValue::Float(v) = c {
+          *v
+        } else {
+          panic!()
+        }
+      })
+      .collect::<Vec<_>>();
+    let [p, lo, hi, sp, base, blo, bhi, sbase, eta, elo, ehi, seta] = values[..] else {
+      panic!()
+    };
+    let CellValue::Float(x) = row[1] else {
+      panic!()
+    };
+    let expected = 1. / (1. + 2. * 2f64.powf(x) + 3. * 2f64.powf(-x));
+    close(p, expected);
+    assert!(sp > 0. && seta > 0.);
+    let logit = |z: f64| (z / (1. - z)).ln();
+    close(
+      logit(hi) - logit(p),
+      1.6448536269514722 * sp / (p * (1. - p)),
+    );
+    close(logit(p) - logit(lo), logit(hi) - logit(p));
+    for v in [base, blo, bhi, sbase] {
+      assert_eq!(v, 0.);
+    }
+    close(eta, (1. + x) * 2f64.ln());
+    close(ehi - eta, 1.959963984540054 * seta);
+    close(eta - elo, ehi - eta);
+  }
+  assert_eq!(s.state().estimation, fit);
+  run(&mut s, "generate conflict_UPPER = 1");
+  let state = s.state();
+  let snapshot = rows(&mut s);
+  for cmd in [
+    "predict conflict, pr outcome(3) interval",
+    "predict eta, xb se outcome(1)",
+    "predict bad, pr outcome(-2) interval",
+    "predict bad, stdp outcome(4)",
+  ] {
+    fail(&mut s, cmd);
+    assert_eq!(s.state(), state);
+    assert_same_rows(&rows(&mut s), &snapshot);
+  }
+  run(&mut s, "replace x = 2");
+  run(&mut s, "predict updated, pr outcome(2) interval");
+  for row in rows(&mut s) {
+    let CellValue::Float(p) = row[row.len() - 3] else {
+      panic!()
+    };
+    close(p, 8. / 9.75);
+  }
+  assert_eq!(s.state().estimation, fit);
+}

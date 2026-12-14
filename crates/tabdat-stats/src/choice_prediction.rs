@@ -56,7 +56,13 @@ fn probability(
   } else {
     (odds.standard_error.ln() - a - 2. * (-a).exp().ln_1p()).exp()
   };
-  let interval = odds.interval.map(|(lo, hi)| (logistic(lo), logistic(hi)));
+  let interval = odds.interval.map(|(lo, hi)| {
+    if odds.standard_error == 0. {
+      (estimate, estimate)
+    } else {
+      (logistic(lo), logistic(hi))
+    }
+  });
   Ok(LinearIndexPrediction {
     estimate,
     standard_error: se,
@@ -85,8 +91,16 @@ impl<'a> MultinomialInference<'a> {
       .binary_search(&category)
       .map_err(|_| invalid("unknown category"))?;
     let p = result.coefficients.len();
+    let intercept = &result.coefficients[0].estimate.name;
     if k > 32
       || p > 128
+      || (result.include_intercept
+        && (intercept.trim().is_empty()
+          || result.predictor_names.contains(intercept)
+          || result
+            .coefficients
+            .chunks_exact(k)
+            .any(|block| block[0].estimate.name != *intercept)))
       || result.coefficients.chunks_exact(k).any(|block| {
         block[usize::from(result.include_intercept)..]
           .iter()

@@ -274,14 +274,13 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    if command.kind != PredictKind::Pr
-      || command.interval
-      || command.std
-      || command.saving.is_some()
-      || command.count_cutoff_variable.is_some()
-    {
-      return Err(clogit_error("conditional-choice prediction supports only predict newvar, pr on complete current choice sets".into()));
+    if !matches!(command.kind, PredictKind::Pr | PredictKind::PrStandardError) {
+      return Err(clogit_error(
+        "conditional-choice prediction requires pr on complete current choice sets".into(),
+      ));
     }
+    let se = command.kind == PredictKind::PrStandardError;
+    let level = multinomial::choice_level(command, se, clogit_error)?;
     let Some(EstimationState::ConditionalLogit(state)) = &self.estimation else {
       return Err(RuntimeError::PredictRequiresPriorRegression);
     };
@@ -290,15 +289,7 @@ impl Session {
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?
       .clone();
-    if dataset
-      .columns
-      .iter()
-      .any(|c| c.name == command.target_variable)
-    {
-      return Err(RuntimeError::PredictTargetExists {
-        variable: command.target_variable.clone(),
-      });
-    }
+    statistics::prediction_targets(&dataset, command)?;
     let result = &state.result;
     let frame = self.read_choice_frame(
       &result.group_variable,
@@ -312,7 +303,11 @@ impl Session {
         "prediction requires the complete retained alternative universe".into(),
       ));
     }
-    let mut values = vec![None; frame.rows.len()];
+    let inference = (se || command.interval)
+      .then(|| tabdat_stats::ConditionalChoiceInference::new(result, level))
+      .transpose()
+      .map_err(|e| clogit_error(e.to_string()))?;
+    let mut values = vec![(None, None, None); frame.rows.len()];
     for case in &frame.cases {
       if case.iter().any(|&i| frame.rows[i].predictors.is_none()) {
         continue;
@@ -325,19 +320,21 @@ impl Session {
         .iter()
         .map(|&i| frame.rows[i].alternative)
         .collect::<Vec<_>>();
-      let probabilities = tabdat_stats::conditional_logit_predict_set(result, &x, &codes)
-        .map_err(|e| clogit_error(e.to_string()))?;
-      for (&i, probability) in case.iter().zip(probabilities) {
-        values[i] = Some(probability);
+      if let Some(score) = &inference {
+        let outputs = score
+          .predict_set(&x, &codes)
+          .map_err(|e| clogit_error(e.to_string()))?;
+        for (&i, p) in case.iter().zip(outputs) {
+          values[i] = multinomial::choice_output(p);
+        }
+      } else {
+        let probabilities = tabdat_stats::conditional_logit_predict_set(result, &x, &codes)
+          .map_err(|e| clogit_error(e.to_string()))?;
+        for (&i, probability) in case.iter().zip(probabilities) {
+          values[i] = (Some(probability), None, None);
+        }
       }
     }
-    let next = self
-      .backend
-      .as_mut()
-      .ok_or(RuntimeError::PredictFailed)?
-      .add_numeric_prediction_column(&dataset, &command.target_variable, &values)
-      .map_err(|_| RuntimeError::PredictFailed)?;
-    let dataset = self.sync_active_dataset(next)?;
-    Ok(ExecutionResult::Prediction(PredictionResult { dataset }))
+    self.publish_prediction_columns(command, dataset, values)
   }
 }
