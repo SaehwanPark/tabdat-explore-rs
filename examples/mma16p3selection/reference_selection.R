@@ -41,10 +41,17 @@ gamma <- unname(glm0$coefficients)
 for (iteration in 1:40) {
   fit <- probit_eval(gamma)
   step <- solve(fit$information,fit$score)
-  candidate <- gamma+step
-  if (probit_eval(candidate)$ll < fit$ll) stop("base-R observed-Newton probit step reduced likelihood")
-  gamma <- candidate
   if (max(abs(fit$score))/n<1e-12 && max(abs(step)/(1+abs(gamma)))<1e-12) break
+  if (iteration==40) stop("base-R probit failed the score or Newton step check")
+  candidate <- gamma+step
+  trial <- probit_eval(candidate)
+  # On the unrounded DTA input the first Newton correction drops the
+  # mean score by seven orders of magnitude with a sub-roundoff LL change.
+  if (trial$ll<fit$ll) {
+    stopifnot(fit$ll-trial$ll<=64*.Machine$double.eps*(1+abs(fit$ll)),
+              max(abs(trial$score))<max(abs(fit$score)))
+  }
+  gamma <- candidate
 }
 probit <- probit_eval(gamma)
 probit_covariance <- solve(probit$information)
