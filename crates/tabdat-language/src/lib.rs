@@ -3,6 +3,7 @@
 mod lpoly;
 pub mod script;
 mod stcox;
+mod sureg;
 mod survey;
 mod tabulate;
 pub use script::{
@@ -202,6 +203,9 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .unwrap_or("")
     .to_ascii_lowercase();
 
+  if first_word == "sureg" {
+    return sureg::parse(&command[5..]);
+  }
   if first_word == "svy:" || first_word.starts_with("svy,") || first_word == "svy" {
     return survey::parse_svy(&command[3..]);
   }
@@ -6710,6 +6714,16 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     None => Vec::new(),
   };
 
+  if options.iter().any(|o| o.name == "equation") {
+    return sureg::prediction(target_variable, options);
+  }
+  parse_predict_options(target_variable, options)
+}
+
+fn parse_predict_options(
+  target_variable: String,
+  options: Vec<UseOption>,
+) -> Result<Command, ParseError> {
   for (name, kind) in [
     ("stdp", PredictKind::LinearIndexStandardError),
     ("positive", PredictKind::HurdlePositiveMean),

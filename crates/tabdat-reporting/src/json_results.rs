@@ -56,6 +56,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Svyset { .. }
     | Command::Svy { .. }
     | Command::SvyRegress { .. }
+    | Command::Sureg { .. }
     | Command::BayesPrefix { .. }
     | Command::Lasso { .. }
     | Command::Ridge { .. }
@@ -186,6 +187,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Lpoly { .. }
     | Command::Mkspline { .. }
     | Command::Predict { .. }
+    | Command::PredictEquation { .. }
     | Command::Lincom { .. }
     | Command::Test { .. }
     | Command::Ttest { .. }
@@ -655,6 +657,18 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (data, "AndersonRubinResult")
     }
     ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),
+    ExecutionResult::Sureg(result) => {
+      let mut data = json!(result.fit);
+      data["sample"] = json!(result.sample);
+      data["parameter_names"] = json!(result.fit.parameter_names());
+      data["estimator"] = json!("one_step_feasible_gls");
+      data["covariance_divisor"] = json!(result.fit.observation_count);
+      data["residual_source"] = json!("initial_ols");
+      data["ci_distribution"] = json!("standard_normal");
+      data["ci_level"] = json!(95.);
+      data["corr"] = json!(result.corr);
+      (data, "SuregResult")
+    }
     ExecutionResult::SurveyRegression(result) => {
       let mut data = json!(result.fit);
       data["design"] = json!(result.design);

@@ -45,6 +45,7 @@ enum WaldTestTarget<'a> {
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
+  Sur(&'a tabdat_stats::SurResult),
 }
 
 #[derive(Clone, Copy)]
@@ -52,11 +53,13 @@ enum NormalLincomTarget<'a> {
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
+  Sur(&'a tabdat_stats::SurResult),
 }
 
 impl NormalLincomTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::Sur(result) => result.parameter_names(),
       Self::Binary(result) => result
         .coefficients
         .iter()
@@ -85,6 +88,7 @@ impl NormalLincomTarget<'_> {
       Self::Binary(result) => {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
+      Self::Sur(result) => result.lincom(weights, offset, confidence_level),
       Self::Poisson(result) => {
         tabdat_stats::poisson_linear_combination(result, weights, offset, confidence_level)
       }
@@ -98,6 +102,7 @@ impl NormalLincomTarget<'_> {
 impl WaldTestTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
+      Self::Sur(result) => result.parameter_names(),
       Self::Binary(result) => result
         .coefficients
         .iter()
@@ -122,6 +127,7 @@ impl WaldTestTarget<'_> {
     r_vector: &[f64],
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
+      Self::Sur(result) => result.test(r_matrix, r_vector),
       Self::Binary(result) => tabdat_stats::binary_wald_test(result, r_matrix, r_vector),
       Self::Poisson(result) => tabdat_stats::poisson_wald_test(result, r_matrix, r_vector),
       Self::Nb2(result) => tabdat_stats::nb2_wald_test(result, r_matrix, r_vector),
@@ -922,6 +928,7 @@ impl Session {
       return Err(RuntimeError::LincomFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
     let normal_target = match &self.estimation {
+      Some(EstimationState::Sureg(state)) => Some(NormalLincomTarget::Sur(&state.fit)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
         Some(NormalLincomTarget::Binary(&state.result))
       }
@@ -1010,6 +1017,7 @@ impl Session {
       return Err(RuntimeError::TestFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
     let wald_target = match &self.estimation {
+      Some(EstimationState::Sureg(state)) => Some(WaldTestTarget::Sur(&state.fit)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
         Some(WaldTestTarget::Binary(&state.result))
       }
@@ -1897,6 +1905,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::Sureg(_))) {
+      return self.execute_sur_prediction(command, None);
+    }
     if self.survey_regression().is_some() {
       return self.execute_linear_prediction_inference(command);
     }

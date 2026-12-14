@@ -86,6 +86,7 @@ impl Command {
       | Self::Lowess { .. }
       | Self::Svy { .. }
       | Self::SvyRegress { .. }
+      | Self::Sureg { .. }
       | Self::Lpoly { .. }
       | Self::Mkspline { .. }
       | Self::Did { .. }
@@ -138,7 +139,7 @@ impl Command {
         required.extend([Data, Bayesian]);
       }
       // Other post-estimation requirements depend on the fitted family at dispatch.
-      Self::Predict { .. } | Self::Estat { .. } => {
+      Self::Predict { .. } | Self::PredictEquation { .. } | Self::Estat { .. } => {
         required.insert(Data);
       }
       Self::HetTest { .. }

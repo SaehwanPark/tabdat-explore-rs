@@ -60,7 +60,7 @@ fn cli_json_lists_commands() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 115);
+  assert_eq!(commands.len(), 116);
   for name in [
     "condition",
     "corr",
@@ -165,7 +165,7 @@ fn cli_json_lists_command_effects() {
   let commands = envelope["data"]["commands"]
     .as_array()
     .expect("commands array");
-  assert_eq!(commands.len(), 115);
+  assert_eq!(commands.len(), 116);
   for name in ["condition", "corr", "correlate", "hettest", "sktest"] {
     let entry = commands.iter().find(|c| c["name"] == name).unwrap();
     assert_eq!(entry["effects"], serde_json::json!(["read"]));
@@ -929,13 +929,14 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | stdp | xb se | xb interval | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]"
+    "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] | posterior_predictive saving(path)]"
   );
   assert_eq!(
     envelope["data"]["options"],
     serde_json::json!([
       {"name": "xb", "required": false},
       {"name": "stdp", "required": false},
+      {"name": "equation", "required": false},
       {"name": "xbu", "required": false},
       {"name": "u", "required": false},
       {"name": "e", "required": false},

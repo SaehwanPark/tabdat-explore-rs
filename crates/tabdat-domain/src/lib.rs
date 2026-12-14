@@ -10,6 +10,7 @@ mod estimates;
 mod requirements;
 mod results;
 mod state;
+mod sureg;
 mod survey;
 mod wire;
 
@@ -21,5 +22,6 @@ pub use errors::*;
 pub use estimates::*;
 pub use results::*;
 pub use state::*;
+pub use sureg::*;
 pub use survey::*;
 pub use wire::{DOMAIN_SCHEMA_VERSION, DomainEnvelope};

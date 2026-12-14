@@ -76,6 +76,7 @@ impl Command {
       Command::Append { .. } => "append",
       Command::Reshape { .. } => "reshape",
       Command::Panel { .. } => "panel",
+      Command::Sureg { .. } => "sureg",
       Command::Svyset { .. } => "svyset",
       Command::Svy { .. } | Command::SvyRegress { .. } => "svy",
       Command::XtData { .. } => "xtdata",
@@ -167,7 +168,7 @@ impl Command {
       Command::Bayes { .. } => "bayes",
       Command::BayesPrefix { .. } => "bayes",
       Command::GaussianImputation { .. } => "mi",
-      Command::Predict { .. } => "predict",
+      Command::Predict { .. } | Command::PredictEquation { .. } => "predict",
     }
   }
 
@@ -221,6 +222,7 @@ impl Command {
       Command::Append { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Reshape { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Panel { .. } => &[CommandEffect::Control],
+      Command::Sureg { .. } => &[CommandEffect::Read],
       Command::Svyset { .. } => &[CommandEffect::Read, CommandEffect::Control],
       Command::Svy { .. } | Command::SvyRegress { .. } => &[CommandEffect::Read],
       Command::XtData { .. } => &[CommandEffect::Read, CommandEffect::Write],
@@ -326,7 +328,9 @@ impl Command {
       Command::Bayes { .. } => &[CommandEffect::Read],
       Command::BayesPrefix { .. } => &[CommandEffect::Read],
       Command::GaussianImputation { .. } => &[CommandEffect::Read, CommandEffect::Write],
-      Command::Predict { .. } => &[CommandEffect::Read, CommandEffect::Write],
+      Command::Predict { .. } | Command::PredictEquation { .. } => {
+        &[CommandEffect::Read, CommandEffect::Write]
+      }
     }
   }
 }

@@ -1,0 +1,22 @@
+use serde::{Deserialize, Serialize};
+pub use tabdat_stats::SurEquation;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuregCommand {
+  pub equations: Vec<SurEquation>,
+  /// Print the OLS residual correlation matrix and the independence test.
+  pub corr: bool,
+}
+
+impl SuregCommand {
+  pub fn validate(&self, rows: usize) -> Result<usize, String> {
+    tabdat_stats::validate_sur_design(&self.equations, rows).map_err(|err| err.to_string())
+  }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SuregResult {
+  pub sample: tabdat_stats::EstimationSample,
+  pub fit: tabdat_stats::SurResult,
+  pub corr: bool,
+}

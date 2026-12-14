@@ -1,5 +1,9 @@
 # lincom
 
+After `sureg`, use `outcome__variable` or `outcome__intercept`.
+For example, `lincom y1__x1 - y2__x2` compares two slopes using the full
+system covariance and an asymptotic standard-normal reference.
+
 After `svy: regress`, use `intercept` or `_cons` for the constant.
 Pointwise t inference uses design df (PSUs minus strata). For age and its
 square age2, `lincom age + 80 * age2` estimates the slope at age 40.

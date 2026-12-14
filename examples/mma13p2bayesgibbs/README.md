@@ -33,6 +33,9 @@ sample size, prior variance and retained count named by the source. Use
 For a single-equation analysis on exactly these observations, see
 [Gaussian posterior simulation in the CLI](separate.md).
 
+For joint model-based normal inference on these pairs, use
+[`sureg` and cross-equation contrasts](sureg/README.md).
+
 ## Run
 
 ```sh

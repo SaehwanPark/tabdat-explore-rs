@@ -6,7 +6,7 @@ use crate::distributions::{chi_square_tail, normal_cdf, normal_quantile};
 use crate::error::StatsError;
 use crate::estimates::{CovarianceMatrix, CovarianceType};
 use crate::matrix::{
-  invert, multiply, multiply_vector, student_t_pvalue, student_t_quantile, transpose,
+  multiply, multiply_vector, scaled_cholesky, student_t_pvalue, student_t_quantile, transpose,
 };
 use crate::result::LeastSquaresResult;
 use std::collections::BTreeSet;
@@ -288,39 +288,35 @@ pub(crate) fn wald_chi_square_test(
     .collect::<Vec<_>>();
   let r_v = multiply(r_matrix, covariance)?;
   let r_v_rt = multiply(&r_v, &transpose(r_matrix)?)?;
-  let covariance_scale = r_v_rt
-    .iter()
-    .flatten()
-    .fold(0.0_f64, |scale, value| scale.max(value.abs()));
-  if covariance_scale == 0.0 || !covariance_scale.is_finite() {
+  // Standardize each restriction separately. A common scale can make
+  // independent restrictions in different units look rank deficient.
+  let sd: Vec<_> = (0..q).map(|i| r_v_rt[i][i].sqrt()).collect();
+  if sd.iter().any(|s| !s.is_finite() || *s == 0.) {
     return Err(StatsError::SingularMatrix(
-      "restriction covariance matrix is zero or non-finite".into(),
+      "restriction variance must be finite and positive".into(),
     ));
   }
-  let normalized_covariance = r_v_rt
-    .iter()
-    .map(|row| row.iter().map(|value| value / covariance_scale).collect())
-    .collect::<Vec<Vec<_>>>();
-  let inverse = invert(&normalized_covariance)?;
-  let difference_scale = difference
-    .iter()
-    .fold(0.0_f64, |scale, value| scale.max(value.abs()));
-  let statistic = if difference_scale == 0.0 {
-    0.0
-  } else {
-    let normalized_difference = difference
-      .iter()
-      .map(|value| value / difference_scale)
-      .collect::<Vec<_>>();
-    let inverse_difference = multiply_vector(&inverse, &normalized_difference)?;
-    let normalized_quadratic = normalized_difference
-      .iter()
-      .zip(&inverse_difference)
-      .map(|(value, inverse_value)| value * inverse_value)
-      .sum::<f64>();
-    let scale = difference_scale / covariance_scale.sqrt();
-    normalized_quadratic * scale * scale
-  };
+  let mut correlation = r_v_rt;
+  for (i, row) in correlation.iter_mut().enumerate() {
+    for (j, entry) in row.iter_mut().enumerate() {
+      *entry = *entry / sd[i].min(sd[j]) / sd[i].max(sd[j]);
+      if !entry.is_finite() {
+        return Err(StatsError::SingularMatrix(
+          "non-finite restriction correlation".into(),
+        ));
+      }
+    }
+  }
+  let lower = scaled_cholesky(&correlation, "restriction correlation")
+    .map_err(|_| StatsError::SingularMatrix("degenerate restriction covariance".into()))?;
+  // If D is the diagonal of standard errors and C = L L', the Wald
+  // statistic is the squared length of L^{-1} D^{-1} (R beta - r).
+  let mut whitened = vec![0.; q];
+  for i in 0..q {
+    let prior = (0..i).map(|j| lower[i][j] * whitened[j]).sum::<f64>();
+    whitened[i] = (difference[i] / sd[i] - prior) / lower[i][i];
+  }
+  let statistic = whitened.iter().map(|d| d * d).sum::<f64>();
   if !statistic.is_finite() || statistic < 0.0 {
     return Err(StatsError::IncompatibleHypothesis(
       "Wald chi-square statistic is negative or non-finite".into(),

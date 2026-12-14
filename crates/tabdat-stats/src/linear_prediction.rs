@@ -106,6 +106,26 @@ impl LinearIndexInference {
     })
   }
 
+  pub(crate) fn normal(
+    parameters: Vec<f64>,
+    covariance: Vec<Vec<f64>>,
+    level: Option<f64>,
+  ) -> Result<Self, StatsError> {
+    let mut result = Self::from_parts(parameters, covariance, 0, None)?;
+    if let Some(level) = level {
+      let tail = (100. - level) / 200.;
+      if !(0. < tail && tail < 0.5) {
+        return Err(failed("normal intervals require 0 < level < 100"));
+      }
+      let critical = -crate::normal_quantile(tail);
+      if !critical.is_finite() || critical <= 0. {
+        return Err(failed("unrepresentable normal critical value"));
+      }
+      result.critical_value = Some(critical);
+    }
+    Ok(result)
+  }
+
   /// The design includes an initial one if and only if the fit has a constant.
   pub fn predict(&self, design: &[f64]) -> Result<LinearIndexPrediction, StatsError> {
     if design.len() != self.coefficients.len() {

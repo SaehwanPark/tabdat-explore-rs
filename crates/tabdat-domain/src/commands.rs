@@ -173,6 +173,8 @@ pub enum Command {
   Svy { command: crate::SvyCommand },
   /// Probability-weighted regression with Taylor-linearized inference.
   SvyRegress { command: crate::SvyRegressCommand },
+  /// Feasible GLS for a system of linear equations on a common sample.
+  Sureg { command: crate::SuregCommand },
   /// Append within or between variables in current row order.
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.
@@ -379,6 +381,11 @@ pub enum Command {
   GaussianImputation { command: GaussianImputationCommand },
   /// Predict post-estimation values (execution is deferred).
   Predict { command: PredictCommand },
+  /// Prediction for one named equation of a fitted system.
+  PredictEquation {
+    command: PredictCommand,
+    equation: String,
+  },
 }
 
 /// The bounded Bayesian estimation prefix command form.
