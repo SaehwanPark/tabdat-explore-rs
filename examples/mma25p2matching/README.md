@@ -7,6 +7,10 @@ assignment logit restricted to the treated score range. Its
 also reports DW02 without restriction and two DW99 diagnostics.
 [Run all four](score_balance.td) with the [`psbalance` command](../../docs/commands/psbalance.md).
 
+[Compare the six intervals in Table 25.5](distribution.md). Only DW02
+with corrected flags agrees across the eight designs. The DW99 caption
+conflicts with both the counts and the surrounding discussion.
+
 Continue to [Table 25.6 matched earnings comparisons](matching.md) to see
 how support, ties and control reuse affect the observed differences.
 [Resample those comparisons](bootstrap.md) to inspect their variability.
