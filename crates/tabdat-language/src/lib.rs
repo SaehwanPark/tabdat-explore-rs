@@ -6859,6 +6859,28 @@ fn parse_predict_options(
   target_variable: String,
   options: Vec<UseOption>,
 ) -> Result<Command, ParseError> {
+  // With a category selector, stdp and xb se use the same joint covariance.
+  if options.len() == 2
+    && options
+      .iter()
+      .any(|o| o.name == "stdp" && o.value == UseOptionValue::Flag)
+    && let Some(code) = options.iter().find(|o| o.name == "outcome")
+  {
+    return Ok(Command::Predict {
+      command: PredictCommand {
+        target_variable,
+        kind: PredictKind::MultinomialXbStandardError(parse_category_code(
+          &code.value,
+          "predict outcome()",
+        )?),
+        count_cutoff_variable: None,
+        interval: false,
+        level: "95.0".into(),
+        std: false,
+        saving: None,
+      },
+    });
+  }
   for (name, kind) in [
     ("stdp", PredictKind::LinearIndexStandardError),
     ("positive", PredictKind::HurdlePositiveMean),
@@ -7225,6 +7247,8 @@ fn parse_predict_options(
       let category = parse_category_code(&option.value, "predict outcome()")?;
       kind = match kind {
         PredictKind::Pr => PredictKind::MultinomialPr(category),
+        PredictKind::PrStandardError => PredictKind::MultinomialPrStandardError(category),
+        PredictKind::LinearIndexStandardError => PredictKind::MultinomialXbStandardError(category),
         PredictKind::Xb if kinds_present.contains(&"xb") => PredictKind::MultinomialXb(category),
         _ => {
           return Err(ParseError::new(
@@ -7240,6 +7264,17 @@ fn parse_predict_options(
     }
   }
   let interval = options.iter().any(|opt| opt.name == "interval");
+  if !outcomes.is_empty()
+    && kinds_present.contains(&"pr")
+    && (interval || !se_options.is_empty())
+    && ["pr", "interval"]
+      .iter()
+      .any(|name| options.iter().filter(|o| o.name == *name).count() > 1)
+  {
+    return Err(ParseError::new(
+      "predict pr and interval may only be supplied once",
+    ));
+  }
   if (interval || !se_options.is_empty()) && kinds_present.contains(&"xb") {
     if options.iter().filter(|o| o.name == "xb").count() > 1
       || options.iter().filter(|o| o.name == "interval").count() > 1
@@ -7351,7 +7386,9 @@ fn parse_predict_options(
   );
   let binary_probability_se = matches!(
     kind,
-    PredictKind::PrStandardError | PredictKind::IvConditionalPrStandardError
+    PredictKind::PrStandardError
+      | PredictKind::IvConditionalPrStandardError
+      | PredictKind::MultinomialPrStandardError(_)
   );
   if interval
     && matches!(
@@ -7383,6 +7420,8 @@ fn parse_predict_options(
     && !matches!(
       kind,
       PredictKind::Pr
+        | PredictKind::MultinomialPr(_)
+        | PredictKind::MultinomialXb(_)
         | PredictKind::IvConditionalPr
         | PredictKind::CumulativeHazard
         | PredictKind::Survival

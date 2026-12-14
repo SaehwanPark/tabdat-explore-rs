@@ -35,7 +35,7 @@ fn interval_options_cannot_reinterpret_existing_prediction_kinds() {
     "xb xb se",
     "xb se level(90)",
     "xb std",
-    "xb interval outcome(1)",
+    "xb interval outcome(1) outcome(2)",
     "xb interval level(0)",
     "xb interval level(100)",
     "xb interval level(NaN)",

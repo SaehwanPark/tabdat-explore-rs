@@ -6,6 +6,8 @@ and chosen-mode descriptive statistics from all 1,182 records.
 most probable mode under the income-only model.
 The [Hausman–McFadden audit](iia.md) checks four outcome exclusions on the
 same people using the retained multinomial fit.
+[Pointwise choice probabilities](probability_limits.md) compare all three
+Table 15.2 designs and a one-dollar increase in charter price.
 The [LIMDEP companion](limdep.md) checks zero-based outcomes, probabilities
 and classification. It explains the convergence and historical uncertainty
 differences for eight derivatives at the mean.
@@ -331,7 +333,9 @@ Extra interpretation scenarios, **not additional claimed published effects**, ar
 - `charter_catch001`: mean `1000*(Pnew−Pbase)` for charter catch+.001, a finite
   approximation per catch unit. It is not an analytic derivative or uncertainty
   interval. All scenarios are conditional model point associations, not causal
-  effects or resampled-X inference; `estat margins` remains unsupported here.
+  effects. `estat margins` treats the explicit numeric design columns as
+separate attributes. It does not reconstruct the joint income change.
+[Pointwise limits](probability_limits.md) use the full fitted covariance.
 
 `check_combined.py` binds both exports' exact IDs/order, flags versus mode,
 price/catch, income division, all six indicator/interaction columns and restored

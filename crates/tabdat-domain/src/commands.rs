@@ -1499,6 +1499,10 @@ pub enum PredictKind {
   MultinomialPr(i64),
   /// Multinomial reference-relative index (zero for the base category).
   MultinomialXb(i64),
+  /// Delta SE of a selected multinomial probability.
+  MultinomialPrStandardError(i64),
+  /// Standard error of a multinomial index relative to the fitted base.
+  MultinomialXbStandardError(i64),
   /// Conditional mean exp(xb), requested by `n` after Poisson or NB2.
   MeanCount,
   /// Fitted log-link count mean. Its interval quantifies parameter uncertainty.

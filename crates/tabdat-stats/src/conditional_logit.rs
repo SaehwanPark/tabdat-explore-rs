@@ -464,6 +464,14 @@ pub fn conditional_logit_predict_set(
   rows: &[Vec<f64>],
   codes: &[i64],
 ) -> Result<Vec<f64>, StatsError> {
+  Ok(current_choice_scores(result, rows, codes)?.0)
+}
+
+pub(crate) fn current_choice_scores(
+  result: &ConditionalLogitResult,
+  rows: &[Vec<f64>],
+  codes: &[i64],
+) -> Result<(Vec<f64>, Vec<f64>), StatsError> {
   let k = result.predictor_names.len();
   let order = alternative_order(codes)?;
   if order.iter().map(|&i| codes[i]).collect::<Vec<_>>() != result.alternative_levels
@@ -496,7 +504,7 @@ pub fn conditional_logit_predict_set(
         .sum()
     })
     .collect::<Vec<f64>>();
-  Ok(probabilities(&eta)?.0)
+  Ok((probabilities(&eta)?.0, eta))
 }
 
 /// Retained-design own and cross-alternative probability derivatives with

@@ -11,6 +11,40 @@ fn ologit_error(message: String) -> RuntimeError {
 
 type ChoiceError = fn(String) -> RuntimeError;
 
+pub(super) fn choice_level(
+  command: &PredictCommand,
+  se: bool,
+  error: ChoiceError,
+) -> Result<Option<f64>, RuntimeError> {
+  if command.std
+    || command.saving.is_some()
+    || command.count_cutoff_variable.is_some()
+    || (command.interval && se)
+  {
+    return Err(error(
+      "choose one of se and interval, without std or saving()".into(),
+    ));
+  }
+  let level = command
+    .level
+    .parse::<f64>()
+    .map_err(|_| error("invalid confidence level".into()))?;
+  if !command.interval && level != 95. {
+    return Err(error("level requires interval".into()));
+  }
+  Ok(command.interval.then_some(level))
+}
+
+/// Only called for uncertainty requests. A standalone SE occupies the target.
+pub(super) fn choice_output(
+  score: tabdat_stats::LinearIndexPrediction,
+) -> statistics::PredictionOutput {
+  match score.interval {
+    Some((lo, hi)) => (Some(score.estimate), Some(lo), Some(hi)),
+    None => (Some(score.standard_error), None, None),
+  }
+}
+
 impl Session {
   pub(crate) fn execute_mlogit(
     &mut self,
@@ -211,22 +245,18 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
-    let (category, probability) = match command.kind {
-      PredictKind::MultinomialPr(c) => (c, true),
-      PredictKind::MultinomialXb(c) => (c, false),
+    let (category, probability, se) = match command.kind {
+      PredictKind::MultinomialPr(c) => (c, true, false),
+      PredictKind::MultinomialXb(c) => (c, false, false),
+      PredictKind::MultinomialPrStandardError(c) => (c, true, true),
+      PredictKind::MultinomialXbStandardError(c) => (c, false, true),
       _ => {
         return Err(mlogit_error(
           "predict requires explicit pr outcome(code) or xb outcome(code) after mlogit".into(),
         ));
       }
     };
-    if command.interval
-      || command.std
-      || command.saving.is_some()
-      || command.count_cutoff_variable.is_some()
-    {
-      return Err(mlogit_error("multinomial prediction supports only scalar pr/xb outcome(code), without uncertainty or saving()".into()));
-    }
+    let level = choice_level(command, se, mlogit_error)?;
     let Some(EstimationState::MultinomialLogit(state)) = &self.estimation else {
       return Err(RuntimeError::PredictRequiresPriorRegression);
     };
@@ -239,21 +269,35 @@ impl Session {
           "outcome {category} is absent from the retained category levels"
         ))
       })?;
+    let inference = (se || command.interval)
+      .then(|| tabdat_stats::MultinomialInference::new(&state.result, category, level))
+      .transpose()
+      .map_err(|e| mlogit_error(e.to_string()))?;
     let (dataset, values) = self.numeric_choice_predictions(
       command,
       &state.problem.predictor_names,
       |predictors| {
+        if let Some(score) = &inference {
+          return score
+            .predict(predictors, probability)
+            .map(choice_output)
+            .map_err(|e| mlogit_error(e.to_string()));
+        }
         let (p, xb) = tabdat_stats::multinomial_predict_row(&state.result, predictors)
           .map_err(|e| mlogit_error(e.to_string()))?;
-        Ok(if probability {
-          p[selected]
-        } else {
-          xb[selected]
-        })
+        Ok((
+          Some(if probability {
+            p[selected]
+          } else {
+            xb[selected]
+          }),
+          None,
+          None,
+        ))
       },
       mlogit_error,
     )?;
-    self.install_choice_predictions(command, &dataset, &values)
+    self.publish_prediction_columns(command, dataset, values)
   }
 
   pub(crate) fn execute_ologit_prediction(
@@ -295,34 +339,27 @@ impl Session {
       &result.predictor_names,
       |predictors| {
         tabdat_stats::ordinal_logit_predict_row(result, predictors, selected)
+          .map(|value| (Some(value), None, None))
           .map_err(|e| ologit_error(e.to_string()))
       },
       ologit_error,
     )?;
-    self.install_choice_predictions(command, &dataset, &values)
+    self.publish_prediction_columns(command, dataset, values)
   }
 
   fn numeric_choice_predictions(
     &self,
     command: &PredictCommand,
     names: &[String],
-    score: impl Fn(&[f64]) -> Result<f64, RuntimeError>,
+    score: impl Fn(&[f64]) -> Result<statistics::PredictionOutput, RuntimeError>,
     error: ChoiceError,
-  ) -> Result<(DatasetInfo, Vec<Option<f64>>), RuntimeError> {
+  ) -> Result<(DatasetInfo, Vec<statistics::PredictionOutput>), RuntimeError> {
     let dataset = self
       .active_dataset
       .as_ref()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?
       .clone();
-    if dataset
-      .columns
-      .iter()
-      .any(|c| c.name == command.target_variable)
-    {
-      return Err(RuntimeError::PredictTargetExists {
-        variable: command.target_variable.clone(),
-      });
-    }
+    statistics::prediction_targets(&dataset, command)?;
     let missing = names
       .iter()
       .filter(|n| !dataset.columns.iter().any(|c| c.name == **n))
@@ -366,32 +403,16 @@ impl Session {
               .cell(j)
               .map_err(|_| error("could not read prediction cell".into()))?;
             let Some(value) = cell_to_f64(cell).filter(|v| v.is_finite()) else {
-              values.push(None);
+              values.push((None, None, None));
               return Ok(());
             };
             predictors.push(value);
           }
-          values.push(Some(score(&predictors)?));
+          values.push(score(&predictors)?);
           Ok(())
         },
         error,
       )?;
     Ok((dataset, values))
-  }
-
-  fn install_choice_predictions(
-    &mut self,
-    command: &PredictCommand,
-    dataset: &DatasetInfo,
-    values: &[Option<f64>],
-  ) -> Result<ExecutionResult, RuntimeError> {
-    let next = self
-      .backend
-      .as_mut()
-      .ok_or(RuntimeError::PredictFailed)?
-      .add_numeric_prediction_column(dataset, &command.target_variable, values)
-      .map_err(|_| RuntimeError::PredictFailed)?;
-    let dataset = self.sync_active_dataset(next)?;
-    Ok(ExecutionResult::Prediction(PredictionResult { dataset }))
   }
 }

@@ -33,7 +33,7 @@ pub(crate) fn prediction_targets(
   Ok(targets)
 }
 
-type PredictionOutput = (Option<f64>, Option<f64>, Option<f64>);
+pub(crate) type PredictionOutput = (Option<f64>, Option<f64>, Option<f64>);
 
 pub(crate) struct PreparedRegression {
   pub problem: tabdat_stats::EstimationProblem,
@@ -2047,6 +2047,20 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if (matches!(
+      command.kind,
+      PredictKind::MultinomialPrStandardError(_) | PredictKind::MultinomialXbStandardError(_)
+    ) || (command.interval
+      && matches!(
+        command.kind,
+        PredictKind::MultinomialPr(_) | PredictKind::MultinomialXb(_)
+      )))
+      && !matches!(self.estimation, Some(EstimationState::MultinomialLogit(_)))
+    {
+      return Err(RuntimeError::MlogitFailed {
+        message: "outcome() prediction uncertainty requires mlogit".into(),
+      });
+    }
     if matches!(&self.estimation,Some(EstimationState::BayesMcmcFit(fit)) if fit.sur.is_some()) {
       return self.execute_bayes_mcmc_prediction(command, None);
     }

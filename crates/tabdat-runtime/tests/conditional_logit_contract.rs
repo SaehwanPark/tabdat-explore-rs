@@ -330,3 +330,69 @@ fn nonfinite_utility_arithmetic_is_an_atomic_error_not_a_dropped_alternative() {
   assert_eq!(s.state(), before);
   same_rows(&rows(&mut s), &data);
 }
+
+#[test]
+fn choice_intervals_preserve_set_nulls_and_reject_a_partial_publication() {
+  let fixture = Fixture::new();
+  let mut s = fixture.load();
+  fit(&mut s);
+  let cache = s.state().estimation;
+  run(
+    &mut s,
+    r#"sql """SELECT id+100 AS id,alternative,p,q FROM active ORDER BY alternative DESC,id""" into reshuffled"#,
+  );
+  run(&mut s, "predict p1, pr interval level(90)");
+  run(&mut s, "predict sp, pr se");
+  let data = rows(&mut s);
+  assert_eq!(data.len(), 42);
+  for (i, row) in data.iter().enumerate() {
+    if i % 14 == 12 {
+      assert_eq!(
+        row[4..],
+        [
+          CellValue::Null,
+          CellValue::Null,
+          CellValue::Null,
+          CellValue::Null
+        ]
+      );
+      continue;
+    }
+    let [
+      CellValue::Float(p),
+      CellValue::Float(lo),
+      CellValue::Float(hi),
+      CellValue::Float(se),
+    ] = row[4..]
+    else {
+      panic!()
+    };
+    let n = [6., 4., 2.][i / 14];
+    close(p, n / 12.);
+    close(se, (p * (1. - p) / 12.).sqrt());
+    let w = 1.6448536269514722 * (1. / n + 1. / (12. - n)).sqrt();
+    close(lo, 1. / (1. + (12. - n) / n * w.exp()));
+    close(hi, 1. / (1. + (12. - n) / n * (-w).exp()));
+  }
+  assert_eq!(s.state().estimation, cache);
+  run(&mut s, "generate bad_Lower = 1");
+  for cmd in [
+    "predict bad, pr interval",
+    "predict sp, pr interval",
+    "predict other, pr se outcome(1)",
+  ] {
+    let state = s.state();
+    let before = rows(&mut s);
+    fail(&mut s, cmd);
+    assert_eq!(s.state(), state);
+    same_rows(&rows(&mut s), &before);
+  }
+  run(
+    &mut s,
+    r#"sql """SELECT * FROM active WHERE id!=101 OR alternative!=3""" into incomplete"#,
+  );
+  let before = rows(&mut s);
+  fail(&mut s, "predict v, pr interval");
+  same_rows(&rows(&mut s), &before);
+  assert_eq!(s.state().estimation, cache);
+}

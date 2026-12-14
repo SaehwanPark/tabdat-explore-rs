@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | pr outcome(code) [se | interval] | xb outcome(code) [se | interval] | stdp outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 After `sqreg` specify a reported equation, for example
 `predict median, equation(q50) xb interval level(90)`. Use `xb`, `stdp`,
@@ -146,6 +146,16 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - Probit: pr (Gaussian probability) or xb (latent index), with the same
   retained factor-level prediction rules and `pr se`/`pr interval` uncertainty
   options as logit; interval endpoints use the probit inverse link.
+- After `mlogit`, select the outcome with `pr outcome(code)` or
+  `xb outcome(code)`. Add `se` or `interval [level(95)]`. The index
+  is relative to the base and `stdp outcome(code)` gives its SE.
+  The base has a fixed zero index and an estimated probability.
+- After `clogit`, `pr`, `pr se` and `pr interval [level(95)]` use
+  complete current choice sets. One missing predictor blanks the whole set.
+  Both choice models use the full fitted covariance and current predictors.
+  Probability limits invert a pointwise normal interval for log odds against
+  all other alternatives. `interval` appends the estimate plus `_lower` and
+  `_upper` together. These limits describe parameter uncertainty.
 - Ordered logit: `xb` writes the slope-only index and `pr outcome(code)` writes
   the probability of a retained outcome code. Both use current numeric
   predictors and leave missing or nonfinite rows NULL. See help ologit.
