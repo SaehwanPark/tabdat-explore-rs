@@ -17,20 +17,32 @@ impl Session {
       _ => None,
     };
     let model = survey.and_then(|s| s.fit.glm.as_ref()).map(|g| g.model);
+    let poisson = model == Some(SurveyGlm::Poisson);
     let probability = matches!(command.kind, PredictKind::Pr | PredictKind::PrStandardError);
+    let mean = matches!(
+      command.kind,
+      PredictKind::FittedCountMean
+        | PredictKind::FittedCountMeanStandardError
+        | PredictKind::MeanCount
+    );
     let se = matches!(
       command.kind,
-      PredictKind::LinearIndexStandardError | PredictKind::PrStandardError
+      PredictKind::LinearIndexStandardError
+        | PredictKind::PrStandardError
+        | PredictKind::FittedCountMeanStandardError
     );
-    if (probability && model.is_none())
-      || (!probability && !se && command.kind != PredictKind::Xb)
+    if (probability && (model.is_none() || poisson))
+      || (mean && (!poisson || (command.kind == PredictKind::MeanCount && command.interval)))
+      || (!mean && !probability && !se && command.kind != PredictKind::Xb)
       || (se && command.interval)
       || (survey.is_none() && !se && !command.interval)
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
     {
-      return Err(failed(if model.is_some() {
+      return Err(failed(if poisson {
+        "after survey Poisson use xb or mu with se or interval [level(95)], stdp or point n"
+      } else if model.is_some() {
         "after survey binary regression use xb or pr with se or interval [level(95)], or stdp"
       } else if survey.is_some() {
         "after svy: regress use xb, stdp, xb se or xb interval [level(95)]"
@@ -166,6 +178,7 @@ impl Session {
           }
           let score = fit.predict(&x).map_err(failed)?;
           let score = match model {
+            Some(SurveyGlm::Poisson) if mean => score.exp_mean().map_err(failed)?,
             Some(link) if probability => link.probability(score).map_err(failed)?,
             _ => score,
           };

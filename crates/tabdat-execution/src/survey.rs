@@ -189,7 +189,10 @@ impl Session {
               };
               *v = x;
             }
-            if model.is_some() && !crate::binary::exact_binary_outcome(field(row, start)?) {
+            if model==Some(SurveyGlm::Poisson){
+              values[0]=crate::count::exact_count(field(row,start)?,tabdat_stats::MAX_COUNT_POINT_CUTOFF as i128)
+                .ok_or_else(||failed("survey Poisson requires exact integer counts in 0..100000 on complete domain rows"))?;
+            } else if model.is_some() && !crate::binary::exact_binary_outcome(field(row, start)?) {
               return Err(failed(
                 "survey binary outcome must be exactly 0 or 1 on complete domain rows",
               ));

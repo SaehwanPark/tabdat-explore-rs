@@ -1788,6 +1788,7 @@ fn get_command_schema(
           required: false,
         },
         OptionDescriptor { name: "outcome".to_string(), required: false },
+        OptionDescriptor { name: "mu".to_string(), required: false },
         OptionDescriptor { name: "prcond".to_string(), required: false },
         OptionDescriptor { name: "firststage".to_string(), required: false },
         OptionDescriptor { name: "mean".to_string(), required: false },
@@ -1817,7 +1818,7 @@ fn get_command_schema(
         OptionDescriptor { name: "std".to_string(), required: false },
         OptionDescriptor { name: "saving".to_string(), required: false },
       ],
-      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] [equation(outcome)] | posterior_predictive saving(path) [equation(outcome)]]".to_string(),
+      syntax: "predict newvar [, xb | stdp | xb se | xb interval | xb [interval] equation(outcome) | stdp equation(outcome) | residuals equation(outcome) | xbu | u | e | theta | residuals | pr | pr se | pr interval | pr outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | n | positive | n interval | mu [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | posterior_predictive [std] [interval level(95)] [equation(outcome)] | posterior_predictive saving(path) [equation(outcome)]]".to_string(),
     }),
     "probit" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -2280,7 +2281,7 @@ fn get_command_schema(
       help_topic,
       name: "svy".into(),
       options: vec![OptionDescriptor {name:"subpop".into(), required:false}],
-      syntax: "svy [, subpop(indicator)]: mean|total variable [variables] | regress outcome predictor [predictors] | logit|logistic|probit outcome predictor [predictors]".into(),
+      syntax: "svy [, subpop(indicator)]: mean|total variable [variables] | regress outcome predictor [predictors] | logit|logistic|probit|poisson outcome predictor [predictors]".into(),
     }),
     "svyset" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor { name:"psu".into(), required:false }],

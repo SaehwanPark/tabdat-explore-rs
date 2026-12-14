@@ -2,7 +2,7 @@ use super::*;
 
 const SET: &str =
   "svyset expects psu [pweight=weight] [, strata(group)], no arguments, or svyset, clear";
-const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress|logit|logistic|probit outcome predictor [predictors]";
+const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress|logit|logistic|probit|poisson outcome predictor [predictors]";
 
 fn name(text: &str, syntax: &str) -> Result<String, ParseError> {
   let ts = tokenize(text)?;
@@ -136,6 +136,7 @@ pub(super) fn parse_svy(body: &str) -> Result<Command, ParseError> {
         "logit" => SurveyGlm::Logit,
         "logistic" => SurveyGlm::Logistic,
         "probit" => SurveyGlm::Probit,
+        "poisson" => SurveyGlm::Poisson,
         _ => return Err(ParseError::new(PREFIX)),
       };
       if terms.iter().any(|t| {

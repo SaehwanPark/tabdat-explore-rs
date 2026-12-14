@@ -10,6 +10,8 @@ svyset
 svy: mean age
 svy: regress height age female
 svy: logistic highbp height weight age female
+generate others = houssiz - 1
+svy: poisson others age female
 svyset, clear
 ```
 
