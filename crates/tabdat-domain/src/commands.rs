@@ -1384,6 +1384,8 @@ pub struct QregPlotCommand {
 pub enum PredictKind {
   /// Linear prediction (fitted values $X\hat{\beta}$).
   Xb,
+  /// Standard error of the linear predictor after least squares or 2SLS.
+  LinearIndexStandardError,
   /// Residuals ($y - X\hat{\beta}$), including unit intercepts after within FE.
   Residuals,
   /// Unscaled Pearson residuals for fitted Poisson/NB2 count models.

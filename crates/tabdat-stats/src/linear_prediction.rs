@@ -1,0 +1,155 @@
+//! Pointwise uncertainty in a fitted linear predictor, holding current X fixed.
+//! The model supplies the covariance and inference degrees of freedom (G-1
+//! under clustering). No future outcome or first-stage disturbance is drawn.
+use crate::matrix::{add_compensated, student_t_quantile};
+use crate::{PostEstimationModel, StatsError};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinearIndexPrediction {
+  pub estimate: f64,
+  pub standard_error: f64,
+  pub interval: Option<(f64, f64)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LinearIndexInference {
+  coefficients: Vec<f64>,
+  standard_deviations: Vec<f64>,
+  correlations: Vec<Vec<f64>>,
+  critical_value: Option<f64>,
+}
+
+fn failed(reason: &str) -> StatsError {
+  StatsError::EstimationFailed(format!("linear prediction: {reason}"))
+}
+
+impl LinearIndexInference {
+  /// Prepare once per request. Use a lower-tail probability so levels close to
+  /// 100 do not round the corresponding upper probability to one.
+  pub fn new(model: PostEstimationModel, level: Option<f64>) -> Result<Self, StatsError> {
+    let k = model.parameters.len();
+    let mut matrix = model.covariance.matrix;
+    if k == 0
+      || model.parameter_names.len() != k
+      || model.parameter_names != model.covariance.parameter_names
+      || matrix.len() != k
+      || matrix.iter().any(|r| r.len() != k)
+    {
+      return Err(StatsError::DimensionMismatch(
+        "linear prediction requires aligned coefficients and covariance".into(),
+      ));
+    }
+    if model.parameters.iter().any(|b| !b.is_finite())
+      || matrix.iter().flatten().any(|v| !v.is_finite())
+    {
+      return Err(failed("nonfinite coefficient or covariance"));
+    }
+    let critical_value = if let Some(level) = level {
+      let tail = (100. - level) / 200.;
+      if !(0. < tail && tail < 0.5) || model.degrees_of_freedom == 0 {
+        return Err(StatsError::InvalidEstimation(
+          "linear intervals require 0 < level < 100 and positive inference degrees of freedom"
+            .into(),
+        ));
+      }
+      let critical = -student_t_quantile(tail, model.degrees_of_freedom as f64);
+      if !critical.is_finite() || critical <= 0. {
+        return Err(failed("unrepresentable Student-t critical value"));
+      }
+      Some(critical)
+    } else {
+      None
+    };
+
+    // Normalize each coefficient separately: a single maximum for the whole
+    // matrix can erase the contribution of a regressor in very different units.
+    let sd: Vec<_> = (0..k).map(|j| matrix[j][j].sqrt()).collect();
+    if sd.iter().any(|s| !s.is_finite()) {
+      return Err(failed("negative coefficient variance"));
+    }
+    for (i, row) in matrix.iter_mut().enumerate() {
+      for (j, v) in row.iter_mut().enumerate() {
+        if *v == 0. {
+          continue;
+        }
+        if i == j {
+          *v = 1.0;
+          continue;
+        }
+        // Divide by the smaller SD first to avoid underflow when units differ.
+        let r = (*v / sd[i].min(sd[j])) / sd[i].max(sd[j]);
+        if !r.is_finite() || r.abs() > 1. + 1e-10 {
+          return Err(failed("invalid coefficient covariance"));
+        }
+        *v = r.clamp(-1., 1.);
+      }
+    }
+    Ok(Self {
+      coefficients: model.parameters,
+      standard_deviations: sd,
+      correlations: matrix,
+      critical_value,
+    })
+  }
+
+  /// The design includes an initial one if and only if the fit has a constant.
+  pub fn predict(&self, design: &[f64]) -> Result<LinearIndexPrediction, StatsError> {
+    if design.len() != self.coefficients.len() {
+      return Err(StatsError::DimensionMismatch(
+        "linear prediction design width differs from fit".into(),
+      ));
+    }
+    let (mut estimate, mut correction) = (0., 0.);
+    let mut products = Vec::with_capacity(design.len());
+    let mut scale = 0.0_f64;
+    for ((&x, &beta), &sd) in design
+      .iter()
+      .zip(&self.coefficients)
+      .zip(&self.standard_deviations)
+    {
+      let u = x * sd;
+      add_compensated(&mut estimate, &mut correction, x * beta);
+      if !estimate.is_finite() || !u.is_finite() {
+        return Err(failed("nonfinite design or unrepresentable index"));
+      }
+      products.push(u);
+      scale = scale.max(u.abs());
+    }
+    let mut standard_error = 0.;
+    if scale > 0. {
+      for x in &mut products {
+        *x /= scale;
+      }
+      let (mut var, mut correction, mut magnitude) = (0., 0., 0.);
+      for (&a, row) in products.iter().zip(&self.correlations) {
+        for (&b, &r) in products.iter().zip(row) {
+          let term = a * r * b;
+          add_compensated(&mut var, &mut correction, term);
+          magnitude += term.abs();
+        }
+      }
+      if var < -64. * f64::EPSILON * magnitude {
+        return Err(failed("negative linear predictor variance"));
+      }
+      standard_error = scale * var.max(0.).sqrt();
+      if !standard_error.is_finite() {
+        return Err(failed("unrepresentable standard error"));
+      }
+    }
+    let interval = if let Some(t) = self.critical_value {
+      let half = t * standard_error;
+      let (lo, hi) = (estimate - half, estimate + half);
+      if !lo.is_finite() || !hi.is_finite() {
+        return Err(failed("unrepresentable confidence endpoint"));
+      }
+      Some((lo, hi))
+    } else {
+      None
+    };
+    Ok(LinearIndexPrediction {
+      estimate,
+      standard_error,
+      interval,
+    })
+  }
+}

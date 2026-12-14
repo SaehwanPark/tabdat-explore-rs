@@ -651,6 +651,8 @@ pub enum RuntimeError {
   TtestFailed { message: String },
   /// Prediction requires a preceding supported linear regression.
   PredictRequiresPriorRegression,
+  /// Linear predictor uncertainty requires a compatible fit and finite results.
+  LinearPredictionFailed { message: String },
   /// The prediction target already exists in the active schema.
   PredictTargetExists { variable: String },
   /// One or more required model variables are absent from the active schema.
@@ -1452,6 +1454,7 @@ impl fmt::Display for RuntimeError {
       Self::PredictRequiresPriorRegression => {
         formatter.write_str("predict requires a prior regress model")
       }
+      Self::LinearPredictionFailed { message } => write!(formatter, "predict: {message}"),
       Self::PredictTargetExists { variable } => {
         write!(formatter, "predict target already exists: {variable}")
       }

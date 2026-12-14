@@ -11,6 +11,7 @@ source and fixtures below are relative to the repository root; use in-session
 - [Summaries and percentiles](#summaries-and-percentiles)
 - [Frequencies and conditional cohorts](#frequencies-and-conditional-cohorts)
 - [Cox baseline predictions](#cox-baseline-predictions)
+- [Linear index uncertainty](#linear-index-uncertainty)
 - [Selected-cohort regression](#selected-cohort-regression)
 - [One-way categorical factor design](#one-way-categorical-factor-design)
 - [Multinomial logit and continuous marginal effects](#multinomial-logit-and-continuous-marginal-effects)
@@ -2657,6 +2658,38 @@ per dimension and value aggregation remain unsupported. Active data, labels,
 named relations and cached fits/samples are preserved. Selected counts and
 percentages are checked against a development-only pandas reference with exact
 counts and absolute percentage tolerance `1e-10` (no production Python dependency).
+
+## Linear index uncertainty
+
+After `regress` (OLS, WLS or diagonal GLS) or `ivregress 2sls`, run
+`predict out, stdp` or `predict out, xb se` for sqrt(x′Vx). Both forms map
+to `linear_index_standard_error`. Use `predict out, xb interval [level(95)]`
+to write x′β and `out_lower`, `out_upper`. An explicit `xb` is required
+for the interval. The confidence level must be strictly between 0 and 100
+with a finite positive Student t critical value. The CLI-v1 `PredictionResult`
+keeps its dataset metadata shape. Inspect with `head` or `export`.
+
+The covariance is the selected fitted matrix. The t reference uses N−K,
+or G−1 with a one-way cluster sandwich. Regression diagnostics retain residual
+N−K in `df_residual`. Limits are pointwise for a fixed current design. They
+measure uncertainty in the fitted mean under the linear specification.
+For 2SLS they instead refer to the structural linear index at the supplied
+endogenous variables. No future-outcome noise, instrument-strength correction,
+simultaneous coverage or GMM inference is included.
+
+Current predictors include the same intercept, dummy references and interaction
+order used to fit. A row omitted during estimation can still be scored. Neither
+the original outcome, weights, clusters nor excluded instruments are needed as
+inputs unless also in the design. Missing or nonfinite values, unseen levels and
+overflowing interactions yield NULL. Numerical failure in the estimate, SE or
+limits, absent columns, a nonnumeric continuous field, or a name conflict fails
+without replacing data or inference. The output columns publish together.
+Current row count times squared parameter count is limited to 100,000,000.
+
+The [PSID example](../../examples/mma09p1np/linear.md) compares three covariance
+choices and two counterfactual profiles, including a slope-difference test.
+Separate [current-row tests](../../crates/tabdat-runtime/tests/linear_prediction_contract.rs)
+cover weighted, instrumented and selected designs.
 
 ## Selected-cohort regression
 

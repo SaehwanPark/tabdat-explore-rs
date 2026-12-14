@@ -351,8 +351,10 @@ fn packaged_predict_examples_execute_through_inspection_and_export() {
   );
   let text = String::from_utf8(output.stdout).unwrap();
   assert_eq!(text.matches(topic).count(), 2);
-  assert_eq!(text.matches("Predicted: 8 rows,").count(), 3);
-  assert!(text.contains("x\ty\tfitted\tfitted_explicit\tresidual\n"));
+  assert_eq!(text.matches("Predicted: 8 rows,").count(), 5);
+  assert!(text.contains(
+    "x\ty\tfitted\tfitted_explicit\tfitted_se\tfitted90\tfitted90_lower\tfitted90_upper\tresidual\n"
+  ));
   assert!(text.contains("charter\tlnrelp\tpredicted_charter\n"));
   assert!(text.contains("0\t-2\t0\n"));
   assert!(text.contains("1\t2\t1\n"));
@@ -362,22 +364,36 @@ fn packaged_predict_examples_execute_through_inspection_and_export() {
     serde_json::from_str(include_str!("fixtures/linear-terminal-reference.json")).unwrap();
   let csv = fs::read_to_string(fixture.0.join("predictions.csv")).unwrap();
   let rows: Vec<_> = csv.lines().collect();
-  assert_eq!(rows[0], "x,y,fitted,fitted_explicit,residual");
+  assert_eq!(
+    rows[0],
+    "x,y,fitted,fitted_explicit,fitted_se,fitted90,fitted90_lower,fitted90_upper,residual"
+  );
   assert_eq!(rows.len(), 9);
   for (index, row) in rows[1..].iter().enumerate() {
     let fields: Vec<_> = row.split(',').collect();
-    assert_eq!(fields.len(), 5);
+    assert_eq!(fields.len(), 9);
     let prediction = &reference["predictions"][index];
     if prediction.is_null() {
-      assert_eq!(&fields[2..], &["", "", ""]);
+      assert!(fields[2..].iter().all(|v| v.is_empty()));
     } else {
       close_to_reference(fields[2], prediction);
       close_to_reference(fields[3], prediction);
+      // Independently use the simple-regression leverage at the current x,
+      // including x=6 outside the estimation rows. R qt(.95, 4) for the limits.
+      let x = fields[0].parse::<f64>().unwrap();
+      let leverage = 1. / 6. + (x - 2.5).powi(2) / 17.5;
+      let se = reference["root_mse"].as_f64().unwrap() * leverage.sqrt();
+      let half = 2.1318467863266495 * se;
+      let xb = prediction.as_f64().unwrap();
+      close_to_reference(fields[4], &serde_json::json!(se));
+      close_to_reference(fields[5], prediction);
+      close_to_reference(fields[6], &serde_json::json!(xb - half));
+      close_to_reference(fields[7], &serde_json::json!(xb + half));
       if fields[1].is_empty() {
-        assert!(fields[4].is_empty());
+        assert!(fields[8].is_empty());
       } else {
         let expected = fields[1].parse::<f64>().unwrap() - prediction.as_f64().unwrap();
-        close_to_reference(fields[4], &serde_json::json!(expected));
+        close_to_reference(fields[8], &serde_json::json!(expected));
       }
     }
   }

@@ -1,7 +1,7 @@
 # predict
 
 Installed syntax:
-`predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
+`predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | hazjump | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
 - After `ivprobit`, `xb` and `pr` use the structural equation. `prcond`
@@ -186,6 +186,8 @@ Example (after loading numeric x/y):
 - `regress y x`
 - `predict fitted`
 - `predict fitted_explicit, xb`
+- `predict fitted_se, stdp`
+- `predict fitted90, xb interval level(90)`
 - `predict residual, residuals`
 - `head 8`
 - `export predictions.csv`
@@ -232,7 +234,7 @@ Data and model notes:
   and centers come from the joint estimation sample and never change with current
   rows. Unsupported options, missing columns or ID type mismatch fail atomically.
   Missing/nonfinite required panel values and overflowing calculations yield NULL.
-- OLS/2SLS/quantile fits retain native SQL NULL/NaN/infinity arithmetic. Binary/count
+- Plain numeric OLS/2SLS/quantile points retain native SQL NULL/NaN/infinity arithmetic. Binary/count
   nonfinite or unrepresentable indices yield NULL. Stable binary links avoid
   exponential overflow. Poisson/NB2 overflowing means yield NULL; finite negative
   exponential underflow is zero. Neither changes row order or the fit.
@@ -242,6 +244,20 @@ Data and model notes:
   predicting again.
 - Terminal/--text confirms dataset dimensions. CLI-v1 `PredictionResult` contains
   dataset metadata, not vectors; inspect with head/tail or save/export values.
+
+After `regress` or `ivregress 2sls`, use `stdp` or `xb se` for sqrt(x'Vx).
+`xb interval [level(95)]` publishes the index, _lower and _upper columns
+together using a Student t critical value with N−K degrees of freedom,
+or G−1 for a clustered fit. Use a level strictly between 0 and 100.
+These pointwise limits measure coefficient uncertainty at fixed current x.
+They omit individual outcome variation. For 2SLS they describe the
+structural index at the supplied endogenous regressor. They do not supply
+weak-instrument-robust coverage. The fit keeps its original covariance,
+intercept, factor coding and interactions. Current weights, groups, instruments
+and outcomes are unnecessary unless also regressors. Missing or nonfinite x,
+unseen levels or nonfinite products give NULL. Overflow of the estimate, SE
+or limits fails before publication. Work is limited to 100 million current
+rows times squared parameter count. An intercept counts as one parameter.
 
 Binary `se` and `interval` require explicit `pr`; they cannot be combined.
 The retained model-based, independent-row robust or one-way clustered
@@ -256,9 +272,8 @@ still be scored when their predictors are available.
 
 Not installed for the other families: binary residuals, spatial_lag,
 general std/interval/level()/saving() prediction, or
-count cutoffs beyond the bounded integer 0..100000. `se` is limited to binary
-`pr` and count PMF/CDF. Count PMF/CDF and `n` intervals are the bounded
-exceptions described below.
+count cutoffs beyond the bounded integer 0..100000. Only the documented
+family-specific uncertainty modes are available.
 `probabilities` is not an accepted option spelling. Discovery/parser breadth does not
 imply an installed workflow for other families.
 

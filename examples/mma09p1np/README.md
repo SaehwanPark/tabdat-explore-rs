@@ -1,5 +1,8 @@
 # PSID density and centred-rank LOWESS workflows
 
+The [linear reference curve](linear.md) adds pointwise confidence limits
+to the same schooling and log-wage sample.
+
 ## Bounded outcome and source
 
 Cameron–Trivedi (2005), §9.2.1 pp.295–297, Figure9.2; March2005

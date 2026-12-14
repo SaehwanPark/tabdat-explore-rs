@@ -26,6 +26,22 @@ fn pinned_python_parser_acceptance_variants_and_diagnostics() {
       );
       continue;
     }
+    // MIG-0043. The legacy parser rejected xb interval. The Rust form now
+    // scores a linear fit with a pointwise Student-t confidence interval.
+    if input == "predict cost_hat, xb interval" {
+      assert_eq!(
+        case["error"],
+        "predict interval options require posterior_predictive"
+      );
+      let Ok(tabdat_domain::Command::Predict { command }) = result else {
+        panic!("explicit linear index interval")
+      };
+      assert_eq!(command.target_variable, "cost_hat");
+      assert_eq!(command.kind, tabdat_domain::PredictKind::Xb);
+      assert!(command.interval);
+      assert_eq!(command.level, "95.0");
+      continue;
+    }
     // Native did allows a one-way cluster on the declared unit.
     if input == "did y x, treat(t) post(p) cluster(g)" {
       let Ok(tabdat_domain::Command::Did { command }) = result else {
