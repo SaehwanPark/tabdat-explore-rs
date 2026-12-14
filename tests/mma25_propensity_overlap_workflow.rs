@@ -5,10 +5,18 @@ use serde_json::Value;
 use std::{fs, path::PathBuf, process::Output};
 
 fn run(dir: &TestDir, mode: &str) -> Output {
+  run_example(dir, mode, "overlap.td")
+}
+
+fn run_example(dir: &TestDir, mode: &str, example: &str) -> Output {
   tabdat_bin()
     .current_dir(dir.path())
     .args([mode, "-f"])
-    .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma25p1treatment/overlap.td"))
+    .arg(
+      PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("examples/mma25p1treatment")
+        .join(example),
+    )
     .output()
     .unwrap()
 }
@@ -113,4 +121,153 @@ fn invalid_keys_binary_fields_and_rank_stop_before_export() {
     assert!(!run(&dir, "--json").status.success());
     assert!(!dir.path().join("propensity_scores.csv").exists());
   }
+}
+
+fn earnings_data() -> String {
+  let data = input();
+  let mut lines = data.lines();
+  let mut text = format!("{},u74_source,u75_source\n", lines.next().unwrap());
+  for (i, line) in lines.enumerate() {
+    let mut fields: Vec<_> = line.split(',').collect();
+    if i % 4 == 0 {
+      fields[8] = "0";
+    }
+    if i % 11 == 0 {
+      fields[9] = "20000";
+    }
+    text.push_str(&format!(
+      "{},{},{}\n",
+      fields.join(","),
+      u8::from(fields[8] == "0"),
+      u8::from(fields[7] == "0")
+    ));
+  }
+  text
+}
+
+#[test]
+fn earnings_two_designs_preserve_people_and_only_clip_markers() {
+  let data = earnings_data();
+  let json = TestDir::new();
+  let text = TestDir::new();
+  for (dir, mode) in [(&json, "--json"), (&text, "--text")] {
+    fs::write(dir.path().join("nswpsid.csv"), &data).unwrap();
+    let output = run_example(dir, mode, "earnings.td");
+    assert!(
+      output.status.success(),
+      "{}",
+      String::from_utf8_lossy(&output.stderr)
+    );
+    if mode == "--json" {
+      let rows: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+      assert_eq!(rows.len(), 51);
+      for (i, name) in [(8, "old_interaction"), (11, "fixed_interaction")] {
+        let fit = &rows[i]["data"];
+        assert_eq!(rows[i]["result_type"], "BinaryLogitResult");
+        assert_eq!(fit["observation_count"], 500);
+        assert_eq!(fit["predictors"].as_array().unwrap().last().unwrap(), name);
+      }
+      assert_eq!(rows[17]["result_type"], "TableResult");
+      assert_eq!(rows[17]["data"]["rows"].as_array().unwrap().len(), 2);
+    }
+  }
+  let artifact = |file: &str| {
+    let output = fs::read_to_string(json.path().join(file)).unwrap();
+    assert_eq!(output, fs::read_to_string(text.path().join(file)).unwrap());
+    output
+  };
+  let groups = artifact("group_means.csv");
+  assert_eq!(groups.lines().count(), 3);
+  for line in groups.lines().skip(1) {
+    let fields: Vec<_> = line.split(',').collect();
+    assert_ne!(fields[8], fields[9]);
+    assert_eq!(fields[8], fields[11]);
+    assert_eq!(fields[9], fields[10]);
+  }
+  let support = artifact("support.csv");
+  let people: Vec<Vec<_>> = support
+    .lines()
+    .skip(1)
+    .map(|l| l.split(',').collect())
+    .collect();
+  assert_eq!(people.len(), 500);
+  for (i, row) in people.iter().enumerate() {
+    assert_eq!(row[0], (i + 1).to_string());
+    assert_eq!((row[3], row[4]), (row[6], row[5]));
+    for (score, low, high, flag) in [(7, 9, 10, 13), (8, 11, 12, 14)] {
+      let x = |j: usize| row[j].parse::<f64>().unwrap();
+      assert_eq!(row[flag] == "true", (x(low)..=x(high)).contains(&x(score)));
+    }
+  }
+  for (coding, flag, score) in [("original", 13, 7), ("corrected", 14, 8)] {
+    for (name, group) in [("treated", "1"), ("comparison", "0")] {
+      let stem = format!("{coding}_{name}");
+      let panel = artifact(&format!("{stem}.csv"));
+      let svg = artifact(&format!("{stem}.svg"));
+      let selected: Vec<_> = people
+        .iter()
+        .filter(|r| r[1] == group && r[flag] == "true")
+        .collect();
+      assert_eq!(panel.lines().count(), selected.len() + 1);
+      let mut visible = 0;
+      let mut boundary = 0;
+      for (row, line) in selected.iter().zip(panel.lines().skip(1)) {
+        let fields: Vec<_> = line.split(',').collect();
+        assert_eq!(&fields[..3], &[row[0], row[score], row[2]]);
+        let y = row[2].parse::<f64>().unwrap();
+        if y < 20000.0 {
+          assert_eq!(fields[3], row[2]);
+          visible += 1;
+        } else {
+          assert_eq!(fields[3], "");
+          boundary += usize::from(y == 20000.0);
+        }
+        assert!(fields[4].parse::<f64>().unwrap().is_finite());
+      }
+      assert!(boundary > 0 && visible > 0);
+      assert_eq!(svg.matches("class=\"scatter-point\"").count(), visible);
+      assert_eq!(svg.matches("class=\"line-series\"").count(), 1);
+    }
+  }
+}
+
+#[test]
+fn earnings_reject_bad_source_before_exports_and_never_overwrite_a_chart() {
+  let data = earnings_data();
+  let mut lines = data.lines();
+  let header = lines.next().unwrap();
+  let first = lines.next().unwrap();
+  let mut fields: Vec<_> = first.split(',').collect();
+  fields[10] = "0";
+  let invalid = format!(
+    "{header}\n{}\n{}\n",
+    fields.join(","),
+    lines.collect::<Vec<_>>().join("\n")
+  );
+  let swapped = data.replacen(
+    &format!("\n{first}\n{}", data.lines().nth(2).unwrap()),
+    &format!("\n{}\n{first}", data.lines().nth(2).unwrap()),
+    1,
+  );
+  for bad in [invalid, swapped] {
+    let dir = TestDir::new();
+    let file = dir.path().join("nswpsid.csv");
+    fs::write(&file, &bad).unwrap();
+    assert!(!run_example(&dir, "--json", "earnings.td").status.success());
+    assert_eq!(fs::read_to_string(file).unwrap(), bad);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+  }
+  let dir = TestDir::new();
+  fs::write(dir.path().join("nswpsid.csv"), data).unwrap();
+  let path = dir.path().join("original_comparison.svg");
+  fs::write(&path, "unchanged").unwrap();
+  assert!(!run_example(&dir, "--text", "earnings.td").status.success());
+  assert_eq!(fs::read_to_string(path).unwrap(), "unchanged");
+  assert!(dir.path().join("support.csv").exists());
+  assert!(!dir.path().join("original_comparison.csv").exists());
+  assert!(!dir.path().join("corrected_treated.svg").exists());
 }

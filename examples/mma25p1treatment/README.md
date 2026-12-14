@@ -1,5 +1,8 @@
 # NSW/PSID treatment comparison
 
+Start with [Table 25.3 and Figure 25.3](earnings.md) to see how the corrected
+unemployment flags affect group means, overlap membership and earnings curves.
+
 For the program's treated-range restriction and adaptive block tests, see
 [Table 25.5 score balance](../mma25p2matching/README.md). Compare with the
 [445-person NSW experiment](../mma25p3extra/README.md) using the original

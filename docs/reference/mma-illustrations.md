@@ -216,9 +216,9 @@ without changing any locator.
 | Table 25.2 | 868 | Context | Population and treated-sample effect definitions. |
 | Figure 25.1 | 880 | Context | Diagram of the response at a treatment threshold. A fitted discontinuity needs a separate design. |
 | Figure 25.2 | 883 | Context | Assignment probabilities under deterministic and probabilistic threshold rules. |
-| Table 25.3 | 890 | Planned | Check treated and comparison means before and after the correction to the unemployment indicators. [Related analysis](../../examples/mma25p1treatment/README.md) |
+| Table 25.3 | 890 | Validated | All 26 printed cells under the source flags and 24 means in the corrected log. [NSW and PSID summaries](../../examples/mma25p1treatment/earnings.md) |
 | Table 25.4 | 891 | In progress | Separate cross-section, before/after, difference-in-differences and stratification. Complete the uncertainty comparison. [Evidence](../../examples/mma25p1treatment/README.md) |
-| Figure 25.3 | 892 | Planned | Check earnings marks and within-group smooths on the overlap sample under both unemployment codings. [Related analysis](../../examples/mma25p1treatment/README.md) |
+| Figure 25.3 | 892 | Validated | [Four earnings panels](../../examples/mma25p1treatment/earnings.md) compare both codings with source-order ties. The earnings cutoff affects dots only. Historical tie ordering remains unknown. |
 | Table 25.5 | 894 | In progress | Reconcile overlap flags and score distributions under the printed and corrected designs. [Evidence](../../examples/mma25p2matching/README.md) |
 | Table 25.6 | 895 | In progress | Track each matching rule, support set, weighting and valid inference separately. [Evidence](../../examples/mma25p2matching/matching.md) |
 | Table 25.7 | 896 | Planned | Identify the exact external training-study estimates and uncertainty conventions before equating them with the companion matches. [Related analysis](../../examples/mma25p2matching/matching.md) |

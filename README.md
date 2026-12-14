@@ -70,6 +70,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   classical and HC1 uncertainty and original file positions. [Cross-fit two Lasso regressions](examples/mma25p3extra/dml.md)
   and compare the result across seeds and penalties. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.
+- [Trace the NSW unemployment correction](examples/mma25p1treatment/earnings.md)
+  through group means, overlap membership and four earnings graphs.
 - [Propensity score diagnostics](examples/mma25p2matching/README.md) with
   treatment-group counts, adaptive blocks, testable covariate differences
   and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)
