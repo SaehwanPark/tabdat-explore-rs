@@ -1,5 +1,8 @@
 # Chapter 24 household OLS cluster comparison
 
+[Compare seven quantiles with commune-level covariance](../mma04p2qreg/sandwich.md)
+using this household file and the Chapter 4 two-variable specification.
+
 [Compare all seven named models](household_comparisons.md) with FE within
 fit statistics and Gaussian ML standard deviations.
 
