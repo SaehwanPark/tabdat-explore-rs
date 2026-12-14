@@ -268,3 +268,93 @@ fn actual_household_script_preserves_median_prediction_and_checks_source_keys() 
   assert!(!run("--json").status.success());
   assert_eq!(fs::read(&path).unwrap(), bytes);
 }
+
+#[test]
+fn quantile_coefdraws_add_only_metadata_and_export_identical_paired_rows() {
+  for (series, data, options) in [
+    (
+      "iid",
+      include_str!("../crates/tabdat-stats/tests/fixtures/quantile-bootstrap/inputs.csv"),
+      "seed(18446744073709551615)",
+    ),
+    (
+      "cluster",
+      include_str!("../crates/tabdat-stats/tests/fixtures/cluster-quantile-bootstrap/inputs.csv"),
+      "seed(918273) cluster(group)",
+    ),
+  ] {
+    let dir = TestDir::new();
+    fs::write(dir.path().join("data.csv"), data).unwrap();
+    let base = format!("bootstrap y x z, quantiles(.25 .75) contrast(x) reps(8) {options}");
+    fs::write(dir.path().join("draws.td"),
+       format!("use data.csv\nregress y x z\n{base}\n{base} coefdraws(pairs)\npredict preserved\nuse pairs\nexport refits.csv, replace\n")).unwrap();
+    let mut outputs = vec![];
+    for mode in ["--json", "--text"] {
+      let out = tabdat_bin()
+        .current_dir(dir.path())
+        .args([mode, "-f", "draws.td"])
+        .output()
+        .unwrap();
+      assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+      );
+      let text = String::from_utf8(out.stdout).unwrap();
+      if mode == "--json" {
+        let mut reports = text
+          .lines()
+          .map(|l| serde_json::from_str::<Value>(l).unwrap())
+          .filter(|e| e["result_type"] == "QuantileBootstrapResult")
+          .collect::<Vec<_>>();
+        assert_eq!(reports.len(), 2);
+        let table = reports[1]["data"]
+          .as_object_mut()
+          .unwrap()
+          .remove("coefficient_draws")
+          .unwrap();
+        assert_eq!(reports[0], reports[1]);
+        assert_eq!(table["table_name"], "pairs");
+        assert_eq!(table["dataset"]["row_count"], 48);
+        assert_eq!(table["replicate_base"], 1);
+        assert_eq!(table["coefficient_index_base"], 0);
+      } else {
+        assert_eq!(
+          text
+            .matches("Saved 48 coefficient rows in pairs. Run use pairs")
+            .count(),
+          1
+        );
+        assert_eq!(text.contains("IID complete-row pairs"), series == "iid");
+        assert_eq!(text.contains("Joint whole-cluster"), series == "cluster");
+      }
+      let csv = fs::read_to_string(dir.path().join("refits.csv")).unwrap();
+      let mut lines = csv.lines();
+      assert_eq!(
+        lines.next().unwrap(),
+        "replicate,observation_count,coefficient_index,term,estimate"
+      );
+      for item in
+        include_str!("../crates/tabdat-stats/tests/fixtures/quantile-bootstrap/coefficients.csv")
+          .lines()
+          .filter(|s| s.starts_with(series))
+      {
+        let cols = item.split(',').collect::<Vec<_>>();
+        for (j, expected) in cols[3..].iter().enumerate() {
+          let record = lines.next().unwrap().split(',').collect::<Vec<_>>();
+          let prefix = if j < 3 { "q0.25" } else { "q0.75" };
+          let term = format!("{prefix}:{}", ["intercept", "x", "z"][j % 3]);
+          assert_eq!(&record[..2], &cols[1..3]);
+          assert_eq!(record[2], j.to_string());
+          assert_eq!(record[3], term);
+          assert!(
+            (record[4].parse::<f64>().unwrap() - expected.parse::<f64>().unwrap()).abs() < 1e-9
+          );
+        }
+      }
+      assert!(lines.next().is_none());
+      outputs.push(csv);
+    }
+    assert_eq!(outputs[0], outputs[1]);
+  }
+}

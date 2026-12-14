@@ -70,8 +70,8 @@ use refits
 sql SELECT term, stddev_samp(estimate) AS bootstrap_se FROM active GROUP BY term
 ```
 
-For IID or whole-cluster OLS and whole-entity Gaussian exchangeable or
-AR(1) GEE, `coefdraws(table)` stores the actual replicate coefficients in
+For IID or whole-cluster OLS and quantiles, and for whole-entity Gaussian
+exchangeable or AR(1) GEE, `coefdraws(table)` stores the actual replicate coefficients in
 a new session table. GEE names the intercept `_cons` and OLS uses `intercept`.
 The original data remain
 active. Use a fresh identifier. An invalid name, existing table or failed
@@ -310,7 +310,20 @@ bootstrap blocks in the author program or historical/table/chapter parity.
 
 ## Joint conditional quantiles
 
-`bootstrap y xvars, quantiles(.25 .5 .75) [cluster(unit)] [contrast(x)] seed(integer) [reps(200) noconstant]`
+`bootstrap y xvars, quantiles(.25 .75) [cluster(unit)] [contrast(x)] seed(integer) [reps(200) noconstant] [coefdraws(table)]`
+
+Use `coefdraws(table)` to inspect paired coefficient draws in a fresh
+session table. The active data and retained model remain unchanged.
+`term` includes the quantile, as in `q0.25:x`. Match within `replicate`
+to form a slope difference before computing its standard error.
+The table contains refitted coefficients. It excludes derived contrasts.
+A failed replication stops the request without publishing any rows.
+
+```text
+bootstrap y x, quantiles(.25 .75) contrast(x) seed(10101) reps(200) coefdraws(pairs)
+use pairs
+sql SELECT replicate, term, estimate FROM active WHERE term IN ('q0.25:x','q0.75:x') ORDER BY replicate, coefficient_index
+```
 
 With quantiles(), fit unweighted conditional quantile regressions instead of OLS.
 Supply 1..19 strictly increasing finite values from .05 to .95. Without
