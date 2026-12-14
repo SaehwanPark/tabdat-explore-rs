@@ -16,7 +16,24 @@ Examples:
 - `describe`
 - `regress y x`
 
-Notes:
+## Multiline queries
+
+Enter `sql """` and press Return to continue at `...>` in the editor.
+Use `"""` to close. Put `into name` on that same line. Interior line breaks
+are preserved. The entire command goes into session history together.
+Ctrl-C cancels a pending block. Piped lines group SQL without prompts.
+End of input inside the block reports one error without executing it.
+
+```text
+sql """
+SELECT x, y
+FROM active
+WHERE y IS NOT NULL
+ORDER BY x, y
+""" into complete
+```
+
+## Notes
 - Explicit `ORDER BY` controls query-key sequence; include tie-breaker keys for a reproducible total order. Into preserves that query sequence in the active named relation. Without an order, no row-order guarantee is implied.
 - CLI-v1 JSON returns `TableResult` with `data.headers`/`rows` for queries, retaining owned projection/row order and duplicate headers. Empty results retain headers. Existing scalar policy applies: exact decimal strings, losslessly parsed wide integers, base64-prefixed bytes, nonfinite/unavailable numbers as null. Not all native composite cell conversions are supported. No invented type/affected-row metadata is added to query results.
 - All owned query rows are reported, without a default row cap. Use SQL `LIMIT` deliberately when bounded output is wanted. Reporting does not execute or rescan the query.

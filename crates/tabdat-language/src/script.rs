@@ -144,53 +144,69 @@ pub fn read_script(path: &Path) -> Result<Vec<ScriptCommand>, ScriptError> {
   parse_script(&text, path)
 }
 
+/// Diagnostic shared by script parsing and terminal input.
+pub const UNCLOSED_SQL: &str = "sql multiline query is missing closing \"\"\"";
+
+/// Accumulate a triple-quoted SQL command from physical lines without
+/// re-scanning the previous lines. The caller handles comments and blank
+/// lines only when no statement is open.
+#[derive(Default)]
+pub struct SqlCommandBuffer {
+  pending: Option<String>,
+}
+
+impl SqlCommandBuffer {
+  /// Whether the next line is part of the current SQL command.
+  pub fn is_pending(&self) -> bool {
+    self.pending.is_some()
+  }
+
+  /// Supply one line without its final line terminator. Preserve all
+  /// internal text, including blank lines and SQL comments. Each closing
+  /// line can carry the existing `into name` suffix.
+  pub fn push_line(&mut self, raw: &str) -> Option<String> {
+    if let Some(text) = &mut self.pending {
+      text.push('\n');
+      text.push_str(raw);
+      if !raw.matches("\"\"\"").count().is_multiple_of(2) {
+        return self.pending.take();
+      }
+      return None;
+    }
+    if starts_multiline_sql(raw.trim_matches(is_command_whitespace))
+      && !raw.matches("\"\"\"").count().is_multiple_of(2)
+    {
+      self.pending = Some(raw.to_owned());
+      None
+    } else {
+      Some(raw.to_owned())
+    }
+  }
+}
+
 /// Decompose raw script text into discrete commands.
 ///
 /// Blank lines and whole-line comments starting with `#` are ignored.
 /// Multiline SQL commands bounded by triple quotes (`"""`) are grouped.
 pub fn parse_script(text: &str, path: &Path) -> Result<Vec<ScriptCommand>, ScriptError> {
   let mut commands: Vec<ScriptCommand> = Vec::new();
-  let mut pending_sql: Vec<String> = Vec::new();
-  let mut pending_start: usize = 0;
-
+  let mut sql = SqlCommandBuffer::default();
+  let mut pending_start = 0;
   for (line_index, raw_line) in script_lines(text).enumerate() {
-    let line_number = line_index + 1;
-    let stripped = raw_line.trim_matches(is_command_whitespace);
-
-    if !pending_sql.is_empty() {
-      pending_sql.push(raw_line.to_string());
-      if has_balanced_sql_triple_quote(&pending_sql) {
-        commands.push(ScriptCommand::new(pending_sql.join("\n"), pending_start));
-        pending_sql.clear();
-        pending_start = 0;
+    if !sql.is_pending() {
+      let stripped = raw_line.trim_matches(is_command_whitespace);
+      if stripped.is_empty() || stripped.starts_with('#') {
+        continue;
       }
-      continue;
+      pending_start = line_index + 1;
     }
-
-    if stripped.is_empty() || stripped.starts_with('#') {
-      continue;
+    if let Some(text) = sql.push_line(raw_line) {
+      commands.push(ScriptCommand::new(text, pending_start));
     }
-
-    if starts_multiline_sql(stripped) {
-      pending_sql = vec![raw_line.to_string()];
-      pending_start = line_number;
-      if has_balanced_sql_triple_quote(&pending_sql) {
-        commands.push(ScriptCommand::new(pending_sql.join("\n"), pending_start));
-        pending_sql.clear();
-        pending_start = 0;
-      }
-      continue;
-    }
-
-    commands.push(ScriptCommand::new(raw_line.to_string(), line_number));
   }
 
-  if !pending_sql.is_empty() {
-    return Err(ScriptError::parse(
-      path,
-      pending_start,
-      "sql multiline query is missing closing \"\"\"",
-    ));
+  if sql.is_pending() {
+    return Err(ScriptError::parse(path, pending_start, UNCLOSED_SQL));
   }
 
   Ok(commands)
@@ -248,14 +264,6 @@ fn starts_multiline_sql(stripped_line: &str) -> bool {
     }
     _ => false,
   }
-}
-
-fn has_balanced_sql_triple_quote(lines: &[String]) -> bool {
-  let total_count: usize = lines
-    .iter()
-    .map(|line| line.matches("\"\"\"").count())
-    .sum();
-  total_count.is_multiple_of(2)
 }
 
 /// Replace macro references (prefixed with `$`) in a command text with their defined values.
@@ -487,6 +495,43 @@ mod tests {
       vec![
         ScriptCommand::new("    use patients.parquet", 4),
         ScriptCommand::new("    describe", 6),
+      ]
+    );
+  }
+
+  #[test]
+  fn sql_input_groups_only_triple_quoted_queries_and_preserves_text() {
+    let mut sql = SqlCommandBuffer::default();
+    for input in [
+      "use source",
+      "sql SELECT 'a'",
+      "sql \"\"\"SELECT 1\"\"\" into a",
+      "other \"\"\"",
+    ] {
+      assert_eq!(sql.push_line(input).as_deref(), Some(input));
+      assert!(!sql.is_pending());
+    }
+    let lines = [
+      "  SqL \t\"\"\" SELECT 'x",
+      "",
+      "# inside string",
+      "y' AS note -- comment",
+      "FROM active",
+      "\"\"\" into notes",
+    ];
+    for s in &lines[..5] {
+      assert_eq!(sql.push_line(s), None);
+      assert!(sql.is_pending());
+    }
+    let expected = lines.join("\n");
+    assert_eq!(sql.push_line(lines[5]), Some(expected.clone()));
+    assert!(!sql.is_pending());
+    let source = format!("\n# skipped\n{expected}\ncount");
+    assert_eq!(
+      parse_script(&source, Path::new("cohort.td")).unwrap(),
+      [
+        ScriptCommand::new(expected, 3),
+        ScriptCommand::new("count", 9)
       ]
     );
   }

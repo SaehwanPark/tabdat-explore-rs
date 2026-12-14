@@ -10208,7 +10208,7 @@ fn parse_triple_quoted_sql(body: &str) -> Result<(&str, &str), ParseError> {
   let closing = body[3..]
     .find("\"\"\"")
     .map(|offset| offset + 3)
-    .ok_or_else(|| ParseError::new("sql multiline query is missing closing \"\"\""))?;
+    .ok_or_else(|| ParseError::new(script::UNCLOSED_SQL))?;
   let query = &body[3..closing];
   let remainder = body[closing + 3..].trim_matches(is_command_whitespace);
   Ok((query, remainder))
