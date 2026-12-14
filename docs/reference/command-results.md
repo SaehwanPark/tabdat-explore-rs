@@ -1912,6 +1912,25 @@ a declaration without `enter()`. With no event role the result adds
 fit with that flag always uses one for martingale residuals, including
 after changes to the declaration. See the [worked comparisons](../../examples/mma17p2kmextra/declared.md).
 
+## Survival time and subject summaries
+
+`stsum [, by(group)]` returns `StsumResult` with the current declaration,
+summary, optional group variable, pooled total and optional group rows.
+Each row gives the group label, subjects, intervals, failures, time at risk,
+incidence rate per time unit and the first crossing of survival at 0.75,
+0.50 and 0.25 (`p25`, `p50`, `p75`). Unattained quartiles are null.
+The total has a null group label. Grouping and first-event history checks
+follow `sts list`. Total rates and quartiles are computed on the pooled
+records. No degrees-of-freedom adjustment or quantile inference is applied.
+
+`stdescribe` and `stdes` return `StdescribeResult`. Its `per_subject`
+record gives the mean, minimum, ordinary median and maximum of record
+count, first entry, final exit, total observed time, failure count and
+gap time among subjects with gaps. The last distribution is null if
+there are none. Counts of subjects with gaps and total gap time are
+also included. Recurrent failures are allowed here. Neither command
+changes data or replaces an estimator. See the [MMA replays](../../examples/mma17p2kmextra/summary.md).
+
 ## Nonparametric survival tables and columns
 
 `sts list [, survival | failure | na] [by(group) level(95)]` returns
