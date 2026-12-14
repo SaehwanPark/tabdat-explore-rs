@@ -4321,6 +4321,34 @@ or unsupported modes/intervals preserve fit/data and publish nothing. Existing
 `PredictionResult` metadata is unchanged; use export/head to access values.
 See [audited Table21.2 Within portion](../../examples/mma21p1panel/README.md).
 
+## Linear panel profile inference
+
+After `xtreg ..., be`, classical `fe`, `re` or `mle`, `predict name, stdp`
+and `predict name, xb se` return the pointwise SE of the common or
+population index. `predict name, xb interval [level(95)]` returns `name`,
+`name_lower` and `name_upper` in a single `PredictionResult`. Current X
+is held fixed. Missing or nonfinite predictors give NULL on that row.
+The fit's group, time and outcome are unnecessary. Collisions, invalid
+types, unavailable level covariance, arithmetic overflow and more than
+100,000,000 current rows times squared coefficient count fail atomically.
+Individual effects and outcome variation are excluded.
+
+Between uses t with G−K df on the mean regression. Classical FE uses the
+observation-weighted normalization and t with N−G−p df. Here K includes
+the constant and p counts slopes. Slope-only FE covariance, including
+clustered FE, cannot supply a level SE. Existing FE slope inference remains.
+
+Random-effects GLS and marginal ML use the stored beta block and normal
+limits. `lincom` returns the usual `LincomResult` with z, two-sided p,
+95% limits and null `df_residual`. `test` returns `TestResult` with
+`is_chi2=true`, one df per independent restriction and null `df_residual`.
+Use `intercept` or an unclaimed `_cons` for the population constant.
+A displayed slope named `_cons` takes precedence. Zero-variance contrasts,
+singular restrictions and clustered tests with at least G restrictions
+fail. Unit effects and variance components are outside this parameter
+vector. No data change or refit is required. See the
+[Table 24.4 extension](../../examples/mma24p1olscluster/profiles.md).
+
 ## One-way random-effects results
 
 `xtreg y xvars, re id(unit) time(year)` returns the existing
@@ -4389,8 +4417,8 @@ Interior unit-cluster inference is the separate extension below.
 
 These semantics apply to supported one-way random-intercept workflows with
 audited ID/time keys. Weights, time-invariant
-predictors, general restrictions, boundary sandwich covariance and general
-profile intervals remain unsupported.
+predictors, restrictions on variance components, boundary sandwich covariance
+and general profile likelihood intervals remain unsupported.
 The documented MOM sensitivity
 cohort is an altered-sample method check, not a published textbook result.
 
