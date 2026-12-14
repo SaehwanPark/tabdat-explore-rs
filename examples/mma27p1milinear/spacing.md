@@ -95,8 +95,10 @@ The public programs warn that the book used different data seeds. Against
 the 2005 printing, the following are mean absolute differences over 12
 cells per column here (three parameters times four spacings). The
 [authors' correction for Table 27.4](https://cameron.econ.ucdavis.edu/mmabook/mmacorrections.html)
-specifies case 4 (25%). Case 3 checks sensitivity to the earlier heading. None of the 60 primary estimates agree at three decimals. Twelve
-of 60 SEs do. Use the independent calculations below to assess numerical accuracy.
+specifies case 4 (25%). Case 3 checks sensitivity to the earlier heading.
+None of the 60 primary estimates agree at three decimals. Twelve
+of 60 SEs do. Use the independent calculations below to assess numerical
+accuracy.
 
 | Table | Input | Estimate | SE |
 | --- | --- | ---: | ---: |

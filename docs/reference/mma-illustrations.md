@@ -220,15 +220,15 @@ without changing any locator.
 | Table 25.4 | 891 | In progress | Separate cross-section, before/after, difference-in-differences and stratification. Complete the uncertainty comparison. [Evidence](../../examples/mma25p1treatment/README.md) |
 | Figure 25.3 | 892 | Validated | [Four earnings panels](../../examples/mma25p1treatment/earnings.md) compare both codings with source-order ties. The earnings cutoff affects dots only. Historical tie ordering remains unknown. |
 | Table 25.5 | 894 | In progress | Reconcile overlap flags and score distributions under the printed and corrected designs. [Evidence](../../examples/mma25p2matching/README.md) |
-| Table 25.6 | 895 | In progress | Track each matching rule, support set, weighting and valid inference separately. [Evidence](../../examples/mma25p2matching/matching.md) |
-| Table 25.7 | 896 | Planned | Identify the exact external training-study estimates and uncertainty conventions before equating them with the companion matches. [Related analysis](../../examples/mma25p2matching/matching.md) |
+| Table 25.6 | 895 | In progress | Reconcile historical weights and estimates. [Corrected DW99 terms and bootstrap caveat](../../examples/mma25p2matching/matching.md) |
+| Table 25.7 | 896 | Planned | Identify the external study and its uncertainty conventions. [The authors flag the bootstrap SEs](../../examples/mma25p2matching/bootstrap.md). [Related analysis](../../examples/mma25p2matching/matching.md) |
 | Table 26.1 | 919 | Validated | Audit the corrected 6,000-fit experiment under a reproducible native stream. [Evidence](../../examples/mma26p1melogit/README.md) |
 | Table 26.2 | 920 | Blocked | The variance ratios in the column headings differ from the simulation paragraph. Reconstruct both and document additional assumptions. |
 | Figure 27.1 | 924 | Context | Missing predictor patterns. Track the assumed missingness mechanism in the imputation workflows. |
 | Table 27.1 | 935 | Validated | [All nine relative efficiencies](../../examples/mma27p1milinear/efficiency.md) agree under truncation to three decimals. Three differ from rounding. The grid uses assumed percentages. |
 | Table 27.2 | 936 | Validated | OLS, high correlation, 10% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
 | Table 27.3 | 937 | Validated | OLS, high correlation, 25% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
-| Table 27.4 | 937 | Validated | OLS, low correlation. The heading says 10%. The text and executable use 25%. Both cases are available. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
+| Table 27.4 | 937 | Validated | OLS, low correlation. Corrected to 25% missing. The original 10% heading is a sensitivity check. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
 | Table 27.5 | 938 | Validated | Logit, high correlation, 10% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
 | Table 27.6 | 939 | Validated | Logit, low correlation, 25% missing. [Companion columns 1–3](../../examples/mma27p1milinear/replay.md) and [four native MI spacings](../../examples/mma27p1milinear/spacing.md) checked. Different book seeds. |
 
