@@ -43,6 +43,7 @@ pub(crate) struct PreparedRegression {
 #[derive(Clone, Copy)]
 enum NormalTarget<'a> {
   Ph(tabdat_stats::PhInference<'a>),
+  Quantile(&'a tabdat_stats::QuantileResult),
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
@@ -53,6 +54,7 @@ impl NormalTarget<'_> {
   fn parameter_names(self) -> Vec<String> {
     match self {
       Self::Ph(result) => result.parameter_names(),
+      Self::Quantile(result) => result.covariance_parameter_names.clone(),
       Self::Sur(result) => result.parameter_names(),
       Self::Binary(result) => result
         .coefficients
@@ -83,6 +85,7 @@ impl NormalTarget<'_> {
         tabdat_stats::binary_linear_combination(result, weights, offset, confidence_level)
       }
       Self::Ph(result) => result.lincom(weights, offset, confidence_level),
+      Self::Quantile(result) => result.lincom(weights, offset, confidence_level),
       Self::Sur(result) => result.lincom(weights, offset, confidence_level),
       Self::Poisson(result) => {
         tabdat_stats::poisson_linear_combination(result, weights, offset, confidence_level)
@@ -99,6 +102,7 @@ impl NormalTarget<'_> {
   ) -> Result<tabdat_stats::WaldChiSquareTestResult, tabdat_stats::StatsError> {
     match self {
       Self::Ph(result) => result.test(r_matrix, r_vector),
+      Self::Quantile(result) => result.test(r_matrix, r_vector),
       Self::Sur(result) => result.test(r_matrix, r_vector),
       Self::Binary(result) => tabdat_stats::binary_wald_test(result, r_matrix, r_vector),
       Self::Poisson(result) => tabdat_stats::poisson_wald_test(result, r_matrix, r_vector),
@@ -879,6 +883,7 @@ impl Session {
   fn normal_target(&self) -> Option<NormalTarget<'_>> {
     use tabdat_stats::PhInference;
     match &self.estimation {
+      Some(EstimationState::QuantileFit(state)) => Some(NormalTarget::Quantile(state)),
       Some(EstimationState::Sureg(state)) => Some(NormalTarget::Sur(&state.fit.model)),
       Some(EstimationState::Reg3(state)) => Some(NormalTarget::Sur(&state.fit.model)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
@@ -909,10 +914,12 @@ impl Session {
     {
       indices.insert("_cons".into(), 0);
     }
-    if let Some(NormalTarget::Ph(model)) = self.normal_target()
-      && model.include_intercept()
-      && names.first().is_some_and(|s| s == "intercept")
-    {
+    let has_intercept = match self.normal_target() {
+      Some(NormalTarget::Ph(model)) => model.include_intercept(),
+      Some(NormalTarget::Quantile(model)) => model.include_intercept,
+      _ => false,
+    };
+    if has_intercept && names.first().is_some_and(|s| s == "intercept") {
       indices.entry("_cons".into()).or_insert(0);
     }
     indices

@@ -62,8 +62,8 @@ fn joint_finite_sample_state_and_current_row_predictions_preserve_contracts() {
     "predict x",
     "predict bad, posterior_predictive std",
     "predict bad, posterior_predictive interval",
-    "lincom x",
-    "test x = 0",
+    "lincom x - x",
+    "test absent = 0",
   ] {
     assert!(
       s.execute(parse_command(command).unwrap()).is_err(),
@@ -287,4 +287,94 @@ fn quantile_sandwich_preserves_exact_disjoint_groups_and_clears_failed_fits() {
     before.estimation = None;
     assert_eq!(s.state(), before);
   }
+}
+
+#[test]
+fn clustered_quantile_contrasts_are_read_only_and_intervals_use_current_x() {
+  let mut s = clustered_session();
+  execute(&mut s, "label variable x \"current x\"");
+  let ExecutionResult::Quantile(fit) = execute(&mut s, "qreg y x z, cluster(group)") else {
+    panic!("fit")
+  };
+  let before = s.state();
+  for command in ["lincom _cons", "lincom intercept"] {
+    let ExecutionResult::Lincom(c) = execute(&mut s, command) else {
+      panic!("lincom")
+    };
+    assert_eq!(c.df_residual, None);
+    assert_eq!(c.estimate, fit.coefficients[0].value);
+    assert_eq!(c.standard_error, fit.coefficients[0].standard_error);
+  }
+  let ExecutionResult::Test(wald) = execute(&mut s, "test x z") else {
+    panic!("test")
+  };
+  assert!(wald.is_chi2);
+  assert_eq!((wald.df, wald.df_residual), (2, None));
+  for command in [
+    "test x x",
+    "lincom z, hr",
+    "predict X, stdp",
+    "lincom absent",
+  ] {
+    fail(&mut s, command);
+  }
+  assert_eq!(s.state(), before);
+  execute(&mut s, "drop group y");
+  execute(&mut s, "replace z = 2");
+  execute(&mut s, "predict p, xb interval level(90)");
+  execute(&mut s, "predict se, stdp");
+  execute(&mut s, "predict alt, xb se");
+  assert_eq!(s.state().estimation, before.estimation);
+  assert_eq!(s.state().labels, before.labels);
+  let ExecutionResult::Head(rows) = execute(&mut s, "head 200") else {
+    panic!("head")
+  };
+  assert_eq!(rows.rows.len(), 103);
+  for i in [100, 102] {
+    let x = &rows.rows[i];
+    let c = fit.lincom(&[1., 0., 2.], 0., 90.).unwrap();
+    for (cell, expected) in x[3..].iter().zip([
+      c.estimate,
+      c.ci_lower,
+      c.ci_upper,
+      c.standard_error,
+      c.standard_error,
+    ]) {
+      let CellValue::Float(value) = cell else {
+        panic!("expected number")
+      };
+      assert!((value - expected).abs() < 1e-12);
+    }
+    assert_eq!(x.len(), 8);
+  }
+  assert_eq!(rows.rows[101][3..], vec![CellValue::Null; 5]);
+  execute(&mut s, "generate taken_lower = 1");
+  let before = s.state();
+  fail(&mut s, "predict taken, xb interval");
+  assert_eq!(s.state(), before);
+  execute(&mut s, "drop x");
+  let before = s.state();
+  fail(&mut s, "predict newse, stdp");
+  assert_eq!(s.state(), before);
+}
+
+#[test]
+fn quantile_without_a_constant_and_real_cons_regressor_are_unambiguous() {
+  let mut s = clustered_session();
+  execute(&mut s, "qreg y x z, cluster(group) noconstant");
+  fail(&mut s, "lincom _cons");
+  execute(&mut s, "test x = 0");
+  execute(&mut s, "predict se, stdp");
+  execute(&mut s, "generate _cons = x");
+  let ExecutionResult::Quantile(fit) = execute(&mut s, "qreg y _cons z, cluster(group)") else {
+    panic!("fit")
+  };
+  let ExecutionResult::Lincom(c) = execute(&mut s, "lincom _cons") else {
+    panic!("name collision")
+  };
+  assert_eq!(c.estimate, fit.coefficients[1].value);
+  let ExecutionResult::Lincom(c) = execute(&mut s, "lincom intercept") else {
+    panic!("intercept")
+  };
+  assert_eq!(c.estimate, fit.coefficients[0].value);
 }

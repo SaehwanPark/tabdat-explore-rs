@@ -81,6 +81,14 @@ impl Session {
         state.estimates.len(),
         LinearIndexInference::count_log_mean(state.law, state.estimates, state.covariance, level),
       )
+    } else if let Some(EstimationState::QuantileFit(state)) = &self.estimation {
+      (
+        &state.predictors,
+        &[][..],
+        state.include_intercept,
+        state.coefficients.len(),
+        state.index_inference(level),
+      )
     } else if let Some(state) = survey {
       (
         &state.predictors,

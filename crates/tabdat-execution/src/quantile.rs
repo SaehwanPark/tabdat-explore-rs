@@ -124,7 +124,7 @@ impl Session {
       || command.saving.is_some()
     {
       return Err(RuntimeError::QregFailed {
-        message: "predict supports only xb or residuals, without interval/std/saving".into(),
+        message: "use xb, residuals, stdp, xb se or xb interval [level(95)] after qreg".into(),
       });
     }
     let Some(EstimationState::QuantileFit(fit)) = &self.estimation else {

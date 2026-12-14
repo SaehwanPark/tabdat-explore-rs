@@ -61,6 +61,75 @@ pub struct QuantileResult {
   pub sample: Option<EstimationSample>,
 }
 
+impl QuantileResult {
+  // Keep the same ordering for restrictions, current rows and the entire
+  // covariance, including when the problem supplied a custom intercept name.
+  fn values(&self) -> Result<Vec<f64>, StatsError> {
+    let names = &self.covariance_parameter_names;
+    let start = usize::from(self.include_intercept);
+    if names.get(start..) != Some(self.predictors.as_slice())
+      || !self.coefficients.iter().map(|b| &b.name).eq(names)
+      || names.iter().collect::<std::collections::HashSet<_>>().len() != names.len()
+    {
+      return Err(invalid(
+        "ambiguous or misaligned coefficient and covariance names",
+      ));
+    }
+    Ok(self.coefficients.iter().map(|b| b.value).collect())
+  }
+
+  /// An affine combination within this single fitted quantile.
+  pub fn lincom(
+    &self,
+    weights: &[f64],
+    offset: f64,
+    level: f64,
+  ) -> Result<crate::NormalLinearCombinationInferenceResult, StatsError> {
+    let result = crate::post_estimation::linear_combination_normal_inference(
+      &self.values()?,
+      &self.covariance_matrix,
+      weights,
+      offset,
+      level,
+    )?;
+    if result.standard_error == 0. {
+      return Err(StatsError::IncompatibleHypothesis(
+        "quantile contrast needs positive sampling variance".into(),
+      ));
+    }
+    Ok(result)
+  }
+
+  /// Full-rank Wald restrictions use a chi-square reference for every
+  /// covariance choice. Keep the number of restrictions below the group count.
+  pub fn test(
+    &self,
+    matrix: &[Vec<f64>],
+    rhs: &[f64],
+  ) -> Result<crate::WaldChiSquareTestResult, StatsError> {
+    let groups = self.sandwich.as_ref().and_then(|s| s.cluster_count);
+    if matrix.len() > self.coefficients.len() || groups.is_some_and(|g| matrix.len() >= g) {
+      return Err(StatsError::IncompatibleHypothesis(
+        "too many restrictions for the quantile fit or cluster count".into(),
+      ));
+    }
+    crate::post_estimation::wald_chi_square_test(
+      &self.values()?,
+      &self.covariance_matrix,
+      matrix,
+      rhs,
+    )
+  }
+
+  /// Pointwise sampling uncertainty of the fitted conditional quantile.
+  pub fn index_inference(
+    &self,
+    level: Option<f64>,
+  ) -> Result<crate::LinearIndexInference, StatsError> {
+    crate::LinearIndexInference::normal(self.values()?, self.covariance_matrix.clone(), level)
+  }
+}
+
 fn invalid(message: impl Into<String>) -> StatsError {
   StatsError::InvalidEstimation(format!("quantile regression: {}", message.into()))
 }
