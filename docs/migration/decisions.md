@@ -80,6 +80,7 @@ This log tracks authority changes and intentional deviations, not feature comple
 | MIG-0064 | Accepted | Cox PH score tests | PR #673 adds read-only `estat phtest`, optional `detail` and one of `log`, `rank` or `km`. The owned model can cache optional test summaries. Older models deserialize without the cache and cannot supply diagnostics. Ordinary fit output excludes the cache. |
 | MIG-0065 | Accepted | Separate Cox baselines | PR #674 adds optional `strata_variable` for both `stcox` forms. With `strata(group)`, `CoxResult.strata.levels` owns per-key references and steps and the CLI omits pooled arrays. Bare fits preserve the existing report and command shapes. Matching and bootstrap keep numeric `strata(#)`. |
 | MIG-0066 | Accepted | Efron Cox ties | PR #675 adds `efron` and explicit `breslow` to both forms. Omitted and explicit Breslow share the existing shape. Efron updates the estimator, tie and diagnostic identifiers and adds effective tied-failure exposure for martingale residuals. Coefficients and baseline predictions use the selected tie method. |
+| MIG-0067 | Accepted | Single conditional quantile inference | PR #676 lets `lincom`, `test`, `predict ..., stdp`, `xb se` and `xb interval` use a retained `qreg` fit. Existing normal, chi-square and prediction results retain their shapes. Bare xb, residuals and the separate pairs-bootstrap report keep their previous semantics. |
 
 MIG-0003 is limited to the
 bounded runtime evaluation; the recorded syntax ports establish Rust command

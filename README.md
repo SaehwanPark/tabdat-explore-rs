@@ -62,7 +62,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Household spending by conditional quantile](examples/mma04p2qreg/original_dta.md)
   with two SVG figures and paired bootstrap draws for comparing slopes.
   [Compare IID, robust and commune-level uncertainty](examples/mma04p2qreg/sandwich.md)
-  across seven conditional quantiles.
+  across seven conditional quantiles. [Compare household profiles](examples/mma04p2qreg/inference.md)
+  and test joint restrictions at the median and quartiles.
 - [How precise is the fitted wage at each grade?](examples/mma09p1np/linear.md)
   Compare classical, HC1 and clustered standard errors, plot pointwise
   confidence limits and test whether schooling slopes differ across groups.

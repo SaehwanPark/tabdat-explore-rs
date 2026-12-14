@@ -5,6 +5,8 @@ coefficient draws, use the [Stata-file workflow](original_dta.md). The
 ASCII version below retains its published text-file precision.
 [Compare three covariance methods](sandwich.md) for the same slopes
 using the Chapter 24 source file with commune keys.
+[Compare household profiles](inference.md) with joint tests and pointwise
+confidence limits for one fitted quantile at a time.
 
 This native workflow covers the .1/.5/.9 fits from Cameron–Trivedi (2005)
 §4.6.4 pp. 88–90, author [`mma04p2qreg.do`](https://cameron.econ.ucdavis.edu/mmabook/mma04p2qreg.do)

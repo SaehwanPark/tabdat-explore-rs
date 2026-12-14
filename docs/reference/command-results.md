@@ -5025,10 +5025,28 @@ residual and gap checks in force on the original sample.
 QuantileFit is retained separately from legacy Quantile ModelState, so linear
 fit APIs and existing serialized command fields are unchanged. Status reports
 family quantile, with no invented linear regression metadata. Bare/current-row
-`predict` uses xb; only xb/residuals are installed, following linear NULL/NaN/
-infinity arithmetic. A failed new fit clears old inference, while prediction
-errors preserve fit/data. Weighted and survey inference, retained cross-quantile
-tests, margins, named quantile reports and prediction intervals are unsupported.
+`predict` uses xb. Point xb and residuals follow linear NULL/NaN/infinity
+arithmetic. A failed new fit clears old inference.
+
+Within the retained fit `lincom` returns `LincomResult` with z statistics,
+normal 95% limits and null `df_residual`. `test` returns `TestResult` with
+`is_chi2=true`, `df` equal to the number of independent restrictions and
+null `df_residual`. Both use the selected full covariance in the displayed
+order. `intercept` names the fitted constant. `_cons` aliases it unless a
+regressor has that name. Zero-variance contrasts, singular restrictions
+and clustered tests with at least as many restrictions as groups fail.
+
+`predict name, stdp` and `predict name, xb se` write the same SE.
+`predict name, xb interval [level(95)]` publishes `name`, `name_lower` and
+`name_upper` together. These are pointwise normal confidence limits on a
+conditional quantile at current X. They do not cover future responses.
+Only current numeric predictors are required. A missing or nonfinite
+predictor yields NULL for the uncertainty request. The shared bound of
+100,000,000 current rows times squared coefficient count applies.
+Prediction and restriction errors preserve data and fit. See the
+[profile example](../../examples/mma04p2qreg/inference.md). Weighted and
+survey inference, retained cross-quantile tests, margins and named
+quantile reports remain unsupported.
 See `help qreg` and the [household workflow](../../examples/mma04p2qreg/README.md)
 for numerical bounds, assumptions and independent evidence.
 
