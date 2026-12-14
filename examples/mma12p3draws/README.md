@@ -1,5 +1,8 @@
 # Chapter 12 random variate illustrations
 
+For Figure 12.1, compare [Halton and pseudorandom pairs](halton.md)
+at the same scale and measure coverage in the unit square.
+
 Section 12.8.2 illustrates inverse transformation in Figure 12.2 and the
 accept-reject envelope in Figure 12.3. This workflow generates ordered CSV
 data and both SVGs through the TabDat shell.

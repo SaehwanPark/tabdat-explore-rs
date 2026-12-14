@@ -119,7 +119,7 @@ without changing any locator.
 | Table 12.1 | 392 | Validated | Check normal expectations by quadrature and seeded simulation. [Evidence](../../examples/mma12p1integration/README.md) |
 | Table 12.2 | 398 | Validated | Assess simulated likelihood for the generated location model. [Evidence](../../examples/mma12p2mslmsm/README.md) |
 | Table 12.3 | 404 | Validated | Compare the corresponding simulated-moments calculation. [Evidence](../../examples/mma12p2mslmsm/README.md) |
-| Figure 12.1 | 411 | Planned | Compare bivariate draws from normal quantiles using Halton and ordinary uniform inputs. Establish bases, start, size and stream. The authors list no figure file. |
+| Figure 12.1 | 411 | Validated | [All 100 Halton locations](../../examples/mma12p3draws/halton.md) agree at print resolution. Compare three explicitly seeded samples. Historical pseudorandom stream unknown. |
 | Figure 12.2 | 413 | Validated | Follow a fixed uniform draw to the exponential quantile and check the CDF. [Evidence](../../examples/mma12p3draws/README.md) |
 | Figure 12.3 | 414 | Validated | Verify the candidate density and acceptance envelope on the source grid. [Evidence](../../examples/mma12p3draws/README.md) |
 | Figure 13.1 | 424 | Validated | Overlay prior, data likelihood and posterior for the normal mean. [Evidence](../../examples/mma13p1bayesthm/README.md) |

@@ -200,6 +200,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   predictions, and the subsequent OLS refit. [Choose penalties on five
   sites and test at a sixth](examples/mma16p3selection/cv.md) with saved
   fold errors and a training-mean benchmark.
+- [Compare Halton and pseudorandom normal draws](examples/mma12p3draws/halton.md)
+  in four plots and count gaps in equal-probability cells.
 - [Recreate the complete simulated predictors](examples/mma27p1milinear/replay.md)
   before masking and compare OLS and logit estimates across four designs.
   [Vary the spacing between imputations](examples/mma27p1milinear/spacing.md)
