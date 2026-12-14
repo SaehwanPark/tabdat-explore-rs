@@ -23,7 +23,7 @@ start <- grep("PHARVIS +[|] +Freq[.] +Percent",log)
 stopifnot(length(start)==1)
 tab <- read.table(text=gsub("[,|]","",log[start+2:23]))
 observed <- table(v)
-stopifnot(all(tab[[1]]==as.integer(names(observed))),all(tab[[2]]==as.integer(observed)),
+stopifnot(length(observed)==22,nrow(tab)==22,all(tab[[1]]==as.integer(names(observed))),all(tab[[2]]==as.integer(observed)),
   all(abs(tab[[3]]-100*prop.table(observed))<=0.005),
   all(abs(tab[[4]]-100*cumsum(prop.table(observed)))<=0.005))
 count <- function(x) tabulate(as.integer(x)+1L,nbins=11)
@@ -48,9 +48,9 @@ stopifnot(all(vapply(r,function(z) z$schema_version==1 && is.null(z$error),logic
   "SqlCreateResult","PreviewResult","ExportResult","ActivateResult")))
 x <- lapply(r,"[[","data")
 stopifnot(identical(unlist(x[[3]]$rows),c(length(i),k)),
-  x[[5]]$unique_groups==length(i),x[[7]]$path=="visit_positions.csv",
-  x[[11]]$path=="visit_groups.csv",x[[12]]$table_name=="individuals",
-  x[[12]]$dataset$row_count==length(i))
+  identical(x[[5]]$unique_groups,length(i)),identical(x[[7]]$path,"visit_positions.csv"),
+  identical(x[[11]]$path,"visit_groups.csv"),identical(x[[12]]$table_name,"individuals"),
+  identical(x[[12]]$dataset$row_count,length(i)))
 stats <- x[[8]]
 stopifnot(identical(unlist(stats$headers),c("segment","records","observed","visitors",
   "visitor_share","at_most_three")),length(stats$rows)==3)
@@ -59,16 +59,17 @@ for (j in 1:3) {
   part <- c("before","blank","after")[j]
   z <- v[segment==part]
   ok <- z[!is.na(z)]
-  stopifnot(length(row)==6,row[[1]]==part,
+  stopifnot(length(row)==6,identical(row[[1]],part),length(unlist(row[2:4]))==3,
     all(unlist(row[2:4])==c(length(z),length(ok),sum(ok>0))))
   if (length(ok)) {
-    stopifnot(all(abs(unlist(row[5:6])-c(mean(ok>0),mean(ok<=3)))<1e-14))
+    stopifnot(length(unlist(row[5:6]))==2,all(abs(unlist(row[5:6])-c(mean(ok>0),mean(ok<=3)))<1e-14))
   } else stopifnot(is.null(row[[5]]),is.null(row[[6]]))
 }
 file <- read.csv("visit_groups.csv",check.names=FALSE)
 preview <- x[[10]]
 stopifnot(identical(names(file),names(expected)),identical(unlist(preview$columns),names(expected)),
-  length(preview$rows)==11,all(lengths(preview$rows)==9))
+  length(preview$rows)==11,all(lengths(preview$rows)==9),
+  all(vapply(preview$rows,function(z) length(unlist(z))==9,logical(1))))
 for (m in list(as.matrix(file),do.call(rbind,lapply(preview$rows,unlist)))) {
   stopifnot(identical(dim(m),dim(expected)),all(m[,1:4]==as.matrix(expected[,1:4])),
     all(abs(m[,5:9]-as.matrix(expected[,5:9]))<1e-14))

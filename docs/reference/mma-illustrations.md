@@ -205,7 +205,7 @@ without changing any locator.
 | Table 24.2 | 832 | Context | Assumptions for estimation with grouped errors. |
 | Table 24.3 | 850 | In progress | Check household and individual summaries and document source substitutions and printed differences. [Evidence](../../examples/mma24p1olscluster/inventory.md) |
 | Table 24.4 | 851 | In progress | Compare seven named fits on positive household expenditure. Keep the book and program samples distinct. [Evidence](../../examples/mma24p1olscluster/household_comparisons.md) |
-| Table 24.5 | 852 | In progress | Verify visit frequencies, especially the discrepancy in the zero cell. [Evidence](../../examples/mma24p2poiscluster/individual_distributions.md) |
+| Table 24.5 | 852 | Validated | All 11 counts match before row 27,734. The final 32 people explain the full log totals. Three fractions differ from rounding. [Evidence](../../examples/mma24p2poiscluster/visits.md) |
 | Table 24.6 | 852 | In progress | Compare the clustered visit models. The program and printed regression designs still need reconciliation. [Evidence](../../examples/mma24p2poiscluster/README.md) |
 
 ## 25–27 · Treatment, measurement and imputation
