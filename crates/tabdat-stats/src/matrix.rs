@@ -518,8 +518,22 @@ pub fn xtx_inverse_from_r(r: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, StatsError> {
 pub(crate) fn choice_information_inverse(
   information: &[Vec<f64>],
 ) -> Result<Vec<Vec<f64>>, StatsError> {
+  let lower = scaled_cholesky(information, "choice information")?;
+  let p = lower.len();
+  let upper = (0..p)
+    .map(|i| (0..p).map(|j| lower[j][i]).collect())
+    .collect::<Vec<Vec<f64>>>();
+  xtx_inverse_from_r(&upper)
+}
+
+/// Lower factor of a matrix in comparable units. Callers supply RMS-scaled
+/// information or a correlation matrix so the pivot guard is unitless.
+pub(crate) fn scaled_cholesky(
+  information: &[Vec<f64>],
+  label: &str,
+) -> Result<Vec<Vec<f64>>, StatsError> {
   let p = information.len();
-  validate_row_lengths(information, p, "choice information")?;
+  validate_row_lengths(information, p, label)?;
   let mut lower = vec![vec![0.0; p]; p];
   for i in 0..p {
     for j in 0..=i {
@@ -536,10 +550,7 @@ pub(crate) fn choice_information_inverse(
       }
     }
   }
-  let upper = (0..p)
-    .map(|i| (0..p).map(|j| lower[j][i]).collect())
-    .collect::<Vec<Vec<f64>>>();
-  xtx_inverse_from_r(&upper)
+  Ok(lower)
 }
 
 // Scaling by the parent variances makes the cancellation/curvature guard

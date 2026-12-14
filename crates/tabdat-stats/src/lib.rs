@@ -142,6 +142,7 @@ mod maximum_score;
 mod multinomial;
 mod nb2;
 mod spline;
+mod sureg;
 mod survey;
 mod zero_inflated;
 pub use zero_inflated::{
@@ -393,6 +394,10 @@ pub use random_effects_ml::{
 pub use result::LeastSquaresResult;
 pub use sample::EstimationSample;
 pub use spline::{MAX_SPLINE_KNOTS, RestrictedCubicSpline};
+pub use sureg::{
+  MAX_SUR_EQUATIONS, MAX_SUR_PARAMETERS, MAX_SUR_ROWS, SurEquation, SurEquationReport, SurResult,
+  fit_sur, validate_sur_design,
+};
 pub use survey::{
   MAX_SURVEY_CELLS, MAX_SURVEY_COLUMNS, MAX_SURVEY_ROWS, SurveyDesign, SurveyEstimates,
   SurveyRegression, SurveyStatistic, SurveySummary,
