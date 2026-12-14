@@ -47,7 +47,7 @@ def check_chart(result, name, counts, work):
     assert group.get("data-label") == label and int(group.get("data-count")) == count
     assert group.get("data-missing") == "false"
     bar = group.find("*[@class='bar']")
-    expected = float(root.get("data-bar-width")) * count / maximum
+    expected = float(root.get("data-bar-width")) * count / 1182
     assert abs(float(bar.get("width")) - expected) <= 1e-10
     assert float(bar.get("y")) > previous
     previous = float(bar.get("y")) + float(bar.get("height"))

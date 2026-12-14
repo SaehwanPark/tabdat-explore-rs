@@ -2,6 +2,8 @@
 
 The [Table 15.1 data summary](data_summary.md) reproduces the original pooled
 and chosen-mode descriptive statistics from all 1,182 records.
+[Two bar charts](bar.md) compare the observed frequencies with the
+most probable mode under the income-only model.
 The [Hausman–McFadden audit](iia.md) checks four outcome exclusions on the
 same people using the retained multinomial fit.
 The [LIMDEP companion](limdep.md) checks zero-based outcomes, probabilities

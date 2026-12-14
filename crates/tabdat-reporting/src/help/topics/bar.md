@@ -18,7 +18,7 @@ bar region, missing saving("with missing.svg") noopen
   and the missing category get distinct labels in the chart. Blank text,
   NaN and infinities remain ordinary categories.
 - Counts refer to all rows in the current dataset. Shares divide each
-  count by the plotted total. There is no weighting or subset option.
+  count by the plotted total. The full track spans 0% through 100%. There is no weighting or subset option.
 - Use a new local `.svg` path and `noopen`. No viewer starts. Existing
   files are preserved. Publication requires hard links. At most 60
   categories and 80 characters per category or subtitle are supported.

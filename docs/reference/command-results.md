@@ -2891,6 +2891,31 @@ The two-step test uses the first-step unit-moment weight. A successful
 One-step system GMM uses unit-robust covariance. Its overidentification
 test becomes available in a two-step fit with positive degrees of freedom.
 
+## SVG category bars
+
+`bar variable, [missing] saving("chart.svg") noopen` publishes a local
+`BarPlotResult` in CLI-v1. It reports `path`, `format="svg"`, `width`,
+`height`, `variable`, `variable_label`, `include_missing`, `candidate_rows`,
+`plotted_rows`, `omitted_rows` and the ordered `categories`. Each category
+has `value` (DuckDB VARCHAR or JSON null), a unique display `label` and
+a positive `count`. The variable label defaults to the column name.
+
+- Group the full active column by native values and sort by descending
+  count, breaking ties by ascending native key. Attached value labels do
+  not change groups. SQL NULL is omitted by default. With `missing`, its
+  category comes last. NaN, infinities and empty strings are categories.
+- `<missing>` denotes SQL NULL. Collisions get suffixes that avoid every
+  literal and previously generated label. Empty strings, boundary spaces
+  and control characters use quoted display text. Shares use only
+  plotted rows. Bar widths are proportional to those shares on a common
+  zero-to-one scale.
+- From 1 to 60 categories may be drawn. Subtitle and raw category text
+  are limited to 80 characters each. Display text after escaping and
+  disambiguation is limited to 104. Invalid XML text, unusable paths
+  or occupied destinations fail without replacement. Data, labels and
+  model state are unchanged. See the
+  [fishing comparison](../../examples/mma15p1mnl/bar.md).
+
 ## SVG histogram artifacts
 
 `histogram x, saving("figure.svg") noopen [bins=n | discrete] [density] [kdensity]` returns a

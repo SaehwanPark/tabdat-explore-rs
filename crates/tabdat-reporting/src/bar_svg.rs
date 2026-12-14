@@ -94,7 +94,8 @@ pub fn render_bar_svg(
     .max()
     .unwrap() as u32;
   let left = (48 + longest * 16).max(222);
-  let count_x = left + BAR + 182;
+  let bar_end = left + BAR;
+  let count_x = bar_end + 182;
   let width = (count_x + 132).max(80 + 16 * variable_label.chars().count() as u32);
   let right = width - 38;
   let height = 170 + ROW * categories.len() as u32;
@@ -111,7 +112,8 @@ pub fn render_bar_svg(
   <text x="38" y="74" class="muted">{title}</text>
   <text x="{right}" y="44" text-anchor="end" class="muted">{n} categories &#183; {total} plotted &#183; {omitted} omitted</text>
   <text x="38" y="119" class="head">Category</text>
-  <text x="{left}" y="119" class="head">Frequency</text>
+  <text x="{left}" y="119" class="head">0%</text>
+  <text x="{bar_end}" y="119" text-anchor="end" class="head">100%</text>
   <text x="{count_x}" y="119" text-anchor="end" class="head">Count</text>
   <text x="{right}" y="119" text-anchor="end" class="head">Share</text>
   <path d="M38 133H{right}M38 {end}H{right}" stroke="#b9cdd6"/>
@@ -124,7 +126,7 @@ pub fn render_bar_svg(
     let count = c.count;
     let missing = c.value.is_none();
     let fill = if missing { "#bd581f" } else { "#087c80" };
-    let span = f64::from(BAR) * count as f64 / max as f64;
+    let span = f64::from(BAR) * count as f64 / total as f64;
     let share = 100. * (count as f64 / total as f64);
     writeln!(
       svg,
@@ -177,6 +179,7 @@ mod tests {
     assert!(unique.contains("A [value; 3]") && unique.contains("A [value; 4]"));
     assert!(unique.contains("\" leading\"") && unique.contains("\"a\\tb\""));
     assert_eq!(plot.svg.matches("12.50%").count(), 8);
+    assert_eq!(plot.svg.matches(r#"width="59""#).count(), 8);
   }
   #[test]
   fn chart_validates_nonempty_counts_before_drawing() {

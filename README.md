@@ -106,6 +106,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.
+- [Fishing-mode frequency charts](examples/mma15p1mnl/bar.md) show
+  why an income-only multinomial logit predicts just two of four
+  observed categories as most likely. `bar` shows counts and shares.
 - [Standalone line graphs](examples/mma-curves/README.md) with up to four series,
   [censored and truncated mean overlays](examples/mma16p1tobit/figure.md),
   and [discrete or continuous histograms with
