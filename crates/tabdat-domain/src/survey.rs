@@ -58,3 +58,22 @@ pub struct SvyResult {
   pub domain_indices: Option<Vec<usize>>,
   pub estimates: tabdat_stats::SurveyEstimates,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SvyRegressCommand {
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub subpopulation: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurveyRegressionResult {
+  pub design: SurveySpecification,
+  pub outcome: String,
+  pub predictors: Vec<String>,
+  pub subpopulation: Option<String>,
+  pub sample: tabdat_stats::EstimationSample,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub domain_indices: Option<Vec<usize>>,
+  pub fit: tabdat_stats::SurveyRegression,
+}

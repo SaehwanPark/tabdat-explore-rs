@@ -216,6 +216,7 @@ impl Session {
       Command::Panel { command } => self.execute_panel(command),
       Command::Svyset { command } => self.execute_svyset(command),
       Command::Svy { command } => self.execute_svy(command),
+      Command::SvyRegress { command } => self.execute_svyregress(command),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),
       Command::Bayes { command } => self.execute_bayesian_linear(&command),
       Command::Cvlasso { .. } | Command::Cvridge { .. } | Command::Cvelasticnet { .. } => {

@@ -245,10 +245,13 @@ Data and model notes:
 - Terminal/--text confirms dataset dimensions. CLI-v1 `PredictionResult` contains
   dataset metadata, not vectors; inspect with head/tail or save/export values.
 
-After `regress` or `ivregress 2sls`, use `stdp` or `xb se` for sqrt(x'Vx).
+After `regress`, `ivregress 2sls` or `svy: regress`, use `stdp` or `xb se` for sqrt(x'Vx).
 `xb interval [level(95)]` publishes the index, _lower and _upper columns
 together using a Student t critical value with N−K degrees of freedom,
-or G−1 for a clustered fit. Use a level strictly between 0 and 100.
+G−1 for a clustered fit or PSUs minus strata after survey regression.
+Survey predictions include current rows outside the original domain.
+The original domain, weight and survey keys are unnecessary for scoring
+unless they are predictors. Use a level strictly between 0 and 100.
 These pointwise limits measure coefficient uncertainty at fixed current x.
 They omit individual outcome variation. For 2SLS they describe the
 structural index at the supplied endogenous regressor. They do not supply

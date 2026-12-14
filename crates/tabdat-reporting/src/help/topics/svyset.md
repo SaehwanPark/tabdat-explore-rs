@@ -8,6 +8,7 @@ If sampling is stratified, also name the stratum variable.
 svyset psu [pweight=finalwgt], strata(strata)
 svyset
 svy: mean age
+svy: regress height age female
 svyset, clear
 ```
 

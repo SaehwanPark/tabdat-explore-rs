@@ -1,5 +1,9 @@
 # lincom
 
+After `svy: regress`, use `intercept` or `_cons` for the constant.
+Pointwise t inference uses design df (PSUs minus strata). For age and its
+square age2, `lincom age + 80 * age2` estimates the slope at age 40.
+
 After `did`, use `did_interaction` and any fitted control names.
 The absorbed effects are excluded. Unit CR1 uses G−1 degrees of freedom.
 
@@ -13,7 +17,7 @@ How to invoke:
 What it does:
 Estimate an affine combination of coefficients from the last supported fit.
 Linear estimators use their covariance-based standard error, Student-t
-statistic, two-sided p-value, residual degrees of freedom and 95% confidence
+statistic, two-sided p-value, reference degrees of freedom and 95% confidence
 interval.
 After Poisson or NB2, use the selected covariance with asymptotic standard-normal
 z inference, a two-sided p-value and a 95% normal confidence interval;

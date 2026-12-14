@@ -2,7 +2,7 @@ use super::*;
 
 const SET: &str =
   "svyset expects psu [pweight=weight] [, strata(group)], no arguments, or svyset, clear";
-const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables]";
+const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress outcome predictor [predictors]";
 
 fn name(text: &str, syntax: &str) -> Result<String, ParseError> {
   let ts = tokenize(text)?;
@@ -112,11 +112,6 @@ pub(super) fn parse_svy(body: &str) -> Result<Command, ParseError> {
   {
     return Err(ParseError::new(PREFIX));
   }
-  let statistic = match stat.text.to_ascii_lowercase().as_str() {
-    "mean" => SurveyStatistic::Mean,
-    "total" => SurveyStatistic::Total,
-    _ => return Err(ParseError::new(PREFIX)),
-  };
   let mut variables: Vec<String> = Vec::new();
   for item in terms {
     if !matches!(item.kind, TokenKind::Identifier { .. })
@@ -127,6 +122,20 @@ pub(super) fn parse_svy(body: &str) -> Result<Command, ParseError> {
     }
     variables.push(item.text.clone());
   }
+  let statistic = match stat.text.to_ascii_lowercase().as_str() {
+    "mean" => SurveyStatistic::Mean,
+    "total" => SurveyStatistic::Total,
+    "regress" if variables.len() > 1 => {
+      return Ok(Command::SvyRegress {
+        command: SvyRegressCommand {
+          outcome: variables.remove(0),
+          predictors: variables,
+          subpopulation,
+        },
+      });
+    }
+    _ => return Err(ParseError::new(PREFIX)),
+  };
   Ok(Command::Svy {
     command: SvyCommand {
       statistic,

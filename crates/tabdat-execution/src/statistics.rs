@@ -891,14 +891,23 @@ impl Session {
     })))
   }
 
+  fn survey_regression(&self) -> Option<&tabdat_stats::SurveyRegression> {
+    match &self.estimation {
+      Some(EstimationState::SurveyRegression(result)) => Some(&result.fit),
+      _ => None,
+    }
+  }
+
   fn inference_parameter_indices(&self, names: &[String]) -> HashMap<String, usize> {
     let mut indices = names
       .iter()
       .enumerate()
       .map(|(i, name)| (name.clone(), i))
       .collect::<HashMap<_, _>>();
-    if matches!(self.estimation, Some(EstimationState::BetweenEffects(_)))
-      && names.first().is_some_and(|s| s == "intercept")
+    if matches!(
+      self.estimation,
+      Some(EstimationState::BetweenEffects(_) | EstimationState::SurveyRegression(_))
+    ) && names.first().is_some_and(|s| s == "intercept")
     {
       indices.insert("_cons".into(), 0);
     }
@@ -922,7 +931,8 @@ impl Session {
       }
       _ => None,
     };
-    let post_estimation = if normal_target.is_none() {
+    let survey = self.survey_regression();
+    let post_estimation = if normal_target.is_none() && survey.is_none() {
       Some(
         self
           .linear_inference_model()
@@ -933,6 +943,7 @@ impl Session {
     };
     let parameter_names = normal_target
       .map(NormalLincomTarget::parameter_names)
+      .or_else(|| survey.map(|fit| fit.parameter_names()))
       .unwrap_or_else(|| {
         post_estimation
           .as_ref()
@@ -963,15 +974,20 @@ impl Session {
         ci_upper: inference.ci_upper,
         ci_level: inference.confidence_level,
         df_residual: None,
+        design_df: None,
       }));
     }
 
-    let post_estimation = post_estimation.expect("non-count post-estimation model exists");
-    let inference = post_estimation
-      .linear_combination_with_inference(&combination.weights, combination.offset, 95.0)
-      .map_err(|error| RuntimeError::LincomFailed {
-        message: error.to_string(),
-      })?;
+    let inference = if let Some(fit) = survey {
+      fit.lincom(&combination.weights, combination.offset, 95.)
+    } else {
+      post_estimation
+        .expect("linear inference model exists")
+        .linear_combination_with_inference(&combination.weights, combination.offset, 95.0)
+    }
+    .map_err(|error| RuntimeError::LincomFailed {
+      message: error.to_string(),
+    })?;
 
     Ok(ExecutionResult::Lincom(LincomResult {
       label: format_lincom_expression(&command.expression),
@@ -983,6 +999,7 @@ impl Session {
       ci_upper: inference.ci_upper,
       ci_level: inference.confidence_level,
       df_residual: Some(inference.degrees_of_freedom),
+      design_df: survey.map(|fit| fit.summary.design_df),
     }))
   }
   pub(crate) fn execute_test(
@@ -1000,7 +1017,8 @@ impl Session {
       Some(EstimationState::NegativeBinomialFit(state)) => Some(WaldTestTarget::Nb2(&state.result)),
       _ => None,
     };
-    let post_estimation = if wald_target.is_none() {
+    let survey = self.survey_regression();
+    let post_estimation = if wald_target.is_none() && survey.is_none() {
       Some(
         self
           .linear_inference_model()
@@ -1017,6 +1035,7 @@ impl Session {
 
     let parameter_names = wald_target
       .map(WaldTestTarget::parameter_names)
+      .or_else(|| survey.map(|fit| fit.parameter_names()))
       .unwrap_or_else(|| {
         post_estimation
           .as_ref()
@@ -1053,21 +1072,26 @@ impl Session {
         p_value: wald.p_value,
         df: wald.degrees_of_freedom,
         df_residual: None,
+        design_df: None,
         is_chi2: true,
       }));
     }
 
-    let post_estimation = post_estimation.expect("nonbinary post-estimation model exists");
-    let wald = post_estimation
-      .test_linear_hypothesis(&r_matrix, &r_vector)
-      .map_err(|error| RuntimeError::TestFailed {
-        message: match error {
-          tabdat_stats::StatsError::SingularMatrix(_) => {
-            "constraints are collinear or singular".to_owned()
-          }
-          other => other.to_string(),
-        },
-      })?;
+    let wald = if let Some(fit) = survey {
+      fit.test(&r_matrix, &r_vector)
+    } else {
+      post_estimation
+        .expect("linear inference model exists")
+        .test_linear_hypothesis(&r_matrix, &r_vector)
+    }
+    .map_err(|error| RuntimeError::TestFailed {
+      message: match error {
+        tabdat_stats::StatsError::SingularMatrix(_) => {
+          "constraints are collinear or singular".to_owned()
+        }
+        other => other.to_string(),
+      },
+    })?;
     if wald.df_denom == 0 {
       return Err(RuntimeError::TestFailed {
         message: "test requires positive residual degrees of freedom".to_owned(),
@@ -1085,6 +1109,7 @@ impl Session {
       p_value,
       df: wald.df_num,
       df_residual: Some(wald.df_denom),
+      design_df: survey.map(|fit| fit.summary.design_df),
       is_chi2: false,
     }))
   }
@@ -1872,6 +1897,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if self.survey_regression().is_some() {
+      return self.execute_linear_prediction_inference(command);
+    }
     // Binary fits already own the diagnostics for unsupported index
     // uncertainty. Keep those requests on the binary prediction path.
     if (command.kind == PredictKind::LinearIndexStandardError

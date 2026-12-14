@@ -1148,6 +1148,87 @@ fn survey_summary(summary: &tabdat_stats::SurveySummary) -> String {
   )
 }
 
+fn survey_regression_report(result: &tabdat_domain::SurveyRegressionResult) -> String {
+  let fit = &result.fit;
+  let mut out = format!(
+    "Survey linear regression of {}\n{}\n{}\n{} rows excluded. Taylor linearization with replacement.\n",
+    result.outcome.escape_debug(),
+    survey_roles(&result.design),
+    survey_summary(&fit.summary),
+    result.sample.dropped_observations
+  );
+  if let Some(indicator) = &result.subpopulation {
+    writeln!(
+      out,
+      "Subpopulation {indicator:?} = 1, {} observations in {} PSUs, sum of weights {}",
+      fit.domain_count, fit.domain_psus, fit.domain_size
+    )
+    .unwrap();
+  }
+  let number = |value: f64| {
+    if value != 0. && !(1e-4..1e4).contains(&value.abs()) {
+      format!("{value:.4e}")
+    } else {
+      format!("{value:.6}")
+    }
+  };
+  let optional = |v: Option<f64>| v.map(number).unwrap_or_else(|| ".".to_string());
+  writeln!(out, "Weighted R-squared = {}", optional(fit.r_squared)).unwrap();
+  let names = fit
+    .coefficients
+    .iter()
+    .map(|b| b.name.escape_debug().to_string())
+    .collect::<Vec<_>>();
+  let width = names
+    .iter()
+    .map(|s| s.chars().count())
+    .max()
+    .unwrap_or(9)
+    .max(9);
+  writeln!(
+    out,
+    "{:<width$} {:>11} {:>11} {:>8} {:>9} {:>11} {:>11}",
+    "Variable", "Estimate", "SE", "t", "P>|t|", "Lower 95%", "Upper 95%"
+  )
+  .unwrap();
+  for (i, b) in fit.coefficients.iter().enumerate() {
+    let t = b
+      .statistic
+      .map(|v| {
+        if v.abs() < 1e4 {
+          format!("{v:.3}")
+        } else {
+          format!("{v:.1e}")
+        }
+      })
+      .unwrap_or_else(|| ".".into());
+    let p = b
+      .p_value
+      .map(|v| {
+        if v < 1e-5 {
+          "<0.00001".into()
+        } else {
+          format!("{v:.5}")
+        }
+      })
+      .unwrap_or_else(|| ".".into());
+    writeln!(
+      out,
+      "{:<width$} {:>11} {:>11} {:>8} {:>9} {:>11} {:>11}",
+      names[i],
+      number(b.value),
+      optional(b.standard_error),
+      t,
+      p,
+      number(fit.lower[i]),
+      number(fit.upper[i])
+    )
+    .unwrap();
+  }
+  out.push_str("Pointwise t intervals use PSUs minus strata. Joint tests use adjusted Wald F.\n");
+  out
+}
+
 fn survey_report(result: &tabdat_domain::SvyResult) -> String {
   let fit = &result.estimates;
   let stat = match fit.statistic {
@@ -3832,6 +3913,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       _ => "No survey design declared for this table.\n".to_owned(),
     },
     ExecutionResult::Svy(result) => survey_report(result),
+    ExecutionResult::SurveyRegression(result) => survey_regression_report(result),
     ExecutionResult::Panel(result) => {
       let Some(keys) = &result.metadata else {
         return if matches!(result.action, tabdat_domain::PanelAction::Clear) {
@@ -5832,6 +5914,27 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     }
     ExecutionResult::Ttest(result) => ttest(result),
     ExecutionResult::Prediction(result) => dataset_outcome("Predicted", &result.dataset),
+    ExecutionResult::Lincom(result) if result.design_df.is_some() => {
+      let number = |x: f64| {
+        if x.is_finite() {
+          survey_number(x)
+        } else {
+          "NA".to_string()
+        }
+      };
+      format!(
+        "Survey linear combination {}\nt reference with design df = {}\nEstimate {}   SE {}   t {}   P>|t| {}\n{}% confidence interval [{}, {}]\n",
+        result.label.escape_debug(),
+        result.design_df.unwrap(),
+        number(result.estimate),
+        number(result.standard_error),
+        number(result.statistic),
+        number(result.p_value),
+        result.ci_level,
+        number(result.ci_lower),
+        number(result.ci_upper)
+      )
+    }
     ExecutionResult::Lincom(result) => {
       let (reference, statistic_label) = if result.df_residual.is_some() {
         ("t", "t")
@@ -5872,6 +5975,17 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
             .unwrap_or_else(|| "NA".to_owned())
         )
       };
+      if let Some(df) = result.design_df {
+        writeln!(output, "Adjusted Wald test with design df = {df}").unwrap();
+        writeln!(
+          output,
+          "{distribution} = {}   P(upper-tail) = {}",
+          survey_number(result.statistic),
+          survey_number(result.p_value)
+        )
+        .unwrap();
+        return output;
+      }
       writeln!(
         output,
         "{distribution} = {}; P(upper-tail) = {}",
@@ -6208,6 +6322,7 @@ mod tests {
       ci_lower: 5.0,
       ci_upper: 5.0,
       ci_level: 95.0,
+      design_df: None,
       df_residual: Some(4),
     });
     let text = render_execution_result(&result);
@@ -6223,6 +6338,7 @@ mod tests {
       ci_lower: 0.01000900313339787,
       ci_upper: 0.9899909968666021,
       ci_level: 95.0,
+      design_df: None,
       df_residual: None,
     });
     let normal_text = render_execution_result(&normal);
@@ -6234,6 +6350,7 @@ mod tests {
         statistic: 3.0,
         p_value: 0.0,
         df: 2,
+        design_df: None,
         df_residual: Some(4),
         is_chi2,
       });

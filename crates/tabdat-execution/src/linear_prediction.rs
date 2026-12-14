@@ -13,18 +13,28 @@ impl Session {
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
     let se = command.kind == PredictKind::LinearIndexStandardError;
-    if se == command.interval
+    let survey = match &self.estimation {
+      Some(EstimationState::SurveyRegression(state)) => Some(state.as_ref()),
+      _ => None,
+    };
+    if (!se && command.kind != PredictKind::Xb)
+      || (se && command.interval)
+      || (survey.is_none() && !se && !command.interval)
       || command.std
       || command.saving.is_some()
       || command.count_cutoff_variable.is_some()
     {
-      return Err(failed("use stdp, xb se or xb interval [level(95)]"));
+      return Err(failed(if survey.is_some() {
+        "after svy: regress use xb, stdp, xb se or xb interval [level(95)]"
+      } else {
+        "use stdp, xb se or xb interval [level(95)]"
+      }));
     }
     let level = command
       .level
       .parse::<f64>()
       .map_err(|_| failed("invalid confidence level"))?;
-    if se && level != 95. {
+    if !command.interval && level != 95. {
       return Err(failed("level requires interval"));
     }
 
@@ -32,22 +42,43 @@ impl Session {
       .active_dataset
       .clone()
       .ok_or(RuntimeError::NoActiveDataset { command: "predict" })?;
-    let state = self
-      .linear_state()
-      .ok_or_else(|| failed("requires a regress or ivregress 2sls fit"))?;
+    let level = command.interval.then_some(level);
+    let (predictors, design_terms, include_intercept, count, fit) = if let Some(state) = survey {
+      (
+        &state.predictors,
+        &[][..],
+        true,
+        state.fit.coefficients.len(),
+        state.fit.index_inference(level),
+      )
+    } else {
+      let state = self
+        .linear_state()
+        .ok_or_else(|| failed("requires a regress, ivregress 2sls or svy: regress fit"))?;
+      (
+        &state.predictors,
+        state.design_terms.as_slice(),
+        state.include_intercept,
+        state.result.coefficients.len(),
+        LinearIndexInference::new(
+          PostEstimationModel::from_least_squares(&state.result),
+          level,
+        ),
+      )
+    };
+    let fit = fit.map_err(failed)?;
     statistics::prediction_targets(&dataset, command)?;
-    // IV uses the observed current structural variables. Instruments, weights,
-    // original outcomes and any cluster or selection variables are fit-time only.
+    // Only current structural variables enter prediction. Survey roles,
+    // instruments, original outcomes and any cluster keys are fit-time only.
     let fallback;
-    let terms = if state.design_terms.is_empty() {
-      fallback = state
-        .predictors
+    let terms = if design_terms.is_empty() {
+      fallback = predictors
         .iter()
         .map(|name| LinearDesignTerm::Continuous { name: name.clone() })
         .collect::<Vec<_>>();
       fallback.as_slice()
     } else {
-      &state.design_terms
+      design_terms
     };
     let names = regress_design::design_input_variables(terms);
     let missing = names
@@ -76,9 +107,9 @@ impl Session {
         return Err(failed("continuous regressors must still be numeric"));
       }
     }
-    let p = terms.iter().map(LinearDesignTerm::width).sum::<usize>()
-      + usize::from(state.include_intercept);
-    if p != state.result.coefficients.len() {
+    let p =
+      terms.iter().map(LinearDesignTerm::width).sum::<usize>() + usize::from(include_intercept);
+    if p != count {
       return Err(failed(
         "retained design width differs from coefficient count",
       ));
@@ -93,11 +124,6 @@ impl Session {
         "linear uncertainty is limited to 100000000 current rows times squared parameter count",
       ));
     }
-    let fit = LinearIndexInference::new(
-      PostEstimationModel::from_least_squares(&state.result),
-      command.interval.then_some(level),
-    )
-    .map_err(failed)?;
     let select = if names.is_empty() {
       "1".into()
     } else {
@@ -122,20 +148,21 @@ impl Session {
                 .map_err(|_| failed("could not read prediction cell"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-          let Some(mut x) =
-            regress_design::expand_current_row(terms, state.include_intercept, &cells)?
+          let Some(mut x) = regress_design::expand_current_row(terms, include_intercept, &cells)?
           else {
             output.push((None, None, None));
             return Ok(());
           };
-          if state.include_intercept {
+          if include_intercept {
             x.insert(0, 1.);
           }
           let score = fit.predict(&x).map_err(failed)?;
           output.push(if let Some((lower, upper)) = score.interval {
             (Some(score.estimate), Some(lower), Some(upper))
-          } else {
+          } else if se {
             (Some(score.standard_error), None, None)
+          } else {
+            (Some(score.estimate), None, None)
           });
           Ok(())
         },
