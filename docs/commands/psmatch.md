@@ -21,6 +21,9 @@ psmatch earnings treated p, strata(5) alpha(0.005) comsup
 
 The [NSW/PSID example](../../examples/mma25p2matching/matching.md)
 compares methods and shows why the control weighting rule matters.
+[Choosing the grid sample](../../examples/mma25p2matching/printed.md)
+shows how to learn the cuts on just the treated score range, keeping the
+original fitted probabilities.
 
 ## Selection and assignment
 

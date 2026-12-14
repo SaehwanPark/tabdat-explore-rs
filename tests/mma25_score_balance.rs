@@ -530,9 +530,7 @@ fn matching_detail_labels_unmatched_people_and_zero_uncertainty_omissions() {
   assert_eq!(text.matches("further assumptions.\n").count(), 3);
 }
 
-#[test]
-fn matching_script_runs_all_source_variants_on_paired_synthetic_rows() {
-  let d = TestDir::new();
+fn paired_training_rows() -> String {
   let source = synthetic();
   let mut data = format!("{}\n", source.lines().next().unwrap());
   // Identical baseline predictors in each pair force exact ties, including
@@ -546,7 +544,96 @@ fn matching_script_runs_all_source_variants_on_paired_synthetic_rows() {
       data.push_str(&(fields.join(",") + "\n"));
     }
   }
+  data
+}
+
+#[test]
+fn printed_matching_reuses_the_original_score_for_each_selected_key() {
+  let mut data = paired_training_rows();
+  // Extra controls move the endpoints. The original exact pairs supply
+  // matches even inside the smallest radius.
+  for i in 161..=170 {
+    data.push_str(&format!("{i},0,60,22,0,0,1,30000,20000,40000,0,0\n"));
+  }
+  let d = TestDir::new();
   fs::write(d.path().join("nswpsid.csv"), data).unwrap();
+  let out = run_example(&d, "--json", "printed_matching.td");
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let full = fs::read_to_string(d.path().join("matching_scores.csv")).unwrap();
+  let scored: Vec<_> = full
+    .lines()
+    .skip(1)
+    .map(|l| l.split(',').collect::<Vec<_>>())
+    .collect();
+  assert_eq!(scored.len(), 170);
+  let matches: Vec<_> = String::from_utf8(out.stdout)
+    .unwrap()
+    .lines()
+    .map(|l| serde_json::from_str::<Value>(l).unwrap())
+    .filter(|r| r["result_type"] == "PsMatchResult")
+    .collect();
+  assert_eq!(matches.len(), 20);
+  assert_eq!(matches[17]["data"]["score"], "p99");
+  assert_eq!(matches[17]["data"]["candidate_rows"], 170);
+  for (i, (name, back)) in [("02", 3), ("99", 1)].into_iter().enumerate() {
+    let col = scored[0].len() - back;
+    let probs: Vec<_> = scored
+      .iter()
+      .filter(|r| r[1] == "1")
+      .map(|r| r[col].parse::<f64>().unwrap())
+      .collect();
+    let lo = probs.iter().copied().fold(1.0, f64::min);
+    let hi = probs.iter().copied().fold(0.0, f64::max);
+    let kept: Vec<_> = scored
+      .iter()
+      .filter(|r| (lo..=hi).contains(&r[col].parse().unwrap()))
+      .collect();
+    assert!(kept.len() < 170);
+    let csv = fs::read_to_string(d.path().join(format!("dw{name}_range.csv"))).unwrap();
+    let mut lines = csv.lines();
+    assert_eq!(
+      lines.next().unwrap(),
+      format!("source_row,treat,re78,p{name}")
+    );
+    let b = &matches[18 + i]["data"];
+    assert_eq!(b["score"], format!("p{name}"));
+    assert_eq!(b["candidate_rows"], kept.len());
+    assert_eq!(b["method"]["initial_blocks"], 5);
+    assert_eq!(b["matched_treated"], 80);
+    assert_eq!(b["matched_controls"], 80);
+    for row in kept {
+      assert_eq!(
+        lines.next().unwrap(),
+        [row[0], row[1], row[9], row[col]].join(",")
+      );
+    }
+    assert!(lines.next().is_none());
+  }
+}
+
+#[test]
+fn printed_matching_protects_earlier_exports_and_stops_at_a_conflict() {
+  let d = TestDir::new();
+  fs::write(d.path().join("nswpsid.csv"), paired_training_rows()).unwrap();
+  fs::write(d.path().join("dw02_range.csv"), "keep").unwrap();
+  let out = run_example(&d, "--text", "printed_matching.td");
+  assert!(!out.status.success());
+  assert_eq!(
+    fs::read_to_string(d.path().join("dw02_range.csv")).unwrap(),
+    "keep"
+  );
+  assert!(d.path().join("matching_scores.csv").is_file());
+  assert!(!d.path().join("dw99_range.csv").exists());
+}
+
+#[test]
+fn matching_script_runs_all_source_variants_on_paired_synthetic_rows() {
+  let d = TestDir::new();
+  fs::write(d.path().join("nswpsid.csv"), paired_training_rows()).unwrap();
   let script =
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/mma25p2matching/matching.td");
   let out = tabdat_bin()
