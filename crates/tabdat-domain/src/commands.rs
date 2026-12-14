@@ -180,6 +180,8 @@ pub enum Command {
   },
   /// Feasible GLS for a system of linear equations on a common sample.
   Sureg { command: crate::SuregCommand },
+  /// Unweighted three-stage least squares on a common instrument set.
+  Reg3 { command: crate::Reg3Spec },
   /// Append within or between variables in current row order.
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.

@@ -79,6 +79,7 @@ pub const COMMAND_NAMES: &[&str] = &[
   "qregplot",
   "quit",
   "recode",
+  "reg3",
   "regress",
   "rename",
   "replace",
@@ -453,6 +454,10 @@ pub fn command_effect_catalog_result() -> CommandEffectCatalogResult {
     CommandEffectEntry {
       effects: vec![CommandEffect::Read, CommandEffect::Write],
       name: "recode".to_string(),
+    },
+    CommandEffectEntry {
+      effects: vec![CommandEffect::Read],
+      name: "reg3".to_string(),
     },
     CommandEffectEntry {
       effects: vec![CommandEffect::Read],
@@ -1948,6 +1953,13 @@ fn get_command_schema(
         required: false,
       }],
       syntax: "recode varname (rules) [, generate(newvar)]".to_string(),
+    }),
+    "reg3" => Ok(CommandSchemaResult {
+      arguments:vec![ArgumentDescriptor {name:"equations".into(), required:true}],
+      help_topic,
+      name:"reg3".into(),
+      options:["endog","exog","ireg3"].into_iter().map(|name|OptionDescriptor{name:name.into(),required:false}).collect(),
+      syntax:"reg3 (outcome predictors) (outcome predictors) [...] [, endog(variables) exog(instruments) ireg3]".into(),
     }),
     "regress" => Ok(CommandSchemaResult {
       arguments: vec![

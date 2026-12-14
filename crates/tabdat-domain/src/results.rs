@@ -1277,6 +1277,7 @@ pub enum ExecutionResult {
   Svy(Box<crate::SvyResult>),
   SurveyRegression(Box<crate::SurveyRegressionResult>),
   Sureg(Box<crate::SuregResult>),
+  Reg3(Box<crate::Reg3Result>),
   XtData(XtDataResult),
   BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
   Regularized(Box<tabdat_stats::RegularizedResult>),

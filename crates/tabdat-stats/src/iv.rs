@@ -411,7 +411,24 @@ pub(crate) fn system_projection(
   problem: &InstrumentalVariablesProblem,
 ) -> Result<SystemProjection, StatsError> {
   problem.validate()?;
-  let fit = project(problem, &CovarianceType::NonRobust, |_, _| {})?;
+  let mut fit = project(problem, &CovarianceType::NonRobust, |_, _| {})?;
+  // An exact first-stage projection has no residual variance for an F test.
+  // Allow for QR roundoff, measured relative to the normalized column norm.
+  let offset = usize::from(problem.include_intercept) + problem.exogenous_names.len();
+  for (j, stage) in fit.first_stage.iter_mut().enumerate() {
+    let k = offset + j;
+    let mut length = 0.;
+    let mut residual = 0.;
+    for (x, hat) in fit.original_design.iter().zip(&fit.projected_design) {
+      length += x[k] * x[k];
+      residual += (x[k] - hat[k]).powi(2);
+    }
+    if residual <= (64. * f64::EPSILON).powi(2) * length {
+      stage.partial_r_squared = Some(1.);
+      stage.f_statistic = None;
+      stage.p_value = None;
+    }
+  }
   let coefficients = solve_upper_triangular(&fit.second_stage_qr.r, &fit.second_stage_qr.qty)?;
   Ok(SystemProjection {
     design: fit.projected_design,

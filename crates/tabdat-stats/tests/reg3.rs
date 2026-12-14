@@ -206,33 +206,35 @@ fn single_and_iterated_structural_systems_match_independent_dense_block_gls() {
 fn changing_units_preserves_system_weights_and_structural_predictions() {
   let model = spec(true);
   let base = rows();
-  let mut data = base.clone();
-  for r in &mut data {
-    r[0] *= 1e9;
-    r[1] *= 1e-6;
-    r[7] *= 1e-10;
-  }
-  let before = fit_reg3(&model, &base).unwrap();
-  let scaled = fit_reg3(&model, &data).unwrap();
-  let units = [1e9, 1e15, 1e9, 1e9, 1e-6, 1e-15, 1e-6, 1., 1., 1.];
-  for (i, &u) in units.iter().enumerate() {
-    check(
-      scaled.model.coefficients[i].value / u,
-      before.model.coefficients[i].value,
-    );
-    for (j, &w) in units.iter().enumerate() {
-      check(
-        scaled.model.covariance_matrix[i][j] / u / w,
-        before.model.covariance_matrix[i][j],
-      );
+  for (a, b, c) in [(1e9, 1e-6, 1e-10), (1e65, 1e-65, 1e-180)] {
+    let mut data = base.clone();
+    for r in &mut data {
+      r[0] *= a;
+      r[1] *= b;
+      r[7] *= c;
     }
+    let before = fit_reg3(&model, &base).unwrap();
+    let scaled = fit_reg3(&model, &data).unwrap();
+    let units = [a, a / b, a, a, b, b / a, b, 1., 1., 1.];
+    for (i, &u) in units.iter().enumerate() {
+      check(
+        scaled.model.coefficients[i].value / u,
+        before.model.coefficients[i].value,
+      );
+      for (j, &w) in units.iter().enumerate() {
+        check(
+          scaled.model.covariance_matrix[i][j] / u / w,
+          before.model.covariance_matrix[i][j],
+        );
+      }
+    }
+    let point = scaled.model.prediction(0, Some(95.)).unwrap();
+    let r = &data[0];
+    let p = point.predict(&[1., r[1], r[2], r[3]]).unwrap();
+    let expected = &numbers(fixture!(true, "predictions"))[0];
+    check(p.estimate / a, expected[2]);
+    check(p.standard_error / a, expected[3]);
   }
-  let point = scaled.model.prediction(0, Some(95.)).unwrap();
-  let r = &data[0];
-  let p = point.predict(&[1., r[1], r[2], r[3]]).unwrap();
-  let expected = &numbers(fixture!(true, "predictions"))[0];
-  check(p.estimate / 1e9, expected[2]);
-  check(p.standard_error / 1e9, expected[3]);
 }
 
 #[test]
@@ -274,4 +276,18 @@ fn require_identified_equations_common_roles_full_rank_and_finite_input() {
     }
     assert!(fit_reg3(&model, &data).is_err());
   }
+}
+
+#[test]
+fn a_perfectly_projected_predictor_has_no_f_reference() {
+  let mut data = rows();
+  for r in &mut data {
+    r[3] = r[4] - 0.5 * r[7];
+  }
+  let fit = fit_reg3(&spec(false), &data).unwrap();
+  let d = &fit.first_stage[0].diagnostics[1];
+  assert_eq!(d.endogenous, "t");
+  assert_eq!(d.partial_r_squared, Some(1.));
+  assert_eq!((d.f_statistic, d.p_value), (None, None));
+  assert!(fit.first_stage[0].diagnostics[0].f_statistic.is_some());
 }

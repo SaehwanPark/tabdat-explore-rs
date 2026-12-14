@@ -45,7 +45,7 @@ enum WaldTestTarget<'a> {
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
-  Sur(&'a tabdat_stats::SurResult),
+  Sur(&'a tabdat_stats::LinearSystemFit),
 }
 
 #[derive(Clone, Copy)]
@@ -53,7 +53,7 @@ enum NormalLincomTarget<'a> {
   Binary(&'a tabdat_stats::BinaryMleResult),
   Poisson(&'a tabdat_stats::PoissonResult),
   Nb2(&'a tabdat_stats::Nb2Result),
-  Sur(&'a tabdat_stats::SurResult),
+  Sur(&'a tabdat_stats::LinearSystemFit),
 }
 
 impl NormalLincomTarget<'_> {
@@ -950,7 +950,8 @@ impl Session {
       return Ok(ExecutionResult::BayesLincom(Box::new(contrast)));
     }
     let normal_target = match &self.estimation {
-      Some(EstimationState::Sureg(state)) => Some(NormalLincomTarget::Sur(&state.fit)),
+      Some(EstimationState::Sureg(state)) => Some(NormalLincomTarget::Sur(&state.fit.model)),
+      Some(EstimationState::Reg3(state)) => Some(NormalLincomTarget::Sur(&state.fit.model)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
         Some(NormalLincomTarget::Binary(&state.result))
       }
@@ -1039,7 +1040,8 @@ impl Session {
       return Err(RuntimeError::TestFailed { message: "RE reports normal coefficient intervals and a joint zero-slope Wald test; general restrictions are not implemented".into() });
     }
     let wald_target = match &self.estimation {
-      Some(EstimationState::Sureg(state)) => Some(WaldTestTarget::Sur(&state.fit)),
+      Some(EstimationState::Sureg(state)) => Some(WaldTestTarget::Sur(&state.fit.model)),
+      Some(EstimationState::Reg3(state)) => Some(WaldTestTarget::Sur(&state.fit.model)),
       Some(EstimationState::Logit(state)) | Some(EstimationState::Probit(state)) => {
         Some(WaldTestTarget::Binary(&state.result))
       }
@@ -1930,7 +1932,10 @@ impl Session {
     if matches!(&self.estimation,Some(EstimationState::BayesMcmcFit(fit)) if fit.sur.is_some()) {
       return self.execute_bayes_mcmc_prediction(command, None);
     }
-    if matches!(self.estimation, Some(EstimationState::Sureg(_))) {
+    if matches!(
+      self.estimation,
+      Some(EstimationState::Sureg(_) | EstimationState::Reg3(_))
+    ) {
       return self.execute_sur_prediction(command, None);
     }
     if self.survey_regression().is_some() {

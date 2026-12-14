@@ -30,7 +30,8 @@ Assume independent observations with a common positive-definite error
 covariance across equations and regressors exogenous for the system.
 Coefficient inference uses the joint model covariance and asymptotic
 normal limits. Instruments, weights, cluster adjustment and automatic
-factors are unavailable here.
+factors are unavailable here. For simultaneous equations with endogenous
+predictors, see `help reg3`.
 
 With `isure`, alternate GLS and a covariance update using current
 residual cross-products divided by N. The summary gives the initial

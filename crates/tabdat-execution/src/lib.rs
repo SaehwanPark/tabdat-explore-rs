@@ -218,6 +218,7 @@ impl Session {
       Command::Svyset { command } => self.execute_svyset(command),
       Command::Svy { command } => self.execute_svy(command),
       Command::Sureg { command } => self.execute_sureg(command),
+      Command::Reg3 { command } => self.execute_reg3(command),
       Command::SvyRegress { command } => self.execute_svyregress(command, None),
       Command::SvyGlm { command, model } => self.execute_svyregress(command, Some(model)),
       Command::BayesPrefix { command } => self.execute_bayes_mcmc(&command),

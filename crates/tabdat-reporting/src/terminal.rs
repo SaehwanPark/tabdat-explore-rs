@@ -3987,6 +3987,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       _ => "No survey design declared for this table.\n".to_owned(),
     },
     ExecutionResult::Svy(result) => survey_report(result),
+    ExecutionResult::Reg3(result) => crate::sureg::render_reg3(result),
     ExecutionResult::Sureg(result) => crate::sureg::render(result),
     ExecutionResult::SurveyRegression(result) => survey_regression_report(result),
     ExecutionResult::Panel(result) => {
