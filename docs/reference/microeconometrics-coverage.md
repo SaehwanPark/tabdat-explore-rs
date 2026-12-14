@@ -31,7 +31,7 @@ not by implementing every estimator mentioned in a chapter.
 | 11–13: Bootstrap, simulation, Bayesian | Bounded seeded IID and whole-cluster OLS pairs, joint IID and whole-cluster quantile pairs, studentized exponential regression, selected Poisson/panel refits, midpoint and Monte Carlo normal integration, Chapter 12 inverse transformation and accept-reject diagrams, simulated likelihood and moments for a Gumbel-normal location model, the Figure 13.1 normal posterior, and the two-equation SUR Gibbs workflow | Residual/parametric/general-estimator bootstrap and automatic FE/RE refits, broader simulation and Bayesian estimation and diagnostics |
 | 14: Binary outcomes | Model-based/robust/one-way clustered logit and probit with [two-way categorical and continuous interactions](../../examples/factor-interactions/README.md), probabilities/xb and current-row probability delta SEs/link-scale intervals, continuous retained-X product-rule delta AMEs and numeric 0/1 retained-source discrete changes in additive and two-way interaction designs, factor-level average probability contrasts with delta uncertainty, retained-fit Wald restrictions, unweighted model-based grouped Hosmer–Lemeshow calibration and descriptive retained-sample cutoff classification; validated native §14.2 tables/figure under explicit conventions; [synthetic interaction discrete-change evidence](../../examples/binary-interaction-discrete-change/README.md) | Higher-order interactions, other binary specification tests, endogenous/fractional models and remaining illustration outputs/graphics |
 | 15: Multinomial outcomes | Bounded person-level MNL fit/probabilities/joint-delta AMEs and one-outcome IIA tests; balanced price/catch and combined fixed-utility conditional choice with keyed probabilities and own/cross delta effects; restricted nested choice; source audits of three principal Table15.2 coefficient columns and conditional MNL encoding; [ordered-logit fit, predictions and delta-method probability effects](../../examples/ordered-logit/README.md) on Copenhagen housing and [proportional-odds score test](../../examples/ordered-logit/doctor-visits/README.md) on Australian doctor visits | Broader choice-set and ordered-model semantics and remaining source illustrations |
-| 16: Censoring, truncation, selection | [Figure 16.1 conditional means](../../examples/mma16p1tobit/figure.md), [local censored median](../../examples/mma16p1tobit/clad.md), [corrected inverse Mills ratio](../../examples/mma-curves/README.md#inverse-mills-ratio), validated bounded Gaussian Tobit, lower-truncated Gaussian ML, default joint IID Gaussian Heckman ML for the RAND illustration, and corrected explicit two-step author-program workflows, with declared covariance and current point predictions | Remaining censoring/truncation, general selection, two-part and multivariable CLAD workflows and illustrations; bounded Heckman fits are not causal or general Chapter16 coverage |
+| 16: Censoring, truncation, selection | [Figure 16.1 conditional means](../../examples/mma16p1tobit/figure.md), [four censored and selected comparisons](../../examples/mma16p1tobit/comparisons.md), [local censored median](../../examples/mma16p1tobit/clad.md), [corrected inverse Mills ratio](../../examples/mma-curves/README.md#inverse-mills-ratio), validated bounded Gaussian Tobit, lower-truncated Gaussian ML, default joint IID Gaussian Heckman ML for the RAND illustration, and corrected explicit two-step author-program workflows, with declared covariance and current point predictions | Remaining censoring/truncation, general selection, two-part and multivariable CLAD workflows and illustrations; bounded Heckman fits are not causal or general Chapter16 coverage |
 | 17–19: Survival, heterogeneity, multiple hazards | [Four Weibull curves](../../examples/mma-curves/README.md#weibull-curves), validated composed566-strike/artificial80-spell KM/NA workflows plus original3343-spell exponential/Weibull/Gompertz/Cox-Breslow cause-specific regression, Weibull with unshared inverse-Gaussian frailty, robust inference, net-survival predictions and an owned Cox reference baseline | General declarations, additional mixtures and frailty families, richer parametric/Cox and multiple-event analyses, and competing-risk incidence |
 | 20: Counts | Model-based/independent-row robust unweighted Poisson and joint beta/lnalpha NB2, fixed offsets and bounded `exposure(var)`, means/xb, descriptive deviance/Pearson and retained-X continuous delta effects; retained-fit Wald restrictions and covariance-aware `lincom`; Poisson NB1- and NB2-direction score tests with model/row/cluster score variance; model-based unclustered and one-way cluster-robust score-adjusted NB2 grouped goodness-of-fit tests; validated Table20.5 coefficient/inference portions, audited original-person clustered extensions and descriptive retained observed/fitted probability-frequency bins; current-row PMF/CDF cutoffs0..100000 with a bounded expanded-work contract | Exposure integrations beyond unweighted Poisson/NB2, household/site/multiway/survey/panel inference, unresolved printed Table20.6 NB2 row, other formal NB specification tests and robust/clustered NB boundary-LR reference, hurdle/zero-inflated/mixture and remaining illustrated outputs |
 | 21: Linear panels | Native [keyed linear RE predictions and conditional residuals](../../examples/mma21p1panel/random_effects_residual_correlations.md), [equal-unit Between regression](../../examples/mma21p1panel/native_between.md), bounded legacy-convention Gaussian PA SQL composition with working/uncorrected unit-sandwich normal95 and independently validated source predictions, native SQL/OLS POLS, annual FD and Between classical/HC1 portions, native balanced/unbalanced Swamy–Arora model-based/unit-cluster RE-GLS and balanced/unbalanced Gaussian RE-ML with interior full joint unit-score inference, plus bounded explicit-key within FE slope/conditional-prediction workflow and normalized-level-intercept pairs bootstrap (raw-copy R QR evidence, full coefficient covariance/type7 intervals, retained original FE state), the conventional pooled-versus-within unit-effects F test for nonclustered fits (clustered fits withhold this classical reference), retained effects and independent original-source evidence | Persistent panel declaration/general lags, remaining illustrated ML inference, individual FE intercept uncertainty, cluster-robust unit-effects tests, two-way effects, panel-specific diagnostics/comparisons, bootstrap and remaining table/figure illustrations |
@@ -151,6 +151,7 @@ provenance and redistribution terms before adding fixtures.
 | MMA-MILLS | §16.3.4 p.540, equation 16.22, corrected Figure 16.2, `mma16p2mills.do/.txt` | Validated corrected curve | [Inverse Mills ratio](../../examples/mma-curves/README.md#inverse-mills-ratio) uses φ(c)/Φ(c). All 100 descending cutoffs, three curves and 16 printed summary cells checked. A zero lower-tail denominator fails. The program overview and figure block disagree on numbering. |
 | MMA-CONDITIONAL-MEANS | §16.2.1 pp. 530–531, Figure 16.1 | Validated [seeded native simulation and SVG](../../examples/mma16p1tobit/figure.md) | All 200 latent outcomes, 600 curve vertices, 1,200 ASCII fields and 95 summary entries checked. Source render styling remains distinct |
 | MMA-TOBIT | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A/`mma16p1tobit.asc` | Partial — validated native classic lower-censored Gaussian MLE on the author's exported200-row generated data | Exact70 censored/130 uncensored; native source script/full observed inference/600 predictions/continuous effects validated against48 R gates, with current workspace regression evidence and independent source/evidence review. Estimation is the author's program extension, not a published coefficient table; Figure 16.1, CLAD, truncation and selection have separate evidence |
+| MMA-CENSORED-REPORTS | §16.2.1, author `mma16p1tobit.do` §§2A–2B | Validated [four original comparison tables](../../examples/mma16p1tobit/comparisons.md) and 200-row predictions on the simulated data. All 81 compact numbers and four blanks agree. Detailed historical inference differs |
 | MMA-CLAD | §16.9.3 p. 565, author `mma16p1tobit.do` §3 | Validated [local one-predictor fits](../../examples/mma16p1tobit/clad.md) under two boundary rules, original simulation, 100 paired resamples each and a lower-loss witness. Only the strict sensitivity reproduces the historical final N, pseudo R² and stored points. All 16 historical resampling fields differ |
 | MMA-TRUNC | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A commented intended truncated MLE | Validated native extension — lower-truncated Gaussian likelihood on original130 positive observations | Author did NOT execute a correct truncated MLE and explicitly warned that censoring Tobit on ytrunc gives truncated OLS. No historical coefficient/table parity claim. Independent truncreg/base-R reference, native inference/effects/current prediction, state/failure controls, source reviews and local workspace gates pass; fixed lower IID scope only |
 | MMA-SELECT | §16.2.1 pp.530–531, author `mma16p1tobit.do` §2A Heckman comparison | Validated bounded corrected two-step native workflow/source audit on original200/130 selection/outcome rows |58 original R gates/1000 native predictions plus98 synthetic quantities/3600 predictions and49 closed-form actual-script gates/120 predictions; separate covariance blocks/no exclusion restriction; owned state/atomic five-mode prediction, failure controls, reverse checks and independent source reviews; distinct from RAND below |
@@ -760,6 +761,26 @@ independent coordinate check covers 200 source-order points and 600 ordered
 curve vertices. A bad seed stops before artifact publication. ASCII-based
 estimation evidence below still uses the published text directly.
 
+### MMA-CENSORED-REPORTS
+
+The [original program comparison](../../examples/mma16p1tobit/comparisons.md)
+fits the 200-row simulation sorted by log wage. The selected outcome sample
+has 130 rows. Latent, censored and truncated OLS slopes are 1,010.39,
+611.81 and 442.63. The manual second stage treats an estimated Mills
+ratio as fixed. Its classical and HC1 slope SEs are 418.24 and 379.17.
+The corrected two-step SE is 425.00. No variable is excluded, and the
+log wage to Mills correlation is −0.9745. The scale ratio in the Tobit
+table is descriptive.
+
+Independent R checks cover all eight named reports, ordered membership,
+joint Tobit and separate two-step covariance, 2,600 new prediction and
+generated values and 17 diagnostics. All compact entries agree at printed
+precision. Detailed checks agree on 104 of 144. A separate previous-iteration
+information probe with one additional probit coefficient step recovers
+the corrected selection display. Two OLS interval endpoints still differ.
+The historical Tobit t intervals admit 199 df at their printed precision.
+Native inference uses a normal reference and two historical SEs differ.
+
 ### MMA-CLAD
 
 **§16.9.3, p. 565.** The [comparison and independent checks](../../examples/mma16p1tobit/clad.md)
@@ -795,8 +816,8 @@ density. Original responses remain unchanged. Use full joint observed covariance
 for beta/lnsigma, correction1/asymptotic normal95, positive log-Wald sigma intervals
 and a same-sample/bound re-fitted slope-null LR. Old Stata8 t intervals are not
 silently labelled normal or used to widen native tolerances. Upper censoring,
-robust/cluster/weights, factors, general tests and named-model storage are excluded
-from this first executable slice, not completed family outcomes.
+robust/cluster/weights, factors and general tests remain excluded.
+MMA-CENSORED-REPORTS adds named Tobit comparisons separately.
 
 Acceptance/failure cases before implementation:
 1. Original200-row source fit/inference/full covariance agrees with independent
@@ -1002,7 +1023,8 @@ Command for this comparison: `heckman y xvars, selectdep(d) select(zvars)
 twostep`. The bare command now selects joint ML, validated separately on the
 §16.6 RAND illustration; it is not a two-step alias or a benchmark for this
 §16.2.1 source. No weights/robust/cluster/factors, switching, general tests,
-named storage or prediction uncertainty are added here. Both equations share the
+or prediction uncertainty are added here. MMA-CENSORED-REPORTS covers
+named two-step comparisons separately. Both equations share the
 intercept option. Require regular finite probit/rank/covariance and interior
 |rho|<1; reject rather than clip invalid correlations/adopt Stata's ad-hoc fixes.
 

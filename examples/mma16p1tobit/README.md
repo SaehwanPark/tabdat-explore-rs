@@ -3,7 +3,9 @@
 Exact source: Cameron–Trivedi (2005) §16.2.1 pp.530–531, author March2005
 `mma16p1tobit.do` §2A. Its estimation extension is explicitly not a published
 coefficient table. [Reproduce Figure 16.1](figure.md) to compare the three
-theoretical means using the original simulation design. The
+theoretical means using the original simulation design.
+[Run the four original comparisons](comparisons.md) to see how censoring
+and selection change the estimated slopes, uncertainty and samples. The
 [corrected Heckman two-step comparison](heckman.md) now has its own native script,
 source/reference audit and inference/identification limits. The distinct
 [fixed-lower truncated Gaussian workflow](truncreg.md) is now implemented with

@@ -109,4 +109,7 @@ probe <- rbind(inference("probit",gamma,V),inference("heckman",b,corrected),
   linear("heck2srobust",ytrunc~lnwage+invmills,stage)$coefficients)
 emit(probe,"probe_coefficients.csv")
 emit(data.frame(sigma=sigma_hat,rho=rho_hat,mills=b[3]),"probe_scale.csv")
+# Compare the printed Tobit intervals with adjacent t reference laws.
+emit(data.frame(df=c(198,199,200,Inf),critical=qt(.975,c(198,199,200,Inf))),
+     "critical_values.csv")
 cat(R.version.string,"sandwich",as.character(packageVersion("sandwich")),"\n")

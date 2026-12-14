@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Audit the eight named reports, two covariance blocks and historical precision."""
+from decimal import Decimal
 from pathlib import Path
 import json
 import math
@@ -113,6 +114,21 @@ def snapshot(saved,f,selected):
 INFERENCE = ["value","standard_error","statistic","p_value","confidence_lower","confidence_upper"]
 
 
+
+def compatible(row,q):
+  # Keep the entire rounding cell around each printed b, SE and endpoint.
+  # For a common half-width w all three intervals for b must intersect:
+  # b, lower+w and upper-w. Pairwise overlap is sufficient in one dimension.
+  def bounds(token):
+    value = Decimal(token)
+    radius = Decimal(5).scaleb(value.as_tuple().exponent-1)
+    return float(value-radius),float(value+radius)
+  (b0,b1),(s0,s1),(l0,l1),(u0,u1) = [bounds(row[i]) for i in (0,1,4,5)]
+  low = max(q*s0,b0-l1,u0-b1,(u0-l1)/2)
+  high = min(q*s1,b1-l0,u1-b0,(u1-l0)/2)
+  return low<=high
+
+
 def logged(fits,ref,log):
   # Numbering below is the coefficient order in each native result.
   # The two probit commands have identical inputs and output.
@@ -147,6 +163,10 @@ def logged(fits,ref,log):
         failures.append((name,i,key,token))
       if name!="censtobit" and not printed(other.get(key,value),token):
         probe_differences.append((name,i,key))
+  printed_tobit = [tokens for (name,_),(_,tokens) in zip(locations,details,strict=True) if name=="censtobit"]
+  crit = rows(ref/"critical_values.csv")
+  assert len(printed_tobit)==2 and [r["df"] for r in crit]==["198","199","200","Inf"]
+  assert [r["df"] for r in crit if all(compatible(t,float(r["critical"])) for t in printed_tobit)]==["199"]
   scale = fits["censtobit"]["scale"]
   a,b = re.search(r"(?m)^ +_se \| +(\S+) +(\S+)",parts).groups()
   for field,token in [("value",a),("standard_error",b)]:
