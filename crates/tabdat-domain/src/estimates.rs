@@ -26,6 +26,7 @@ pub enum EstimatesCommand {
     covariance: GaussianGeeReportCovariance,
   },
   Table(Vec<String>),
+  TableCriteria(Vec<String>),
   Drop(Vec<String>),
 }
 
@@ -34,9 +35,11 @@ impl EstimatesCommand {
   pub fn validate(&self) -> Result<(), String> {
     let names: Vec<&str> = match self {
       Self::Store(name) | Self::StoreGaussianGee { name, .. } => vec![name],
-      Self::Table(names) | Self::Drop(names) => names.iter().map(String::as_str).collect(),
+      Self::Table(names) | Self::TableCriteria(names) | Self::Drop(names) => {
+        names.iter().map(String::as_str).collect()
+      }
     };
-    let limit = if matches!(self, Self::Table(_)) {
+    let limit = if matches!(self, Self::Table(_) | Self::TableCriteria(_)) {
       MAX_COMPARISON_MODELS
     } else {
       MAX_STORED_ESTIMATES
@@ -201,8 +204,7 @@ pub struct GaussianLogGeeDetails {
   pub covariance_correction: f64,
 }
 
-/// Additional fields for Gaussian censoring or two-step selection.
-/// The latter has separate covariance blocks. There is no joint test.
+/// Additional fields for Gaussian censoring and selection reports.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case")]
 pub enum LimitedOutcomeDetails {
@@ -213,6 +215,7 @@ pub enum LimitedOutcomeDetails {
     scale: tabdat_stats::TobitScale,
   },
   HeckmanTwoStep(Box<SelectionStageReport>),
+  HeckmanMl(Box<JointSelectionReport>),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -223,7 +226,8 @@ pub struct SelectionStageReport {
   pub selection_covariance: String,
   pub selection_covariance_parameter_names: Vec<String>,
   pub selection_covariance_matrix: Vec<Vec<f64>>,
-  pub selection_log_likelihood: f64,
+  /// Available only for the separate first-stage probit.
+  pub selection_log_likelihood: Option<f64>,
   pub excluded_selection_predictors: Vec<String>,
   pub selected_count: usize,
   pub unselected_count: usize,
@@ -232,10 +236,49 @@ pub struct SelectionStageReport {
   pub rho: f64,
 }
 
+/// The outer matrix retains the complete joint covariance in prefixed
+/// outcome, selection, lnsigma, athrho order. This block also gives the
+/// transformed parameters and the same-sample independence comparison.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JointSelectionReport {
+  #[serde(flatten)]
+  pub stage: SelectionStageReport,
+  pub ancillary_coefficients: Vec<tabdat_stats::LogitEstimate>,
+  pub sigma_standard_error: f64,
+  pub sigma_confidence_interval: [f64; 2],
+  pub rho_standard_error: f64,
+  pub rho_confidence_interval: [f64; 2],
+  pub lambda: f64,
+  pub lambda_standard_error: f64,
+  pub lambda_confidence_interval: [f64; 2],
+  pub independent_log_likelihood: f64,
+  pub independence_lr_chi_square: f64,
+  pub independence_lr_p_value: f64,
+}
+
+/// Descriptive information criteria using the author table's coefficient
+/// count convention, including estimated structural ancillary terms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EstimateCriteria {
+  pub name: String,
+  pub parameter_count: usize,
+  pub parameter_count_convention: String,
+  pub aic: Option<f64>,
+  pub bic: Option<f64>,
+}
+
 impl EstimateSnapshot {
+  pub fn joint_selection(&self) -> Option<&JointSelectionReport> {
+    match &self.limited_outcome {
+      Some(LimitedOutcomeDetails::HeckmanMl(s)) => Some(s),
+      _ => None,
+    }
+  }
+
   pub fn selection_stage(&self) -> Option<&SelectionStageReport> {
     match &self.limited_outcome {
       Some(LimitedOutcomeDetails::HeckmanTwoStep(s)) => Some(s),
+      Some(LimitedOutcomeDetails::HeckmanMl(s)) => Some(&s.stage),
       _ => None,
     }
   }
@@ -342,6 +385,8 @@ pub struct EstimateSnapshot {
 pub struct EstimateTableResult {
   /// Column order is exactly the explicit request, not registry sort order.
   pub models: Vec<EstimateSnapshot>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub criteria: Option<Vec<EstimateCriteria>>,
   /// First-seen union; absent model terms are unavailable, never zero.
   pub parameter_names: Vec<String>,
 }
@@ -373,6 +418,12 @@ mod tests {
       );
     }
     assert!(EstimatesCommand::Table(vec![]).validate().is_err());
+    assert!(EstimatesCommand::TableCriteria(vec![]).validate().is_err());
+    assert!(
+      EstimatesCommand::TableCriteria((0..9).map(|i| format!("m{i}")).collect())
+        .validate()
+        .is_err()
+    );
     assert!(
       EstimatesCommand::Drop(vec!["a".into(), "a".into()])
         .validate()
@@ -424,6 +475,7 @@ mod tests {
         covariance: GaussianGeeReportCovariance::Sandwich,
       },
       EstimatesCommand::Table(vec!["two".into(), "one".into()]),
+      EstimatesCommand::TableCriteria(vec!["two".into(), "one".into()]),
       EstimatesCommand::Drop(vec!["one".into()]),
     ] {
       let text = serde_json::to_string(&command).unwrap();

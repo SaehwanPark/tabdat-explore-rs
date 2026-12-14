@@ -53,6 +53,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with explicit mean formulas, joint scale inference and saved comparisons.
 - [Four censored-outcome and selection comparisons](examples/mma16p1tobit/comparisons.md)
   with saved Tobit and corrected Heckman two-step reports.
+  [RAND expenditure](examples/mma16p3selection/reports.md) adds joint
+  selection, an independence test and optional AIC and BIC.
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.

@@ -410,6 +410,18 @@ fn stored_tobit_retains_joint_scale_and_rejects_ambiguous_names_without_mutation
   let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table censor") else {
     panic!("table")
   };
+  let ExecutionResult::EstimateTable(with_criteria) =
+    run(&mut s, "estimates table censor, criteria")
+  else {
+    panic!("criteria")
+  };
+  let values = with_criteria.criteria.unwrap();
+  assert_eq!(values[0].parameter_count, 4);
+  close(values[0].aic.unwrap(), 8.0 - 2.0 * fit.log_likelihood);
+  close(
+    values[0].bic.unwrap(),
+    4.0 * (fit.observation_count as f64).ln() - 2.0 * fit.log_likelihood,
+  );
   let report = &table.models[0];
   assert_eq!(
     report.covariance_parameter_names,

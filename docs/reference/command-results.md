@@ -72,10 +72,10 @@ does not invent covariance, operation or materialization tracking. See `help sta
 ## Named fit reports and comparison
 
 `estimates store NAME` snapshots a successful current supported fit into a
-session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, lower Gaussian Tobit, corrected Heckman two-step, Poisson, NB2,
+session-local report registry covering OLS, WLS, diagonal GLS, 2SLS, logit, probit, lower Gaussian Tobit, joint ML and corrected two-step Heckman, Poisson, NB2,
 ordinary or Gaussian explicit-formula NLS, model-based linear FE/RE, classical or HC1 Between, conditional Poisson FE,
 shared-gamma or normal-intercept Poisson RE, and explicitly selected Gaussian
-or Poisson GEE inference. `estimates table NAME [NAME ...]`
+or Poisson GEE inference. `estimates table NAME [NAME ...] [, criteria]`
 returns the explicitly requested columns in that order; `estimates drop NAME
 [NAME ...]` removes reports only. Names are case-sensitive ASCII identifiers of
 1–32 bytes. At most 32 stored reports, 64 coefficients per report, 1–8 unique
@@ -108,7 +108,7 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   ordinary OLS R². Weighted fit measures depend on the weights. Structural
   residuals use observed endogenous regressors. WLS, diagonal GLS and 2SLS
   have null likelihood and convention. See the [source and R checks](../../examples/mma04linear/README.md).
-  Gaussian Tobit and corrected two-step reports add `limited_outcome`.
+  Gaussian Tobit and both Heckman reports add `limited_outcome`.
   Other families omit this optional field. Normal coefficient inference
   has no residual df. The union limit of 64 counts probit selection terms
   separately from outcome terms even when names match. `parameter_names`
@@ -134,6 +134,32 @@ CLI-v1 adds three result types, with the existing envelope version/shapes unchan
   and `rho`. The two equations share the intercept setting. Joint log
   likelihood and its convention are null. No cross-equation covariance
   or test is supplied.
+
+  For `estimator: "heckman_ml"`, `limited_outcome.method` is `heckman_ml`.
+  N and the common sample refer to the selection equation. The common
+  coefficients hold the outcome terms. The full joint covariance uses
+  `outcome:` and `selection:` prefixes and ends in `lnsigma`, `athrho`.
+  These two terms count toward the 64-term union separately. The
+  selection block retains its own covariance submatrix and a null
+  `selection_log_likelihood`. The extra block also holds
+  `ancillary_coefficients`, `sigma`, `rho`, `lambda`, their
+  `_standard_error` and `_confidence_interval` fields, plus
+  `independent_log_likelihood`, `independence_lr_chi_square` and
+  `independence_lr_p_value` for the one-df test of independence.
+  The fit allows 66 parameters. Saving requires at most 64.
+
+  `criteria` opts into an ordered `criteria` array in `EstimateTableResult`.
+  It is absent for existing table calls. Each element supplies `name`,
+  `parameter_count`, `parameter_count_convention`, `aic` and `bic`.
+  AIC is 2k − 2 log L and BIC is k log N − 2 log L. Classical OLS uses
+  k coefficients, omitting the profiled variance as in the source.
+  Model-based binary fits count their Bernoulli coefficients. Tobit
+  includes log sigma and joint ML includes both ancillary coordinates.
+  Two-step counts both blocks, including the Mills coefficient. It has
+  no joint likelihood. Both criteria are null when likelihood is absent.
+  Other estimators and robust or clustered fits reject this option.
+  The table command has read-only effects. Compare only like likelihoods,
+  outcomes and samples. See [RAND Table 16.1](../../examples/mma16p3selection/reports.md).
 
   NB2 additionally adds an optional `nb2` block with fixed-term offset/exposure identity, selected
   covariance correction, zero/count sum, refitted-dispersion null metadata,

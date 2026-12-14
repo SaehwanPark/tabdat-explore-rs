@@ -3,12 +3,12 @@
 Installed syntax:
 - `estimates store NAME`
 - `estimates store NAME, covariance(working)` or `covariance(sandwich)` (Gaussian or Poisson GEE)
-- `estimates table NAME [NAME ...]`
+- `estimates table NAME [NAME ...] [, criteria]`
 - `estimates drop NAME [NAME ...]`
 
 Keep immutable reporting snapshots of successful current OLS, WLS,
 diagonal GLS, 2SLS, logit,
-probit, Tobit, two-step Heckman, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
+probit, Tobit, joint ML or two-step Heckman, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
 FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
 
@@ -21,8 +21,21 @@ coefficients include the Mills coefficient. The estimate retains corrected
 outcome covariance and the selection probit as separate blocks with two
 fit-time samples. Selection and outcome names count separately toward
 the 64-term union limit. Only the probit has a log likelihood. There is
-no joint likelihood or cross-equation test. The default joint ML fit
-does not support named reports.
+no joint likelihood or cross-equation test. After default `heckman`, the saved
+report uses joint observed information in outcome, selection, `lnsigma`,
+`athrho` order and includes the likelihood-ratio test of rho = 0.
+
+Use `estimates table name1 name2, criteria` to display coefficient counts,
+AIC = −2 log L + 2k and BIC = −2 log L + k log N. This option supports
+classical OLS, model-based logit and probit, Tobit and both Heckman methods.
+The MMA Table 16.1 convention counts OLS coefficients and excludes
+the profiled residual variance. For Tobit and joint selection, k includes
+the fitted ancillary coordinates. Two-step counts the two coefficient
+blocks including the Mills coefficient, leaving both criteria unavailable.
+AIC and BIC also stay unavailable when a likelihood is undefined.
+Compare only models for the same response, likelihood basis and sample.
+The two parts of a two-part model have different response and sample
+definitions. Their individual criteria cannot rank the parts.
 
 ```text
 tobit ycens lnwage, ll(0)

@@ -520,7 +520,7 @@ fn parse_estimates_command(body: &str) -> Result<Command, ParseError> {
     .collect();
   let syntax = || {
     ParseError::new(
-      "estimates expects store NAME [, covariance(working|sandwich)], table NAME [NAME ...], or drop NAME [NAME ...]; covariance() requires Gaussian GEE or Poisson GEE; restore is not installed",
+      "estimates expects store NAME [, covariance(working|sandwich)], table NAME [NAME ...] [, criteria], or drop NAME [NAME ...]; covariance() requires Gaussian GEE or Poisson GEE; restore is not installed",
     )
   };
   let Some(action) = tokens.first() else {
@@ -541,6 +541,9 @@ fn parse_estimates_command(body: &str) -> Result<Command, ParseError> {
     }
     ("store", None) if names.len() == 1 => EstimatesCommand::Store(names[0].clone()),
     ("table", None) => EstimatesCommand::Table(names),
+    ("table", Some(option)) if option.eq_ignore_ascii_case("criteria") => {
+      EstimatesCommand::TableCriteria(names)
+    }
     ("drop", None) => EstimatesCommand::Drop(names),
     _ => return Err(syntax()),
   };

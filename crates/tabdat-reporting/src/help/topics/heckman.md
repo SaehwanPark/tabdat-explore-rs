@@ -17,7 +17,11 @@ general tests and prediction uncertainty are unavailable.
 For `twostep`, `estimates store NAME` saves both stages for `estimates table`.
 N counts the eligible probit sample. Inspect the selected count and the
 two covariance blocks separately. There is no joint two-step likelihood.
-Named reports are unavailable after the default joint ML fit.
+After default joint ML, a report keeps both equations and their full
+joint covariance, including `lnsigma` and `athrho`. It also retains
+the selected rows, scale and correlation and the test of independence.
+Use `estimates table NAME, criteria` for the coefficient count and
+joint-likelihood AIC and BIC. The report limit is 64 total parameters.
 
 ## Sample and model
 

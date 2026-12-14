@@ -108,19 +108,36 @@ gradient <- function(psi) -loglik_score(psi*scales)$score*scales/n
 ml <- optim(start/scales,objective,gr=gradient,method="BFGS",
             control=list(maxit=500,reltol=1e-14))
 if (ml$convergence!=0L) stop("base-R BFGS did not converge")
-psi <- ml$par
-theta <- psi*scales
-ml_fit <- loglik_score(theta)
-if (max(abs(ml_fit$score*scales))/n>2e-7) stop("base-R joint score exceeds the reference gate")
-information <- matrix(0,length(theta),length(theta))
-for (j in seq_along(psi)) {
-  h <- 2e-5*(1+abs(psi[j])); plus <- minus <- psi
-  plus[j] <- plus[j]+h; minus[j] <- minus[j]-h
-  plus_score <- loglik_score(plus*scales)$score*scales
-  minus_score <- loglik_score(minus*scales)$score*scales
-  information[,j] <- -(plus_score-minus_score)/(2*h)
+# BFGS stops on relative likelihood improvement. Refine against the score
+# so that comparisons of small tail probabilities are meaningful. The
+# Hessian is computed from central score differences at two step sizes.
+observed <- function(psi) {
+  derivative <- function(j,h) {
+    plus <- minus <- psi
+    plus[j] <- plus[j]+h
+    minus[j] <- minus[j]-h
+    (loglik_score(minus*scales)$score-loglik_score(plus*scales)$score)*scales/(2*h)
+  }
+  info <- vapply(seq_along(psi),function(j) {
+    h <- 2e-4*(1+abs(psi[j]))
+    (4*derivative(j,h/2)-derivative(j,h))/3
+  },numeric(length(psi)))
+  stopifnot(max(abs(info-t(info)))/max(abs(info))<1e-8)
+  (info+t(info))/2
 }
-information <- (information+t(information))/2
+psi <- ml$par
+for (iteration in 1:5) {
+  theta <- psi*scales
+  ml_fit <- loglik_score(theta)
+  information <- observed(psi)
+  invisible(chol(information))
+  step <- solve(information,ml_fit$score*scales)
+  if (max(abs(ml_fit$score*scales))/n<1e-12 && max(abs(step)/(1+abs(psi)))<1e-11) break
+  if (iteration==5) stop("base-R joint fit failed the score or Newton step check")
+  candidate <- psi+step
+  stopifnot(objective(candidate)<=objective(psi)+64*.Machine$double.eps*(1+abs(objective(psi))))
+  psi <- candidate
+}
 covariance_scaled <- solve(information)
 ml_covariance <- diag(scales)%*%covariance_scaled%*%diag(scales)
 beta <- theta[seq_len(p)]
