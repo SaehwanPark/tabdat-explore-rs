@@ -155,8 +155,9 @@ impl Command {
       Command::Truncreg { .. } => "truncreg",
       Command::Heckman { .. } => "heckman",
       Command::Nl { .. } => "nl",
-      Command::Streg { .. } => "streg",
-      Command::Stcox { .. } => "stcox",
+      Command::Stset { .. } => "stset",
+      Command::Streg { .. } | Command::DeclaredStreg { .. } => "streg",
+      Command::Stcox { .. } | Command::DeclaredStcox { .. } => "stcox",
       Command::Stcif { .. } => "stcif",
       Command::Spregress { .. } => "spregress",
       Command::Lasso { .. } => "lasso",
@@ -224,7 +225,9 @@ impl Command {
       Command::Reshape { .. } => &[CommandEffect::Read, CommandEffect::Write],
       Command::Panel { .. } => &[CommandEffect::Control],
       Command::Sureg { .. } | Command::Reg3 { .. } => &[CommandEffect::Read],
-      Command::Svyset { .. } => &[CommandEffect::Read, CommandEffect::Control],
+      Command::Svyset { .. } | Command::Stset { .. } => {
+        &[CommandEffect::Read, CommandEffect::Control]
+      }
       Command::Svy { .. } | Command::SvyRegress { .. } | Command::SvyGlm { .. } => {
         &[CommandEffect::Read]
       }
@@ -317,9 +320,11 @@ impl Command {
       Command::Truncreg { .. } => &[CommandEffect::Read],
       Command::Heckman { .. } => &[CommandEffect::Read],
       Command::Nl { .. } => &[CommandEffect::Read],
-      Command::Streg { .. } | Command::Stcox { .. } | Command::Stcif { .. } => {
-        &[CommandEffect::Read]
-      }
+      Command::Streg { .. }
+      | Command::DeclaredStreg { .. }
+      | Command::DeclaredStcox { .. }
+      | Command::Stcox { .. }
+      | Command::Stcif { .. } => &[CommandEffect::Read],
       Command::Spregress { .. } => &[CommandEffect::Read],
       Command::Lasso { .. } => &[CommandEffect::Read],
       Command::Postlasso { .. } => &[CommandEffect::Read],

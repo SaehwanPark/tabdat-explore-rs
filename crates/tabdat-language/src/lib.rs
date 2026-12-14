@@ -3,6 +3,7 @@
 mod lpoly;
 pub mod script;
 mod stcox;
+mod stset;
 mod sureg;
 mod survey;
 mod tabulate;
@@ -203,6 +204,12 @@ fn parse_command_with_depth(input: &str, depth: usize) -> Result<Command, ParseE
     .unwrap_or("")
     .to_ascii_lowercase();
 
+  if first_word == "stset" || first_word.starts_with("stset,") {
+    return stset::parse(&command[5..]);
+  }
+  if first_word.starts_with("stcox,") {
+    return stcox::parse(&command[5..]);
+  }
   if first_word == "reg3" {
     return sureg::parse_reg3(&command[4..]);
   }
@@ -5599,12 +5606,14 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     .transpose()?
     .unwrap_or_default();
 
+  let declared =
+    !options.iter().any(|o| o.name == "failure") && options.iter().any(|o| o.name == "dist");
   let parts = parse_simple_body(argument_body, false)?;
   if parts.has_condition
     || parts.has_options
     || parts.has_assignment
     || parts.missing_condition_expression
-    || parts.arguments.len() < 2
+    || parts.arguments.len() < if declared { 1 } else { 2 }
   {
     return Err(ParseError::new(syntax));
   }
@@ -5643,7 +5652,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     .iter()
     .filter(|option| option.name == "failure")
     .collect::<Vec<_>>();
-  if failure_matches.is_empty() {
+  if !declared && failure_matches.is_empty() {
     return Err(ParseError::new("streg option failure expects one variable"));
   }
   if failure_matches.len() > 1 {
@@ -5651,12 +5660,13 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
       "streg option failure may only be supplied once",
     ));
   }
-  let failure_variable = match &failure_matches[0].value {
-    UseOptionValue::Identifiers(values) => {
+  let failure_variable = match failure_matches.first().map(|o| &o.value) {
+    None => None,
+    Some(UseOptionValue::Identifiers(values)) => {
       if values.len() != 1 {
         return Err(ParseError::new("streg option failure expects one variable"));
       }
-      values[0].clone()
+      Some(values[0].clone())
     }
     _ => {
       return Err(ParseError::new("streg option failure expects variables"));
@@ -5760,6 +5770,18 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
   }
 
   let include_intercept = !options.iter().any(|option| option.name == "noconstant");
+  let Some(failure_variable) = failure_variable else {
+    return Ok(Command::DeclaredStreg {
+      command: DeclaredStregCommand {
+        predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
+        distribution,
+        frailty,
+        robust,
+        cluster_variable,
+        include_intercept,
+      },
+    });
+  };
   let time_variable = parts.arguments[0].text.clone();
   let predictors = parts.arguments[1..]
     .iter()
@@ -16619,7 +16641,7 @@ mod tests {
         "streg option dist expects one value",
       ),
       (
-        "streg time age, dist(weibull)",
+        "streg time age, robust",
         "streg option failure expects one variable",
       ),
     ];

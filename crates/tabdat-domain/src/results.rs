@@ -169,6 +169,8 @@ pub struct StatusResult {
   pub panel_metadata: Option<crate::PanelMetadata>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub survey_metadata: Option<crate::SurveySpecification>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub survival_metadata: Option<crate::SurvivalDeclaration>,
   pub data_initialized: bool,
   pub dataset: Option<DatasetInfo>,
   pub active_table_name: Option<String>,
@@ -1274,6 +1276,7 @@ pub enum ExecutionResult {
   XtSum(XtSumResult),
   Panel(PanelResult),
   Svyset(Box<crate::SvysetResult>),
+  Stset(Box<crate::StsetResult>),
   Svy(Box<crate::SvyResult>),
   SurveyRegression(Box<crate::SurveyRegressionResult>),
   Sureg(Box<crate::SuregResult>),

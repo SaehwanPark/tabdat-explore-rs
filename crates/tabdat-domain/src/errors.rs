@@ -561,6 +561,7 @@ pub enum RuntimeError {
   StregFailed(String),
   /// Invalid Cox request or failed regular partial-likelihood fit.
   StcoxFailed(String),
+  StsetFailed(String),
   /// Invalid time or cause data for the competing-incidence report.
   StcifFailed(String),
   /// Invalid explicit-formula NLS request, numeric failure or unsupported prediction.
@@ -1355,6 +1356,7 @@ impl fmt::Display for RuntimeError {
       ),
       Self::TobitFailed(message) => write!(formatter, "tobit: {message}"),
       Self::StregFailed(message) => write!(formatter, "streg: {message}"),
+      Self::StsetFailed(message) => write!(formatter,"stset: {message}"),
       Self::StcoxFailed(message) => write!(formatter, "stcox: {message}"),
       Self::StcifFailed(message) => write!(formatter, "stcif: {message}"),
       Self::NlFailed(message) => write!(formatter, "nl: {message}"),

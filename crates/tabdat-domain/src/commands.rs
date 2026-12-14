@@ -359,6 +359,16 @@ pub enum Command {
   Streg { command: StregCommand },
   /// Fit Cox proportional hazards with Breslow ties and no intercept.
   Stcox { command: StcoxCommand },
+  /// Cox predictors evaluated against the active survival declaration.
+  DeclaredStcox {
+    command: crate::DeclaredStcoxCommand,
+  },
+  /// Parametric single-spell fit using the active survival declaration.
+  DeclaredStreg {
+    command: crate::DeclaredStregCommand,
+  },
+  /// Declare or inspect the risk histories on one table.
+  Stset { command: crate::StsetCommand },
   /// Report entry-zero Aalen–Johansen competing incidence.
   Stcif {
     time_variable: String,
