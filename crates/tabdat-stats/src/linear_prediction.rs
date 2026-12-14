@@ -192,6 +192,24 @@ impl LinearIndexInference {
     Ok(result)
   }
 
+  /// A nonlinear contrast supplies its own center and gradient. The covariance
+  /// of the identified choice coefficients must be symmetric positive definite.
+  pub(crate) fn normal_delta(
+    k: usize,
+    covariance: &[Vec<f64>],
+    level: Option<f64>,
+  ) -> Result<Self, StatsError> {
+    let fit = Self::normal(vec![0.; k], covariance.to_vec(), level)?;
+    let r = &fit.correlations;
+    for i in 0..k {
+      if (0..i).any(|j| (r[i][j] - r[j][i]).abs() > 1e-10) {
+        return Err(failed("asymmetric choice covariance"));
+      }
+    }
+    crate::matrix::scaled_cholesky(r, "choice covariance")?;
+    Ok(fit)
+  }
+
   /// The design includes an initial one if and only if the fit has a constant.
   pub fn predict(&self, design: &[f64]) -> Result<LinearIndexPrediction, StatsError> {
     self.predict_with_offset(design, 0.)

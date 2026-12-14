@@ -455,7 +455,9 @@ pub fn fit_multinomial_logit(
   })
 }
 
-fn result_layout(result: &MultinomialLogitResult) -> Result<(usize, Vec<usize>), StatsError> {
+pub(crate) fn result_layout(
+  result: &MultinomialLogitResult,
+) -> Result<(usize, Vec<usize>), StatsError> {
   let k = result.predictor_names.len() + usize::from(result.include_intercept);
   let levels = &result.category_levels;
   if k == 0
