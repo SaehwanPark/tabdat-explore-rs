@@ -341,6 +341,68 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn did_report(r: &tabdat_stats::DidResult) -> String {
+  use tabdat_stats::CovarianceType;
+  let covariance = match &r.covariance.covariance_type {
+    CovarianceType::NonRobust => "nonrobust (classical)".to_owned(),
+    CovarianceType::RobustHc1 => {
+      "robust (row HC1, no allowance for within-unit dependence)".to_owned()
+    }
+    CovarianceType::Cluster(id) => format!(
+      "cluster({}) (unit CR1, assumes many independent units)",
+      id.escape_debug()
+    ),
+  };
+  let controls = if r.controls.is_empty() {
+    String::new()
+  } else {
+    format!(
+      " on {}",
+      r.controls
+        .iter()
+        .map(|v| v.escape_debug().to_string())
+        .collect::<Vec<_>>()
+        .join(" ")
+    )
+  };
+  let mut text = format!(
+    "Model: did {}{} (treat={}, post={})\nEstimator: did_twfe (unit and time fixed effects)\nCovariance: {}\nCandidates = {}, complete = {}, used = {}, groups = {} ({} treated), periods = {} ({} pre)\nResidual df = {}, Student t df = {}\nRaw difference in changes = {}\n",
+    r.outcome.escape_debug(),
+    controls,
+    r.treatment_variable.escape_debug(),
+    r.post_variable.escape_debug(),
+    covariance,
+    r.sample.total_observations,
+    r.complete_observations,
+    r.observation_count,
+    r.group_count,
+    r.treated_units,
+    r.period_count,
+    r.pre_period_count,
+    r.df_residual,
+    r.inference_degrees_of_freedom,
+    r.raw_diff_in_diff
+  );
+  text
+    .push_str("Variable\tEstimate\tStd. error\tt\tP(two-sided)\tCI lower (95%)\tCI upper (95%)\n");
+  for b in &r.coefficients {
+    writeln!(
+      text,
+      "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+      b.name.escape_debug(),
+      b.value,
+      b.standard_error,
+      optional_number(b.statistic),
+      optional_number(b.p_value),
+      optional_number(b.confidence_lower),
+      optional_number(b.confidence_upper)
+    )
+    .unwrap();
+  }
+  text.push_str("Causal interpretation requires parallel untreated trends and no anticipation.\n");
+  text
+}
+
 fn panel_logit_report(r: &tabdat_stats::PanelLogitResult) -> String {
   let covariance = if r.robust {
     "Unit score sandwich, G/(G-1), many independent units required"
@@ -4965,6 +5027,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::Did(result) => did_report(result),
     ExecutionResult::PanelLogit(result) => panel_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
     ExecutionResult::ZeroInflated(result) => zero_inflated_report(result),

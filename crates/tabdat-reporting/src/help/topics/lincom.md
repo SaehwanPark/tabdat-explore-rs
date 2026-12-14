@@ -1,5 +1,8 @@
 # lincom
 
+After `did`, use `did_interaction` and any fitted control names.
+The absorbed effects are excluded. Unit CR1 uses G−1 degrees of freedom.
+
 After `xtreg ..., be`, both `intercept` and `_cons` name the constant.
 Inference uses the selected classical or HC1 mean-row covariance and
 G-p-1 denominator df for G retained units and p slopes.

@@ -1608,6 +1608,7 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d".to_owned(),
         post_variable: "t".to_owned(),
         robust: false,
+        cluster_variable: None,
       },
     }
   );
@@ -1620,6 +1621,7 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d".to_owned(),
         post_variable: "t".to_owned(),
         robust: true,
+        cluster_variable: None,
       },
     }
   );
@@ -1632,6 +1634,7 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d".to_owned(),
         post_variable: "t".to_owned(),
         robust: false,
+        cluster_variable: None,
       },
     }
   );
@@ -1644,6 +1647,7 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d".to_owned(),
         post_variable: "t".to_owned(),
         robust: false,
+        cluster_variable: None,
       },
     }
   );
@@ -1656,6 +1660,7 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d var".to_owned(),
         post_variable: "t var".to_owned(),
         robust: false,
+        cluster_variable: None,
       },
     }
   );
@@ -1668,11 +1673,29 @@ fn did_parses_bounded_estimator_forms() {
         treatment_variable: "d".to_owned(),
         post_variable: "t".to_owned(),
         robust: false,
+        cluster_variable: None,
       },
     }
   );
 }
 
+#[test]
+fn did_allows_one_cluster_instead_of_observation_robust() {
+  let Command::Did { command } =
+    parse_command("did y x, treat(d) post(t) cluster(person)").unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(command.cluster_variable.as_deref(), Some("person"));
+  for option in [
+    "cluster",
+    "cluster(a b)",
+    "cluster(id) robust",
+    "cluster(id) cluster(id)",
+  ] {
+    assert!(parse_command(&format!("did y, treat(d) post(t) {option}")).is_err());
+  }
+}
 #[test]
 fn did_preserves_bounded_parser_diagnostics() {
   let cases = [

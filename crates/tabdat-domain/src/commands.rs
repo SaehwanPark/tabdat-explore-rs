@@ -211,7 +211,7 @@ pub enum Command {
   XtLogit { command: XtLogitCommand },
   /// Fit a locally weighted regression smoother (execution is deferred).
   Lowess { command: LowessCommand },
-  /// Fit a difference-in-differences model (execution is deferred).
+  /// Fit a common-adoption two-way fixed-effects difference-in-differences model.
   Did { command: DidCommand },
   /// Fit a doubly robust difference-in-differences model (execution is deferred).
   DrDid { command: DrDidCommand },
@@ -1601,8 +1601,7 @@ pub struct LowessCommand {
   pub bandwidth: String,
 }
 
-/// The parser-only `did` difference-in-differences estimator form retained for a later
-/// statistical runtime slice.
+/// Common-adoption two-way fixed-effects difference in differences.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DidCommand {
   /// The dependent variable.
@@ -1613,8 +1612,11 @@ pub struct DidCommand {
   pub treatment_variable: String,
   /// Post-treatment time period indicator variable.
   pub post_variable: String,
-  /// Request robust covariance in the eventual runtime.
+  /// Observation-level HC1 with both effects counted.
   pub robust: bool,
+  /// One-way CR1 by the declared unit.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub cluster_variable: Option<String>,
 }
 
 /// The doubly robust difference-in-differences estimator methods.

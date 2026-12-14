@@ -59,6 +59,10 @@ Chapter 25 analyses, nor a general treatment-effects command.
 
 ## Paired before/after and difference-in-differences
 
+The [native panel DID example](did.md) fits the same earnings contrast
+with person and time effects. It compares three covariance choices
+and explains the small difference from the stacked cluster correction.
+
 [`paired.td`](paired.td) completes the two time-comparison point estimates in
 Table 25.4 using two records per person, ordered by source ordinal and 1975
 then 1978. The 185-person before/after coefficient is the treated group's mean

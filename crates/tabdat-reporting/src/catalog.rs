@@ -892,23 +892,11 @@ fn get_command_schema(
       syntax: "describe".to_string(),
     }),
     "did" => Ok(CommandSchemaResult {
-      arguments: vec![ArgumentDescriptor {
-        name: "depvar".to_string(),
-        required: true,
-      }],
-      help_topic,
-      name: "did".to_string(),
-      options: vec![
-        OptionDescriptor {
-          name: "treat".to_string(),
-          required: false,
-        },
-        OptionDescriptor {
-          name: "post".to_string(),
-          required: false,
-        },
-      ],
-      syntax: "did y [, treat(var) post(var)]".to_string(),
+      arguments:vec![ArgumentDescriptor{name:"depvar".into(),required:true},ArgumentDescriptor{name:"controls".into(),required:false}],
+      help_topic,name:"did".to_string(),
+      options:vec![OptionDescriptor{name:"treat".into(),required:true},OptionDescriptor{name:"post".into(),required:true},
+        OptionDescriptor{name:"robust".into(),required:false},OptionDescriptor{name:"cluster".into(),required:false}],
+      syntax:"did y [controls], treat(var) post(var) [robust | cluster(id)]".into(),
     }),
     "dml" => Ok(CommandSchemaResult {
       arguments: vec![
@@ -1076,7 +1064,7 @@ fn get_command_schema(
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
+      syntax: "estat did | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![

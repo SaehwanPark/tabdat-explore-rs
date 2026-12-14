@@ -7938,7 +7938,12 @@ fn parse_did_command(body: &str) -> Result<Command, ParseError> {
     .unwrap_or_default();
   let mut unsupported = options
     .iter()
-    .filter(|option| !matches!(option.name.as_str(), "treat" | "post" | "robust"))
+    .filter(|option| {
+      !matches!(
+        option.name.as_str(),
+        "treat" | "post" | "robust" | "cluster"
+      )
+    })
     .map(|option| option.name.as_str())
     .collect::<Vec<_>>();
   unsupported.sort_unstable();
@@ -8015,6 +8020,14 @@ fn parse_did_command(body: &str) -> Result<Command, ParseError> {
 
   let robust = options.iter().any(|option| option.name == "robust");
 
+  let cluster_variable = options
+    .iter()
+    .any(|o| o.name == "cluster")
+    .then(|| parse_var_option("cluster"))
+    .transpose()?;
+  if robust && cluster_variable.is_some() {
+    return Err(ParseError::new("did cannot combine robust and cluster"));
+  }
   Ok(Command::Did {
     command: DidCommand {
       outcome,
@@ -8022,6 +8035,7 @@ fn parse_did_command(body: &str) -> Result<Command, ParseError> {
       treatment_variable,
       post_variable,
       robust,
+      cluster_variable,
     },
   })
 }
@@ -18673,6 +18687,7 @@ mod tests {
           treatment_variable: "d".to_string(),
           post_variable: "t".to_string(),
           robust: false,
+          cluster_variable: None,
         },
       }
     );
@@ -18685,6 +18700,7 @@ mod tests {
           treatment_variable: "d".to_string(),
           post_variable: "t".to_string(),
           robust: true,
+          cluster_variable: None,
         },
       }
     );
@@ -18697,6 +18713,7 @@ mod tests {
           treatment_variable: "d".to_string(),
           post_variable: "t".to_string(),
           robust: false,
+          cluster_variable: None,
         },
       }
     );
@@ -18709,6 +18726,7 @@ mod tests {
           treatment_variable: "d".to_string(),
           post_variable: "t".to_string(),
           robust: false,
+          cluster_variable: None,
         },
       }
     );
@@ -18721,6 +18739,7 @@ mod tests {
           treatment_variable: "d var".to_string(),
           post_variable: "t var".to_string(),
           robust: false,
+          cluster_variable: None,
         },
       }
     );
@@ -18733,6 +18752,7 @@ mod tests {
           treatment_variable: "d".to_string(),
           post_variable: "t".to_string(),
           robust: false,
+          cluster_variable: None,
         },
       }
     );
