@@ -65,7 +65,11 @@ Rscript "$q/gmm_inference.R"
 python3 "$q/check_gmm_inference.py"
 ```
 
-The [script](gmm_inference.td) estimates both equations and tests
+The [script](gmm_inference.td) saves `base` and `stacked` and compares them
+with `estimates table base stacked`. Both columns retain the 532 group IDs,
+their respective instrument lists and the fixed-weight covariance. The
+checker matches all saved terms and tests to the original fits.
+The script estimates both equations and tests
 `dlnwg = 0.1` and `dkids = 0` jointly. It also combines a 0.1 change
 in log wages and one additional child, holding other regressors fixed.
 The estimates describe a structural change in log hours under the model.

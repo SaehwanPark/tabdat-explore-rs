@@ -60,6 +60,18 @@ Only the residual needs the outcome. Excluded instruments, cluster IDs and
 the original observation order are unnecessary for scoring. Fixed-design
 intervals omit future disturbances and uncertainty about endogenous inputs.
 
+## Reading the comparison table
+
+Run `estimates store pilot` after the 2SLS command and `estimates store twostep`
+after GMM. Use `estimates table pilot twostep`. The first column uses t
+inference with the 2SLS correction. The second uses asymptotic normal z with
+the fixed-weight HC0 or CR0 sandwich. The instrument roles and cluster
+variables are shown per model. The three Hansen J rows apply to overidentified
+GMM columns. The checker verifies the named estimates against the original
+coefficient and covariance entries and compares retained indices and groups
+across columns. A comparison makes no test of the difference between estimators.
+Equal row counts alone cannot establish common samples.
+
 ## Which weight is used?
 
 `ivregress gmm` requires `robust` (independent rows) or `cluster(id)`.

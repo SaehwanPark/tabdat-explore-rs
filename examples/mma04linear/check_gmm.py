@@ -39,6 +39,29 @@ def check(key, n, jsonl, index):
 
   fit = get("LinearGmmResult")
   sample = fit["sample"]
+  first, second = get("EstimateTableResult")["models"]
+  source = get("RegressionResult")
+  assert first["estimator"] == "2sls" and first["reference_distribution"] == "student_t"
+  for field in ("coefficients", "covariance_matrix", "covariance_parameter_names", "observation_count"):
+    assert first[field] == source[field]
+  # RegressionResult includes the counts. Stored reports include row membership as well.
+  for field in ("total_observations", "dropped_observations"):
+    assert first["sample"][field] == source["sample"][field]
+  assert second["estimator"] == "two_step_linear_gmm"
+  assert second["reference_distribution"] == "asymptotic_standard_normal"
+  assert second["inference_degrees_of_freedom"] is None
+  for field in ("sample", "include_intercept", "covariance_parameter_names",
+                "observation_count", "cluster_variable", "cluster_count", "outcome", "predictors"):
+    assert second[field] == fit[field]
+  spec = second["linear_specification"]
+  assert spec["kind"] == "two_step_gmm"
+  assert spec["hansen_j"] == get("HansenJResult")
+  for field in ("exogenous", "endogenous", "instruments"):
+    assert spec[field] == first["linear_specification"][field]
+  assert second["covariance_matrix"] == fit["fixed_weight_sandwich_covariance"]
+  for copy, original in zip(second["coefficients"], fit["coefficients"], strict=True):
+    assert copy == {k: original[k] for k in ("name","value","standard_error","statistic","p_value")}
+  assert first["sample"] == second["sample"]
   assert sample["total_observations"] == fit["observation_count"] == n
   assert sample["retained_indices"] == list(range(n))
   assert sample["dropped_observations"] == 0 and sample["weights"] is None

@@ -9,9 +9,12 @@ FROM active
 """
 generate zcube = z * z * z
 ivregress 2sls y, endog(x) iv(z zcube) robust
+estimates store pilot
 estat firststage
 estat overid
 ivregress gmm y, endog(x) iv(z zcube) robust
+estimates store twostep
+estimates table pilot twostep
 estat overid
 lincom intercept + 2 * x - 1
 test (intercept = 0) (x = 0.5)

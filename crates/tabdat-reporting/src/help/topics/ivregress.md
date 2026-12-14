@@ -86,7 +86,9 @@ inverse-information SEs and objective separately. Postestimation always
 uses the fixed weight. Valid moments and strong identification are assumed.
 
 Use `predict ..., xb`, `residuals`, `stdp`, `xb se` or `xb interval` for
-the structural equation. Fit `ivregress 2sls` on the same sample for specific
+the structural equation. `estimates store` and `estimates table` compare
+the GMM sandwich and fixed-weight J with other named reports. See
+`help estimates`. Fit `ivregress 2sls` on the same sample for specific
 first-stage and weak-instrument diagnostics. See `help estat`.
 
 For 2SLS, `predict se_index, stdp` and `predict index, xb interval level(95)`
