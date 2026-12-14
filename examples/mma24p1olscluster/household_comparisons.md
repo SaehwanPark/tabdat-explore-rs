@@ -6,6 +6,8 @@ compact reporting blocks of the [companion program](https://cameron.econ.ucdavis
 at lines 135–140, then places the seven named columns side by side.
 The [OLS workflow](README.md) and [four panel reports](household_mixed_report.md)
 document the model-specific assumptions and diagnostics.
+[Compare the printed table](household_models.md) using the original DTA,
+including a separate calculation at a fixed correlation of 0.12.
 
 Of 5,999 households, 993 lack the outcome. All seven fits use the same
 5,006 households in 194 communes and the same six numeric predictors.

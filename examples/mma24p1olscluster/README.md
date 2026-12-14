@@ -3,6 +3,8 @@
 [Compare seven quantiles with commune-level covariance](../mma04p2qreg/sandwich.md)
 using this household file and the Chapter 4 two-variable specification.
 
+[Run Table 24.4 from the DTA](household_models.md) to compare the reported
+correlation, two sample sizes, commune tests and RE squared correlations.
 [Compare all seven named models](household_comparisons.md) with FE within
 fit statistics and Gaussian ML standard deviations.
 [Compare profiles across eight panel fits](profiles.md) with pointwise
