@@ -86,9 +86,14 @@ fn split_rhat(chains: &[Vec<f64>]) -> Option<f64> {
   (within > 0.0).then(|| (total / within).sqrt())
 }
 
-// Use direct biased within-chain autocovariances. The bounded trace length
-// keeps even the worst-case lag calculation small and avoids an FFT dependency.
+// Direct biased within-chain autocovariances usually need only a few lags.
+// Long, poorly mixing traces can otherwise demand quadratic work. Return an
+// unavailable ESS instead of reporting a truncated, potentially optimistic one.
 pub(crate) fn effective_size(chains: &[Vec<f64>]) -> Option<f64> {
+  effective_size_bounded(chains, 200_000_000)
+}
+
+fn effective_size_bounded(chains: &[Vec<f64>], max_products: usize) -> Option<f64> {
   let size = chains[0].len();
   let samples = size * chains.len();
   let (centers, within, total) = chain_variance(chains);
@@ -119,12 +124,19 @@ pub(crate) fn effective_size(chains: &[Vec<f64>]) -> Option<f64> {
   // antithetic end correction and cap used by posterior::ess_bulk/ess_tail.
   let mut rho = vec![0.0; size];
   let mut even = 1.0;
+  let max_lag = max_products / samples;
+  if max_lag < 1 {
+    return None;
+  }
   let mut odd = autocorrelation(1);
   rho[0] = even;
   rho[1] = odd;
   let mut lag = 0;
   while lag + 5 < size && even + odd > 0.0 {
     lag += 2;
+    if lag + 1 > max_lag {
+      return None;
+    }
     even = autocorrelation(lag);
     odd = autocorrelation(lag + 1);
     if even + odd >= 0.0 {
@@ -194,6 +206,16 @@ pub(super) fn summarize_traces(traces: &[Vec<[f64; 9]>]) -> [GaussianDiagnosticM
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_work_bound_never_truncates_a_positive_ess_sequence() {
+    let chains = vec![(0..100).map(|i| i as f64).collect::<Vec<_>>(); 2];
+    assert_eq!(effective_size_bounded(&chains, 100), None);
+    assert_eq!(effective_size_bounded(&chains, 200 * 4), None);
+    let result = effective_size(&chains);
+    assert!(result.is_some());
+    assert_eq!(effective_size_bounded(&chains, 200 * 100), result);
+  }
 
   #[test]
   fn split_rank_diagnostics_match_r_posterior() {

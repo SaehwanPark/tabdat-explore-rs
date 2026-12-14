@@ -6,6 +6,8 @@ mod design;
 mod gaussian;
 mod logit;
 pub use logit::fit_bayes_logit;
+mod sur;
+pub use sur::{BayesSurDesign, fit_bayes_sur};
 mod prediction;
 pub use prediction::BayesianPrediction;
 
@@ -93,6 +95,8 @@ pub struct BayesMcmcResult {
   /// Means subtracted when fitting the intercept prior, zeros without it.
   pub predictor_centers: Vec<f64>,
   pub sigma_prior_scale: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub sur: Option<BayesSurDesign>,
   pub ci_level: f64,
   pub estimates: Vec<BayesMcmcEstimate>,
   pub diagnostics: Vec<BayesMcmcMetrics>,
@@ -134,8 +138,12 @@ impl BayesMcmcOptions {
 
 // Deterministic separate chain streams. Response simulation uses a distinct
 // domain so no prediction consumes a fitting innovation.
+fn chain_seed(seed: u64, chain: usize) -> u64 {
+  seed.wrapping_add((chain as u64).wrapping_mul(0xD2B74407B1CE6E93))
+}
+
 fn stream(seed: u64, chain: usize) -> Variates {
-  Variates::new(seed.wrapping_add((chain as u64).wrapping_mul(0xD2B74407B1CE6E93)))
+  Variates::new(chain_seed(seed, chain))
 }
 
 fn summarize(
@@ -181,22 +189,13 @@ fn summarize(
   Ok((estimate, metrics))
 }
 
-fn report(
-  problem: &EstimationProblem,
-  options: &BayesMcmcOptions,
-  design: Design,
-  sampler: &str,
-  samples: Vec<Vec<Vec<f64>>>,
-) -> Result<BayesMcmcResult, StatsError> {
+fn summarize_parameters<'a>(
+  names: impl Iterator<Item = &'a str>,
+  samples: &[Vec<Vec<f64>>],
+) -> Result<(Vec<BayesMcmcEstimate>, Vec<BayesMcmcMetrics>), StatsError> {
   let mut estimates = Vec::new();
   let mut diagnostics = Vec::new();
-  for (j, name) in design
-    .priors
-    .iter()
-    .map(|v| v.name.as_str())
-    .chain(design.sigma_scale.map(|_| "sigma"))
-    .enumerate()
-  {
+  for (j, name) in names.enumerate() {
     let chains = samples
       .iter()
       .map(|chain| chain.iter().map(|draw| draw[j]).collect::<Vec<_>>())
@@ -205,6 +204,22 @@ fn report(
     estimates.push(point);
     diagnostics.push(metrics);
   }
+  Ok((estimates, diagnostics))
+}
+
+fn report(
+  problem: &EstimationProblem,
+  options: &BayesMcmcOptions,
+  design: Design,
+  sampler: &str,
+  samples: Vec<Vec<Vec<f64>>>,
+) -> Result<BayesMcmcResult, StatsError> {
+  let names = design
+    .priors
+    .iter()
+    .map(|v| v.name.as_str())
+    .chain(design.sigma_scale.map(|_| "sigma"));
+  let (estimates, diagnostics) = summarize_parameters(names, &samples)?;
   Ok(BayesMcmcResult {
     outcome: problem.outcome.clone(),
     predictors: problem.predictor_names.clone(),
@@ -226,6 +241,7 @@ fn report(
     priors: design.priors,
     predictor_centers: design.centers,
     sigma_prior_scale: design.sigma_scale,
+    sur: None,
     ci_level: 0.95,
     estimates,
     diagnostics,
@@ -234,6 +250,60 @@ fn report(
 }
 
 pub use gaussian::fit_bayes_gaussian;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BayesContrast {
+  pub estimate: BayesMcmcEstimate,
+  pub diagnostics: BayesMcmcMetrics,
+  pub probability_positive: f64,
+}
+
+impl BayesMcmcResult {
+  /// Apply the same affine function to each retained parameter vector.
+  /// Between-parameter dependence is preserved in the resulting chains.
+  pub fn contrast(
+    &self,
+    name: &str,
+    weights: &[f64],
+    offset: f64,
+  ) -> Result<BayesContrast, StatsError> {
+    if weights.len() != self.estimates.len()
+      || weights.is_empty()
+      || weights.iter().any(|w| !w.is_finite())
+      || !offset.is_finite()
+      || !(1..=8).contains(&self.chains)
+      || !(12..=100_000).contains(&self.draws)
+      || self.chains * self.draws > 100_000
+      || self.samples.len() != self.chains
+      || self.samples.iter().any(|chain| chain.len() != self.draws)
+    {
+      return Err(invalid("invalid posterior contrast or sample dimensions"));
+    }
+    let mut positive = 0;
+    let mut transformed = Vec::with_capacity(self.chains);
+    for chain in &self.samples {
+      let mut values = Vec::with_capacity(self.draws);
+      for draw in chain {
+        if draw.len() != weights.len() {
+          return Err(invalid("invalid retained parameter dimensions"));
+        }
+        let value = offset + dot(weights, draw);
+        if !value.is_finite() {
+          return Err(invalid("non-finite posterior contrast"));
+        }
+        positive += usize::from(value > 0.);
+        values.push(value);
+      }
+      transformed.push(values);
+    }
+    let (estimate, diagnostics) = summarize(name, &transformed)?;
+    Ok(BayesContrast {
+      estimate,
+      diagnostics,
+      probability_positive: positive as f64 / (self.draws * self.chains) as f64,
+    })
+  }
+}
 
 #[cfg(test)]
 mod tests {
