@@ -6,6 +6,9 @@ OLS, explicit Heckman two-step, and the default joint IID Gaussian Heckman ML.
 It preserves the author's year-2 restriction and ordered prepared ASCII export;
 the original `.dta` file is neither needed nor committed.
 
+[Reproduce both panels of Table 16.1](reports.md) using four named
+reports, the full joint covariance and coefficient-count AIC and BIC.
+
 ## Pinned source and preparation
 
 The three public author files are pinned by SHA-256 so a changed upstream file
@@ -60,15 +63,15 @@ python3 "$repo/examples/mma16p3selection/check_reference.py" .
 
 The R script uses only base R: `glm.fit`/observed probit information, selected
 OLS, the explicit two-step correction, an independently coded joint likelihood
-and analytic score optimized with `optim`, and a central finite difference of
-that score for the full observed information. `check_reference.py` verifies all
+and analytic score optimized with `optim`, then Newton refinement and
+two-width central differences of that score for observed information. `check_reference.py` verifies all
 source fingerprints and cells, exact sample positions, both JSON estimator
 results, all 38×38 joint covariance entries, the author log-likelihood/scale/
 correlation benchmark, and all ten source-row point projections. The R and Rust
-optimizers stop at slightly different points: this run's largest ML coefficient
-difference is 5.6e-6 and largest ML prediction difference is 7.4e-6; the checker
-uses a 1e-5 point tolerance for those quantities and a 2e-8 tolerance for full
-covariance entries. Probit, OLS, and explicit two-step quantities use tighter
+optimizers stop at slightly different points. The largest ML coefficient
+difference is below 2.12e−7 and the largest ML prediction difference
+below 3.04e−7. The checker uses a 1e−6 point tolerance for those quantities
+and 5e−9 for full covariance entries. Probit, OLS, and explicit two-step quantities use tighter
 1e-8 gates. These are explicit optimizer/reference tolerances, not author-data
 rounding applied to the Rust result.
 

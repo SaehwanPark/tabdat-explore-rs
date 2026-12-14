@@ -499,6 +499,8 @@ fn selection_terms_count_separately_toward_the_comparison_union_bound() {
   let mut s = fixture.load();
   fit(&mut s, true);
   run(&mut s, "estimates store first");
+  run(&mut s, "heckman y x, selectdep(d) select(w z)");
+  run(&mut s, "estimates store full_ml");
   let cols: Vec<_> = (0..59).map(|i| format!("c{i}")).collect();
   let mut csv = format!("out,{}\n", cols.join(","));
   for i in 0..70 {
@@ -518,6 +520,13 @@ fn selection_terms_count_separately_toward_the_comparison_union_bound() {
   let before = s.state();
   assert!(
     fail(&mut s, "estimates table over first")
+      .to_string()
+      .contains("64 coefficients")
+  );
+  // 58 distinct OLS terms, two outcome terms, three selection terms
+  // and both transformed ML coordinates exceed the limit by one.
+  assert!(
+    fail(&mut s, "estimates table exact full_ml, criteria")
       .to_string()
       .contains("64 coefficients")
   );
