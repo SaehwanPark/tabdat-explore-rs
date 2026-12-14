@@ -123,5 +123,6 @@ The independent likelihood and doubled criteria allow 1e−7 and 2e−7
 absolute respectively. Source rounding never enlarges those bounds.
 
 See the [two-part dollar predictions](twopart.md) for an original-file
-comparison. Selection retransformation, auxiliary regressions and
-collinearity checks require separate evidence.
+comparison and [selection retransformation](levels.md) for exact
+Gaussian level means and the historical approximation. Auxiliary
+regressions and collinearity checks require separate evidence.

@@ -1038,11 +1038,24 @@ likelihood at that same point. One joint score and information pass
 costs 1 + k score evaluations for k joint parameters. Line searches count
 against the same 512-evaluation budget.
 
-Current `predict` supports point-only `xb`, `pr`, `mills`, `ycond` and
+On the modeled scale, the five point options are `xb`, `pr`, `mills`, `ycond` and
 `yexpected`: `x'b`, `Phi(z'gamma)`, `phi/Phi`,
 `x'b + rho*sigma*phi/Phi`, and `Phi*x'b + rho*sigma*phi`, respectively. Current
 `y` and `d` are not required. Prediction uncertainty, general nonlinear tests,
 causal identification and a generic two-part estimator remain unsupported.
+
+After either estimator, `predict target, expcond` and `predict target, expall` use both
+current designs. With a natural-log outcome L and selection index q,
+`expall` returns E[D exp(L)] = exp(Xβ + σ²/2) Φ(q + ρσ). `expcond`
+divides that value by Φ(q) for the selected mean. Expectations condition
+on X and Z. Use `expall` when nonparticipants contribute zero in level
+units. The outcome transformation is explicit. `predict variable, sigma`
+repeats the positive latent disturbance scale even if the current
+predictors are unavailable. All three modes use the unchanged dataset-only
+`PredictionResult`. They require an owned Heckman fit and do not take
+auxiliary options. A nonfinite or unrepresentable positive projection
+fails before publishing the column. See [the derivation and
+independent integration](../../examples/mma16p3selection/levels.md).
 
 The independently checked RAND source workflow is
 [documented here](../../examples/mma16p3selection/README.md). Its two equations
@@ -1082,10 +1095,14 @@ Gaussian functional-form identification may be weak. No causal claim is implied.
 The original author200-row comparison has no excluded predictor.
 
 Current `PredictionResult` keeps its existing dataset-only shape. xb needs only
-outcome X; pr/Mills only selection Z; ycond/yexpected both. Current y/d are unused.
-The five point meanings are X beta, Phi, phi/Phi, X beta+alpha*phi/Phi and
+outcome X, pr/Mills only selection Z and ycond/yexpected both. Current
+y/d are unused. These five options give X beta, Phi, phi/Phi,
+X beta+alpha*phi/Phi and
 Phi*X beta+alpha*phi, respectively. The last is zero-filled contribution, not
-imputation/Tobit/count mean. Relevant missing/nonfinite values give NULL;
+imputation/Tobit/count mean. The `expcond`, `expall` and `sigma` options
+use the two-step estimates in the same [original-scale
+formulas](../../examples/mma16p3selection/levels.md) as ML.
+Relevant missing/nonfinite values give NULL;
 nonrepresented Mills/numerical failure aborts before typed atomic publication.
 Failure preserves fit/data/labels. At most10000 current rows. Auxiliary options,
 margins and generic tests/lincom remain unsupported. Named reports retain

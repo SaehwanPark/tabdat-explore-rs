@@ -139,7 +139,9 @@ for (iteration in 1:5) {
   information <- observed(psi)
   invisible(chol(information))
   step <- solve(information,ml_fit$score*scales)
-  if (max(abs(ml_fit$score*scales))/n<1e-12 && max(abs(step)/(1+abs(psi)))<1e-11) break
+  # Tighten the reference for the exponential level means, whose largest
+  # projected values amplify small differences in a log index.
+  if (max(abs(ml_fit$score*scales))/n<1e-14 && max(abs(step)/(1+abs(psi)))<5e-13) break
   if (iteration==5) stop("base-R joint fit failed the score or Newton step check")
   candidate <- psi+step
   stopifnot(objective(candidate)<=objective(psi)+64*.Machine$double.eps*(1+abs(objective(psi))))
