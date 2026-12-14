@@ -215,7 +215,13 @@ fn summary(
   constant: bool,
 ) -> Result<(), String> {
   let name = label(&e.name)?;
-  write!(svg,r##"<text x="38" y="{}" font-size="18" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,12)?).unwrap();
+  // Keep short qualified intercept names readable in the existing gutter.
+  let (font_size, limit) = if e.name.chars().count() > 12 {
+    (15, 14)
+  } else {
+    (18, 12)
+  };
+  write!(svg,r##"<text x="38" y="{}" font-size="{font_size}" font-weight="700" fill="#153448"><title>{name}</title>{}</text>"##,top+10.,short(&e.name,limit)?).unwrap();
   for (i, (caption, val)) in [
     ("Mean", Some(e.mean)),
     ("SD", Some(e.sd)),
@@ -258,6 +264,7 @@ fn header(
   let model = match fit.command_name.as_str() {
     "regress" => "Gaussian regression",
     "logit" => "Bernoulli logit",
+    "sureg" => "Paired Gaussian regression",
     _ => return Err("unknown posterior model".into()),
   };
   write!(svg,r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" role="img" aria-labelledby="title description" data-kind="{}" data-chains="{}" data-draws="{}" data-thin="{}" data-seed="{}">
@@ -300,7 +307,9 @@ pub fn render_bayes_svg(
         .any(|v| !v.is_finite())
     })
     || !(1..=8).contains(&fit.chains)
-    || !(12..=10_000).contains(&fit.draws)
+    || !(12..=100_000).contains(&fit.draws)
+    || (fit.sur.is_none() && fit.draws > 10_000)
+    || fit.chains * fit.draws > 100_000
     || fit.samples.len() != fit.chains
     || fit.samples.iter().any(|c| {
       c.len() != fit.draws

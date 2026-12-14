@@ -4,8 +4,8 @@ use super::*;
 /// squares. Preserve the reference convention [1, 0, ...] for a constant
 /// chain. Callers must not treat this as evidence of good mixing.
 pub fn posterior_chain_acf(draws: &[f64]) -> Result<Vec<f64>, StatsError> {
-  if !(2..=10_000).contains(&draws.len()) || draws.iter().any(|v| !v.is_finite()) {
-    return Err(invalid("requires 2..10000 finite draws per chain"));
+  if !(2..=100_000).contains(&draws.len()) || draws.iter().any(|v| !v.is_finite()) {
+    return Err(invalid("requires 2..100000 finite draws per chain"));
   }
   let last = 30.min(draws.len() - 1);
   let mut acf = vec![0.; last + 1];

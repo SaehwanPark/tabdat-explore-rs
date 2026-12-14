@@ -2,10 +2,11 @@
 
 `bayesplot trace|density|autocorrelation, saving(path.svg) noopen`
 
-Use a fresh local SVG path after `bayes: regress` or `bayes: logit`.
+Use a fresh local SVG path after `bayes: regress`, `bayes: logit` or `bayes: sureg`.
 Each panel shows one parameter in model order on the original scale
 with posterior mean, SD, R-hat and effective sample sizes. An included
-intercept comes first. Gaussian fits also show the residual SD. The
+intercept comes first within each equation. A single Gaussian regression
+also shows residual SD. A system shows two variances and a covariance. The
 artifact uses the retained chains even if the active columns change.
 
 ```text
@@ -17,7 +18,9 @@ bayesplot autocorrelation, saving("acf.svg") noopen
 
 - `trace` gives each chain a line in zero-based retained draw order.
   Look for drift, long flat stretches and persistent chain differences.
-  At most 250,000 points across all parameters and chains.
+  At most 250,000 points across all parameters and chains. A system
+  with 50000 draws has seven parameters. Use density and autocorrelation
+  for that run or a shorter run for a trace.
 - `density` pools the chains in each panel. Bin area gives posterior mass.
   Equal-width bins include their left edge. The last bin includes the
   sample maximum. Bin count is half the pooled size rounded down and

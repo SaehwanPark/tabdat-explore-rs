@@ -92,7 +92,7 @@ mean for all 2,000 predictive distributions.
 diagnostic order, full JSON replay and numerical agreement. All six
 [rank-normalized split R-hat values](https://mc-stan.org/posterior/reference/rhat.html)
 were below 1.001. The smallest bulk or tail ESS exceeded 7,470.
-Parameter mean and SD differences reached 2.38 and 1.61 Monte Carlo
+Parameter mean and SD differences reached 2.38 and 1.60 Monte Carlo
 standard errors (MCSE) at most, below the respective gates of 6 and 7.
 For the predictive means and SDs, the maximum discrepancies were 3.65
 and 2.62 units of reference predictive SD divided by the square root of

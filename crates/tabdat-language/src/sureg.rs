@@ -65,11 +65,14 @@ pub(super) fn prediction(
   if equation.is_empty()
     || !matches!(
       command.kind,
-      PredictKind::Xb | PredictKind::LinearIndexStandardError | PredictKind::Residuals
+      PredictKind::Xb
+        | PredictKind::LinearIndexStandardError
+        | PredictKind::Residuals
+        | PredictKind::PosteriorPredictive
     )
   {
     return Err(ParseError::new(
-      "equation() supports xb, stdp, xb se, xb interval or residuals",
+      "equation() supports xb, stdp, xb se, xb interval, residuals or posterior_predictive",
     ));
   }
   Ok(Command::PredictEquation {

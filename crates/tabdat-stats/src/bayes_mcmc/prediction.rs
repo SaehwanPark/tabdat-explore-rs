@@ -125,3 +125,86 @@ fn summary(mut values: Vec<f64>, level: Option<f64>) -> Result<BayesianPredictio
     interval,
   })
 }
+
+// SUR predictions for the two equations use the same two innovations at
+// a given (row, chain, iteration). They can be requested in either order.
+impl BayesMcmcResult {
+  fn sur_values(
+    &self,
+    row: usize,
+    equation: usize,
+    x: f64,
+    response: bool,
+  ) -> Result<Vec<f64>, StatsError> {
+    if self.command_name != "sureg"
+      || self.sur.is_none()
+      || equation >= 2
+      || !x.is_finite()
+      || !(1..=8).contains(&self.chains)
+      || !(20..=100_000).contains(&self.draws)
+      || self.chains * self.draws > 100_000
+      || self.samples.len() != self.chains
+      || self.samples.iter().any(|c| c.len() != self.draws)
+    {
+      return Err(invalid("invalid retained SUR state, equation or predictor"));
+    }
+    let index = row
+      .checked_add(8)
+      .ok_or_else(|| invalid("invalid row index"))?;
+    let mut rng = stream(self.seed, index);
+    let start = 2 * equation;
+    self
+      .samples
+      .iter()
+      .flatten()
+      .map(|draw| {
+        if draw.len() != 7 || draw.iter().any(|v| !v.is_finite()) {
+          return Err(invalid("expected seven finite SUR parameters"));
+        }
+        let mut value = draw[start] + x * draw[start + 1];
+        if response {
+          let a = draw[4].sqrt();
+          let b = draw[5] / a;
+          let c = (draw[6] - b * b).sqrt();
+          if !c.is_finite() || c <= 0. {
+            return Err(invalid("posterior covariance is not positive definite"));
+          }
+          let z1 = rng.normal();
+          let z2 = rng.normal();
+          value += if equation == 0 {
+            a * z1
+          } else {
+            b * z1 + c * z2
+          };
+        }
+        if !value.is_finite() {
+          return Err(failed("posterior SUR prediction overflow"));
+        }
+        Ok(value)
+      })
+      .collect()
+  }
+
+  /// Responses for a zero-based equation, chain first. The row index
+  /// controls the common innovation stream for both members of a pair.
+  pub fn sur_predictive_draws(
+    &self,
+    row: usize,
+    equation: usize,
+    x: f64,
+  ) -> Result<Vec<f64>, StatsError> {
+    self.sur_values(row, equation, x, true)
+  }
+
+  /// Equal-tail summary of the mean or of a new paired response.
+  pub fn sur_summary(
+    &self,
+    row: usize,
+    equation: usize,
+    x: f64,
+    response: bool,
+    level: Option<f64>,
+  ) -> Result<BayesianPrediction, StatsError> {
+    summary(self.sur_values(row, equation, x, response)?, level)
+  }
+}

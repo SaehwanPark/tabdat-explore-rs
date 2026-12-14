@@ -1285,6 +1285,7 @@ pub enum ExecutionResult {
     report_path: PathBuf,
   },
   BayesMcmc(Box<tabdat_stats::BayesMcmcResult>),
+  BayesLincom(Box<tabdat_stats::BayesContrast>),
   PosteriorDrawsSaved {
     path: PathBuf,
     complete_observations: usize,

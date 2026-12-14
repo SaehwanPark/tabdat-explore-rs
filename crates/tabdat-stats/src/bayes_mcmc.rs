@@ -6,6 +6,8 @@ mod design;
 mod gaussian;
 mod logit;
 pub use logit::fit_bayes_logit;
+mod sur;
+pub use sur::{BayesSurDesign, fit_bayes_sur};
 mod prediction;
 pub use prediction::BayesianPrediction;
 
@@ -93,6 +95,8 @@ pub struct BayesMcmcResult {
   /// Means subtracted when fitting the intercept prior, zeros without it.
   pub predictor_centers: Vec<f64>,
   pub sigma_prior_scale: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub sur: Option<BayesSurDesign>,
   pub ci_level: f64,
   pub estimates: Vec<BayesMcmcEstimate>,
   pub diagnostics: Vec<BayesMcmcMetrics>,
@@ -134,8 +138,12 @@ impl BayesMcmcOptions {
 
 // Deterministic separate chain streams. Response simulation uses a distinct
 // domain so no prediction consumes a fitting innovation.
+fn chain_seed(seed: u64, chain: usize) -> u64 {
+  seed.wrapping_add((chain as u64).wrapping_mul(0xD2B74407B1CE6E93))
+}
+
 fn stream(seed: u64, chain: usize) -> Variates {
-  Variates::new(seed.wrapping_add((chain as u64).wrapping_mul(0xD2B74407B1CE6E93)))
+  Variates::new(chain_seed(seed, chain))
 }
 
 fn summarize(
@@ -151,15 +159,22 @@ fn summarize(
   let ranked = diagnostic(chains);
   let ess = effective_size(&split(chains)).filter(|v| v.is_finite() && *v > 0.);
   let mcse = ess.map(|size| sd / size.sqrt()).filter(|v| v.is_finite());
-  // Match the split mean ESS used by the reference MCSE for SD. Use
-  // standardized deviations to avoid overflow of the fourth moment.
+  // The uncertainty of SD depends on the autocorrelation of squared
+  // deviations, which can be quite different from that of the draws.
+  // Standardize first so the fourth moment cannot overflow.
+  let squared = chains
+    .iter()
+    .map(|chain| {
+      chain
+        .iter()
+        .map(|x| ((x - center) / sd).powi(2))
+        .collect::<Vec<_>>()
+    })
+    .collect::<Vec<_>>();
   let m2 = (all.len() - 1) as f64 / all.len() as f64;
-  let v2 = sum(
-    all
-      .iter()
-      .map(|x| (((x - center) / sd).powi(2) - m2).powi(2)),
-  ) / all.len() as f64;
-  let mcse_sd = ess
+  let v2 = sum(squared.iter().flatten().map(|x| (x - m2).powi(2))) / all.len() as f64;
+  let mcse_sd = effective_size(&split(&squared))
+    .filter(|v| v.is_finite() && *v > 0.)
     .map(|size| sd * (v2 / (4. * m2 * size)).sqrt())
     .filter(|v| v.is_finite());
   all.sort_unstable_by(f64::total_cmp);
@@ -181,22 +196,13 @@ fn summarize(
   Ok((estimate, metrics))
 }
 
-fn report(
-  problem: &EstimationProblem,
-  options: &BayesMcmcOptions,
-  design: Design,
-  sampler: &str,
-  samples: Vec<Vec<Vec<f64>>>,
-) -> Result<BayesMcmcResult, StatsError> {
+fn summarize_parameters<'a>(
+  names: impl Iterator<Item = &'a str>,
+  samples: &[Vec<Vec<f64>>],
+) -> Result<(Vec<BayesMcmcEstimate>, Vec<BayesMcmcMetrics>), StatsError> {
   let mut estimates = Vec::new();
   let mut diagnostics = Vec::new();
-  for (j, name) in design
-    .priors
-    .iter()
-    .map(|v| v.name.as_str())
-    .chain(design.sigma_scale.map(|_| "sigma"))
-    .enumerate()
-  {
+  for (j, name) in names.enumerate() {
     let chains = samples
       .iter()
       .map(|chain| chain.iter().map(|draw| draw[j]).collect::<Vec<_>>())
@@ -205,6 +211,22 @@ fn report(
     estimates.push(point);
     diagnostics.push(metrics);
   }
+  Ok((estimates, diagnostics))
+}
+
+fn report(
+  problem: &EstimationProblem,
+  options: &BayesMcmcOptions,
+  design: Design,
+  sampler: &str,
+  samples: Vec<Vec<Vec<f64>>>,
+) -> Result<BayesMcmcResult, StatsError> {
+  let names = design
+    .priors
+    .iter()
+    .map(|v| v.name.as_str())
+    .chain(design.sigma_scale.map(|_| "sigma"));
+  let (estimates, diagnostics) = summarize_parameters(names, &samples)?;
   Ok(BayesMcmcResult {
     outcome: problem.outcome.clone(),
     predictors: problem.predictor_names.clone(),
@@ -226,6 +248,7 @@ fn report(
     priors: design.priors,
     predictor_centers: design.centers,
     sigma_prior_scale: design.sigma_scale,
+    sur: None,
     ci_level: 0.95,
     estimates,
     diagnostics,
@@ -235,13 +258,67 @@ fn report(
 
 pub use gaussian::fit_bayes_gaussian;
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BayesContrast {
+  pub estimate: BayesMcmcEstimate,
+  pub diagnostics: BayesMcmcMetrics,
+  pub probability_positive: f64,
+}
+
+impl BayesMcmcResult {
+  /// Apply the same affine function to each retained parameter vector.
+  /// Between-parameter dependence is preserved in the resulting chains.
+  pub fn contrast(
+    &self,
+    name: &str,
+    weights: &[f64],
+    offset: f64,
+  ) -> Result<BayesContrast, StatsError> {
+    if weights.len() != self.estimates.len()
+      || weights.is_empty()
+      || weights.iter().any(|w| !w.is_finite())
+      || !offset.is_finite()
+      || !(1..=8).contains(&self.chains)
+      || !(12..=100_000).contains(&self.draws)
+      || self.chains * self.draws > 100_000
+      || self.samples.len() != self.chains
+      || self.samples.iter().any(|chain| chain.len() != self.draws)
+    {
+      return Err(invalid("invalid posterior contrast or sample dimensions"));
+    }
+    let mut positive = 0;
+    let mut transformed = Vec::with_capacity(self.chains);
+    for chain in &self.samples {
+      let mut values = Vec::with_capacity(self.draws);
+      for draw in chain {
+        if draw.len() != weights.len() {
+          return Err(invalid("invalid retained parameter dimensions"));
+        }
+        let value = offset + dot(weights, draw);
+        if !value.is_finite() {
+          return Err(invalid("non-finite posterior contrast"));
+        }
+        positive += usize::from(value > 0.);
+        values.push(value);
+      }
+      transformed.push(values);
+    }
+    let (estimate, diagnostics) = summarize(name, &transformed)?;
+    Ok(BayesContrast {
+      estimate,
+      diagnostics,
+      probability_positive: positive as f64 / (self.draws * self.chains) as f64,
+    })
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
 
   #[test]
   fn diagnostics_match_arviz_for_continuous_chains() {
-    // arviz_stats 1.1.0, array_stats on four 100-draw rows. Rank R-hat,
+    // arviz_stats 1.3.3, array_stats on four 100-draw rows. Rank R-hat,
     // bulk ESS, tail ESS (.05, .95), MCSE mean and SD. Allow for the
     // inverse Gaussian CDF approximation and summation order.
     let chains = (1..=4)
@@ -261,7 +338,7 @@ mod tests {
       (d.ess_bulk, 304.07430645538784),
       (d.ess_tail, 336.22031358081597),
       (d.mcse_mean, 0.016150163573345262),
-      (d.mcse_sd, 0.007378515006175307),
+      (d.mcse_sd, 0.00625600456474967),
     ] {
       assert!(
         (value.unwrap() - target).abs() < 1e-8 * target,

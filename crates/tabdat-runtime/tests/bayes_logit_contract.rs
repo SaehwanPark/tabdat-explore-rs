@@ -91,6 +91,12 @@ fn posterior_probabilities_and_binary_responses_differ_and_use_current_predictor
     panic!()
   };
   let expected = s.state();
+  let ExecutionResult::BayesLincom(contrast) = run(&mut s, "lincom x") else {
+    panic!()
+  };
+  assert_eq!(contrast.estimate, fit.estimates[1]);
+  assert_eq!(contrast.diagnostics, fit.diagnostics[1]);
+  assert_eq!(s.state(), expected);
   for line in [
     "predict wrong, xb",
     "predict wrong, pr se",
@@ -99,7 +105,7 @@ fn posterior_probabilities_and_binary_responses_differ_and_use_current_predictor
     "predict wrong, n",
     "predict wrong, pr outcome(1)",
     "estat margins",
-    "lincom x",
+    "lincom missing_coefficient",
     "estimates store blocked",
   ] {
     refuses(&mut s, line);

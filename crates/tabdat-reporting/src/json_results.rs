@@ -2234,19 +2234,30 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
           "family": "half_student_t", "df":4, "scale":scale
         })
       });
-      (
-        json!({
-          "outcome": r.outcome, "predictors": r.predictors, "command_name": r.command_name,
-          "include_intercept": r.include_intercept, "observation_count": r.observation_count,
-          "sample":sample, "draws": r.draws, "burnin": r.burnin, "chains": r.chains, "thin": r.thin,
-          "seed": r.seed, "sampler":r.sampler, "rng": tabdat_stats::BAYES_MCMC_RNG,
-          "priors": r.priors, "predictor_centers":r.predictor_centers,
-          "sigma_prior":sigma_prior, "ci_level":r.ci_level, "interval_method":"equal_tail",
-          "estimates":r.estimates, "diagnostics": r.diagnostics,
-        }),
-        "BayesMcmcResult",
-      )
+      let mut data = json!({
+        "outcome": r.outcome, "predictors": r.predictors, "command_name": r.command_name,
+        "include_intercept": r.include_intercept, "observation_count": r.observation_count,
+        "sample":sample, "draws": r.draws, "burnin": r.burnin, "chains": r.chains, "thin": r.thin,
+        "seed": r.seed, "sampler":r.sampler, "rng": tabdat_stats::BAYES_MCMC_RNG,
+        "priors": r.priors, "predictor_centers":r.predictor_centers,
+        "sigma_prior":sigma_prior, "ci_level":r.ci_level, "interval_method":"equal_tail",
+        "estimates":r.estimates, "diagnostics": r.diagnostics,
+      });
+      if let Some(sur) = &r.sur {
+        data["equations"] = json!(sur.equations);
+        data["coefficient_prior_variance"] = json!(sur.prior_variance);
+        data["precision_prior"] =
+          json!({"family":"wishart","df":sur.precision_df,"scale":[[1,0],[0,1]]});
+      }
+      (data, "BayesMcmcResult")
     }
+    ExecutionResult::BayesLincom(r) => (
+      json!({"label":r.estimate.name,"mean":r.estimate.mean,"sd":r.estimate.sd,
+        "mcse":r.estimate.mcse,"ci_level":0.95,"interval_method":"equal_tail",
+        "ci_lower":r.estimate.ci_lower,"ci_upper":r.estimate.ci_upper,
+        "probability_positive":r.probability_positive,"diagnostics":r.diagnostics}),
+      "BayesLincomResult",
+    ),
     ExecutionResult::PosteriorDrawsSaved {
       path,
       complete_observations,

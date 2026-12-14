@@ -84,7 +84,10 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with `estat bayes` and predicts individual responses. Compare the
   resulting slope uncertainty with joint SUR estimation. Use
   [`bayesplot`](examples/mma13p2bayesgibbs/diagnostics.md) to inspect
-  trace, density and autocorrelation panels from either prefix fit.
+  trace, density and autocorrelation panels from retained prefix fits.
+  [Estimate both equations together](examples/mma13p2bayesgibbs/joint/README.md)
+  with `bayes: sureg`, assess a slope difference over joint draws and
+  simulate two correlated responses.
   [Compare 12 paired SUR settings](examples/mma13p2bayesgibbs/sensitivity.md)
   by sample size, prior variance and chain length.
 - [Fit related equations together](examples/mma13p2bayesgibbs/sureg/README.md)

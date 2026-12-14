@@ -1,5 +1,12 @@
 # lincom
 
+After `bayes: regress`, `bayes: logit` or `bayes: sureg`, use the displayed
+parameter names. The contrast is calculated on each joint posterior draw.
+Results include the mean, SD, MCSE of the mean, equal-tail 95% credible
+limits and the proportion strictly above zero. A constant contrast with
+no sample variation fails. For logit the coefficients are on the log-odds
+scale. `lincom y1__x1 - y2__x2` compares two Bayesian system slopes.
+
 After `sureg`, use `outcome__variable` or `outcome__intercept`.
 For example, `lincom y1__x1 - y2__x2` compares two slopes using the full
 system covariance and an asymptotic standard-normal reference.

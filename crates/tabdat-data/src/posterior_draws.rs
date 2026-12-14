@@ -14,7 +14,8 @@ impl DuckDbBackend {
   ) -> Result<(), DataError> {
     let width = chains.checked_mul(draws).ok_or(DataError)?;
     if width == 0
-      || width > 40_000
+      || width > 100_000
+      || rows.len() > 2_000_000 / width
       || rows.windows(2).any(|w| w[0].0 >= w[1].0)
       || rows.iter().any(|(index, row)| {
         i64::try_from(*index).is_err() || row.len() != width || row.iter().any(|v| !v.is_finite())
@@ -52,6 +53,25 @@ impl DuckDbBackend {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn long_system_chains_preserve_iteration_keys_and_values() {
+    let mut db = DuckDbBackend::new().unwrap();
+    let path =
+      std::env::temp_dir().join(format!("tabdat-long-pred-{}.parquet", std::process::id()));
+    assert!(!path.exists());
+    assert!(db.stage_posterior_draws(&path, 1, 100_001, &[]).is_err());
+    assert!(db.stage_posterior_draws(&path, usize::MAX, 2, &[]).is_err());
+    let values = (0..100_000).map(|i| i as f64 / 4.).collect::<Vec<_>>();
+    db.stage_posterior_draws(&path, 2, 50_000, &[(7, values)])
+      .unwrap();
+    let count:i64=db.connection.query_row(
+      "SELECT count(*) FROM read_parquet(?) WHERE observation_index=7 AND value*4 = chain*50000+draw AND draw BETWEEN 0 AND 49999 AND chain IN (0,1)",
+      [path.to_str().unwrap()],|row|row.get(0)).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(count, 100_000);
+    assert!(db.run_sql(&format!("SELECT * FROM {DRAWS_TABLE}")).is_err());
+  }
 
   #[test]
   fn malformed_predictive_draws_never_create_staging_tables_or_files() {

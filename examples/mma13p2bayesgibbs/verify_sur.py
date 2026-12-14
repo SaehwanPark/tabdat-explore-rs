@@ -100,9 +100,9 @@ def write_observations(path, n=N):
   return expected
 
 
-def write_innovations(path, n=N, retained=RETAINED):
-  sweeps = BURN + retained
-  beta, chi1, offdiag, chi2 = (GaussianVariates(SEED + offset) for offset in (30000, 40000, 50000, 60000))
+def write_innovations(path, n=N, retained=RETAINED, *, burn=BURN, seed=SEED):
+  sweeps = burn + retained
+  beta, chi1, offdiag, chi2 = (GaussianVariates(seed + offset) for offset in (30000, 40000, 50000, 60000))
   with path.open("w", newline="") as stream:
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(INNOVATION_FIELDS)
@@ -112,11 +112,11 @@ def write_innovations(path, n=N, retained=RETAINED):
       writer.writerow((sweep, *(format(value, ".17g") for value in values[1:])))
 
 
-def write_run(path, n=N, retained=RETAINED, tau=TAU):
+def write_run(path, n=N, retained=RETAINED, tau=TAU, *, burn=BURN, seed=SEED):
   with path.open("w", newline="") as stream:
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(("observations", "burn", "retained", "tau", "seed", "prior_df"))
-    writer.writerow((n, BURN, retained, tau, SEED, 5))
+    writer.writerow((n, burn, retained, tau, seed, 5))
 
 
 def check_observations(native, expected, n=N):

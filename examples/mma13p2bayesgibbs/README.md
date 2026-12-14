@@ -30,6 +30,10 @@ The [sensitivity comparison](sensitivity.md) runs all 12 combinations of
 sample size, prior variance and retained count named by the source. Use
 `mma13_bayesian_sur --sensitivity OUTPUT_DIRECTORY` for the two compact CSVs.
 
+[Fit the paired system in the terminal](joint/README.md) with
+`bayes: sureg`. Compare the slopes with `lincom`, check mixing across
+four chains, then simulate paired future outcomes.
+
 For a single-equation analysis on exactly these observations, see
 [Gaussian posterior simulation in the CLI](separate.md).
 

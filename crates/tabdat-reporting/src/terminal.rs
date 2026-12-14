@@ -356,7 +356,19 @@ fn bayes_mcmc_report(r: &tabdat_stats::BayesMcmcResult) -> String {
     r.thin,
     r.seed
   );
-  if r.include_intercept {
+  if let Some(sur) = &r.sur {
+    writeln!(out,"Paired Gaussian responses. Intercept priors apply at zero predictors.\nPrecision prior Wishart({}, I). Common coefficient variance = {}.",sur.precision_df,sur.prior_variance).unwrap();
+    for eq in &sur.equations {
+      writeln!(
+        out,
+        "Equation {} with predictor {}",
+        eq.outcome.escape_debug(),
+        eq.predictors[0].escape_debug()
+      )
+      .unwrap();
+    }
+    out.push_str("sigma11 and sigma22 are variances. sigma12 is the covariance.\n");
+  } else if r.include_intercept {
     out.push_str("Intercept prior at mean predictors. Reported intercept at zero predictors.\n");
   }
   for spec in &r.priors {
@@ -5741,6 +5753,20 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text
     }
     ExecutionResult::BayesMcmc(r) => bayes_mcmc_report(r),
+    ExecutionResult::BayesLincom(r) => {
+      let e = &r.estimate;
+      let mcse = e.mcse.map_or_else(|| "NA".to_string(), |v| v.to_string());
+      format!(
+        "Posterior contrast {}\nMean\tSD\tMCSE\tLower 95%\tUpper 95%\tPr(contrast > 0)\n{}\t{}\t{}\t{}\t{}\t{}\n",
+        e.name.escape_debug(),
+        e.mean,
+        e.sd,
+        mcse,
+        e.ci_lower,
+        e.ci_upper,
+        r.probability_positive
+      )
+    }
     ExecutionResult::PosteriorDrawsSaved {
       path,
       complete_observations,
