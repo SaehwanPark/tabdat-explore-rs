@@ -77,7 +77,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   compares empirical Bayes ridge posteriors and predictions with age
   measured in years and decades. [Fixed penalties on the same rows](examples/mma16p3selection/regularized.md)
   show how the age unit changes Lasso selection, Ridge and elastic-net
-  predictions, and the subsequent OLS refit.
+  predictions, and the subsequent OLS refit. [Choose penalties on five
+  sites and test at a sixth](examples/mma16p3selection/cv.md) with saved
+  fold errors and a training-mean benchmark.
 - [Any doctor visit and the number of visits](examples/mma20p1count/hurdle.md)
   separates participation from the size of positive counts using hurdle
   Poisson and NB2 with person-level inference.

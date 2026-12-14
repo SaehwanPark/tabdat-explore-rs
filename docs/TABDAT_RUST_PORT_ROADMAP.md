@@ -135,7 +135,9 @@ example inventories are authoritative for which bounded slices already exist.
   Packaging, licensing and platform claims require named-platform evidence.
 - [Fixed-penalty linear models](../examples/mma16p3selection/regularized.md)
   cover Lasso, Ridge, elastic net and selected OLS refits on one RAND
-  sample. Model tuning needs explicit train and validation cohorts.
+  sample. [Cross-validation](../examples/mma16p3selection/cv.md) holds
+  out the last site throughout tuning, reports validation errors and
+  scores the selected full fits there. Group and time folds remain open.
 - MCP transport, remote/lazy engines, spatial modeling and extra
   integrations are optional until a required analysis demonstrates a need.
   ReadStat, libgretl and plotting adapters are implementation choices.
