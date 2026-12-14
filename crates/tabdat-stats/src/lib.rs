@@ -21,6 +21,8 @@ mod treatment_panel;
 pub use treatment_panel::{
   TREATMENT_PANEL_MAX_CONTROLS, TREATMENT_PANEL_MAX_ROWS, TreatmentObservation, TreatmentPanel,
 };
+mod eiv_logit;
+pub use eiv_logit::{EivLogitResult, eiv_logit_prediction, fit_eiv_logit};
 mod drdid;
 pub use drdid::{DrDidBootstrap, DrDidEstimator, DrDidOverlap, DrDidResult, fit_drdid};
 mod did;
