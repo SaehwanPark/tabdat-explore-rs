@@ -48,6 +48,16 @@ pub(crate) fn jacobi_svd(
   mut columns: Vec<Vec<f64>>,
   sweeps: usize,
 ) -> Result<(Vec<f64>, Vec<Vec<f64>>), StatsError> {
+  let right = orthogonalize(&mut columns, sweeps)?;
+  let norms = columns.iter().map(|x| dot(x, x).sqrt()).collect::<Vec<_>>();
+  Ok((norms, right))
+}
+
+/// Returns columns of V and leaves X V in place, including any null axes.
+pub(crate) fn orthogonalize(
+  columns: &mut [Vec<f64>],
+  sweeps: usize,
+) -> Result<Vec<Vec<f64>>, StatsError> {
   let k = columns.len();
   let n = columns[0].len();
   let mut right: Vec<Vec<f64>> = (0..k)
@@ -73,7 +83,7 @@ pub(crate) fn jacobi_svd(
         let tau = 0.5 * (b - a) / cross;
         let t = tau.signum() / (tau.abs() + tau.hypot(1.0));
         let c = 1.0 / t.hypot(1.0);
-        rotate(&mut columns, i, j, c, t * c);
+        rotate(columns, i, j, c, t * c);
         rotate(&mut right, i, j, c, t * c);
         changed = true;
       }
@@ -88,8 +98,7 @@ pub(crate) fn jacobi_svd(
       "column rotations did not converge within the bounded work".into(),
     ));
   }
-  let norms = columns.iter().map(|x| dot(x, x).sqrt()).collect::<Vec<_>>();
-  Ok((norms, right))
+  Ok(right)
 }
 
 /// Columns are in parameter order, including the intercept when requested.

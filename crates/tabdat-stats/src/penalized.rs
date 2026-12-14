@@ -12,7 +12,7 @@ pub(crate) fn invalid(message: &str) -> StatsError {
   StatsError::InvalidEstimation(message.into())
 }
 
-fn sum(values: impl Iterator<Item = f64>) -> f64 {
+pub(crate) fn sum(values: impl Iterator<Item = f64>) -> f64 {
   let (mut s, mut c) = (0., 0.);
   for v in values {
     add_compensated(&mut s, &mut c, v);
@@ -20,7 +20,7 @@ fn sum(values: impl Iterator<Item = f64>) -> f64 {
   s
 }
 
-fn dot(x: &[f64], y: &[f64]) -> f64 {
+pub(crate) fn dot(x: &[f64], y: &[f64]) -> f64 {
   sum(x.iter().zip(y).map(|(a, b)| a * b))
 }
 
