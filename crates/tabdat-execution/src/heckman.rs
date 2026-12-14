@@ -250,9 +250,13 @@ impl Session {
       PredictKind::SelectionMills => Kind::Mills,
       PredictKind::SelectionConditionalMean => Kind::ConditionalSelectedMean,
       PredictKind::SelectionObservedContribution => Kind::ObservedContributionMean,
+      PredictKind::SelectionExpConditional => Kind::ExponentialSelectedMean,
+      PredictKind::SelectionExpAll => Kind::ExponentialContribution,
+      PredictKind::SelectionSigma => Kind::Sigma,
       _ => {
         return Err(heckman_error(
-          "prediction supports only xb, pr, mills, ycond and yexpected".into(),
+          "prediction supports only xb, pr, mills, ycond, yexpected, expcond, expall and sigma"
+            .into(),
         ));
       }
     };
@@ -294,11 +298,8 @@ impl Session {
         "prediction supports at most10000 current rows".into(),
       ));
     }
-    let needs_x = matches!(
-      kind,
-      Kind::Xb | Kind::ConditionalSelectedMean | Kind::ObservedContributionMean
-    );
-    let needs_z = kind != Kind::Xb;
+    let needs_x = kind.needs_outcome_design();
+    let needs_z = kind.needs_selection_design();
     let mut names = Vec::new();
     for name in state
       .outcome_predictors()

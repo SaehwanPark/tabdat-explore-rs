@@ -58,6 +58,21 @@ pub enum HeckmanPredictionKind {
   Mills,
   ConditionalSelectedMean,
   ObservedContributionMean,
+  /// E[exp(Y*) | D=1, X, Z].
+  ExponentialSelectedMean,
+  /// E[D exp(Y*) | X, Z].
+  ExponentialContribution,
+  /// Fitted standard deviation of the latent outcome disturbance.
+  Sigma,
+}
+
+impl HeckmanPredictionKind {
+  pub fn needs_outcome_design(self) -> bool {
+    !matches!(self, Self::Pr | Self::Mills | Self::Sigma)
+  }
+  pub fn needs_selection_design(self) -> bool {
+    !matches!(self, Self::Xb | Self::Sigma)
+  }
 }
 
 fn invalid(message: &str) -> StatsError {
@@ -464,12 +479,7 @@ pub fn heckman_predict_row(
     .len()
     .checked_sub(1)
     .ok_or_else(|| invalid("missing Mills coefficient"))?;
-  let mean = if matches!(
-    kind,
-    HeckmanPredictionKind::Xb
-      | HeckmanPredictionKind::ConditionalSelectedMean
-      | HeckmanPredictionKind::ObservedContributionMean
-  ) {
+  let mean = if kind.needs_outcome_design() {
     linear_index(
       outcome_values,
       &result.predictor_names,
@@ -479,7 +489,7 @@ pub fn heckman_predict_row(
   } else {
     0.0
   };
-  let index = if kind != HeckmanPredictionKind::Xb {
+  let index = if kind.needs_selection_design() {
     linear_index(
       selection_values,
       &result.selection.predictor_names,
@@ -491,6 +501,16 @@ pub fn heckman_predict_row(
   };
   let alpha = result.coefficients[k].value;
   let value = match kind {
+    HeckmanPredictionKind::Sigma if result.sigma > 0.0 => result.sigma,
+    HeckmanPredictionKind::Sigma => return Err(failed("prediction needs a positive scale")),
+    HeckmanPredictionKind::ExponentialSelectedMean
+    | HeckmanPredictionKind::ExponentialContribution => crate::heckman_ml::exponential_mean(
+      mean,
+      index,
+      result.sigma,
+      alpha,
+      kind == HeckmanPredictionKind::ExponentialSelectedMean,
+    )?,
     HeckmanPredictionKind::Xb => mean,
     HeckmanPredictionKind::Pr => normal_cdf(index),
     HeckmanPredictionKind::Mills => mills_terms(index)?.0,

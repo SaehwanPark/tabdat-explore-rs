@@ -913,7 +913,7 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
   assert_eq!(envelope["data"]["help_topic"], "predict");
   assert_eq!(
     envelope["data"]["syntax"],
-    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
+    "predict newvar [, xb | xbu | u | e | theta | residuals | pr | pr outcome(code) | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | n interval | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval]"
   );
   assert_eq!(
     envelope["data"]["options"],
@@ -931,6 +931,9 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
       {"name": "mills", "required": false},
       {"name": "ycond", "required": false},
       {"name": "yexpected", "required": false},
+      {"name": "expcond", "required": false},
+      {"name": "expall", "required": false},
+      {"name": "sigma", "required": false},
       {"name": "n", "required": false},
       {"name": "pmf", "required": false},
       {"name": "se", "required": false},
@@ -967,6 +970,9 @@ fn predict_discovery_names_model_specific_kinds_and_keeps_family_limits_explicit
     "predict selection_mills, mills",
     "predict selected_mean, ycond",
     "predict contribution, yexpected",
+    "predict conditional_dollars, expcond",
+    "predict average_dollars, expall",
+    "predict latent_scale, sigma",
     "predict count_mean, n",
     "predict spillover, spatial_lag",
     "predict posterior, posterior_predictive std interval level(90)",

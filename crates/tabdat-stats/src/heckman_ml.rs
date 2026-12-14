@@ -906,6 +906,56 @@ pub fn fit_heckman_ml(
   })
 }
 
+/// Exponential tilting of the joint Gaussian by exp(Y*) shifts the
+/// selection index by Cov(Y*, U) = lambda. Compute the product in logs,
+/// including when the separate factors overflow or underflow.
+pub(crate) fn exponential_mean(
+  mean: f64,
+  index: f64,
+  sigma: f64,
+  lambda: f64,
+  conditional: bool,
+) -> Result<f64, StatsError> {
+  let shifted = index + lambda;
+  let invalid = || {
+    StatsError::EstimationFailed(
+      "heckman: exponential prediction is outside the positive finite range".into(),
+    )
+  };
+  if !mean.is_finite()
+    || !index.is_finite()
+    || !shifted.is_finite()
+    || !sigma.is_finite()
+    || !lambda.is_finite()
+    || sigma <= lambda.abs()
+  {
+    return Err(invalid());
+  }
+  // Positive indices need only the CDF, even when their density rounds
+  // to zero. For negative indices use the same stable log tail as ML.
+  let log_cdf = |x: f64| {
+    if x >= 0.0 {
+      Ok(normal_cdf(x).ln())
+    } else {
+      probit_terms(x).map(|terms| terms.log_probability)
+    }
+  };
+  let log_value = if conditional && index < -8.0 && shifted < -8.0 {
+    // Avoid subtracting two large negative log CDFs. Retain the original
+    // shift even if adding it to a huge negative index rounds it away.
+    let ratio = lower_inverse_mills(index)? / lower_inverse_mills(shifted)?;
+    mean + 0.5 * (sigma - lambda) * (sigma + lambda) - lambda * index + ratio.ln()
+  } else {
+    let log_selected = if conditional { log_cdf(index)? } else { 0.0 };
+    mean + 0.5 * sigma * sigma + (log_cdf(shifted)? - log_selected)
+  };
+  let value = log_value.exp();
+  if !value.is_finite() || value <= 0.0 {
+    return Err(invalid());
+  }
+  Ok(value)
+}
+
 /// Point projection from a retained full-information maximum-likelihood fit.
 pub fn heckman_ml_predict_row(
   result: &HeckmanMlResult,
@@ -913,13 +963,8 @@ pub fn heckman_ml_predict_row(
   selection_values: &[f64],
   kind: HeckmanPredictionKind,
 ) -> Result<f64, StatsError> {
-  let requires_x = matches!(
-    kind,
-    HeckmanPredictionKind::Xb
-      | HeckmanPredictionKind::ConditionalSelectedMean
-      | HeckmanPredictionKind::ObservedContributionMean
-  );
-  let requires_z = kind != HeckmanPredictionKind::Xb;
+  let requires_x = kind.needs_outcome_design();
+  let requires_z = kind.needs_selection_design();
   let beta = if requires_x {
     if outcome_values.len() != result.predictor_names.len()
       || outcome_values.iter().any(|value| !value.is_finite())
@@ -972,6 +1017,16 @@ pub fn heckman_ml_predict_row(
   };
   let mean = beta.unwrap_or(0.0);
   let value = match kind {
+    HeckmanPredictionKind::Sigma if result.sigma > 0.0 => result.sigma,
+    HeckmanPredictionKind::Sigma => return Err(failed("prediction needs a positive scale")),
+    HeckmanPredictionKind::ExponentialSelectedMean
+    | HeckmanPredictionKind::ExponentialContribution => exponential_mean(
+      mean,
+      z_index,
+      result.sigma,
+      result.lambda,
+      kind == HeckmanPredictionKind::ExponentialSelectedMean,
+    )?,
     HeckmanPredictionKind::Xb => mean,
     HeckmanPredictionKind::Pr => normal_cdf(z_index),
     HeckmanPredictionKind::Mills => lower_inverse_mills(z_index)?,
@@ -994,6 +1049,49 @@ pub fn heckman_ml_predict_row(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn exponential_predictions_agree_with_independent_conditional_normal_quadrature() {
+    // Base R integrate(function(u) exp(dnorm(u,log=TRUE) + 2.2 +
+    // lambda*u + (1.3^2-lambda^2)/2), -z, Inf, rel.tol=1e-13)
+    // integrates over selection shocks rather than using the shifted CDF.
+    for (rho, z, selected, all) in [
+      (-0.65, -1.2, 3.729748429465984, 0.4291809217885851),
+      (-0.65, 1.1, 14.60018172842135, 12.61943258422508),
+      (0.0, -1.2, 21.01003120287952, 2.417617361863147),
+      (0.0, 1.1, 21.01003120287951, 18.15968302922426),
+      (0.75, -1.2, 75.04066956610708, 8.634905100188123),
+      (0.75, 1.1, 23.84608671623845, 20.61098206246052),
+    ] {
+      for (conditional, expected) in [(true, selected), (false, all)] {
+        let actual = exponential_mean(2.2, z, 1.3, 1.3 * rho, conditional).unwrap();
+        assert!((actual / expected - 1.).abs() < 2e-13);
+      }
+    }
+  }
+
+  #[test]
+  fn exponential_predictions_preserve_representable_tails_and_fail_out_of_range() {
+    // R pnorm(log.p=TRUE) at -40. Both unscaled probabilities round to zero.
+    for (lambda, expected) in [(-0.7, 6.479826441667014e-12), (0.7, 14035803073443.02)] {
+      let actual = exponential_mean(2., -40., 1., lambda, true).unwrap();
+      assert!((actual / expected - 1.).abs() < 5e-13);
+      assert!(exponential_mean(2., -40., 1., lambda, false).is_err());
+    }
+    let huge = exponential_mean(0., -1e10, 1., 1e-10, true).unwrap();
+    assert!((huge - 1.5_f64.exp()).abs() < 1e-13);
+    assert_eq!(
+      exponential_mean(0., 50., 1., 0.2, true).unwrap(),
+      0.5_f64.exp()
+    );
+    // The density factor overflows and the CDF underflows separately.
+    let offset = exponential_mean(804., -40., 1., 0., false).unwrap();
+    assert!((offset - (-0.1084420137538_f64).exp()).abs() < 2e-13);
+    for bad in [f64::NAN, f64::INFINITY, -1000., 1000.] {
+      assert!(exponential_mean(bad, 0., 1., 0., true).is_err());
+      assert!(exponential_mean(0., bad, 0., 0., false).is_err());
+    }
+  }
 
   #[test]
   fn log_normal_cdf_and_inverse_mills_match_independent_r_tails() {

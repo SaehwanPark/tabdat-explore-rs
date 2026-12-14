@@ -1788,11 +1788,14 @@ impl Session {
       PredictKind::SelectionMills
         | PredictKind::SelectionConditionalMean
         | PredictKind::SelectionObservedContribution
+        | PredictKind::SelectionExpConditional
+        | PredictKind::SelectionExpAll
+        | PredictKind::SelectionSigma
     ) && !matches!(self.estimation, Some(EstimationState::HeckmanTwoStepFit(_)))
       && !matches!(self.estimation, Some(EstimationState::HeckmanMlFit(_)))
     {
       return Err(RuntimeError::HeckmanFailed(
-        "predict mills/ycond/yexpected requires a prior successful Heckman fit".into(),
+        "predict mills/ycond/yexpected/expcond/expall/sigma requires a prior successful Heckman fit".into(),
       ));
     }
     if matches!(

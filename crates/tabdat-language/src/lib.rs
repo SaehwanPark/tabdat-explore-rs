@@ -6537,6 +6537,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
           | "mills"
           | "ycond"
           | "yexpected"
+          | "expcond"
+          | "expall"
+          | "sigma"
           | "hazard"
           | "cumhaz"
           | "survival"
@@ -6583,6 +6586,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "mills"
         | "ycond"
         | "yexpected"
+        | "expcond"
+        | "expall"
+        | "sigma"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6606,6 +6612,13 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
       "predict option median may only be supplied once",
     ));
   }
+  for flag in ["expcond", "expall", "sigma"] {
+    if options.iter().filter(|o| o.name == flag).count() > 1 {
+      return Err(ParseError::new(format!(
+        "predict option {flag} may only be supplied once"
+      )));
+    }
+  }
   let mut kinds_present = Vec::new();
   for opt in &options {
     if matches!(
@@ -6626,6 +6639,9 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         | "mills"
         | "ycond"
         | "yexpected"
+        | "expcond"
+        | "expall"
+        | "sigma"
         | "hazard"
         | "cumhaz"
         | "survival"
@@ -6652,11 +6668,13 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
         "predict cannot combine xbu or u with another prediction kind"
       } else if kinds_present.contains(&"pmf") || kinds_present.contains(&"cdf") {
         "predict pmf()/cdf() cannot be combined with another prediction kind"
-      } else if kinds_present
-        .iter()
-        .any(|k| matches!(*k, "mills" | "ycond" | "yexpected"))
-      {
-        "predict mills, ycond and yexpected cannot be combined with another prediction kind"
+      } else if kinds_present.iter().any(|k| {
+        matches!(
+          *k,
+          "mills" | "ycond" | "yexpected" | "expcond" | "expall" | "sigma"
+        )
+      }) {
+        "predict mills, ycond, yexpected, expcond, expall and sigma cannot be combined with another prediction kind"
       } else if kinds_present.contains(&"median") {
         "predict option median cannot be combined with another prediction kind"
       } else if kinds_present.contains(&"mean") {
@@ -6771,6 +6789,12 @@ fn parse_predict_command(body: &str) -> Result<Command, ParseError> {
     PredictKind::SelectionConditionalMean
   } else if options.iter().any(|opt| opt.name == "yexpected") {
     PredictKind::SelectionObservedContribution
+  } else if options.iter().any(|opt| opt.name == "expcond") {
+    PredictKind::SelectionExpConditional
+  } else if options.iter().any(|opt| opt.name == "expall") {
+    PredictKind::SelectionExpAll
+  } else if options.iter().any(|opt| opt.name == "sigma") {
+    PredictKind::SelectionSigma
   } else if options.iter().any(|opt| opt.name == "n") {
     PredictKind::MeanCount
   } else if options.iter().any(|opt| opt.name == "spatial_lag") {

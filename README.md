@@ -57,7 +57,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   with saved Tobit and corrected Heckman two-step reports.
   [RAND expenditure](examples/mma16p3selection/reports.md) adds joint
   selection with analytic observed information, an independence test
-  and optional AIC and BIC.
+  and optional AIC and BIC. [Original-scale means](examples/mma16p3selection/levels.md)
+  compare Gaussian expectations with the author program's dollar calculations.
 - [Censored median regression](examples/mma16p1tobit/clad.md) with a
   Gaussian benchmark, two boundary rules, bootstrap intervals and a check
   for lower-loss solutions.
