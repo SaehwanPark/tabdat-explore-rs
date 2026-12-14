@@ -67,6 +67,12 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
   if r.likelihood_ratio_df > 0 {
     let note = if r.robust {
       " (robust LR reference withheld)"
+    } else if r
+      .inverse_gaussian_frailty
+      .as_ref()
+      .is_some_and(|f| f.null_variance == 0.)
+    {
+      " (null variance at zero, LR reference withheld)"
     } else {
       ""
     };
@@ -91,9 +97,32 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
       writeln!(out, "Wald unavailable ({reason})").unwrap();
     }
   }
+  let frailty = r.inverse_gaussian_frailty.as_ref();
+  if let Some(f) = frailty {
+    writeln!(
+      out,
+      "Independent mean-one inverse-Gaussian frailty   Variance = {}   SE = {}   95% CI [{}, {}]",
+      show(Some(f.variance)),
+      show(Some(f.standard_error)),
+      show(f.confidence_lower),
+      show(f.confidence_upper)
+    )
+    .unwrap();
+    writeln!(
+      out,
+      "lnfrailty = {}   SE = {}   Null variance = {}",
+      show(Some(f.log_variance)),
+      show(Some(f.log_standard_error)),
+      show(Some(f.null_variance))
+    )
+    .unwrap();
+    out.push_str("PH coefficients condition on frailty. Predicted hazards and survival average over frailty.\n");
+  }
   if let Some(rows) = &r.hazard_ratios {
-    out.push_str(&ratio_table(rows, false));
-    out.push_str("Hazard is constant over time at fixed X.\n");
+    out.push_str(&ratio_table(rows, frailty.is_some()));
+    if frailty.is_none() {
+      out.push_str("Hazard is constant over time at fixed X.\n");
+    }
     return out;
   }
   out.push_str("\nPH coefficients   Normal inference and 95% confidence limits\n");
@@ -117,7 +146,11 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
     )
     .unwrap();
   }
-  out.push_str("NA indicates unavailable inference. Hazard is constant over time at fixed X.\n");
+  out.push_str(if frailty.is_some() {
+    "NA indicates unavailable inference. The population hazard varies with time.\n"
+  } else {
+    "NA indicates unavailable inference. Hazard is constant over time at fixed X.\n"
+  });
   out
 }
 

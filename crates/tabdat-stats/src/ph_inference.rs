@@ -76,6 +76,11 @@ impl<'a> PhInference<'a> {
           terms.push(("lnfrailty", frailty.log_variance));
         }
       }
+      Self::Exponential(r) => {
+        if let Some(frailty) = &r.inverse_gaussian_frailty {
+          terms.push(("lnfrailty", frailty.log_variance));
+        }
+      }
       Self::Gompertz(r) => terms.push(("gamma", r.shape.value)),
       _ => {}
     }
@@ -158,7 +163,11 @@ impl<'a> PhInference<'a> {
     Ok(HazardContrast {
       hazard_ratio: HazardRatio::from(&log_hazard_ratio),
       log_hazard_ratio,
-      conditional_on_frailty: matches!(self,Self::Weibull(r) if r.inverse_gaussian_frailty.is_some()),
+      conditional_on_frailty: match self {
+        Self::Weibull(r) => r.inverse_gaussian_frailty.is_some(),
+        Self::Exponential(r) => r.inverse_gaussian_frailty.is_some(),
+        _ => false,
+      },
       confidence_level: fit.confidence_level,
     })
   }

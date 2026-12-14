@@ -137,6 +137,7 @@ mod exponential;
 pub use exponential::{
   ExponentialPredictionKind, ExponentialResult, MAX_EXPONENTIAL_OBSERVATIONS,
   MAX_EXPONENTIAL_PARAMETERS, MAX_EXPONENTIAL_WORK, exponential_predict_row, fit_exponential,
+  fit_exponential_inverse_gaussian,
 };
 mod gompertz;
 mod heckman;
@@ -209,6 +210,7 @@ pub use poisson_moment_tests::{
 pub use poisson_vuong::{
   MAX_POISSON_VUONG_ROWS, PoissonVuongComparison, PoissonVuongRow, fit_poisson_vuong,
 };
+mod inverse_gaussian;
 mod joint_quantile;
 pub mod post_estimation;
 pub mod problem;
@@ -223,6 +225,7 @@ pub mod sample;
 mod tobit;
 pub mod traits;
 mod truncated_gaussian;
+pub use inverse_gaussian::InverseGaussianFrailty;
 mod weibull;
 
 pub use competing_incidence::{

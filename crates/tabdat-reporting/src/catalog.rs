@@ -2344,7 +2344,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "streg time [vars], failure(var) dist(exponential) [robust | cluster(group)] [hr | nohr] [noconstant] | streg time vars, failure(var) dist(weibull | gompertz) [hr | nohr] [robust noconstant frailty(invgauss)] | streg [vars], dist(name) [options] (after stset)".to_string(),
+      syntax: "streg time [vars], failure(var) dist(exponential) [robust | cluster(group)] [hr | nohr] [noconstant] [frailty(invgauss)] | streg time vars, failure(var) dist(weibull) [hr | nohr] [robust noconstant frailty(invgauss)] | streg time vars, failure(var) dist(gompertz) [hr | nohr] [robust noconstant] | streg [vars], dist(name) [options] (after stset)".to_string(),
     }),
     "sts"=>Ok(CommandSchemaResult{
       arguments:vec![ArgumentDescriptor{name:"action".into(),required:true},ArgumentDescriptor{name:"target".into(),required:false},ArgumentDescriptor{name:"statistic".into(),required:false},ArgumentDescriptor{name:"group".into(),required:false}],

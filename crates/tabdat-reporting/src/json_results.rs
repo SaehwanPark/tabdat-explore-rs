@@ -27,6 +27,17 @@ fn binary_wald_json(test: Option<&tabdat_domain::BinaryOmnibusWald>) -> Value {
   })
 }
 
+fn add_frailty_predictions(data: &mut Value) {
+  data["frailty"] = json!("inverse_gaussian_unshared_mean_one");
+  data["prediction_scope"] = json!("population_marginal_not_posterior_frailty_effects");
+  data["prediction_labels"] = json!({
+    "xb": "conditional_ph_index",
+    "hazard": "marginal_population_hazard",
+    "cumhaz": "marginal_population_cumulative_hazard",
+    "survival": "marginal_population_survival"
+  });
+}
+
 fn add_count_cluster_metadata(
   data: &mut Value,
   cluster: Option<&tabdat_domain::BinaryCluster>,
@@ -2035,6 +2046,36 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["converged"] = json!(true);
       data["convergence_coordinate_system"] = json!("unit_norm_scaled_design");
       data["convergence_tolerance"] = json!(1e-10);
+      if result.inverse_gaussian_frailty.is_some() {
+        add_frailty_predictions(&mut data);
+        if result.hazard_ratios.is_some() {
+          data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors_and_frailty");
+        }
+        data["covariance_parameter_names"]
+          .as_array_mut()
+          .expect("exponential parameters")
+          .push(json!("lnfrailty"));
+        data["covariance_parameter_order"] = json!("ph_coefficients_then_lnfrailty");
+        data["covariance"] = json!(if result.cluster.is_some() {
+          "clustered_full_joint_observed_information_score_sandwich"
+        } else if result.robust {
+          "robust_full_joint_observed_information_score_sandwich"
+        } else {
+          "model_based_full_joint_observed_information"
+        });
+        data["log_likelihood_convention"] =
+          json!("event_log_marginal_exponential_frailty_density_and_nonevent_marginal_survival");
+        data["normalized_log_likelihood_convention"] =
+          json!("marginal_duration_density_plus_fixed_sum_event_log_time");
+        data["null_model"] = json!(if result.include_intercept {
+          "intercept_frailty_refitted_same_sample"
+        } else {
+          "zero_ph_index_frailty_refitted_same_sample"
+        });
+        data["convergence_coordinate_system"] = json!("rms_predictors_lnfrailty");
+        data["convergence_score_normalization"] = json!("per_observation_mean");
+        data["convergence_step_normalization"] = json!("1_plus_abs_parameter");
+      }
       (data, "ExponentialResult")
     }
     ExecutionResult::Gompertz(result) => {
@@ -2148,14 +2189,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "ph_coefficients_then_lnshape"
       });
       if frailty {
-        data["frailty"] = json!("inverse_gaussian_unshared_mean_one");
-        data["prediction_scope"] = json!("population_marginal_not_posterior_frailty_effects");
-        data["prediction_labels"] = json!({
-          "xb": "conditional_ph_index",
-          "hazard": "marginal_population_hazard",
-          "cumhaz": "marginal_population_cumulative_hazard",
-          "survival": "marginal_population_survival"
-        });
+        add_frailty_predictions(&mut data);
       }
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95.0);
