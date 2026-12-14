@@ -120,9 +120,10 @@ tests or change their evidence.
   audits establish the household/individual cohorts above. Do not copy these
   comments into sample contracts.
 - P2 header says Table24.6, analysis heading says p851, and report heading p852.
-  These are source locators, not an independently resolved printed-page audit.
-  P2 explicitly says its results differ in the second significant digit from
-  the book; existing author-log matches do not resolve printed-table parity.
+  [Compare the printed table on p. 852](../mma24p2poiscluster/visit_models.md)
+  on two samples. Truncating the first segment's pooled coefficients gives all
+  11 printed cells. All 54 detailed log z statistics match on the full sample.
+  The printed cluster and panel inference remains different.
 - P2 line138 says B500, but executable line139 sets50 and all three author-log
   bootstrap tables show50. P1 executable sets500 and its three log tables show500.
   Native workflows use B500/seed10001 and a specified non-Stata stream; source

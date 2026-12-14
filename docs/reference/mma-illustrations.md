@@ -206,7 +206,7 @@ without changing any locator.
 | Table 24.3 | 850 | Validated | Compare four samples, using Chapter 4 for urban status and education years. Three medical spending measures are absent. Age and injury differ. [Evidence](../../examples/mma24p1olscluster/summary.md) |
 | Table 24.4 | 851 | In progress | Compare seven named fits on positive household expenditure. Keep the book and program samples distinct. [Evidence](../../examples/mma24p1olscluster/household_comparisons.md) |
 | Table 24.5 | 852 | Validated | All 11 counts match before row 27,734. The final 32 people explain the full log totals. Three fractions differ from rounding. [Evidence](../../examples/mma24p2poiscluster/visits.md) |
-| Table 24.6 | 852 | In progress | Compare the clustered visit models. The program and printed regression designs still need reconciliation. [Evidence](../../examples/mma24p2poiscluster/README.md) |
+| Table 24.6 | 852 | Validated | Two samples, five models each. All printed pooled slopes and intercept match by truncation on the first segment. Cluster, FE and RE statistics differ. [Evidence](../../examples/mma24p2poiscluster/visit_models.md) |
 
 ## 25–27 · Treatment, measurement and imputation
 
