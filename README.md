@@ -117,6 +117,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [List and export survival curves](examples/mma17p2kmextra/sts.md).
   Use `sts list` to see the risk sets and `sts gen` for Kaplan–Meier
   estimates, hazard jumps and pointwise uncertainty by group.
+  [Count censors between failures](examples/mma17p2kmextra/intervals.md)
+  to reconstruct each risk set.
 - [Draw survival and cumulative hazard curves](examples/mma17p4duration/graphs.md).
   Compare groups in the terminal or save the curves, pointwise limits
   and numbers at risk as an SVG with `sts graph`.

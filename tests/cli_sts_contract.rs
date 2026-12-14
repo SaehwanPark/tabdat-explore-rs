@@ -21,9 +21,13 @@ fn run(script: &str, mode: &str) -> (Output, Option<String>) {
     .args([mode, "-f", "test.td"])
     .output()
     .unwrap();
-  let csv = ["censored_sts.csv", "strikes_sts.csv"]
-    .iter()
-    .find_map(|p| fs::read_to_string(dir.path().join(p)).ok());
+  let csv = [
+    "censored_sts.csv",
+    "strikes_sts.csv",
+    "failure_intervals.csv",
+  ]
+  .iter()
+  .find_map(|p| fs::read_to_string(dir.path().join(p)).ok());
   (out, csv)
 }
 fn events(out: &Output) -> Vec<Value> {
@@ -248,4 +252,82 @@ fn duration_tables_retain_unknown_status_and_reject_overlapping_causes() {
   let again = run(input);
   assert!(!again.status.success());
   assert_eq!(csv, fs::read_to_string(path).unwrap());
+}
+
+const INTERVALS: &str = include_str!("../examples/mma17p2kmextra/intervals.td");
+
+#[test]
+fn failure_intervals_split_initial_tied_and_trailing_censors() {
+  let (out, csv) = run(INTERVALS, "--json");
+  let log = events(&out);
+  assert_eq!(log.len(), 12);
+  assert_eq!(
+    log[4]["data"]["tables"][0]["rows"]
+      .as_array()
+      .unwrap()
+      .len(),
+    5
+  );
+  let actual = log[10]["data"]["rows"].as_array().unwrap();
+  assert_eq!(actual.len(), 2);
+  let (out, text) = run(INTERVALS, "--text");
+  assert!(out.status.success(), "{out:?}");
+  assert_eq!(text, csv);
+  let file = csv.unwrap();
+  assert_eq!(file.lines().count(), 3);
+  // The initial censor leaves before the first risk set. The tied
+  // censor is still at risk at time 2. The last two censors leave S>0.
+  let expected = [
+    [1., 2., 5., 1., 1., 3., 0.2, 0.2, 0.8],
+    [2., 3., 3., 1., 2., 0., 1. / 3., 8. / 15., 8. / 15.],
+  ];
+  for ((row, line), values) in actual.iter().zip(file.lines().skip(1)).zip(expected) {
+    let cols: Vec<_> = line.split(',').collect();
+    assert_eq!(cols.len(), 9);
+    for (j, v) in values.into_iter().enumerate() {
+      close(row[j].as_f64().unwrap(), v);
+      close(cols[j].parse().unwrap(), v);
+    }
+  }
+}
+
+#[test]
+fn failure_intervals_reject_bad_spells_and_protect_existing_exports() {
+  for input in [
+    "1,1,0\n2,2,0\n",
+    "1,1,1\n2,2,2\n",
+    "1,1,1\n1,2,0\n",
+    "1,1,1\n2,0,0\n",
+    "1,1,1\n2,,0\n",
+    "1,1,1\n2,2,\n",
+    INPUT,
+  ] {
+    let dir = TestDir::new();
+    let prior = input == INPUT;
+    let file = dir.path().join("failure_intervals.csv");
+    if prior {
+      fs::write(&file, "keep").unwrap();
+    }
+    let data = format!(
+      "source_row,duration,failed\n{}",
+      input.trim_start_matches("source_row,duration,failed\n")
+    );
+    fs::write(dir.path().join("censored.csv"), &data).unwrap();
+    fs::write(dir.path().join("intervals.td"), INTERVALS).unwrap();
+    let out = tabdat_bin()
+      .current_dir(dir.path())
+      .args(["--json", "-f", "intervals.td"])
+      .output()
+      .unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert_eq!(
+      fs::read_to_string(dir.path().join("censored.csv")).unwrap(),
+      data
+    );
+    if prior {
+      assert_eq!(fs::read_to_string(file).unwrap(), "keep");
+    } else {
+      assert!(!file.exists());
+    }
+  }
 }
