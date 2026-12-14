@@ -204,7 +204,7 @@ without changing any locator.
 | Table 24.1 | 823 | Context | Designs for drawing samples within strata. |
 | Table 24.2 | 832 | Context | Assumptions for estimation with grouped errors. |
 | Table 24.3 | 850 | Validated | Compare four samples, using Chapter 4 for urban status and education years. Three medical spending measures are absent. Age and injury differ. [Evidence](../../examples/mma24p1olscluster/summary.md) |
-| Table 24.4 | 851 | In progress | Compare seven named fits on positive household expenditure. Keep the book and program samples distinct. [Evidence](../../examples/mma24p1olscluster/household_comparisons.md) |
+| Table 24.4 | 851 | Validated | Seven companion fits, all 35 OLS, FE and RE absolute ratios, three tests, and GLS at the stated correlation. At rho 0.12 no single-commune omission explains the 4,977-household fit. [Evidence](../../examples/mma24p1olscluster/household_models.md) |
 | Table 24.5 | 852 | Validated | All 11 counts match before row 27,734. The final 32 people explain the full log totals. Three fractions differ from rounding. [Evidence](../../examples/mma24p2poiscluster/visits.md) |
 | Table 24.6 | 852 | Validated | Two samples, five models each. All printed pooled slopes and intercept match by truncation on the first segment. Cluster, FE and RE statistics differ. [Evidence](../../examples/mma24p2poiscluster/visit_models.md) |
 

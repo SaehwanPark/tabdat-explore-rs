@@ -19,9 +19,9 @@ WITH means AS (
   SELECT DISTINCT commune, ybar, xbbar FROM means
 )
 SELECT count(*) AS households, count(DISTINCT commune) AS communes,
-  pow(corr(lnexp12m,re_xb),2) AS overall_r2,
-  pow(corr(lnexp12m-ybar,re_xb-xbbar),2) AS within_r2,
-  (SELECT pow(corr(ybar,xbbar),2) FROM between_units) AS between_r2
+  pow(corr(lnexp12m,re_xb ORDER BY source_row),2) AS overall_r2,
+  pow(corr(lnexp12m-ybar,re_xb-xbbar ORDER BY source_row),2) AS within_r2,
+  (SELECT pow(corr(ybar,xbbar ORDER BY commune),2) FROM between_units) AS between_r2
 FROM means
 """ into re_correlations
 head 1

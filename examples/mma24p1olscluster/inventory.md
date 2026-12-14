@@ -145,7 +145,10 @@ or compatible licensed reference run is available locally; the cause remains
 unverified. Do not change native inference or tolerances to manufacture parity.
 
 The two compact comparisons have separate checks for the printed numbers and
-blank equation cells. [Table 24.3](summary.md) separates recovered urban residence
+blank equation cells. [Table 24.4](household_models.md) also contrasts the
+program with fixed-correlation GLS. All 22 single-commune omissions giving
+4,977 households miss the printed expenditure statistic at rho 0.12.
+[Table 24.3](summary.md) separates recovered urban residence
 from the unavailable individual medical spending measures. The detailed ML
 standard errors still need independent reconciliation.
 This inventory closes neither Chapter24 nor
