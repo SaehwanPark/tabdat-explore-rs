@@ -2127,3 +2127,89 @@ fn exactly_identified_gmm_rejects_j_without_losing_the_fit() {
     .execute(parse_command("predict fit, xb se").unwrap())
     .unwrap();
 }
+
+#[test]
+fn subset_ar_retains_order_and_complete_cases_after_edits_and_handles_nuisance_identities() {
+  let fixture = Fixture::school_like_sample();
+  let mut session = load(&fixture);
+  for cmd in [
+    "generate x3 = z1 - x1",
+    "ivregress 2sls y w, endog(x1 x2 x3) iv(z1 z2 z3)",
+  ] {
+    session.execute(parse_command(cmd).unwrap()).unwrap();
+  }
+  let before = session.state();
+  let test = parse_command("estat ar, subset(x2 x1) null(-0.6 1.7)").unwrap();
+  let ci = parse_command("estat ar, subset(x1) ci level(90)").unwrap();
+  let report = session.execute(test.clone()).unwrap();
+  let set = session.execute(ci.clone()).unwrap();
+  let ExecutionResult::SubsetAndersonRubin(result) = &report else {
+    panic!()
+  };
+  assert_eq!(result.design.observation_count, 58);
+  assert_eq!(result.design.tested_endogenous, ["x2", "x1"]);
+  assert_eq!(result.design.nuisance_endogenous, ["x3"]);
+  assert_eq!(result.null_values, [-0.6, 1.7]);
+  assert_eq!(result.design.auxiliary_residual_df, 53);
+  assert_eq!(result.design.degrees_of_freedom, 2);
+  let ExecutionResult::SubsetAndersonRubinConfidenceSet(region) = &set else {
+    panic!()
+  };
+  assert_eq!(region.confidence_level, 90.);
+  assert_eq!(region.design.degrees_of_freedom, 1);
+  let ExecutionResult::SubsetAndersonRubin(other) = session
+    .execute(parse_command("estat ar, subset(x1 x2) null(1.7 -0.6)").unwrap())
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert!((other.statistic - result.statistic).abs() < 1e-9);
+  assert_eq!(session.state(), before);
+  // Testing x2 alone makes W=(x1,x3) singular conditional on the instruments.
+  for bad in [
+    "subset(x2) null(-0.6)",
+    "subset(x2) ci",
+    "subset(w) ci",
+    "subset(x1 x2 x3) null(0 0 0)",
+  ] {
+    assert!(
+      session
+        .execute(parse_command(&format!("estat ar, {bad}")).unwrap())
+        .is_err(),
+      "{bad}"
+    );
+    assert_eq!(session.state(), before);
+  }
+  session
+    .execute(parse_command("replace y = 999").unwrap())
+    .unwrap();
+  session
+    .execute(parse_command("drop z2 w x1").unwrap())
+    .unwrap();
+  let after = session.state();
+  assert_eq!(session.execute(test).unwrap(), report);
+  assert_eq!(session.execute(ci).unwrap(), set);
+  assert_eq!(session.state(), after);
+}
+
+#[test]
+fn subset_ar_never_downgrades_a_robust_or_clustered_fit_to_classical() {
+  let fixture = Fixture::school_like_sample();
+  for mode in [None, Some("robust"), Some("cluster(group_id)")] {
+    let mut session = load(&fixture);
+    if let Some(option) = mode {
+      let cmd = format!("ivregress 2sls y w, endog(x1 x2) iv(z1 z2) {option}");
+      session.execute(parse_command(&cmd).unwrap()).unwrap();
+    }
+    let before = session.state();
+    for cmd in ["estat ar, subset(x1) ci", "estat ar, subset(x1) null(0.5)"] {
+      let err = session.execute(parse_command(cmd).unwrap()).unwrap_err();
+      if mode.is_some() {
+        assert!(err.to_string().contains("homoskedastic"));
+      } else {
+        assert_eq!(err, RuntimeError::EstatArRequiresPriorIv);
+      }
+      assert_eq!(session.state(), before);
+    }
+  }
+}

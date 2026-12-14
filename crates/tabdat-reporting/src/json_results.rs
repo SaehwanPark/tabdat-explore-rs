@@ -211,6 +211,8 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::AndersonRubin { .. }
             | EstatSubcommand::AndersonRubinConfidenceSet { .. }
             | EstatSubcommand::AndersonRubinProjectedConfidenceSet { .. }
+            | EstatSubcommand::SubsetAndersonRubin { .. }
+            | EstatSubcommand::SubsetAndersonRubinConfidenceSet { .. }
             | EstatSubcommand::FirstStage
             | EstatSubcommand::Overid
             | EstatSubcommand::DynamicPanelSerialCorrelation
@@ -244,6 +246,18 @@ pub fn supports_batch_command(command: &Command) -> bool {
 /// containers (whose leaves are checked individually) and result-free `exit`.
 pub fn supports_script_command(command: &Command) -> bool {
   supports_batch_command(command)
+}
+
+fn subset_ar_json(mut data: Value) -> Value {
+  data["test"] = json!("anderson_rubin_subset");
+  data["covariance"] = json!("homoskedastic");
+  data["reference_distribution"] = json!("asymptotic_chi_square_upper_bound");
+  data["weak_iv_robust"] = json!(true);
+  data["endogenous_nuisance_policy"] = json!("minimize_joint_ratio_under_null");
+  data["assumptions"] = json!(
+    "iid_valid_instruments_correct_linear_model_joint_conditional_homoskedasticity_of_structural_and_nuisance_reduced_form_errors"
+  );
+  data
 }
 
 fn regularized_json(r: &tabdat_stats::RegularizedResult) -> Value {
@@ -618,6 +632,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       );
       (data, "RobustMultipleInstrumentAndersonRubinConfidenceSet")
     }
+    ExecutionResult::SubsetAndersonRubin(result) => {
+      (subset_ar_json(json!(result)), "SubsetAndersonRubinResult")
+    }
+    ExecutionResult::SubsetAndersonRubinConfidenceSet(result) => (
+      subset_ar_json(json!(result)),
+      "SubsetAndersonRubinConfidenceSet",
+    ),
     ExecutionResult::ProjectedAndersonRubinConfidenceSet(result) => {
       let mut data = serde_json::to_value(result).expect("serializable projected AR set");
       data["test"] = json!("anderson_rubin_projected_scalar_confidence_set");

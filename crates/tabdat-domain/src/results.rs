@@ -1555,6 +1555,8 @@ pub enum ExecutionResult {
   FirstStage(Box<tabdat_stats::FirstStageReport>),
   /// Homoskedastic joint weak-IV-robust test on a retained IV design.
   AndersonRubin(tabdat_stats::AndersonRubinResult),
+  SubsetAndersonRubin(tabdat_stats::SubsetAndersonRubinResult),
+  SubsetAndersonRubinConfidenceSet(tabdat_stats::SubsetAndersonRubinConfidenceSet),
   /// HC1/clustered joint AR Wald test, with asymptotic chi-square inference.
   RobustAndersonRubin(tabdat_stats::RobustAndersonRubinResult),
   /// Homoskedastic Sargan N*R² overidentification test on retained 2SLS residuals.

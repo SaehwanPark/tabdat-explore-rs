@@ -33,6 +33,8 @@ fn batch_and_script_share_bounded_command_admission() {
     ("tabulate x if x > 0", true),
     ("tabulate x g if x > 0", true),
     ("estat vif", true),
+    ("estat ar, subset(x1) ci", true),
+    ("estat ar, subset(x2 x1) null(0 1)", true),
     ("estat margins, factor(region)", true),
     ("estat residuals", false),
     ("help", false),

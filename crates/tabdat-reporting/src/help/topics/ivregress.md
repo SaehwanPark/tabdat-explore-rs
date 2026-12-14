@@ -38,6 +38,12 @@ Wald asymptotic chi-square after a robust/cluster fit. See
 coefficient p-values remain conventional. With a nonrobust fit and exactly one endogenous regressor,
 `estat ar, ci [level(95)]` provides homoskedastic confidence sets,
 including empty or unbounded sets; see `help estat` for numerical limits.
+With multiple endogenous regressors under homoskedasticity, use
+`estat ar, subset(x1 x2) null(1 2)` to test selected coefficients while
+leaving at least one other endogenous slope unrestricted. For one target,
+`estat ar, subset(x1) ci` inverts the asymptotic subset test and
+`estat ar, ci coefficient(x1)` projects the joint F region. See `help estat`
+for their different assumptions and critical values.
 Overidentified nonrobust fits additionally support `estat overid`: homoskedastic
 Sargan N*R² with asymptotic chi-square inference. Robust fits return a Wooldridge
 residualized-instrument overidentification score with uncorrected score OPG (not
