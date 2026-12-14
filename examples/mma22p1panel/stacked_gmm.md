@@ -29,10 +29,10 @@ Validation contract:
 4. Document design, inference, asymptotic/weak-instrument limitations, actual
    tolerances, executable reproduction and accurate roadmap/ledger status.
 
-Out of scope: intercept/included exogenous regressors, weighted or iterative GMM,
-finite-sample adjustments, dynamic-panel estimators, weak-identification robust
-inference and general GMM post-estimation. The many-instrument setting may have
-poor finite-sample inference; reproduction is not proof of valid instruments.
+The [linear IV examples](../mma04linear/gmm.md) show how to use a
+constant, included controls, HC0 scores and fixed-weight inference in
+other specifications. This exercise uses CR0 throughout. With many
+instruments the asymptotic approximation may be poor.
 
 ## Reference and reproduction
 
@@ -59,12 +59,13 @@ The R audit compares every design/prediction row and both covariance matrices,
 coefficients, normal intervals/p-values and chi-square objectives/p-values at the
 same `1e-9 + 1e-9*abs(reference)` gate as the base workflow. Instrument and
 sample ordering are checked. The pilot and updated cluster-moment correlation
-matrices have R 2-norm condition numbers 6.58e7 and 7.70e7. The observed native
-minus R J differences are +1.39e-8 and -1.91e-8 on values near 68–70; the wage
-coefficient difference is -1.62e-10. These are below the unchanged relative
-gate. R uses direct solves and native evaluation uses an explicit inverse on an
-ill-conditioned moment system; their exact contributions to the discrepancy have
-not been isolated. No exact historical equivalence is implied. A separate deterministic
+matrices have R 2-norm condition numbers 6.58e7 and 7.70e7. The current solver factors each score
+array directly with QR. At 72 instruments the native minus R differences
+are approximately +2.34 × 10⁻⁸ and +3.78 × 10⁻¹⁰ for the two objectives
+and −1.44 × 10⁻¹⁰ for the wage slope. The original direct-solve R checks
+retain their thresholds. See the [SVD comparison](gmm.md#fixed-weight-inference)
+for an independent check of the joint test and pointwise limits.
+A separate deterministic
 20-instrument, 64-cluster synthetic fixture compares both coefficients, full
 covariances and objectives against R and checks instrument rescaling. Source-script
 controls test reversed input order, duplicate/missing years, insufficient clusters

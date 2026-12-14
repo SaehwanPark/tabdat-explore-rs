@@ -3343,8 +3343,9 @@ or G−1 with a one-way cluster sandwich. Regression diagnostics retain residual
 N−K in `df_residual`. Limits are pointwise for a fixed current design. They
 measure uncertainty in the fitted mean under the linear specification.
 For 2SLS they instead refer to the structural linear index at the supplied
-endogenous variables. No future-outcome noise, instrument-strength correction,
-simultaneous coverage or GMM inference is included.
+endogenous variables. The intervals omit future-outcome noise,
+instrument-strength corrections and simultaneous coverage. See the
+[GMM contract](#two-step-linear-iv-gmm) for normal limits after GMM.
 
 Current predictors include the same intercept, dummy references and interaction
 order used to fit. A row omitted during estimation can still be scored. Neither
@@ -3884,6 +3885,48 @@ array aligned with `causes`. Each incidence entry has the number of
 The risk count includes tied events and tied censoring. State probabilities
 are right-continuous estimates after the events at that step. Standard errors
 use the infinitesimal jackknife with one independent spell per retained row.
+
+## Two-step linear IV GMM
+
+Use `ivregress gmm y [controls], endog(x) iv(z1 z2) robust` or replace
+`robust` with `cluster(id)`. Add `noconstant` to omit the intercept.
+The [worked examples](../../examples/mma04linear/gmm.md) define the sample,
+score covariance, estimator, objectives and rank limits. Observation weights
+are unsupported. A failed fit invalidates the previous active estimator.
+
+CLI-v1 has two fit envelopes.
+
+- `LinearGmmResult` reports `estimator: "two_step_linear_gmm"`, `pilot: "2sls"`,
+  `outcome`, `predictors`, `exogenous`, `endogenous`, `excluded_instruments`,
+  `instrument_names`, `instrument_count` and `include_intercept`. Instrument
+  order is constant if included, controls, then excluded instruments.
+  `moment_covariance` is `uncentered_row_hc0` or `uncentered_cluster_cr0`.
+  Row inference has null `cluster_variable` and `cluster_count`.
+- `ClusterGmmResult` retains the [Chapter 22](../../examples/mma22p1panel/gmm.md)
+  shape for clustered fits with no constant or controls. It has
+  `estimator: "cluster_two_step_gmm"`, `predictors` and `instruments`.
+  `author_updated_inverse_information_covariance`, per-term
+  `author_updated_standard_error`, `author_updated_j` and
+  `author_updated_j_p_value` describe the separate final-residual convention.
+
+Both give `observation_count`, `sample` with original zero-based indices
+and groups, ordered `coefficients` with z inference and normal 95% limits,
+`covariance_parameter_names`, `fixed_weight_sandwich_covariance`,
+`covariance_correction` of 1, `overidentification_df`, `fixed_weight_j`
+and `fixed_weight_j_p_value`. J fields are null when L = K. Reference
+distributions are `asymptotic_standard_normal` and `asymptotic_chi_square`.
+
+`estat overid` returns `HansenJResult` with `observation_count`,
+`parameter_count`, `instrument_count`, `cluster_variable`, `cluster_count`,
+`degrees_of_freedom`, `statistic` and `p_value`. The statistic is the minimized
+objective with fixed 2SLS pilot weight. It uses the retained model after
+data edits. Exact identification fails without discarding that model.
+
+`lincom` and `test` return the ordinary normal and Wald chi-square results
+with null residual df. `predict` supports structural `xb`, `residuals`,
+`stdp`, `xb se` and `xb interval [level(95)]`. Pointwise limits use the
+fixed-weight sandwich at current structural values. The prediction envelope
+keeps the normal dataset metadata shape.
 
 ## Hausman–Taylor panel IV
 

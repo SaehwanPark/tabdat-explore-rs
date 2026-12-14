@@ -55,6 +55,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   how the comparisons vary with new samples.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)
   with fit-time samples, uncertainty and prediction exports.
+  [Compare 2SLS with two-step GMM](examples/mma04linear/gmm.md)
+  and examine price elasticity, Hansen J and uncertainty by state.
   [Compare 2SLS and linear control functions](examples/mma04linear/control_function.md)
   and see how first-stage estimation affects standard errors.
   [Compare returns to schooling](examples/mma04p4ivweak/table_4_5.md)

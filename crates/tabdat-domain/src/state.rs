@@ -470,6 +470,7 @@ pub enum EstimationState {
   Survival(ModelState),
   InstrumentalVariables(Box<InstrumentalVariablesState>),
   ClusterGmm(Box<crate::ClusterGmmFit>),
+  LinearGmm(Box<crate::LinearGmmFit>),
   PanelLinear(ModelState),
   BetweenEffects(Box<BetweenEffectsState>),
   FixedEffects(Box<FixedEffectsState>),
@@ -599,7 +600,7 @@ impl EstimationState {
       | Self::WeibullFit(..)
       | Self::GompertzFit(..)
       | Self::CoxFit(..) => EstimationFamily::Survival,
-      Self::InstrumentalVariables(..) | Self::ClusterGmm(..) => {
+      Self::InstrumentalVariables(..) | Self::ClusterGmm(..) | Self::LinearGmm(..) => {
         EstimationFamily::InstrumentalVariables
       }
       Self::PanelLinear(..)

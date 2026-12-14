@@ -145,3 +145,171 @@ fn rejects_unsupported_and_singular_designs() {
   problem.response = problem.endogenous.iter().map(|row| 2.0 * row[0]).collect();
   assert!(fit_cluster_two_step_gmm(&problem).is_err());
 }
+
+fn with_control(clustered: bool) -> InstrumentalVariablesProblem {
+  let mut p = fixture(false);
+  p.exogenous_names = vec!["w".into()];
+  p.exogenous = p.instruments.iter().map(|z| vec![z[1] * z[1]]).collect();
+  p.include_intercept = true;
+  if !clustered {
+    p.sample.as_mut().unwrap().cluster_groups = None;
+  }
+  p
+}
+
+#[test]
+fn two_step_row_and_cluster_gmm_match_independent_whitened_r_designs() {
+  let oracle = include_str!("fixtures/cluster_gmm/included.csv");
+  assert_eq!(oracle.lines().count(), 2);
+  for (clustered, line) in [false, true].into_iter().zip(oracle.lines()) {
+    let p = with_control(clustered);
+    let f = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    assert_eq!(f.cluster_count, if clustered { 16 } else { 0 });
+    assert_eq!(f.parameter_names, ["intercept", "w", "x"]);
+    let m = [vec![1., 0., 0.25], vec![0., 1., 0.]];
+    let c = f.lincom(&m[0], -0.1, 95.).unwrap();
+    let t = f.test(&m, &[0.1, 0.]).unwrap();
+    let profile = f
+      .index_inference(Some(90.))
+      .unwrap()
+      .predict(&m[0])
+      .unwrap();
+    near(profile.estimate, c.estimate + 0.1);
+    near(profile.standard_error, c.standard_error);
+    assert_eq!(t.degrees_of_freedom, 2);
+    let values: Vec<_> = f
+      .coefficients
+      .iter()
+      .copied()
+      .chain(f.fixed_covariance.iter().flatten().copied())
+      .chain([
+        f.fixed_j.unwrap(),
+        f.fixed_j_p_value.unwrap(),
+        c.estimate,
+        c.standard_error,
+        t.statistic,
+      ])
+      .collect();
+    let expected: Vec<f64> = line.split(',').map(|v| v.parse().unwrap()).collect();
+    assert_eq!(values.len(), expected.len());
+    for (x, y) in values.into_iter().zip(expected) {
+      near(x, y);
+    }
+    assert!(f.lincom(&[0.; 3], 0., 95.).is_err());
+    assert!(f.test(&[m[0].clone(), m[0].clone()], &[0., 1.]).is_err());
+    assert!(f.test(&vec![m[0].clone(); 4], &[0.; 4]).is_err());
+    let mut permuted = p.clone();
+    for row in &mut permuted.instruments {
+      row.swap(0, 1);
+      row[0] *= -1e3;
+    }
+    permuted.instrument_names.swap(0, 1);
+    let other = tabdat_stats::fit_linear_two_step_gmm(&permuted).unwrap();
+    near(other.fixed_j.unwrap(), f.fixed_j.unwrap());
+    for (a, b) in other.coefficients.iter().zip(f.coefficients) {
+      near(*a, b);
+    }
+  }
+}
+
+#[test]
+fn gmm_counts_the_constant_and_controls_on_both_axes() {
+  let mut p = with_control(true);
+  p.sample.as_mut().unwrap().cluster_groups = Some((0..48).map(|i| (i % 4).to_string()).collect());
+  let err = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap_err();
+  assert!(err.to_string().contains("more clusters than instruments"));
+  p = with_control(false);
+  p.instrument_names[0] = "intercept".into();
+  assert!(tabdat_stats::fit_linear_two_step_gmm(&p).is_err());
+  p = with_control(false);
+  p.include_intercept = false;
+  for row in &mut p.instruments {
+    row.pop();
+  }
+  p.instrument_names.pop();
+  let f = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+  assert_eq!(f.parameter_names, ["w", "x"]);
+  assert!(f.fixed_j.is_none() && f.updated_j.is_none());
+  let iv = tabdat_stats::fit_two_stage_least_squares(&p, &Default::default()).unwrap();
+  for (x, y) in f.coefficients.iter().zip(iv.regression.coefficients) {
+    near(*x, y.value);
+  }
+  p = with_control(false);
+  for row in &mut p.instruments {
+    row[1] = row[0];
+  }
+  assert!(tabdat_stats::fit_linear_two_step_gmm(&p).is_err());
+}
+
+#[test]
+fn pilot_and_moment_matrices_respect_extreme_but_representable_units() {
+  for clustered in [false, true] {
+    let mut p = with_control(clustered);
+    let want = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    for z in &mut p.instruments {
+      z[0] *= 1e250;
+      z[1] *= 1e-230;
+    }
+    for w in &mut p.exogenous {
+      w[0] *= 1e80;
+    }
+    for x in &mut p.endogenous {
+      x[0] *= 1e-80;
+    }
+    let actual = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    let scales = [1., 1e80, 1e-80];
+    for i in 0..3 {
+      near(actual.coefficients[i] * scales[i], want.coefficients[i]);
+      for j in 0..3 {
+        near(
+          actual.fixed_covariance[i][j] * scales[i] * scales[j],
+          want.fixed_covariance[i][j],
+        );
+      }
+    }
+    near(actual.fixed_j.unwrap(), want.fixed_j.unwrap());
+    near(actual.updated_j.unwrap(), want.updated_j.unwrap());
+    for (a, b) in actual.fitted_values.iter().zip(&want.fitted_values) {
+      near(*a, *b);
+    }
+  }
+}
+
+#[test]
+fn included_constant_preserves_estimates_after_an_affine_change_of_units() {
+  for clustered in [false, true] {
+    let mut p = with_control(clustered);
+    let original = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    for z in &mut p.instruments {
+      z[0] += 20.;
+      z[1] -= 7.;
+    }
+    for w in &mut p.exogenous {
+      w[0] += 10.;
+    }
+    for x in &mut p.endogenous {
+      x[0] += 25.;
+    }
+    let shifted = tabdat_stats::fit_linear_two_step_gmm(&p).unwrap();
+    let contrast = shifted.lincom(&[1., 10., 25.], 0., 95.).unwrap();
+    near(contrast.estimate, original.coefficients[0]);
+    near(
+      contrast.standard_error,
+      original.fixed_covariance[0][0].sqrt(),
+    );
+    near(shifted.fixed_j.unwrap(), original.fixed_j.unwrap());
+    near(
+      shifted
+        .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0., 1.])
+        .unwrap()
+        .statistic,
+      original
+        .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0., 1.])
+        .unwrap()
+        .statistic,
+    );
+    for (a, b) in shifted.fitted_values.iter().zip(&original.fitted_values) {
+      near(*a, *b);
+    }
+  }
+}

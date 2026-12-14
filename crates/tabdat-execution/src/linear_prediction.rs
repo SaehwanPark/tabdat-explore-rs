@@ -86,6 +86,16 @@ impl Session {
         state.estimates.len(),
         LinearIndexInference::count_log_mean(state.law, state.estimates, state.covariance, level),
       )
+    } else if let Some(EstimationState::LinearGmm(model) | EstimationState::ClusterGmm(model)) =
+      &self.estimation
+    {
+      (
+        model.predictors(),
+        &[][..],
+        model.include_intercept,
+        model.result.coefficients.len(),
+        model.result.index_inference(level),
+      )
     } else if let Some(model) = gee {
       let selected = model.inference.map_err(failed)?;
       (

@@ -91,7 +91,7 @@ Append a DOUBLE prediction column using retained coefficients on **current rows*
 - Maximum score: `class` writes 0/1 values from the retained threshold rule;
   missing/nonfinite current predictors write NULL. This is sign classification,
   not a probability prediction or inferential interval.
-- Supported regress/2SLS: xb (default) or residuals (outcome minus xb).
+- Supported regress/2SLS/linear GMM: xb (default) or residuals (outcome minus xb).
 - After `xtreg ..., be`, classical `fe`, `re` or `mle`, use `stdp` or `xb se`
   for the pointwise standard error, or `xb interval [level(95)]` for the
   fitted index and limits at current X. Between and classical FE use t,
@@ -285,7 +285,7 @@ Data and model notes:
   and centers come from the joint estimation sample and never change with current
   rows. Unsupported options, missing columns or ID type mismatch fail atomically.
   Missing/nonfinite required panel values and overflowing calculations yield NULL.
-- Plain numeric OLS/2SLS/quantile points retain native SQL NULL/NaN/infinity arithmetic. Binary/count
+- Plain numeric OLS/2SLS/linear GMM/quantile points retain native SQL NULL/NaN/infinity arithmetic. Binary/count
   nonfinite or unrepresentable indices yield NULL. Stable binary links avoid
   exponential overflow. With plain `n`, Poisson/NB2 overflowing means yield
   NULL and exponential underflow gives zero. The `mu` checks below are stricter.
@@ -317,6 +317,12 @@ After `svy: logit`, `svy: logistic` or `svy: probit`, use `pr` for a
 probability, `pr se` for its delta-method standard error or `pr interval`
 for transformed pointwise design t limits. The default is `xb`, the
 linear index. Survey binary models also accept the index options below.
+
+After `ivregress gmm`, `stdp` and `xb se` use the full fixed-weight
+sandwich. `xb interval [level(95)]` gives pointwise normal limits at
+the current structural regressors. Only `residuals` also needs the outcome.
+The limits condition on supplied endogenous values and omit future noise.
+They assume strong instruments and valid moments.
 
 After `regress`, `ivregress 2sls` or `svy: regress`, use `stdp` or `xb se` for sqrt(x'Vx).
 `xb interval [level(95)]` publishes the index, _lower and _upper columns

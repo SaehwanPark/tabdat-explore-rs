@@ -95,10 +95,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     Command::IvRegress { command } => {
       command.estimator == tabdat_domain::IvEstimator::TwoStageLeastSquares
         || (command.estimator == tabdat_domain::IvEstimator::GeneralizedMethodOfMoments
-          && command.cluster_variable.is_some()
-          && !command.include_intercept
-          && command.exogenous.is_empty()
-          && !command.robust)
+          && (command.cluster_variable.is_some() != command.robust))
     }
     Command::XtReg { .. } => true,
     Command::XtAbond { .. } => true,
@@ -1797,6 +1794,30 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     ExecutionResult::DifferenceGmmOverid(result) => (json!(result), "DifferenceGmmOveridResult"),
     ExecutionResult::DifferenceGmmSerialCorrelation(result) => {
       (json!(result), "DifferenceGmmSerialCorrelationResult")
+    }
+    ExecutionResult::HansenJ(report) => (json!(report), "HansenJResult"),
+    ExecutionResult::LinearGmm(fit) => {
+      let r = &fit.result;
+      let predictors = fit.predictors();
+      let instruments = fit.instrument_names();
+      let clustered = fit.cluster_variable.is_some();
+      (
+        json!({"estimator":"two_step_linear_gmm", "outcome":fit.outcome,
+        "predictors":predictors, "exogenous":fit.exogenous,
+        "endogenous":fit.endogenous(), "excluded_instruments":fit.instruments,
+        "instrument_names":instruments, "instrument_count":instruments.len(),
+        "cluster_variable":fit.cluster_variable, "cluster_count":clustered.then_some(r.cluster_count),
+        "observation_count":fit.sample.retained_count(), "sample":fit.sample,
+        "include_intercept":fit.include_intercept, "coefficients":r.estimates(),
+        "covariance_parameter_names":r.parameter_names,
+        "fixed_weight_sandwich_covariance":r.fixed_covariance,
+        "moment_covariance":if clustered {"uncentered_cluster_cr0"} else {"uncentered_row_hc0"},
+        "pilot":"2sls", "covariance_correction":1.0, "reference_distribution":"asymptotic_standard_normal",
+        "overidentification_df":instruments.len()-r.parameter_names.len(),
+        "fixed_weight_j":r.fixed_j, "fixed_weight_j_p_value":r.fixed_j_p_value,
+        "overidentification_reference_distribution":"asymptotic_chi_square"}),
+        "LinearGmmResult",
+      )
     }
     ExecutionResult::ClusterGmm(fit) => {
       let r = &fit.result;

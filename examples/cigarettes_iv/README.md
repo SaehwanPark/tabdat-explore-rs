@@ -76,7 +76,12 @@ labelled relevance/weak-IV diagnostics.
 `estat overid` reuses the retained 2SLS sample/design/structural residuals without
 refitting or mutating state. Just-identified or cluster parent fits and undefined
 residual variance/rank/DF fail explicitly. Independent-row robust parents return
-the separate score test below, not Sargan. Hansen J and GMM remain required work.
+the separate score test below, not Sargan. Use [gmm.td](gmm.td)
+for two-step GMM and Hansen J on the same 1995 design and a second model
+with both years, a year effect and state clusters. The
+[reproduction guide](../mma04linear/gmm.md) compares all 144 fitted
+values and intervals with base R and explains why the 2SLS score can
+match the GMM objective.
 
 ## Classical joint Wu–Hausman endogeneity diagnostic
 

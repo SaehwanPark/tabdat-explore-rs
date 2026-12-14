@@ -551,22 +551,40 @@ fn clustered_gmm_preserves_owned_state_predictions_and_failure_contracts() {
     };
     assert_eq!(result.dataset.row_count, 60);
   }
-  assert!(session.execute(parse_command("test x1").unwrap()).is_err());
-  assert!(
-    session
-      .execute(parse_command("estat overid").unwrap())
-      .is_err()
-  );
-  assert!(matches!(
-    session.state().estimation,
-    Some(tabdat_domain::EstimationState::ClusterGmm(_))
-  ));
-  let error = session
+  let before = session.state();
+  let ExecutionResult::Test(test) = session.execute(parse_command("test x1").unwrap()).unwrap()
+  else {
+    panic!()
+  };
+  assert!(test.is_chi2 && test.df == 1);
+  let ExecutionResult::HansenJ(j) = session
+    .execute(parse_command("estat overid").unwrap())
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(j.statistic, fit.result.fixed_j.unwrap());
+  assert_ne!(j.statistic, fit.result.updated_j.unwrap());
+  assert_eq!(j.cluster_count, Some(12));
+  assert_eq!(j.degrees_of_freedom, 1);
+  assert_eq!(session.state(), before);
+  let ExecutionResult::LinearGmm(included) = session
     .execute(
       parse_command("ivregress gmm y w, endog(x1) iv(z1 z2) noconstant cluster(group_id)").unwrap(),
     )
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(included.predictors(), ["w", "x1"]);
+  assert_eq!(included.instrument_names(), ["w", "z1", "z2"]);
+  assert_eq!(included.hansen_j().unwrap().degrees_of_freedom, 1);
+  let error = session
+    .execute(
+      parse_command("ivregress gmm y w, endog(x1) iv(z1 w) noconstant cluster(group_id)").unwrap(),
+    )
     .unwrap_err();
-  assert!(error.to_string().contains("no included exogenous"));
+  assert!(error.to_string().contains("repeated"));
   assert!(session.state().estimation.is_none());
   assert!(
     session
@@ -1902,7 +1920,7 @@ fn projected_ar_confidence_sets_reuse_the_retained_fit_for_homoskedastic_and_rob
 }
 
 #[test]
-fn ivregress_failure_clears_stale_model_state_but_gmm_is_explicitly_unsupported() {
+fn ivregress_failure_clears_stale_model_state_and_gmm_requires_an_explicit_weight() {
   let fixture = Fixture::new_with_sql(
     "SELECT i::DOUBLE AS i, sin(i::DOUBLE) AS y, sin(i::DOUBLE * 0.4) AS w, \
       i::DOUBLE * 2 AS x1, i::DOUBLE * 3 AS x2, i::DOUBLE AS z1, i::DOUBLE AS z2 \
@@ -2011,4 +2029,101 @@ fn estat_firststage_reuses_iv_complete_cases_after_edits_without_mutation() {
     );
     assert_eq!(session.state(), replaced);
   }
+}
+
+#[test]
+fn linear_gmm_complete_cases_remain_owned_while_prediction_uses_current_x() {
+  let fixture = Fixture::school_like_sample();
+  for (mode, dropped) in [("robust", 2), ("cluster(group_id)", 3)] {
+    let mut session = load(&fixture);
+    let cmd = format!("ivregress gmm y w, endog(x1) iv(z1 z2) {mode}");
+    let ExecutionResult::LinearGmm(fit) = session.execute(parse_command(&cmd).unwrap()).unwrap()
+    else {
+      panic!("expected a linear GMM result")
+    };
+    assert_eq!(fit.sample.total_observations, 60);
+    assert_eq!(
+      fit.sample.retained_indices,
+      (dropped..60).collect::<Vec<_>>()
+    );
+    assert_eq!(fit.sample.dropped_observations, dropped);
+    assert_eq!(fit.predictors(), ["w", "x1"]);
+    assert_eq!(fit.endogenous(), ["x1"]);
+    assert_eq!(fit.instrument_names(), ["intercept", "w", "z1", "z2"]);
+    let before = session.state();
+    let j = session
+      .execute(parse_command("estat overid").unwrap())
+      .unwrap();
+    let ExecutionResult::HansenJ(report) = &j else {
+      panic!("expected Hansen J")
+    };
+    assert_eq!(report.cluster_count, (dropped == 3).then_some(12));
+    assert_eq!(report.statistic, fit.result.fixed_j.unwrap());
+    assert_eq!(session.state(), before);
+    for cmd in [
+      "drop y z1 z2 group_id",
+      "replace x1 = 1",
+      "replace w = 0",
+      "predict gmm, xb interval level(90)",
+      "predict sigma, stdp",
+    ] {
+      session.execute(parse_command(cmd).unwrap()).unwrap();
+    }
+    let edited = session.state();
+    for command in [
+      "predict residual, residuals",
+      "predict gmm, xb",
+      "test (w=0) (2*w=0)",
+      "lincom missing",
+    ] {
+      assert!(
+        session.execute(parse_command(command).unwrap()).is_err(),
+        "{command}"
+      );
+      assert_eq!(session.state(), edited);
+    }
+    assert_eq!(
+      session
+        .execute(parse_command("estat overid").unwrap())
+        .unwrap(),
+      j
+    );
+    let ExecutionResult::Lincom(contrast) = session
+      .execute(parse_command("lincom intercept + x1").unwrap())
+      .unwrap()
+    else {
+      panic!()
+    };
+    assert_eq!(session.state(), edited);
+    let check = format!(
+      "sql SELECT CASE WHEN count(*)=60 AND count(gmm)=60 AND count(sigma)=60 AND max(abs(gmm-({}))) < 1e-10 AND max(abs(sigma-({}))) < 1e-10 AND bool_and(gmm_lower<gmm AND gmm<gmm_upper) THEN 1 ELSE error('wrong current predictions') END FROM active",
+      contrast.estimate, contrast.standard_error
+    );
+    session.execute(parse_command(&check).unwrap()).unwrap();
+    assert!(session.execute(parse_command(&cmd).unwrap()).is_err());
+    assert!(session.state().estimation.is_none());
+  }
+}
+
+#[test]
+fn exactly_identified_gmm_rejects_j_without_losing_the_fit() {
+  let fixture = Fixture::school_like_sample();
+  let mut session = load(&fixture);
+  let ExecutionResult::LinearGmm(fit) = session
+    .execute(parse_command("ivregress gmm y w, endog(x1 x2) iv(z1 z2) robust").unwrap())
+    .unwrap()
+  else {
+    panic!()
+  };
+  assert_eq!(fit.result.fixed_j, None);
+  let state = session.state();
+  assert!(
+    session
+      .execute(parse_command("estat overid").unwrap())
+      .is_err()
+  );
+  assert_eq!(session.state(), state);
+  session
+    .execute(parse_command("predict fit, xb se").unwrap())
+    .unwrap();
 }

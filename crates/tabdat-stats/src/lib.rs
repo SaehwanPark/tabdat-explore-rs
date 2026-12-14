@@ -276,7 +276,9 @@ pub use bootstrap::{
   bootstrap_ols_clustered, bootstrap_ols_clustered_with_draws, bootstrap_ols_with_draws,
 };
 pub use clad::{CladCoefficient, CladDraw, CladLine, CladPass, CladResult, fit_clad};
-pub use cluster_gmm::{ClusterGmmResult, fit_cluster_two_step_gmm};
+pub use cluster_gmm::{
+  ClusterGmmResult, LinearGmmResult, fit_cluster_two_step_gmm, fit_linear_two_step_gmm,
+};
 pub use conditional_logit::{
   ConditionalLogitEffect, ConditionalLogitMarginalEffects, ConditionalLogitOptions,
   ConditionalLogitProblem, ConditionalLogitResult, conditional_logit_marginal_effects,

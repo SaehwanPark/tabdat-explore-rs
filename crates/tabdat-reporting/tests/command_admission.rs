@@ -18,8 +18,9 @@ fn batch_and_script_share_bounded_command_admission() {
     ("ivregress gmm y, endog(x) iv(z w) noconstant", false),
     (
       "ivregress gmm y x, endog(q) iv(z w) noconstant cluster(id)",
-      false,
+      true,
     ),
+    ("ivregress gmm y x, endog(q) iv(z w) robust", true),
     ("summarize x if x > 0", true),
     ("summarize x if x > 0, detail", true),
     ("summarize x, detail detail", false),
