@@ -1193,6 +1193,7 @@ pub enum ExecutionResult {
   XtSum(XtSumResult),
   Panel(PanelResult),
   XtData(XtDataResult),
+  PanelLogit(Box<tabdat_stats::PanelLogitResult>),
   /// Explicit-key panel structure and participation pattern counts.
   XtDes(XtDesResult),
   /// Profiles selected columns in the active dataset.

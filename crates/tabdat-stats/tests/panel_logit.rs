@@ -227,3 +227,33 @@ fn reject_excessive_recursion_before_allocation() {
       .contains("work limit")
   );
 }
+
+#[test]
+fn extreme_predictions_keep_contrasts_among_the_competing_rows() {
+  let mut p = pairs();
+  let fit = fit_panel_logit(&p, "id", "t", false).unwrap();
+  p.sample
+    .as_mut()
+    .unwrap()
+    .cluster_groups
+    .as_mut()
+    .unwrap()
+    .fill("all".into());
+  p.design_matrix = vec![
+    vec![-1e25],
+    vec![1e25],
+    vec![0.],
+    vec![1.],
+    vec![-1e24],
+    vec![-1e23],
+  ];
+  p.response = vec![0., 1., 0., 1., 0., 0.];
+  let probabilities = fit.probabilities(&p).unwrap();
+  for (value, expected) in probabilities.iter().zip([0., 1., 1. / 3., 2. / 3., 0., 0.]) {
+    close(*value, expected);
+  }
+  p.response = vec![1.; 6];
+  p.design_matrix[0][0] = f64::MAX;
+  p.design_matrix[1][0] = -f64::MAX;
+  assert_eq!(fit.probabilities(&p).unwrap(), p.response);
+}

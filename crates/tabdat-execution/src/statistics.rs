@@ -1764,6 +1764,9 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::PanelLogitFit(_))) {
+      return self.execute_xtlogit_prediction(command);
+    }
     if matches!(
       self.estimation,
       Some(EstimationState::ControlFunctionFit(_))

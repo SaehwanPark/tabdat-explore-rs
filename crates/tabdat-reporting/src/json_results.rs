@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::XtLogit { .. }
     | Command::XtData { .. }
     | Command::XtSum { .. }
     | Command::XtDes { .. } => true,
@@ -2072,6 +2073,25 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::PanelLogit(result) => {
+      let mut data = serde_json::to_value(result).expect("finite panel logit fit");
+      data["sample"] = json!({"total_observations":result.sample.total_observations,
+        "dropped_observations":result.sample.dropped_observations});
+      data["estimator"] = json!("conditional_fixed_effects_logit");
+      data["covariance"] = json!(if result.robust { "robust" } else { "nonrobust" });
+      data["covariance_method"] = json!(if result.robust {
+        "unit_score_sandwich_g_over_g_minus_1"
+      } else {
+        "inverse_conditional_information"
+      });
+      data["covariance_parameter_names"] = json!(result.predictors);
+      data["include_intercept"] = json!(false);
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["confidence_level"] = json!(95);
+      data["assumptions"] =
+        json!("independent_units_strictly_exogenous_predictors_conditional_logit_given_unit_total");
+      (data, "XtLogitRegressionResult")
     }
     ExecutionResult::ControlFunction(result) => {
       let (label, method) = if let Some(c) = &result.cluster {

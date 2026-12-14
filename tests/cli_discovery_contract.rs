@@ -324,6 +324,12 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
       vec!["fe", "re", "id", "distribution"],
     ),
     (
+      "xtlogit",
+      "xtlogit y xvars, fe [robust]",
+      serde_json::json!([{"name":"depvar","required":true},{"name":"indepvars","required":true}]),
+      vec!["fe", "robust"],
+    ),
+    (
       "xtreg",
       "xtreg y xvars, fe|re|mle|ht|be [id(unit) time(year)] [robust | cluster(unit) | correlated(varlist)]",
       serde_json::json!([{"name":"depvar","required":true},{"name":"indepvars","required":true}]),
@@ -380,7 +386,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
     let expected: Vec<_> = options
       .into_iter()
       .map(
-        |option| serde_json::json!({"name": option, "required": (name=="xtgee" && !matches!(option, "time" | "moments" | "sandwich")) || (name=="xtpoisson" && option=="id")}),
+        |option| serde_json::json!({"name": option, "required": (name=="xtgee" && !matches!(option, "time" | "moments" | "sandwich")) || (name=="xtpoisson" && option=="id") || (name=="xtlogit" && option=="fe")}),
       )
       .collect();
     assert_eq!(data["options"], serde_json::json!(expected));
@@ -415,6 +421,7 @@ fn core_conditional_discovery_matches_descriptors_and_links_bounded_help() {
 #[test]
 fn conditional_discovery_examples_preview_without_data_and_reject_malformed_syntax() {
   for (name, source) in [
+    ("xtlogit", "xtlogit y x w, fe robust"),
     ("xtpoisson", "xtpoisson y x, re distribution(normal) id(i)"),
     ("xtpoisson", "xtpoisson y x, re distribution(gamma) id(i)"),
     ("count", "count if eligible == 1"),
@@ -458,6 +465,8 @@ fn conditional_discovery_examples_preview_without_data_and_reject_malformed_synt
     "regress y x if",
     "regress y",
     "regress y if eligible == 1",
+    "xtlogit y x, robust",
+    "xtlogit y x, fe cluster(i)",
     "xtpoisson y x, fe distribution(normal) id(i)",
     "xtpoisson y x, re distribution(lognormal) id(i)",
     "xtgee y x, family(gaussian) link(identity) corr(exchangeable)",

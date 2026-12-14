@@ -454,6 +454,7 @@ pub enum EstimationState {
   FixedEffects(Box<FixedEffectsState>),
   RandomEffects(Box<RandomEffectsState>),
   HausmanTaylor(Box<crate::HausmanTaylorReport>),
+  PanelLogitFit(Box<tabdat_stats::PanelLogitResult>),
   PanelLogit(ModelState),
   Did(ModelState),
   DrDid(ModelState),
@@ -549,7 +550,7 @@ impl EstimationState {
       | Self::FixedEffects(..)
       | Self::RandomEffects(..)
       | Self::HausmanTaylor(..) => EstimationFamily::PanelLinear,
-      Self::PanelLogit(..) => EstimationFamily::PanelLogit,
+      Self::PanelLogitFit(..) | Self::PanelLogit(..) => EstimationFamily::PanelLogit,
       Self::Did(..) => EstimationFamily::Did,
       Self::DrDid(..) => EstimationFamily::DrDid,
       Self::Dml(..) => EstimationFamily::Dml,

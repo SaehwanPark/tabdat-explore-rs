@@ -19,7 +19,7 @@ fn binary_family(model: BinaryModel) -> &'static str {
   }
 }
 
-fn exact_binary_outcome(cell: &CellValue) -> bool {
+pub(crate) fn exact_binary_outcome(cell: &CellValue) -> bool {
   match cell {
     CellValue::Float(value) => *value == 0.0 || *value == 1.0,
     CellValue::SignedInteger(value) => *value == 0 || *value == 1,

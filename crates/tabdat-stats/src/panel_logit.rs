@@ -412,7 +412,22 @@ impl PanelLogitResult {
     let mut probabilities = vec![0.; problem.observation_count()];
     let mut centered = vec![0.; problem.parameter_count()];
     for group in groups {
-      let base = &problem.design_matrix[group.rows[0]];
+      if group.events == 0 || group.events == group.rows.len() {
+        for &i in &group.rows {
+          probabilities[i] = problem.response[i];
+        }
+        continue;
+      }
+      // Center at the event cutoff. Centering on an arbitrary extreme row
+      // can erase contrasts between the two rows competing for the last slot.
+      let mut ranked = group
+        .rows
+        .iter()
+        .map(|&i| self.index(&problem.design_matrix[i]).map(|eta| (i, eta)))
+        .collect::<Result<Vec<_>, _>>()?;
+      let (_, pivot, _) =
+        ranked.select_nth_unstable_by(group.events - 1, |a, b| b.1.total_cmp(&a.1));
+      let base = &problem.design_matrix[pivot.0];
       let mut indices = Vec::with_capacity(group.rows.len());
       for &i in &group.rows {
         for ((v, x), b) in centered.iter_mut().zip(&problem.design_matrix[i]).zip(base) {

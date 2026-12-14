@@ -341,6 +341,33 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn panel_logit_report(r: &tabdat_stats::PanelLogitResult) -> String {
+  let covariance = if r.robust {
+    "Unit score sandwich, G/(G-1), many independent units required"
+  } else {
+    "Inverse conditional information, independent units"
+  };
+  format!(
+    "Conditional fixed-effects logit for {} by {} (time {})\nCandidates = {}, complete = {}, informative N = {}, events = {}\nComplete units = {}, informative G = {}, all-zero = {}, all-one = {}\nConditional log likelihood = {:.8}, null = {:.8}, iterations = {}\n{}\nUnit intercepts conditioned out. Asymptotic normal inference, 95% intervals.\n{}",
+    r.outcome.escape_debug(),
+    r.id_variable.escape_debug(),
+    r.time_variable.escape_debug(),
+    r.sample.total_observations,
+    r.complete_observations,
+    r.observation_count,
+    r.event_count,
+    r.complete_groups,
+    r.group_count,
+    r.all_zero_groups,
+    r.all_one_groups,
+    r.log_likelihood,
+    r.null_log_likelihood,
+    r.iterations,
+    covariance,
+    normal_estimates(&r.coefficients)
+  )
+}
+
 fn control_function_report(r: &tabdat_stats::ControlFunctionResult) -> String {
   let mut text = format!(
     "Linear control function for {}, endogenous = {}, excluded instruments = {}\nN = {}, candidates = {}, dropped = {}, intercept = {}\nFirst-stage R2 = {}, augmented R2 = {}\n",
@@ -4938,6 +4965,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::PanelLogit(result) => panel_logit_report(result),
     ExecutionResult::ControlFunction(result) => control_function_report(result),
     ExecutionResult::ZeroInflated(result) => zero_inflated_report(result),
     ExecutionResult::Nbreg(result) => nb2_report(result),

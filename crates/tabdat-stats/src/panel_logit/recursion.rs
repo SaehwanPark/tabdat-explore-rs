@@ -122,11 +122,13 @@ pub(super) fn inclusion(indices: &[f64], successes: usize) -> Result<Vec<f64>, S
     let mut transition = vec![(1.0, 0.0); (t + 1).min(m) + 1];
     let eta = if flip { -index } else { index };
     for j in (1..transition.len()).rev() {
-      let take = total[j - 1] + eta;
+      // Subtract max(0, eta) from both paths. This keeps the modal path
+      // at zero after centering and avoids losing small log-weight ratios.
+      let take = total[j - 1] + eta.min(0.);
       let (value, a, b) = if j == t + 1 {
         (take, 0.0, 1.0)
       } else {
-        combine(total[j], take)
+        combine(total[j] - eta.max(0.), take)
       };
       if !value.is_finite() {
         return Err(failed("nonfinite conditional probability recursion"));
@@ -134,6 +136,7 @@ pub(super) fn inclusion(indices: &[f64], successes: usize) -> Result<Vec<f64>, S
       total[j] = value;
       transition[j] = (a, b);
     }
+    total[0] -= eta.max(0.);
     transitions.push(transition);
   }
   let mut probabilities = vec![0.0; n];
