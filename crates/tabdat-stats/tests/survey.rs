@@ -161,3 +161,156 @@ fn refuse_singletons_invalid_weights_malformed_design_empty_domain_and_bad_arith
   assert!(estimate(&[vec![f64::MAX; 3]], &domain).is_err());
   assert!(estimate(&[vec![1e200, 0., 1e200]], &domain).is_err());
 }
+
+fn reg_names() -> Vec<String> {
+  vec!["b".into(), "x".into()]
+}
+
+#[test]
+fn survey_regression_matches_svyglm_contrasts_and_adjusted_wald() {
+  let d = rows();
+  let z = design(&d, 1.);
+  let mut count = 0;
+  for (i, line) in include_str!("fixtures/survey/regression.csv")
+    .lines()
+    .enumerate()
+  {
+    let members = d.iter().map(|r| i == 0 || r[7] == 1.).collect::<Vec<_>>();
+    let fit = z.regress(&reg_names(), &values(&d), &members).unwrap();
+    assert_eq!(fit.parameter_names(), ["intercept", "b", "x"]);
+    assert_eq!(
+      (fit.domain_count, fit.domain_psus),
+      if i == 0 { (27, 9) } else { (16, 8) }
+    );
+    assert_eq!(fit.summary.design_df, 6);
+    let mut actual = Vec::new();
+    for field in 0..4 {
+      actual.extend(fit.coefficients.iter().map(|b| match field {
+        0 => b.value,
+        1 => b.standard_error.unwrap(),
+        2 => b.statistic.unwrap(),
+        _ => b.p_value.unwrap(),
+      }));
+    }
+    actual.extend_from_slice(&fit.lower);
+    actual.extend_from_slice(&fit.upper);
+    actual.extend(fit.covariance_matrix.iter().flatten().copied());
+    let lc = fit.lincom(&[1., 2., -0.25], 0.75, 95.).unwrap();
+    assert_eq!(lc.degrees_of_freedom, 6);
+    let pred = fit
+      .index_inference(Some(95.))
+      .unwrap()
+      .predict(&[1., 2., -0.25])
+      .unwrap();
+    close(pred.estimate + 0.75, lc.estimate);
+    close(pred.standard_error, lc.standard_error);
+    let test = fit
+      .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0.; 2])
+      .unwrap();
+    assert_eq!((test.df_num, test.df_denom), (2, 5));
+    actual.extend([
+      fit.r_squared.unwrap(),
+      lc.estimate,
+      lc.standard_error,
+      lc.p_value,
+      lc.ci_lower,
+      lc.ci_upper,
+      test.chi2_statistic,
+      test.f_statistic,
+    ]);
+    assert_eq!(actual.len(), line.split(',').count());
+    for (v, s) in actual.iter().zip(line.split(',')) {
+      close(*v, s.parse().unwrap());
+      count += 1;
+    }
+  }
+  assert_eq!(count, 70);
+}
+
+#[test]
+fn regression_is_invariant_to_weight_units_and_ignores_nonmembers() {
+  let d = rows();
+  let members = d.iter().map(|r| r[7] == 1.).collect::<Vec<_>>();
+  let mut cols = values(&d);
+  let expected = design(&d, 1.)
+    .regress(&reg_names(), &cols, &members)
+    .unwrap();
+  for (i, m) in members.iter().enumerate() {
+    for col in &mut cols {
+      if !m {
+        col[i] = f64::NAN;
+      }
+    }
+    cols[1][i] *= 1e-30;
+  }
+  for factor in [1e-100, 1e100] {
+    let fit = design(&d, factor)
+      .regress(&reg_names(), &cols, &members)
+      .unwrap();
+    let units = [1., 1e-30, 1.];
+    close(fit.domain_size / factor, expected.domain_size);
+    for (j, b) in fit.coefficients.iter().enumerate() {
+      close(b.value * units[j], expected.coefficients[j].value);
+      for (k, c) in fit.covariance_matrix[j].iter().enumerate() {
+        close(c * units[j] * units[k], expected.covariance_matrix[j][k]);
+      }
+    }
+  }
+}
+
+#[test]
+fn regression_rejects_invalid_width_names_data_rank_and_restrictions() {
+  let d = rows();
+  let z = design(&d, 1.);
+  let mut cols = values(&d);
+  let mut members = vec![true; d.len()];
+  for bad in [
+    vec!["x".into()],
+    vec!["a".into(), "A".into()],
+    vec!["_cons".into(), "b".into()],
+  ] {
+    assert!(z.regress(&bad, &cols, &members).is_err());
+  }
+  assert!(z.regress(&reg_names(), &cols, &members[1..]).is_err());
+  members[3..].fill(false);
+  assert!(z.regress(&reg_names(), &cols, &members).is_err());
+  members.fill(true);
+  let mut fit = z.regress(&reg_names(), &cols, &members).unwrap();
+  assert!(fit.lincom(&[1.], 0., 95.).is_err());
+  assert!(fit.lincom(&[1.; 3], 0., 100.).is_err());
+  assert!(fit.lincom(&[1.; 3], f64::NAN, 95.).is_err());
+  assert!(
+    fit
+      .test(&[vec![0., 1., 0.], vec![0., 1., 0.]], &[0.; 2])
+      .is_err()
+  );
+  fit.summary.design_df = 1;
+  assert!(
+    fit
+      .test(&[vec![0., 1., 0.], vec![0., 0., 1.]], &[0.; 2])
+      .is_err()
+  );
+  cols[2] = cols[1].clone();
+  assert!(z.regress(&reg_names(), &cols, &members).is_err());
+  cols[2][0] = f64::INFINITY;
+  assert!(z.regress(&reg_names(), &cols, &members).is_err());
+}
+
+#[test]
+fn constant_response_has_no_spurious_survey_t_ratios() {
+  let d = rows();
+  let mut cols = values(&d);
+  cols[0].fill(-5.);
+  let fit = design(&d, 1.)
+    .regress(&reg_names(), &cols, &vec![true; d.len()])
+    .unwrap();
+  assert_eq!(fit.r_squared, None);
+  assert_eq!(fit.coefficients[0].value, -5.);
+  for b in &fit.coefficients {
+    assert_eq!(
+      (b.standard_error, b.statistic, b.p_value),
+      (Some(0.), None, None)
+    );
+  }
+  assert!(fit.test(&[vec![0., 1., 0.]], &[0.]).is_err());
+}

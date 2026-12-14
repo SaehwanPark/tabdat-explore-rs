@@ -128,6 +128,7 @@ pub enum EstimationFamily {
   InstrumentalVariables,
   PanelLinear,
   PanelLogit,
+  SurveyRegression,
   Did,
   DrDid,
   Dml,
@@ -470,6 +471,7 @@ pub enum EstimationState {
   HausmanTaylor(Box<crate::HausmanTaylorReport>),
   PanelLogitFit(Box<tabdat_stats::PanelLogitResult>),
   PanelLogit(ModelState),
+  SurveyRegression(Box<crate::SurveyRegressionResult>),
   DidFit(Box<tabdat_stats::DidResult>),
   Did(ModelState),
   DrDidFit(Box<tabdat_stats::DrDidResult>),
@@ -590,6 +592,7 @@ impl EstimationState {
       | Self::RandomEffects(..)
       | Self::HausmanTaylor(..) => EstimationFamily::PanelLinear,
       Self::PanelLogitFit(..) | Self::PanelLogit(..) => EstimationFamily::PanelLogit,
+      Self::SurveyRegression(..) => EstimationFamily::SurveyRegression,
       Self::DidFit(..) | Self::Did(..) => EstimationFamily::Did,
       Self::DrDidFit(..) | Self::DrDid(..) => EstimationFamily::DrDid,
       Self::DmlFit(..) | Self::Dml(..) => EstimationFamily::Dml,

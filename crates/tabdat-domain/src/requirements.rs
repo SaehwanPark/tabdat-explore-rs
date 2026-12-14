@@ -85,6 +85,7 @@ impl Command {
       | Self::XtLogit { .. }
       | Self::Lowess { .. }
       | Self::Svy { .. }
+      | Self::SvyRegress { .. }
       | Self::Lpoly { .. }
       | Self::Mkspline { .. }
       | Self::Did { .. }

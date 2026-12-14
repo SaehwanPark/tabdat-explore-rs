@@ -2267,7 +2267,7 @@ fn get_command_schema(
       help_topic,
       name: "svy".into(),
       options: vec![OptionDescriptor {name:"subpop".into(), required:false}],
-      syntax: "svy [, subpop(indicator)]: mean|total variable [variables]".into(),
+      syntax: "svy [, subpop(indicator)]: mean|total variable [variables] | regress outcome predictor [predictors]".into(),
     }),
     "svyset" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor { name:"psu".into(), required:false }],

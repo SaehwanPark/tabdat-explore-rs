@@ -27,32 +27,46 @@ impl LinearIndexInference {
   /// Prepare once per request. Use a lower-tail probability so levels close to
   /// 100 do not round the corresponding upper probability to one.
   pub fn new(model: PostEstimationModel, level: Option<f64>) -> Result<Self, StatsError> {
-    let k = model.parameters.len();
-    let mut matrix = model.covariance.matrix;
-    if k == 0
-      || model.parameter_names.len() != k
+    if model.parameter_names.len() != model.parameters.len()
       || model.parameter_names != model.covariance.parameter_names
-      || matrix.len() != k
-      || matrix.iter().any(|r| r.len() != k)
     {
       return Err(StatsError::DimensionMismatch(
         "linear prediction requires aligned coefficients and covariance".into(),
       ));
     }
-    if model.parameters.iter().any(|b| !b.is_finite())
-      || matrix.iter().flatten().any(|v| !v.is_finite())
+    Self::from_parts(
+      model.parameters,
+      model.covariance.matrix,
+      model.degrees_of_freedom,
+      level,
+    )
+  }
+
+  pub(crate) fn from_parts(
+    parameters: Vec<f64>,
+    mut matrix: Vec<Vec<f64>>,
+    degrees_of_freedom: usize,
+    level: Option<f64>,
+  ) -> Result<Self, StatsError> {
+    let k = parameters.len();
+    if k == 0 || matrix.len() != k || matrix.iter().any(|r| r.len() != k) {
+      return Err(StatsError::DimensionMismatch(
+        "linear prediction requires aligned coefficients and covariance".into(),
+      ));
+    }
+    if parameters.iter().any(|b| !b.is_finite()) || matrix.iter().flatten().any(|v| !v.is_finite())
     {
       return Err(failed("nonfinite coefficient or covariance"));
     }
     let critical_value = if let Some(level) = level {
       let tail = (100. - level) / 200.;
-      if !(0. < tail && tail < 0.5) || model.degrees_of_freedom == 0 {
+      if !(0. < tail && tail < 0.5) || degrees_of_freedom == 0 {
         return Err(StatsError::InvalidEstimation(
           "linear intervals require 0 < level < 100 and positive inference degrees of freedom"
             .into(),
         ));
       }
-      let critical = -student_t_quantile(tail, model.degrees_of_freedom as f64);
+      let critical = -student_t_quantile(tail, degrees_of_freedom as f64);
       if !critical.is_finite() || critical <= 0. {
         return Err(failed("unrepresentable Student-t critical value"));
       }
@@ -85,7 +99,7 @@ impl LinearIndexInference {
       }
     }
     Ok(Self {
-      coefficients: model.parameters,
+      coefficients: parameters,
       standard_deviations: sd,
       correlations: matrix,
       critical_value,

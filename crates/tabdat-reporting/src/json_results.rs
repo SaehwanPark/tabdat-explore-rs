@@ -55,6 +55,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Panel { .. }
     | Command::Svyset { .. }
     | Command::Svy { .. }
+    | Command::SvyRegress { .. }
     | Command::BayesPrefix { .. }
     | Command::Lasso { .. }
     | Command::Ridge { .. }
@@ -654,6 +655,21 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       (data, "AndersonRubinResult")
     }
     ExecutionResult::Svyset(result) => (json!(result), "SvysetResult"),
+    ExecutionResult::SurveyRegression(result) => {
+      let mut data = json!(result.fit);
+      data["design"] = json!(result.design);
+      data["outcome"] = json!(result.outcome);
+      data["predictors"] = json!(result.predictors);
+      data["subpopulation"] = json!(result.subpopulation);
+      data["domain_indices"] = json!(result.domain_indices);
+      data["sample"] = json!(result.sample);
+      data["parameter_names"] = json!(result.fit.parameter_names());
+      data["variance"] = json!("taylor_linearized_with_replacement");
+      data["ci_level"] = json!(95.0);
+      data["ci_distribution"] = json!("student_t");
+      data["test_distribution"] = json!("adjusted_wald_f");
+      (data, "SurveyRegressionResult")
+    }
     ExecutionResult::Svy(result) => {
       let mut data = json!(result.estimates);
       data["design"] = json!(result.design);
@@ -2639,23 +2655,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       json!({"dataset": dataset_info_data(&result.dataset)}),
       "PredictionResult",
     ),
-    ExecutionResult::Lincom(result) => (
-      json!({
-        "label": result.label, "estimate": Number::from_f64(result.estimate),
-        "standard_error": Number::from_f64(result.standard_error), "statistic": Number::from_f64(result.statistic),
-        "p_value": Number::from_f64(result.p_value), "ci_lower": Number::from_f64(result.ci_lower),
-        "ci_upper": Number::from_f64(result.ci_upper), "ci_level": Number::from_f64(result.ci_level), "df_residual": result.df_residual,
-      }),
-      "LincomResult",
-    ),
-    ExecutionResult::Test(result) => (
-      json!({
-        "constraints": result.constraints, "statistic": Number::from_f64(result.statistic),
-        "p_value": Number::from_f64(result.p_value), "df": result.df,
-        "df_residual": result.df_residual, "is_chi2": result.is_chi2,
-      }),
-      "TestResult",
-    ),
+    ExecutionResult::Lincom(result) => (json!(result), "LincomResult"),
+    ExecutionResult::Test(result) => (json!(result), "TestResult"),
     _ => return None,
   };
 

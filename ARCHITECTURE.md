@@ -56,6 +56,10 @@ A survey declaration belongs to the active relation, like panel keys.
 use. `tabdat-stats` receives owned probability weights and opaque stratum
 and PSU identifiers. It computes the one-stage linearized covariance without
 depending on DuckDB. Survey summaries preserve the current estimator.
+`svy: regress` installs an owned survey fit with its original declaration,
+sample and design degrees of freedom. Its linearized covariance feeds
+contrasts, adjusted Wald tests and the shared linear prediction routine
+independently of the analytic-weight and cluster conventions.
 
 ## Data and execution flow
 

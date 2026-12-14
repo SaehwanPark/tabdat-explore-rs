@@ -204,3 +204,154 @@ fn wide_psu_keys_are_exact_and_text_strata_are_supported() {
   assert_eq!(r.estimates.summary.psus, 9);
   assert_eq!(r.estimates.summary.strata, 3);
 }
+
+const REG: &str = "svy, subpop(domain): regress a b x";
+
+#[test]
+fn retained_regression_uses_design_df_for_contrasts_and_adjusts_joint_wald() {
+  let mut s = sample();
+  run(&mut s, SET);
+  for (i, line) in include_str!("../../tabdat-stats/tests/fixtures/survey/regression.csv")
+    .lines()
+    .enumerate()
+  {
+    let reference = line
+      .split(',')
+      .map(|x| x.parse::<f64>().unwrap())
+      .collect::<Vec<_>>();
+    let ExecutionResult::SurveyRegression(r) =
+      run(&mut s, if i == 0 { "svy: regress a b x" } else { REG })
+    else {
+      panic!()
+    };
+    assert_eq!(r.fit.summary.design_df, 6);
+    assert_eq!(r.fit.domain_count, if i == 0 { 27 } else { 16 });
+    assert_eq!(r.design, s.state().survey.unwrap());
+    assert_eq!(r.sample.retained_indices, (0..27).collect::<Vec<_>>());
+    let state = s.state();
+    run(&mut s, "svy: total x");
+    let ExecutionResult::Lincom(lc) = run(&mut s, "lincom _cons + 2 * b - 0.25 * x + 0.75") else {
+      panic!()
+    };
+    assert_eq!(lc.df_residual, Some(6));
+    for (actual, expected) in [
+      lc.estimate,
+      lc.standard_error,
+      lc.p_value,
+      lc.ci_lower,
+      lc.ci_upper,
+    ]
+    .iter()
+    .zip(&reference[28..33])
+    {
+      assert!((actual - expected).abs() < 3e-12 * (1. + expected.abs()));
+    }
+    let ExecutionResult::Test(test) = run(&mut s, "test b x") else {
+      panic!()
+    };
+    assert_eq!(
+      (test.df, test.df_residual, test.is_chi2),
+      (2, Some(5), false)
+    );
+    assert!((test.statistic - reference[34]).abs() < 3e-12);
+    let ExecutionResult::Test(one) = run(&mut s, "test x") else {
+      panic!()
+    };
+    assert_eq!((one.df, one.df_residual, one.is_chi2), (1, Some(6), false));
+    assert!((one.p_value - r.fit.coefficients[2].p_value.unwrap()).abs() < 3e-12);
+    fail(&mut s, "test x x");
+    fail(&mut s, "lincom absent");
+    assert_eq!(s.state(), state);
+  }
+}
+
+#[test]
+fn survey_prediction_needs_only_current_x_and_keeps_original_design() {
+  use tabdat_domain::CellValue;
+  let mut s = sample();
+  run(&mut s, SET);
+  run(&mut s, "replace a = NULL if id <= 2");
+  let ExecutionResult::SurveyRegression(r) = run(&mut s, REG) else {
+    panic!()
+  };
+  assert_eq!(r.fit.summary.observation_count, 26);
+  assert_eq!(r.fit.domain_count, 15);
+  assert_eq!(r.sample.dropped_observations, 1);
+  assert_eq!(&r.sample.retained_indices[..2], &[0, 2]);
+  assert_eq!(r.domain_indices.as_ref().unwrap()[0], 2);
+  assert_eq!(r.sample.weights.as_ref().unwrap()[0], 0.75);
+  let before = s.state().estimation;
+  run(&mut s, "svyset, clear");
+  run(&mut s, "drop a h unit w domain");
+  run(&mut s, "replace b = NULL if id == 3");
+  run(&mut s, "predict fitted, xb interval level(90)");
+  run(&mut s, "predict s, stdp");
+  run(&mut s, "predict alt, xb se");
+  run(&mut s, "predict point");
+  let ExecutionResult::Head(h) = run(&mut s, "head 3") else {
+    panic!()
+  };
+  for (i, row) in h.rows.iter().enumerate() {
+    let y = &row[row.len() - 6..];
+    if i == 2 {
+      assert!(y.iter().all(|v| *v == CellValue::Null));
+    } else {
+      let q = r
+        .fit
+        .index_inference(Some(90.))
+        .unwrap()
+        .predict(&[1., [4., 7.][i], 0.])
+        .unwrap();
+      let (lo, hi) = q.interval.unwrap();
+      assert_eq!(
+        y,
+        [
+          q.estimate,
+          lo,
+          hi,
+          q.standard_error,
+          q.standard_error,
+          q.estimate
+        ]
+        .map(CellValue::Float)
+      );
+    }
+  }
+  assert_eq!(before, s.state().estimation);
+  fail(&mut s, "predict fitted, xb");
+  fail(&mut s, "predict s, stdp");
+  fail(&mut s, "predict z, residuals");
+  fail(&mut s, "predict z, pr");
+  run(&mut s, "drop b");
+  fail(&mut s, "predict none, xb interval");
+  run(&mut s, "test b x");
+  assert_eq!(before, s.state().estimation);
+}
+
+#[test]
+fn unsuccessful_survey_fit_clears_prior_model_and_preserves_data_and_design() {
+  let mut s = sample();
+  for command in [
+    REG,
+    "svy: regress a b constant",
+    "svy: regress a missing",
+    "svy, subpop(a): regress a b",
+  ] {
+    run(&mut s, "regress a b");
+    let signature = run(&mut s, "datasignature");
+    let before = s.state().survey;
+    let result = s.execute(parse_command(command).unwrap());
+    assert!(
+      matches!(result, Err(RuntimeError::SurveyFailed(_))),
+      "{result:?}"
+    );
+    assert!(s.state().estimation.is_none());
+    assert_eq!(before, s.state().survey);
+    assert_eq!(signature, run(&mut s, "datasignature"));
+    fail(&mut s, "predict z, xb");
+    if before.is_none() {
+      run(&mut s, SET);
+      run(&mut s, "generate constant = 3");
+    }
+  }
+}

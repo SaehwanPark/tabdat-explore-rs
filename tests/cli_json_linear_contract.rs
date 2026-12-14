@@ -390,6 +390,7 @@ fn linear_json_null_policy_preserves_zero_and_does_not_mutate_model_state() {
     ci_upper: 5.0,
     ci_level: 95.0,
     df_residual: Some(4),
+    design_df: None,
   });
   let envelope: Value = serde_json::from_str(
     &tabdat_reporting::json_results::serialize_execution_result(&result).unwrap(),

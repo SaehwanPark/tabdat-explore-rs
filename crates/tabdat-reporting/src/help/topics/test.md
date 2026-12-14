@@ -1,5 +1,11 @@
 # test
 
+After `svy: regress`, `test age age2` tests both coefficients jointly.
+For q independent restrictions, design df d (PSUs minus strata) and Wald
+quadratic W, adjusted F equals (d−q+1)W/(qd) on q and d−q+1 degrees of
+freedom. Singular restriction covariance and q greater than d fail.
+Use `intercept` or `_cons` to name the constant.
+
 After `did`, use `did_interaction` and any fitted control names.
 The absorbed effects are excluded. Unit CR1 uses G−1 degrees of freedom.
 
@@ -13,7 +19,7 @@ How to invoke:
 What it does:
 Test linear restrictions on the retained fit. After a supported linear
 regression, the command reports a Wald F statistic, the number of restrictions
-as numerator degrees of freedom, residual denominator degrees of freedom, and
+as numerator degrees of freedom, denominator degrees of freedom, and
 an upper-tail p-value. After logit or probit, it uses the covariance selected
 for that fit and reports an asymptotic Wald chi-square statistic with degrees
 of freedom equal to the number of restrictions; residual degrees of freedom are

@@ -66,6 +66,12 @@ fn reject_conflicting_roles_unknown_estimators_non_domains_and_partial_designs()
     "svy: mean y, robust",
     "svy: mean y, level(80)",
     "svy: sd y",
+    "svy: regress",
+    "svy: regress y",
+    "svy: regress y Y",
+    "svy: regress y x X",
+    "svy: regress y i.x",
+    "svy: regress y x, robust",
     "svy: proportion y",
   ] {
     assert!(parse_command(cmd).is_err(), "{cmd}");
@@ -75,4 +81,22 @@ fn reject_conflicting_roles_unknown_estimators_non_domains_and_partial_designs()
     .collect::<Vec<_>>()
     .join(" ");
   assert!(parse_command(&format!("svy: mean {variables}")).is_err());
+}
+
+#[test]
+fn regression_prefix_keeps_order_and_round_trips_separately_from_summaries() {
+  let query = parse_command("SVY, subpop(`s:a`): Regress `Y score` W age").unwrap();
+  assert_eq!(query.name(), "svy");
+  assert_eq!(query.effects(), &[CommandEffect::Read]);
+  let Command::SvyRegress { command } = &query else {
+    panic!()
+  };
+  assert_eq!(command.outcome, "Y score");
+  assert_eq!(command.predictors, ["W", "age"]);
+  assert_eq!(command.subpopulation.as_deref(), Some("s:a"));
+  let v = serde_json::to_value(&query).unwrap();
+  assert_eq!(v["kind"], "svy_regress");
+  assert_eq!(serde_json::from_value::<Command>(v).unwrap(), query);
+  let query = parse_command("svy: regress y x").unwrap();
+  assert!(matches!(query,Command::SvyRegress{command} if command.subpopulation.is_none()));
 }

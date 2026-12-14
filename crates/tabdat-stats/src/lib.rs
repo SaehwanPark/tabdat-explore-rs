@@ -395,7 +395,7 @@ pub use sample::EstimationSample;
 pub use spline::{MAX_SPLINE_KNOTS, RestrictedCubicSpline};
 pub use survey::{
   MAX_SURVEY_CELLS, MAX_SURVEY_COLUMNS, MAX_SURVEY_ROWS, SurveyDesign, SurveyEstimates,
-  SurveyStatistic, SurveySummary,
+  SurveyRegression, SurveyStatistic, SurveySummary,
 };
 pub use tobit::{
   TobitEstimate, TobitMarginalEffects, TobitOptions, TobitResult, TobitScale, fit_tobit,

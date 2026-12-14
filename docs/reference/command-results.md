@@ -116,6 +116,38 @@ The post-exclusion design is checked again.
   No finite population correction, multistage sampling, replicate weights or
   singleton adjustment. See the [NHANES II audit](../../examples/nhanes-survey/README.md).
 
+### Survey linear regression
+
+`svy [, subpop(indicator)]: regress outcome predictor [predictors]` uses
+the declaration, domain, missing-data and size rules above. The command
+name is `svy` and its serialized kind is `svy_regress`. The outcome and
+one to 31 numeric predictors must be distinct. The model adds a constant.
+The design must have full column rank with more complete members than
+parameters. A failed fit clears earlier estimates. Successful fits keep
+their original sample and covariance through later declaration changes.
+
+- `SurveyRegressionResult` carries `outcome`, `predictors`, `design`,
+  `subpopulation`, `sample`, `summary`, `domain_indices`, `domain_count`,
+  `domain_size` and `domain_psus`. Parameter order is `intercept` followed
+  by the supplied predictors. The constant also accepts `_cons` in hypotheses.
+- `parameter_names`, `coefficients`, `lower`, `upper` and both axes of
+  `covariance_matrix` share this order. The weighted, centered `r_squared`
+  is null for a constant response. Coefficients report t inference using
+  `summary.design_df`. Zero SE gives null statistic and p-value.
+- The design supplies the joint Taylor covariance and d = PSUs minus
+  strata. `LincomResult` carries `design_df` and `df_residual` equal to d.
+  `TestResult` for q restrictions reports adjusted Wald F, (d−q+1)W/(qd),
+  `is_chi2=false`, `df=q`, `df_residual=d−q+1` and `design_df=d`. Singular
+  restrictions and q greater than d fail. Only survey fits emit `design_df`
+  on these two results.
+- `predict newvar, xb`, `stdp` (or `xb se`) and `xb interval [level(95)]`
+  use the retained covariance and current predictors on every row. The
+  latter adds `_lower` and `_upper` pointwise t limits for the fitted mean.
+  Missing predictors give nulls together. Survey keys, domain indicator and
+  outcome are unnecessary unless used as predictors. Prediction work is
+  limited to 100 million rows times squared parameter count. See the
+  [NHANES II regression](../../examples/nhanes-survey/regression.md).
+
 ## Panel declarations and transforms
 
 `panel id time`, `panel` and `panel clear` return `PanelResult`. Its

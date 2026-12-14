@@ -91,6 +91,9 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
 - [Estimate survey means and population totals](examples/nhanes-survey/README.md)
   with probability weights, strata and primary sampling units. Keep the
   design intact when estimating a subpopulation mean and its uncertainty.
+  [Fit a survey regression](examples/nhanes-survey/regression.md) with
+  `svy: regress`, test a quadratic profile and predict means using the
+  original design covariance.
 - [Model the share of people visiting a pharmacy](examples/mma24p2poiscluster/fractional.md)
   with `fracreg logit` or `fracreg probit`. Keep shares of zero and one,
   allow dependence within communes and compare predicted shares at two

@@ -171,6 +171,8 @@ pub enum Command {
   Svyset { command: crate::SvysetCommand },
   /// Read-only Taylor-linearized survey summaries.
   Svy { command: crate::SvyCommand },
+  /// Probability-weighted regression with Taylor-linearized inference.
+  SvyRegress { command: crate::SvyRegressCommand },
   /// Append within or between variables in current row order.
   XtData { command: XtDataCommand },
   /// Check treatment balance on a supplied score.

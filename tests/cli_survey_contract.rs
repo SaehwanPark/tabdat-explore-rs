@@ -136,5 +136,75 @@ fn design_and_domain_assumptions_are_discoverable() {
     assert!(out.status.success());
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["data"]["name"], cmd);
+    if cmd == "svy" {
+      assert!(
+        v["data"]["syntax"]
+          .as_str()
+          .unwrap()
+          .contains("regress outcome")
+      );
+    }
+  }
+}
+
+#[test]
+fn survey_regression_exposes_design_inference_and_distinguishes_adjusted_df() {
+  let script = r#"use nhanes2d.dta
+svyset psu [pweight=finalwgt], strata(strata)
+svy, subpop(female): regress height weight heartatk
+lincom _cons + 2 * weight - 0.25 * heartatk + 0.75
+test weight heartatk
+svyset, clear
+drop psu finalwgt strata height female
+predict point, xb interval
+predict uncertainty, stdp
+"#;
+  let output = run(script, "--json");
+  assert!(output.status.success(), "{output:?}");
+  let rows = events(&output);
+  assert_eq!(rows.len(), 10);
+  assert_eq!(rows[3]["result_type"], "SurveyRegressionResult");
+  let fit = &rows[3]["data"];
+  assert_eq!(fit["outcome"], "height");
+  assert_eq!(fit["summary"]["observation_count"], 27);
+  assert_eq!(fit["summary"]["design_df"], 6);
+  assert_eq!(fit["domain_count"], 16);
+  assert_eq!(fit["domain_psus"], 8);
+  assert_eq!(
+    fit["parameter_names"],
+    serde_json::json!(["intercept", "weight", "heartatk"])
+  );
+  assert_eq!(fit["covariance_matrix"].as_array().unwrap().len(), 3);
+  assert_eq!(fit["sample"]["weights"].as_array().unwrap().len(), 27);
+  assert_eq!(fit["domain_indices"].as_array().unwrap().len(), 16);
+  assert_eq!(fit["test_distribution"], "adjusted_wald_f");
+  assert_eq!(fit["variance"], "taylor_linearized_with_replacement");
+  assert_eq!(rows[4]["data"]["df_residual"], 6);
+  assert_eq!(rows[4]["data"]["design_df"], 6);
+  assert_eq!(rows[5]["data"]["df"], 2);
+  assert_eq!(rows[5]["data"]["df_residual"], 5);
+  assert_eq!(rows[5]["data"]["design_df"], 6);
+  assert_eq!(rows[5]["data"]["is_chi2"], false);
+  assert_eq!(rows[8]["result_type"], "PredictionResult");
+  assert_eq!(rows[9]["result_type"], "PredictionResult");
+  let cli = run(script, "--text");
+  assert!(cli.status.success(), "{cli:?}");
+  let text = String::from_utf8_lossy(&cli.stdout);
+  for fragment in [
+    "Survey linear regression of height",
+    "Subpopulation \"female\" = 1",
+    "8 PSUs",
+    "Weighted R-squared",
+    "t reference with design df = 6",
+    "Adjusted Wald test with design df = 6",
+    "F(2, 5)",
+  ] {
+    assert!(text.contains(fragment), "{text}");
+  }
+  assert!(!text.contains("residual df"));
+  for line in text.lines().filter(|l| {
+    l.starts_with("intercept") || l.starts_with("weight ") || l.starts_with("heartatk ")
+  }) {
+    assert!(line.len() <= 80, "{line}");
   }
 }

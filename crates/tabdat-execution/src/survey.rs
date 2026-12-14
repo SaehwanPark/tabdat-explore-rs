@@ -12,6 +12,20 @@ struct Analysis {
   members: Vec<bool>,
 }
 
+impl Analysis {
+  fn domain_indices(&self, subpop: Option<&str>) -> Option<Vec<usize>> {
+    subpop.map(|_| {
+      self
+        .sample
+        .retained_indices
+        .iter()
+        .zip(&self.members)
+        .filter_map(|(&i, &member)| member.then_some(i))
+        .collect()
+    })
+  }
+}
+
 fn field(row: &DataRow, i: usize) -> Result<&CellValue, RuntimeError> {
   row
     .cell(i)
@@ -209,38 +223,69 @@ impl Session {
     })
   }
 
-  pub(crate) fn execute_svy(&self, command: SvyCommand) -> Result<ExecutionResult, RuntimeError> {
+  fn survey_analysis(
+    &self,
+    variables: &[String],
+    subpop: Option<&str>,
+  ) -> Result<(&SurveySpecification, Analysis), RuntimeError> {
     if self.active_dataset.is_none() {
       return Err(RuntimeError::NoActiveDataset { command: "svy" });
     }
     let spec = self
       .active_survey()
       .ok_or_else(|| failed("declare the survey design for this table with svyset"))?;
-    if command.variables.is_empty()
-      || command.variables.len() > MAX_SURVEY_COLUMNS
-      || command.variables.iter().enumerate().any(|(i, v)| {
-        v.is_empty()
-          || command.variables[..i]
-            .iter()
-            .any(|u| v.eq_ignore_ascii_case(u))
-      })
+    if variables.is_empty()
+      || variables.len() > MAX_SURVEY_COLUMNS
+      || variables
+        .iter()
+        .enumerate()
+        .any(|(i, v)| v.is_empty() || variables[..i].iter().any(|u| v.eq_ignore_ascii_case(u)))
     {
       return Err(failed("specify distinct survey analysis columns"));
     }
-    let analysis = self.survey_data(spec, &command.variables, command.subpopulation.as_deref())?;
+    Ok((spec, self.survey_data(spec, variables, subpop)?))
+  }
+
+  pub(crate) fn execute_svyregress(
+    &mut self,
+    command: SvyRegressCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    if command.predictors.is_empty() || command.predictors.len() >= MAX_SURVEY_COLUMNS {
+      return Err(failed(
+        "svy: regress requires an outcome and 1 to 31 numeric predictors",
+      ));
+    }
+    let variables = std::iter::once(&command.outcome)
+      .chain(&command.predictors)
+      .cloned()
+      .collect::<Vec<_>>();
+    let (spec, analysis) = self.survey_analysis(&variables, command.subpopulation.as_deref())?;
+    let fit = analysis
+      .design
+      .regress(&command.predictors, &analysis.columns, &analysis.members)
+      .map_err(failed)?;
+    let result = Box::new(SurveyRegressionResult {
+      design: spec.clone(),
+      outcome: command.outcome,
+      predictors: command.predictors,
+      domain_indices: analysis.domain_indices(command.subpopulation.as_deref()),
+      subpopulation: command.subpopulation,
+      sample: analysis.sample,
+      fit,
+    });
+    self.estimation = Some(EstimationState::SurveyRegression(result.clone()));
+    Ok(ExecutionResult::SurveyRegression(result))
+  }
+
+  pub(crate) fn execute_svy(&self, command: SvyCommand) -> Result<ExecutionResult, RuntimeError> {
+    let (spec, analysis) =
+      self.survey_analysis(&command.variables, command.subpopulation.as_deref())?;
     let estimates = analysis
       .design
       .estimate(command.statistic, &analysis.columns, &analysis.members)
       .map_err(failed)?;
-    let domain_indices = command.subpopulation.as_ref().map(|_| {
-      analysis
-        .sample
-        .retained_indices
-        .iter()
-        .zip(&analysis.members)
-        .filter_map(|(&i, &member)| member.then_some(i))
-        .collect()
-    });
+    let domain_indices = analysis.domain_indices(command.subpopulation.as_deref());
     Ok(ExecutionResult::Svy(Box::new(SvyResult {
       design: spec.clone(),
       variables: command.variables,

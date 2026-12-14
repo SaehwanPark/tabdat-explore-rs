@@ -1069,8 +1069,11 @@ pub struct LincomResult {
   pub ci_upper: f64,
   /// Confidence level in percent.
   pub ci_level: f64,
-  /// Residual degrees of freedom for finite-sample t inference; null for normal inference.
+  /// Reference degrees of freedom for t inference, absent for normal inference.
   pub df_residual: Option<usize>,
+  /// Survey design degrees of freedom (PSUs minus strata) before joint adjustment.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub design_df: Option<usize>,
 }
 
 /// The owned result returned after testing linear restrictions on a fitted model.
@@ -1084,8 +1087,11 @@ pub struct TestResult {
   pub p_value: f64,
   /// Numerator degrees of freedom (the number of restrictions).
   pub df: usize,
-  /// Residual degrees of freedom for an F test, if available.
+  /// Denominator degrees of freedom for an F test, if available.
   pub df_residual: Option<usize>,
+  /// Survey design degrees of freedom (PSUs minus strata) before joint adjustment.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub design_df: Option<usize>,
   /// Whether `statistic` follows a chi-square rather than F distribution.
   pub is_chi2: bool,
 }
@@ -1269,6 +1275,7 @@ pub enum ExecutionResult {
   Panel(PanelResult),
   Svyset(Box<crate::SvysetResult>),
   Svy(Box<crate::SvyResult>),
+  SurveyRegression(Box<crate::SurveyRegressionResult>),
   XtData(XtDataResult),
   BayesLinear(Box<tabdat_stats::BayesianRidgeResult>),
   Regularized(Box<tabdat_stats::RegularizedResult>),
