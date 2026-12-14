@@ -1815,6 +1815,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         object.remove("kp_baseline");
       }
       data["estimator"] = json!("stcox_breslow");
+      if result.hazard_ratios.is_some() {
+        data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
+      }
       data["predictors"] = json!(result.predictor_names);
       data["ties"] = json!("breslow");
       data["include_intercept"] = json!(false);
@@ -1882,6 +1885,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         obj.remove(key);
       }
       data["estimator"] = json!("streg_exponential");
+      if result.hazard_ratios.is_some() {
+        data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
+      }
       data["distribution"] = json!("exponential_proportional_hazards_entry_zero_single_spell");
       data["predictors"] = json!(result.predictor_names);
       data["support"] = json!("joint_finite_sample_then_positive_time_exact_binary_event_or_error");
@@ -1938,6 +1944,9 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         object.remove(key);
       }
       data["estimator"] = json!("streg_gompertz");
+      if result.hazard_ratios.is_some() {
+        data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors");
+      }
       data["distribution"] = json!("gompertz_proportional_hazards_entry_zero_single_spell");
       data["predictors"] = json!(result.predictor_names);
       data["support"] = json!("joint_finite_sample_then_positive_time_exact_binary_event_or_error");
@@ -2011,6 +2020,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         covariance_parameter_names.push("lnfrailty");
       }
       data["estimator"] = json!("streg_weibull");
+      if result.hazard_ratios.is_some() {
+        data["hazard_ratio_scale"] = json!(if frailty {
+          "one_unit_at_fixed_other_predictors_and_frailty"
+        } else {
+          "one_unit_at_fixed_other_predictors"
+        });
+      }
       data["distribution"] = json!("weibull_proportional_hazards_entry_zero_single_spell");
       data["predictors"] = json!(result.predictor_names);
       data["support"] = json!("joint_finite_sample_then_positive_time_exact_binary_event_or_error");

@@ -260,6 +260,7 @@ impl Session {
       predictors: c.predictors,
       cluster_variable: c.cluster_variable,
       robust: c.robust,
+      hazard_ratios: c.hazard_ratios,
       kp: c.kp,
     };
     self.execute_stcox(&explicit, all)
@@ -285,6 +286,7 @@ impl Session {
       frailty: c.frailty,
       cluster_variable: c.cluster_variable,
       robust: c.robust,
+      hazard_ratios: c.hazard_ratios,
       include_intercept: c.include_intercept,
     };
     self.execute_streg(&explicit, all)

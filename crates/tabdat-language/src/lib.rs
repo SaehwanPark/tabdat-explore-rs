@@ -5659,7 +5659,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     .filter(|option| {
       !matches!(
         option.name.as_str(),
-        "failure" | "dist" | "robust" | "cluster" | "noconstant" | "frailty" | "nohr"
+        "failure" | "dist" | "robust" | "cluster" | "noconstant" | "frailty" | "hr" | "nohr"
       )
     })
     .map(|option| option.name.as_str())
@@ -5673,13 +5673,9 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
     )));
   }
 
-  if options.iter().filter(|o| o.name == "nohr").count() > 1 {
-    return Err(ParseError::new(
-      "streg option nohr may only be supplied once",
-    ));
-  }
+  let hazard_ratios = stcox::ratio_option(&options, parts.arguments.len() > time_arguments)?;
   for option in &options {
-    if matches!(option.name.as_str(), "robust" | "noconstant" | "nohr")
+    if matches!(option.name.as_str(), "robust" | "noconstant")
       && option.value != UseOptionValue::Flag
     {
       return Err(ParseError::new(format!(
@@ -5821,6 +5817,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
   let Some(failure_variable) = failure_variable else {
     return Ok(Command::DeclaredStreg {
       command: DeclaredStregCommand {
+        hazard_ratios,
         predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
         distribution,
         frailty,
@@ -5838,6 +5835,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
 
   Ok(Command::Streg {
     command: StregCommand {
+      hazard_ratios,
       time_variable,
       predictors,
       failure_variable,
@@ -16467,6 +16465,7 @@ mod tests {
       parse_command("streg time age income, failure(died) dist(weibull)").unwrap(),
       Command::Streg {
         command: StregCommand {
+          hazard_ratios: false,
           time_variable: "time".to_owned(),
           predictors: vec!["age".to_owned(), "income".to_owned()],
           failure_variable: "died".to_owned(),
@@ -16482,6 +16481,7 @@ mod tests {
       parse_command("streg time age, failure(died) dist(exponential) robust").unwrap(),
       Command::Streg {
         command: StregCommand {
+          hazard_ratios: false,
           time_variable: "time".to_owned(),
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),
@@ -16498,6 +16498,7 @@ mod tests {
         .unwrap(),
       Command::Streg {
         command: StregCommand {
+          hazard_ratios: false,
           time_variable: "time".to_owned(),
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),
@@ -16513,6 +16514,7 @@ mod tests {
       parse_command("STREG `time var` `age var`, failure(`event var`) dist(Weibull)").unwrap(),
       Command::Streg {
         command: StregCommand {
+          hazard_ratios: false,
           time_variable: "time var".to_owned(),
           predictors: vec!["age var".to_owned()],
           failure_variable: "event var".to_owned(),
@@ -16528,6 +16530,7 @@ mod tests {
       parse_command("streg time age, dist(EXPONENTIAL) failure(died)").unwrap(),
       Command::Streg {
         command: StregCommand {
+          hazard_ratios: false,
           time_variable: "time".to_owned(),
           predictors: vec!["age".to_owned()],
           failure_variable: "died".to_owned(),

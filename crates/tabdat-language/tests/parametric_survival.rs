@@ -51,3 +51,37 @@ fn reject_missing_predictors_for_other_families_or_empty_indices_and_malformed_s
     assert!(parse_command(line).is_err(), "{line}");
   }
 }
+
+#[test]
+fn hr_is_an_optional_serde_field_for_explicit_and_declared_ph_fits_only() {
+  for line in [
+    "streg x z, dist(weibull) frailty(invgauss)",
+    "streg t x, failure(event) dist(gompertz) noconstant",
+    "streg x, dist(exponential) cluster(g)",
+    "stcox x z, robust",
+    "stcox t x, failure(event) enter(start) cluster(g) kp",
+  ] {
+    let default = parse_command(line).unwrap();
+    let hr = parse_command(&format!("{line} HR")).unwrap();
+    assert_ne!(default, hr);
+    assert!(
+      !serde_json::to_string(&default)
+        .unwrap()
+        .contains("hazard_ratios")
+    );
+    let bytes = serde_json::to_string(&hr).unwrap();
+    assert!(bytes.contains("\"hazard_ratios\":true"));
+    assert_eq!(serde_json::from_str::<Command>(&bytes).unwrap(), hr);
+    for bad in ["hr hr", "nohr hr", "hr NoHr", "hr(x)", "nohr(y)"] {
+      assert!(parse_command(&format!("{line} {bad}")).is_err());
+    }
+  }
+  for line in [
+    "streg, hr dist(exponential)",
+    "streg t, failure(d) dist(exponential) hr",
+    "stcox, hr",
+    "stcox t, hr failure(d)",
+  ] {
+    assert!(parse_command(line).is_err(), "{line}");
+  }
+}
