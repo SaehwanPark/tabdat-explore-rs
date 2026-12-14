@@ -39,7 +39,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [four fixed-design bootstrap matrices](examples/mma21p1panel/manual_bootstrap_matrices.md).
 - [Estimate difference in differences](examples/mma25p1treatment/did.md)
   with unit and period effects, display all four group means and compare
-  row and unit-clustered uncertainty.
+  row and unit-clustered uncertainty. [Adjust changes for baseline differences](examples/mma25p1treatment/drdid.md)
+  and inspect how much weight the comparison rests on.
 - [NSW experimental benchmark](examples/mma25p3extra/README.md) with group means,
   classical and HC1 uncertainty and original file positions. [CPS controls](examples/mma25p3extra/cps.md)
   provide a separate observational comparison.
