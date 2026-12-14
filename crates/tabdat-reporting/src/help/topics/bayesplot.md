@@ -1,21 +1,36 @@
 # bayesplot
 
-## How to invoke
+`bayesplot trace|density|autocorrelation, saving(path.svg) noopen`
 
-`bayesplot trace [, saving(<path>) noopen]`
-`bayesplot density [, saving(<path>) noopen]`
-`bayesplot autocorrelation [, saving(<path>) noopen]`
+Use a fresh local SVG path after `bayes: regress` or `bayes: logit`.
+Each panel shows one parameter in model order on the original scale
+with posterior mean, SD, R-hat and effective sample sizes. An included
+intercept comes first. Gaussian fits also show the residual SD. The
+artifact uses the retained chains even if the active columns change.
 
-## What it does
+```text
+bayes, seed(42): regress wage educ exper
+bayesplot trace, saving("trace.svg") noopen
+bayesplot density, saving("density.svg") noopen
+bayesplot autocorrelation, saving("acf.svg") noopen
+```
 
-Save Bayesian MCMC diagnostic plots after a successful `bayes:` prefix model.
+- `trace` gives each chain a line in zero-based retained draw order.
+  Look for drift, long flat stretches and persistent chain differences.
+  At most 250,000 points across all parameters and chains.
+- `density` pools the chains in each panel. Bin area gives posterior mass.
+  Equal-width bins include their left edge. The last bin includes the
+  sample maximum. Bin count is half the pooled size rounded down and
+  clamped to 5 through 30.
+- `autocorrelation` shows within-chain lags 0 through the smaller of 30
+  and draws minus one. A lag is measured in retained draws. Subtract the
+  chain mean and divide lagged products by the common sum of squares.
+  A constant chain displays 1 at zero and 0 elsewhere with a warning.
+  This convention cannot diagnose convergence.
 
-## Why use it
-
-How do I visually inspect Bayesian chains after fitting an MCMC model?
-
-## Examples
-
-- `bayes: regress wage educ exper` then `bayesplot trace`
-- `bayes: regress wage educ exper` then `bayesplot density, saving(figures/posterior.svg)`
-- `bayes: logit union age educ` then `bayesplot autocorrelation, noopen`
+`saving()` and `noopen` are required. A local hard-link-capable filesystem
+is needed for atomic publication. Existing files are never replaced.
+Parameter labels and the outcome must be valid XML text of 1 to 80
+characters. SVG metadata contains plotted values, including all retained
+samples on a trace plot. Review artifacts before sharing. The command
+leaves data and estimation state intact on success and failure.

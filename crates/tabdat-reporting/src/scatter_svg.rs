@@ -40,7 +40,7 @@ pub struct RenderedScatterSvg {
   pub line_points: Vec<usize>,
 }
 
-fn xml(value: &str) -> Result<String, String> {
+pub(crate) fn xml(value: &str) -> Result<String, String> {
   let mut escaped = String::new();
   for c in value.chars() {
     if !(matches!(c, '\t' | '\n' | '\r')
@@ -67,7 +67,7 @@ fn xml(value: &str) -> Result<String, String> {
   Ok(escaped)
 }
 
-fn label(value: &str) -> Result<String, String> {
+pub(crate) fn label(value: &str) -> Result<String, String> {
   if value.is_empty() || value.chars().count() > 80 {
     return Err("plot labels must contain 1 to 80 characters".into());
   }
@@ -75,12 +75,12 @@ fn label(value: &str) -> Result<String, String> {
 }
 
 #[derive(Clone, Copy)]
-struct Domain {
-  low: f64,
-  high: f64,
+pub(crate) struct Domain {
+  pub(crate) low: f64,
+  pub(crate) high: f64,
 }
 impl Domain {
-  fn padded(values: impl Iterator<Item = f64>) -> Result<Self, String> {
+  pub(crate) fn padded(values: impl Iterator<Item = f64>) -> Result<Self, String> {
     let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
     for value in values {
       low = low.min(value);
@@ -102,7 +102,7 @@ impl Domain {
     }
     Ok(Self { low, high })
   }
-  fn fraction(self, value: f64) -> f64 {
+  pub(crate) fn fraction(self, value: f64) -> f64 {
     (value - self.low) / (self.high - self.low)
   }
 }

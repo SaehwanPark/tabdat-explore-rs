@@ -1,5 +1,7 @@
 //! Posterior simulation for bounded regression commands. Draws have
 //! chain, retained iteration and original-unit parameter axes, in order.
+mod autocorrelation;
+pub use autocorrelation::posterior_chain_acf;
 mod design;
 mod gaussian;
 mod logit;

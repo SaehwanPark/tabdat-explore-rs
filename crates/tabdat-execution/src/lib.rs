@@ -13,6 +13,7 @@ use tabdat_language::script::{
   parse_control_flow_directive, parse_script_directive, read_script,
 };
 mod bayes_mcmc;
+mod bayes_plot;
 mod bayesian_linear;
 mod binary;
 mod bootstrap;
@@ -180,6 +181,7 @@ impl Session {
       Command::Save { path, replace } => self.execute_save(path, replace),
       Command::Export { path, replace } => self.execute_export(path, replace),
       Command::Line { command } => self.execute_line(&command),
+      Command::BayesPlot { command } => self.execute_bayesplot(&command),
       Command::Scatter { command } => self.execute_scatter(&command),
       Command::Histogram { command } => self.execute_histogram(&command),
       Command::QregPlot { command } => self.execute_qreg_plot(&command),

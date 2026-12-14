@@ -683,8 +683,11 @@ fn get_command_schema(
       }],
       help_topic,
       name: "bayesplot".to_string(),
-      options: vec![],
-      syntax: "bayesplot trace".to_string(),
+      options: vec![
+        OptionDescriptor {name:"saving".into(),required:true},
+        OptionDescriptor {name:"noopen".into(),required:true},
+      ],
+      syntax: "bayesplot trace|density|autocorrelation, saving(path.svg) noopen".to_string(),
     }),
     "bootstrap" => Ok(CommandSchemaResult {
       name:"bootstrap".to_owned(),help_topic,

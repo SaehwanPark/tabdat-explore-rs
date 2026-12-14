@@ -231,7 +231,7 @@ pub enum Command {
   Line { command: LineCommand },
   /// Compute a bar chart of a categorical variable (visualization execution is deferred).
   Bar { command: BarCommand },
-  /// Diagnostic plot of Bayesian MCMC samples (visualization execution is deferred).
+  /// Diagnostic plot of retained Bayesian MCMC samples.
   BayesPlot { command: BayesPlotCommand },
   /// Run a bounded post-estimation diagnostic (execution is deferred).
   Estat { command: EstatCommand },
@@ -1797,6 +1797,16 @@ pub enum BayesPlotKind {
   Density,
   /// Autocorrelation plot across MCMC lags.
   Autocorrelation,
+}
+
+impl BayesPlotKind {
+  pub fn as_str(self) -> &'static str {
+    match self {
+      Self::Trace => "trace",
+      Self::Density => "density",
+      Self::Autocorrelation => "autocorrelation",
+    }
+  }
 }
 
 /// Parsed `bayesplot` visualization specification.

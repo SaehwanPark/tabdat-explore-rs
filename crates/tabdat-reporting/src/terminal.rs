@@ -3900,6 +3900,20 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
     ),
     ExecutionResult::Plot(result) => plot_artifact(result),
     ExecutionResult::LinePlot(result) => line_plot(result),
+    ExecutionResult::BayesPlot(result) => {
+      let mut out = format!(
+        "Saved Bayesian {} diagnostics to {} ({} parameters, chains = {}, draws per chain = {})\n",
+        result.kind.as_str(),
+        result.path.to_string_lossy().escape_debug(),
+        result.parameters.len(),
+        result.chains,
+        result.draws
+      );
+      if result.constant_chain_count > 0 {
+        out.push_str("Warning. Constant parameter traces detected. Check chain mixing.\n");
+      }
+      out
+    }
     ExecutionResult::Histogram(result) => histogram_artifact(result),
     ExecutionResult::QuantileSlopePlot(result) => quantile_slope_plot(result),
     ExecutionResult::Export(result) => format!(
