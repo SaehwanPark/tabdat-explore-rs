@@ -10,6 +10,7 @@ The [October 2007 correction for pp. 895–896](https://cameron.econ.ucdavis.edu
 warns against using the bootstrap SEs reported in Tables 25.6 and 25.7
 for inference. Table 25.6 distinguishes those entries (c) from analytical
 calculations (d). Keep both separate from the resampled values here.
+[Table 25.7](study.md) takes its figures from a study reporting 500 draws.
 
 **Use the spread as a diagnostic.** For DW02 at radius 0.001, giving every
 matched treated person equal weight yields a difference of $1,045.96 and

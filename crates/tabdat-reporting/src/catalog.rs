@@ -2598,10 +2598,10 @@ fn get_command_schema(
       arguments: ["outcome", "treatment", "score"].into_iter().map(|name| ArgumentDescriptor {
         name: name.into(), required: true,
       }).collect(),
-      options: ["nearest", "radius(#)", "kernel(#)", "strata(#)", "alpha(#)", "comsup", "detail"].into_iter().map(|name| OptionDescriptor {
+      options: ["nearest", "radius(#)", "fallback(nearest)", "ties(all|first)", "kernel(#)", "strata(#)", "alpha(#)", "comsup", "detail"].into_iter().map(|name| OptionDescriptor {
         name: name.into(), required: false,
       }).collect(),
-      syntax: "psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]".into(),
+      syntax: "psmatch outcome treatment score, {nearest [ties(all|first)] | radius(#) [fallback(nearest) [ties(all|first)]] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]".into(),
     }),
     "xtsum" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

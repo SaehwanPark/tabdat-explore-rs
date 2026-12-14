@@ -387,7 +387,7 @@ fn distribution_rejects_bad_year_coding_and_preserves_existing_exports() {
       assert_eq!(fs::read_to_string(path).unwrap(), "keep");
     } else {
       let log = String::from_utf8(out.stdout).unwrap() + &String::from_utf8_lossy(&out.stderr);
-      assert!(log.contains("distribution.td:3: sql failed"), "{log}");
+      assert!(log.contains("score_inputs.td:3: sql failed"), "{log}");
       assert!(!log.contains("BinaryLogitResult") && !path.exists());
     }
   }
@@ -444,8 +444,138 @@ fn matching_requires_one_method_and_exposes_supported_options() {
         .contains("psmatch outcome treatment score")
     );
     if flag == "--describe-command" {
-      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 7);
+      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 9);
     }
+  }
+}
+
+#[test]
+fn nearest_fallback_requires_one_radius_and_is_visible_in_both_help_surfaces() {
+  let Command::PsMatch { command } =
+    parse_command("psmatch y t p, fallback(NEAREST) comsup radius(1e-4) detail").unwrap()
+  else {
+    panic!()
+  };
+  assert!(command.common_support && command.detail);
+  assert_eq!(
+    parse_command("psmatch y t p, nearest ties(all)").unwrap(),
+    parse_command("psmatch y t p, nearest").unwrap()
+  );
+  assert!(parse_command("bootstrap y t x, model(psmatch) seed(1) nearest ties(first)").is_err());
+  assert_eq!(
+    command.method,
+    tabdat_domain::PsMatchMethod::RadiusWithNearestFallback {
+      radius: "1e-4".into(),
+      ties: tabdat_domain::NearestTies::All
+    }
+  );
+  for bad in [
+    "fallback(nearest)",
+    "ties(first)",
+    "radius(0.1) ties(first)",
+    "radius(0.1) fallback(nearest) ties(first) ties(all)",
+    "nearest ties(random)",
+    "nearest ties(1)",
+    "kernel(0.1) ties(first)",
+    "nearest ties(all first)",
+    "nearest fallback(nearest)",
+    "kernel(0.2) fallback(nearest)",
+    "strata(2) fallback(nearest)",
+    "radius(0.1) fallback(nearest) fallback(nearest)",
+    "radius(0.1) fallback",
+    "radius(0.1) fallback(1)",
+    "radius(0.1) fallback(outside)",
+    "radius(0.1) fallback(\"nearest\")",
+    "radius(0.1) fallback(near est)",
+    "radius(0.1) fallback(nearest) alpha(0.3)",
+    "radius(0) fallback(nearest)",
+    "radius(0.1) fallback(nearest) nearest",
+    "fallback(nearest) radius(1.1)",
+  ] {
+    assert!(
+      parse_command(&format!("psmatch y t p, {bad}")).is_err(),
+      "{bad}"
+    );
+  }
+  assert!(
+    parse_command("bootstrap y t x, model(psmatch) seed(1) radii(0.1) fallback(nearest)").is_err()
+  );
+  for option in ["--help-topic", "--describe-command"] {
+    let out = tabdat_bin()
+      .args(["--json", option, "psmatch"])
+      .output()
+      .unwrap();
+    assert!(out.status.success());
+    let r: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(r["data"].to_string().contains("fallback(nearest)"));
+  }
+}
+
+#[test]
+fn nearest_fallback_reports_complete_case_links_without_changing_the_old_radius_shape() {
+  let d = TestDir::new();
+  let mut s = load(
+    &d,
+    "t,p,y,x\n1,0.25,10,1\n2,5,,5\n1,0.8125,30,2\n0,0.125,2,3\n0,0.375,4,4\n0,0.8125,10,5\n0,0.875,14,6\n0,0.9375,16,7\n",
+  );
+  run(&mut s, "regress y x");
+  run(&mut s, "estimates store saved");
+  let state = s.state();
+  let json_result = |r: ExecutionResult| -> Value {
+    serde_json::from_str(&tabdat_reporting::json_results::serialize_execution_result(&r).unwrap())
+      .unwrap()
+  };
+  let plain = json_result(run(&mut s, "psmatch y t p, radius(0.125)"));
+  let b = &plain["data"];
+  assert_eq!(b["method"], json!({"kind":"radius","radius":0.125}));
+  assert_eq!(b["matched_treated"], 1);
+  assert!(
+    b.get("fallback_treated").is_none() && b["observations"][0].get("nearest_fallback").is_none()
+  );
+  let line = "psmatch y t p, radius(0.125) fallback(nearest) detail";
+  let result = json_result(run(&mut s, line));
+  let b = &result["data"];
+  assert_eq!(
+    b["method"],
+    json!({"kind":"radius_with_nearest_fallback","radius":0.125,"ties":"all"})
+  );
+  assert_eq!(b["complete_indices"], json!([0, 2, 3, 4, 5, 6, 7]));
+  assert_eq!(b["matched_treated"], 2);
+  assert_eq!(b["fallback_treated"], 1);
+  assert_eq!(b["observations"][0]["nearest_fallback"], true);
+  assert_eq!(b["observations"][0]["control_indices"], json!([2, 3]));
+  assert_eq!(b["observations"][1]["nearest_fallback"], false);
+  assert_eq!(b["observations"][1]["control_indices"], json!([4, 5]));
+  assert!(b["observations"][2].get("nearest_fallback").is_none());
+  assert_eq!(b["equal_treated"]["difference"], 12.5);
+  assert_eq!(s.state(), state);
+  assert!(
+    s.execute(parse_command("psmatch y t x, radius(0.1) fallback(nearest)").unwrap())
+      .is_err()
+  );
+  assert_eq!(s.state(), state);
+  run(&mut s, "predict fit");
+  run(&mut s, "estimates table saved");
+  let input = d.path().join("observations.csv");
+  fs::write(
+    d.path().join("sample.td"),
+    format!("use {}\n{line}\n", input.display()),
+  )
+  .unwrap();
+  let out = tabdat_bin()
+    .current_dir(d.path())
+    .args(["--text", "-f", "sample.td"])
+    .output()
+    .unwrap();
+  assert!(out.status.success());
+  let display = String::from_utf8(out.stdout).unwrap();
+  for text in [
+    "Treated using nearest fallback 1 of 2",
+    "1   treated   matched (nearest fallback)",
+    "3   treated   matched   2",
+    "difference 12.500000",
+  ] {
+    assert!(display.contains(text), "{text}\n{display}");
   }
 }
 
@@ -628,6 +758,71 @@ fn printed_matching_protects_earlier_exports_and_stops_at_a_conflict() {
   );
   assert!(d.path().join("matching_scores.csv").is_file());
   assert!(!d.path().join("dw99_range.csv").exists());
+}
+
+#[test]
+fn nearest_first_preserves_members_inside_each_radius_and_replays_study_guards() {
+  let d = TestDir::new();
+  let csv = paired_training_rows();
+  fs::write(d.path().join("nswpsid.csv"), &csv).unwrap();
+  let out = run_example(&d, "--json", "study.td");
+  assert!(
+    out.status.success(),
+    "{}",
+    String::from_utf8_lossy(&out.stderr)
+  );
+  let rows: Vec<Value> = String::from_utf8(out.stdout)
+    .unwrap()
+    .lines()
+    .map(|s| serde_json::from_str(s).unwrap())
+    .collect();
+  let fits: Vec<_> = rows
+    .iter()
+    .filter(|r| r["result_type"] == "BinaryLogitResult")
+    .collect();
+  assert_eq!(fits.len(), 4);
+  for (i, r) in fits.iter().enumerate() {
+    assert_eq!(r["data"]["include_intercept"], i >= 2);
+    assert_eq!(r["data"]["sample"]["total_observations"], 160);
+  }
+  let matches: Vec<_> = rows
+    .iter()
+    .filter(|r| r["result_type"] == "PsMatchResult")
+    .map(|r| &r["data"])
+    .collect();
+  assert_eq!(matches.len(), 29);
+  for (i, r) in matches.iter().enumerate() {
+    assert_eq!(r["matched_treated"], 80);
+    if i < 20 && i % 5 == 0 {
+      assert_eq!(r["method"]["kind"], "nearest_first");
+      assert_eq!(r["matched_controls"], 1);
+      assert_eq!(r["observations"][1]["nearest_candidates"], 80);
+      assert_eq!(r["observations"][1]["control_indices"], json!([0]));
+      assert!(r["equal_treated"]["fixed_weight_se"].is_null());
+    } else {
+      assert_eq!(r["matched_controls"], 80);
+      assert_eq!(r["pairs"], 6400);
+      assert!((r["equal_treated"]["difference"].as_f64().unwrap() - 10.).abs() < 1e-9);
+      if i < 25 && i % 5 != 0 {
+        assert_eq!(r["fallback_treated"], 0);
+        assert_eq!(r["method"]["ties"], if i < 20 { "first" } else { "all" });
+        assert_eq!(r["observations"][1]["nearest_fallback"], false);
+      }
+    }
+  }
+  let export = d.path().join("study_scores.csv");
+  let original = fs::read_to_string(&export).unwrap();
+  assert_eq!(original.lines().count(), 161);
+  assert!(
+    original
+      .lines()
+      .next()
+      .unwrap()
+      .ends_with("p_raw,p_corrected,p_raw_int,p_corrected_int")
+  );
+  let out = run_example(&d, "--text", "study.td");
+  assert!(!out.status.success());
+  assert_eq!(fs::read_to_string(export).unwrap(), original);
 }
 
 #[test]

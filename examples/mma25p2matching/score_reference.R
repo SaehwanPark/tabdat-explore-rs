@@ -17,10 +17,11 @@ base_terms <- c("age_s","age_s2","educ_s","educ_s2","marr","nodegree","black",
 terms_by_model <- list(p02=c(base_terms,"u74","u75","u74hisp"),
   p99=c(base_terms,"re75_s2","u74black"))
 
-fit_assignment <- function(d, vars) {
-  X <- cbind(intercept=1, as.matrix(d[vars]))
+fit_assignment <- function(d, vars, intercept=TRUE) {
+  X <- as.matrix(d[vars])
+  if (intercept) X <- cbind(intercept=1,X)
   t <- d$treat
-  fit <- glm.fit(X, t, family=binomial(), control=glm.control(epsilon=1e-13, maxit=100))
+  fit <- glm.fit(X, t, family=binomial(), intercept=intercept, control=glm.control(epsilon=1e-13, maxit=100))
   stopifnot(fit$converged, fit$rank==ncol(X))
   b <- fit$coefficients
   p <- plogis(drop(X %*% b))
@@ -28,7 +29,7 @@ fit_assignment <- function(d, vars) {
   se <- sqrt(diag(V))
   z <- b/se
   ll <- sum(dbinom(t, 1, p, log=TRUE))
-  ll0 <- sum(dbinom(t, 1, mean(t), log=TRUE))
+  ll0 <- sum(dbinom(t, 1, if (intercept) mean(t) else 0.5, log=TRUE))
   lr <- 2*(ll-ll0)
   list(p=p, fit=data.frame(observation_count=nrow(X), event_count=sum(t),
     log_likelihood=ll, null_log_likelihood=ll0, mcfadden_r_squared=1-ll/ll0,

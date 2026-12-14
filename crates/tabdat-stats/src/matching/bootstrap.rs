@@ -155,6 +155,14 @@ impl BootstrapPlan {
     }
     let mut radii = 0;
     for (i, m) in self.methods.iter().enumerate() {
+      if matches!(
+        m,
+        MatchMethod::NearestFirst | MatchMethod::RadiusWithNearestFallback { .. }
+      ) {
+        return Err(invalid(
+          "this matching rule requires psmatch with supplied scores",
+        ));
+      }
       let radius = matches!(m, MatchMethod::Radius { .. });
       radii += usize::from(radius);
       if radii > 5
@@ -455,6 +463,21 @@ mod tests {
   #[test]
   fn refuses_invalid_designs_and_fails_before_unbounded_draws() {
     assert!(run(64, vec![], 0, 2).is_err());
+    assert!(
+      run(
+        64,
+        vec![MatchMethod::RadiusWithNearestFallback {
+          radius: 0.1,
+          ties: super::super::NearestTies::All
+        }],
+        0,
+        2
+      )
+      .unwrap_err()
+      .to_string()
+      .contains("requires psmatch")
+    );
+    assert!(run(64, vec![MatchMethod::NearestFirst], 0, 2).is_err());
     assert!(run(64, vec![FIXED, FIXED], 0, 2).is_err());
     assert!(run(64, vec![Radius { radius: 0.2 }; 2], 0, 2).is_err());
     assert!(run(64, vec![Kernel { bandwidth: 0. }], 0, 2).is_err());

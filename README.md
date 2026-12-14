@@ -78,6 +78,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   treatment-group counts, adaptive blocks, testable covariate differences
   and explicit overlap gaps. [Compare matched outcomes](examples/mma25p2matching/matching.md)
   using nearest neighbors, a radius, Gaussian weights or score strata.
+  [Reconstruct the five study estimates](examples/mma25p2matching/study.md)
+  and see who uses a nearest control when a radius is empty.
   [Resample complete rows](examples/mma25p2matching/bootstrap.md) to inspect
   how the comparisons vary with new samples.
 - [Named OLS, WLS, diagonal GLS and 2SLS comparisons](examples/mma04linear/README.md)

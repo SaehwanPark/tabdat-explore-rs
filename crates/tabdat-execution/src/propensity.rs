@@ -21,9 +21,16 @@ fn match_method(
   };
   Ok(match method {
     PsMatchMethod::Nearest => MatchMethod::Nearest,
+    PsMatchMethod::NearestFirst => MatchMethod::NearestFirst,
     PsMatchMethod::Radius { radius } => MatchMethod::Radius {
       radius: parse(radius)?,
     },
+    PsMatchMethod::RadiusWithNearestFallback { radius, ties } => {
+      MatchMethod::RadiusWithNearestFallback {
+        ties,
+        radius: parse(radius)?,
+      }
+    }
     PsMatchMethod::Kernel { bandwidth } => MatchMethod::Kernel {
       bandwidth: parse(bandwidth)?,
     },

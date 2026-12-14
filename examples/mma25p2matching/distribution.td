@@ -1,16 +1,5 @@
 # MMA Table 25.5. Change the score design and year coding, holding the initial grid fixed.
-run matching_design.td
-sql """
-SELECT CASE WHEN count(*) FILTER (WHERE u74_source IS DISTINCT FROM u75
-  OR u75_source IS DISTINCT FROM u74)>0
-  THEN error('expected the original reversed NSW unemployment indicators')
-  ELSE count(*) END AS observations FROM active
-"""
-sql """
-SELECT *, u74_source*hisp AS u74hisp_source, u74_source*black AS u74black_source,
-  re74_s*re75_s AS re74_re75
-FROM active ORDER BY source_row
-""" into score_inputs
+run score_inputs.td
 
 logit treat age_s age_s2 educ_s educ_s2 marr nodegree black hisp re74_s re75_s re74_s2 u74 u75 u74hisp
 estimates store dw02

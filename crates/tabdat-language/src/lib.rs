@@ -2799,7 +2799,7 @@ fn parse_match_method(
 }
 
 fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
-  let syntax = "psmatch expects syntax: psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]";
+  let syntax = "psmatch expects syntax: psmatch outcome treatment score, {nearest [ties(all|first)] | radius(#) [fallback(nearest) [ties(all|first)]] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]";
   let i = first_unquoted_comma(body).ok_or_else(|| ParseError::new(syntax))?;
   let parts = parse_simple_body(&body[..i], false)?;
   if parts.has_condition
@@ -2813,6 +2813,8 @@ fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
   let mut seen = std::collections::HashSet::new();
   let mut method = None;
   let mut alpha = None;
+  let mut fallback = false;
+  let mut ties = None;
   let mut common_support = false;
   let mut detail = false;
   for option in parse_score_options(&body[i + 1..])? {
@@ -2835,6 +2837,20 @@ fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
         alpha = Some(p);
         continue;
       }
+      ("fallback", UseOptionValue::Identifiers(values))
+        if values.len() == 1 && values[0].eq_ignore_ascii_case("nearest") =>
+      {
+        fallback = true;
+        continue;
+      }
+      ("ties", UseOptionValue::Identifiers(values)) if values.len() == 1 => {
+        ties = Some(match values[0].to_ascii_lowercase().as_str() {
+          "first" => tabdat_domain::NearestTies::First,
+          "all" => tabdat_domain::NearestTies::All,
+          _ => return Err(ParseError::new("psmatch ties() expects all or first")),
+        });
+        continue;
+      }
       (name, value) => parse_match_method(name, value, syntax)?,
     };
     if method.replace(selected).is_some() {
@@ -2842,6 +2858,26 @@ fn parse_psmatch_command(body: &str) -> Result<Command, ParseError> {
     }
   }
   let mut method = method.ok_or_else(|| ParseError::new(syntax))?;
+  if fallback {
+    let PsMatchMethod::Radius { radius } = method else {
+      return Err(ParseError::new(
+        "psmatch fallback(nearest) requires radius()",
+      ));
+    };
+    method = PsMatchMethod::RadiusWithNearestFallback {
+      radius,
+      ties: ties.unwrap_or(tabdat_domain::NearestTies::All),
+    };
+  } else if let Some(ties) = ties {
+    if !matches!(method, PsMatchMethod::Nearest) {
+      return Err(ParseError::new(
+        "psmatch ties() requires nearest or fallback(nearest)",
+      ));
+    }
+    if ties == tabdat_domain::NearestTies::First {
+      method = PsMatchMethod::NearestFirst;
+    }
+  }
   if let Some(p) = alpha {
     let PsMatchMethod::Strata { alpha, .. } = &mut method else {
       return Err(ParseError::new("psmatch alpha() requires strata()"));
