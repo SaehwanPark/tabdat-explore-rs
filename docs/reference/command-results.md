@@ -2225,7 +2225,8 @@ asymptotic normal reference and 95% confidence limits. `test` returns
 per independent restriction. Both use the retained covariance, including
 all ancillary cross terms. A fitted intercept is `intercept` and can also
 be addressed as `_cons` unless that name belongs to a predictor. Weibull
-adds `lnshape` and optional `lnfrailty`. Gompertz adds `gamma` on the
+adds `lnshape`. Exponential and Weibull add `lnfrailty` when mixing
+is requested. Gompertz adds `gamma` on the
 natural scale. A clustered covariance requires fewer restrictions than
 groups. Singular restriction systems and zero-variance combinations fail.
 
@@ -2255,8 +2256,8 @@ original covariance. Only requested reports add two fields.
   quantity becomes null independently. Intercepts, shape and frailty
   parameters stay outside this list.
 - `hazard_ratio_scale` is `one_unit_at_fixed_other_predictors` or
-  `one_unit_at_fixed_other_predictors_and_frailty` for Weibull with
-  inverse-Gaussian frailty. Marginal predictions are unchanged.
+  `one_unit_at_fixed_other_predictors_and_frailty` for exponential or
+  Weibull with inverse-Gaussian frailty. Marginal predictions are unchanged.
 
 The ratio table belongs to the returned report. The session retains the
 same PH model for either display. See [four full-design checks](../../examples/mma17p4duration/hazard_ratios.md).
@@ -2289,8 +2290,38 @@ same-sample intercept fit or a fixed zero index with `noconstant`.
 
 The retained `exponential_fit` supports `predict`, `xb`, `hazard`,
 `cumhaz` and `survival`. Fitted arrays are omitted from the report.
-Only the last two require current time. Both accept zero. See the
+For an ordinary exponential, only the last two require current time.
+Both accept zero. See the
 [model, support and checks](../../examples/mma17p4duration/native_exponential.md).
+
+### Optional inverse-Gaussian mixing
+
+Add `frailty(invgauss)` to either exponential or Weibull. The envelope
+retains its original type and estimator. The additional `frailty` field
+is `inverse_gaussian_unshared_mean_one`. `inverse_gaussian_frailty`
+contains `variance`, `log_variance`, delta `standard_error`,
+`log_standard_error`, nullable `confidence_lower` and `confidence_upper`
+from an exponentiated log-scale interval, and `null_variance`. Each
+spell has an independent multiplier. Clustering exponential scores
+does not share a multiplier across rows.
+
+The exponential order becomes `ph_coefficients_then_lnfrailty`.
+Weibull uses `ph_coefficients_then_lnshape_then_lnfrailty`.
+`covariance_parameter_names` lists the joint order. All cross terms
+enter the information inverse and the optional score sandwich.
+The PH coefficient list excludes those extra parameters. Count each
+additional coordinate toward P. Require N ≤ 10,000, P ≤ 64, N > P
+and N P² ≤ 20,000,000. The exponential fit uses RMS-scaled predictors
+and log variance. Mean score and relative Newton step must both meet
+the 1e−10 bound.
+
+Likelihoods integrate out the frailty. The same-sample slope null
+re-estimates variance and any free intercept or shape. Zero null
+variance suppresses LR inference. A full fit at zero variance fails.
+`prediction_labels` distinguishes the conditional PH index from
+population hazard, cumulative hazard and survival. In an exponential
+mixture, `hazard` now requires time and equals exp(xb) at zero.
+See [joint checks and prediction formulas](../../examples/mma18p1heterogeneity/duration_models.md).
 
 ## Bounded Weibull proportional hazards
 
@@ -2298,7 +2329,7 @@ Only the last two require current time. Both accept zero. See the
 unweighted entry-zero/single-spell Weibull ML. Joint finite time/event/X defines
 the retained original-position sample; missing/nonfinite rows are excluded
 BEFORE requiring positive times/exact binary events. At least one failure,
-full-rank regular information, N<=10000, P=K+shape<=64, N>P and
+full-rank regular information, N<=10000, P=K+shape+[frailty]<=64, N>P and
 N*P*P<=20000000 are required. No shape clipping, ridge or pseudoinverse.
 
 PH eta=X beta, H(t)=exp(eta)*t^a, h(t)=a*exp(eta)*t^(a-1), S(t)=exp(-H), a>0.
@@ -2342,7 +2373,7 @@ order, labels and fit. Missing schema/unsupported options/existing targets fail
 atomically. Failed new runtime fits clear stale inference, not data/labels.
 
 Weibull clustering is unavailable. Weights,
-other entry/censoring/truncation, frailty/Cox, prediction uncertainty, mean/pr/n/
+other entry/censoring/truncation, additional mixing laws, prediction uncertainty, mean/pr/n/
 residual semantics, margins and named-model storage are not installed.
 Net cause-specific survival is NOT all-cause survival or competing-risk incidence;
 conditional UI projections are observational, not causal. See the

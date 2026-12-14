@@ -295,45 +295,31 @@ mod tests {
     let log_time = [-1.4, 0.8, 2.2];
     let events = [0.0, 1.0, 1.0];
     for log_variance in [-20.0, -0.6, 1.7, 5.6] {
-      let params = [0.2, -0.4, 1.6, log_variance];
-      let e = evaluate(
-        &x,
-        &log_time,
-        &events,
-        Baseline::Weibull { log_scale: 1.3 },
-        &params,
-      )
-      .unwrap();
-      let delta = 1e-5;
-      for j in 0..params.len() {
-        let mut above = params;
-        let mut below = params;
-        above[j] += delta;
-        below[j] -= delta;
-        let plus = evaluate(
-          &x,
-          &log_time,
-          &events,
+      for (baseline, params) in [
+        (
           Baseline::Weibull { log_scale: 1.3 },
-          &above,
-        )
-        .unwrap();
-        let minus = evaluate(
-          &x,
-          &log_time,
-          &events,
-          Baseline::Weibull { log_scale: 1.3 },
-          &below,
-        )
-        .unwrap();
-        let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
-        assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
-        for i in 0..params.len() {
-          let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
-          assert!(
-            (curvature - e.information[i][j]).abs() < 1e-8,
-            "observed information coordinate ({i}, {j})",
-          );
+          vec![0.2, -0.4, 1.6, log_variance],
+        ),
+        (Baseline::Exponential, vec![0.2, -0.4, log_variance]),
+      ] {
+        let e = evaluate(&x, &log_time, &events, baseline, &params).unwrap();
+        let delta = 1e-5;
+        for j in 0..params.len() {
+          let mut above = params.clone();
+          let mut below = params.clone();
+          above[j] += delta;
+          below[j] -= delta;
+          let plus = evaluate(&x, &log_time, &events, baseline, &above).unwrap();
+          let minus = evaluate(&x, &log_time, &events, baseline, &below).unwrap();
+          let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
+          assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
+          for i in 0..params.len() {
+            let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
+            assert!(
+              (curvature - e.information[i][j]).abs() < 1e-8,
+              "observed information coordinate ({i}, {j})",
+            );
+          }
         }
       }
     }

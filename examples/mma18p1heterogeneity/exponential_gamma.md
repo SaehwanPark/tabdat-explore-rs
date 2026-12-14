@@ -1,5 +1,8 @@
 # Chapter 18 exponential regression with gamma frailty
 
+For a side-by-side comparison, [fit all four mixtures and baselines](duration_models.md)
+from the original Stata file and check the ten differences from Tables 18.1 and 18.2.
+
 The gamma frailty column of Table 18.1 uses the full-time re-employment
 event on 3,343 displaced-worker spells, with 1,073 events, 40 predictors and
 an intercept. It fits one independent gamma frailty per spell, with mean

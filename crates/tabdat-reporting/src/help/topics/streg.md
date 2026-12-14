@@ -1,7 +1,7 @@
 # streg
 
 Fit an exponential model with
-`streg time_var [xvars], failure(event_var) dist(exponential) [robust | cluster(group)] [hr | nohr] [noconstant]`.
+`streg time_var [xvars], failure(event_var) dist(exponential) [frailty(invgauss)] [robust | cluster(group)] [hr | nohr] [noconstant]`.
 After `stset` omit `time_var` and `failure()`. For a single constant rate
 use `streg, dist(exponential)`. With `noconstant` give at least one predictor.
 Choose `hr` to display hazard ratios in predictor order. `nohr` selects
@@ -27,13 +27,13 @@ predict integrated, cumhaz
 predict net, survival
 ```
 
-Exponential hazard is exp(X beta) at all times. At time t, cumulative
+Without frailty, exponential hazard is exp(X beta) at all times. At time t, cumulative
 hazard is t exp(X beta). Survival is exp(-cumulative hazard). The rate
 and index use only current X. Cumulative hazard and survival also
 require current nonnegative time and give zero and one at time zero.
 There is no fitted shape parameter.
 
-The density log likelihood sums d X beta minus cumulative hazard,
+For the ordinary exponential, the density log likelihood sums d X beta minus cumulative hazard,
 where d is the event indicator. The normalized value adds the log times
 of observed events. The null refits the intercept on the same sample or fixes X beta to zero with
 `noconstant`. Model-based inference uses inverse observed information,
@@ -80,16 +80,22 @@ implies positive survival mass at infinity: do not force the tail to0 or call it
 identified causal cure. Hazard units are inverse recorded time; gamma rescales
 inversely with time units. Density/normalized likelihood conventions match above.
 
-The optional `frailty(invgauss)` form is available only with `dist(weibull)`.
-It fits one unshared mean-one inverse-Gaussian frailty per spell, estimating
-the PH coefficients, log shape and log frailty variance jointly. The `xb`
-prediction uses the conditional PH index. The marginal `hazard`, `cumhaz`
-and `survival` predictions use current X and time.
-Frailty fits report the additional `lnfrailty` covariance parameter after
-`lnshape`. Ordinary Weibull output and prediction labels are unchanged when
-the option is absent.
+Use `frailty(invgauss)` with `dist(exponential)` or `dist(weibull)`.
+It fits one independent, mean-one inverse-Gaussian multiplier per spell.
+The joint covariance adds `lnfrailty` after the PH coefficients and any
+Weibull `lnshape`. Clustering an exponential fit groups the scores only.
+The null refits the variance. A null at zero variance suppresses the
+LR p-value. A full fit needs a regular positive variance estimate.
 
-Limits: N<=10000, P=number of location coefficients+shape+[frailty] parameters<=64, N>P,
+The conditional PH index `xb` uses X alone. With variance v and
+baseline cumulative hazard H including exp(xb), population cumulative
+hazard is 2H/(1+sqrt(1+2vH)). Divide the conditional hazard at frailty
+one by sqrt(1+2vH) for the population hazard. Both and `survival` need
+current time. At time zero the exponential mixture has hazard exp(xb),
+cumulative hazard zero and survival one. See
+examples/mma18p1heterogeneity/duration_models.md.
+
+Limits: N<=10000, P=number of PH coefficients+[shape]+[frailty] parameters<=64, N>P,
 N*P*P<=20000000, full-rank regular information and bounded Newton convergence.
 A failed new runtime fit clears stale inference, not data/labels.
 

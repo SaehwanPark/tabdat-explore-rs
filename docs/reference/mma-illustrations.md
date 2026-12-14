@@ -166,9 +166,9 @@ without changing any locator.
 | Figure 18.1 | 627 | Context | Stock sampling schematic. Specify how the observation date selects longer spells. |
 | Figure 18.2 | 633 | Validated | Compare the exponential residual curve with the unit-slope reference. [Evidence](../../examples/mma18p1heterogeneity/README.md) |
 | Figure 18.3 | 633 | Validated | Use the marginal residual after allowing for gamma heterogeneity. [Evidence](../../examples/mma18p1heterogeneity/exponential_gamma.md) |
-| Table 18.1 | 634 | In progress | Exponential and gamma comparisons are available. Investigate the omitted inverse-Gaussian run against the printed result. [Evidence](../../examples/mma18p1heterogeneity/exponential_gamma.md) |
+| Table 18.1 | 634 | Validated | Compare exponential gamma and inverse-Gaussian mixtures on 3,343 spells. Refit the omitted specification and flag four printed differences. [Evidence](../../examples/mma18p1heterogeneity/duration_models.md) |
 | Figure 18.4 | 635 | Validated | Repeat the diagnostic under a Weibull baseline. [Evidence](../../examples/mma18p1heterogeneity/README.md) |
-| Table 18.2 | 635 | In progress | The ordinary and inverse-Gaussian Weibull diagnostics are checked. Reconcile the full mixture comparison. [Evidence](../../examples/mma18p1heterogeneity/README.md) |
+| Table 18.2 | 635 | Validated | Compare ordinary and mixed Weibull likelihoods, shape, variance, joint inference and predictions. Six printed cells differ. [Evidence](../../examples/mma18p1heterogeneity/duration_models.md) |
 | Figure 18.5 | 636 | Validated | Recompute the residual distribution with inverse-Gaussian mixing. [Evidence](../../examples/mma18p1heterogeneity/README.md) |
 | Table 19.1 | 654 | Context | Dependence functions used in joint duration models. |
 | Table 19.2 | 659 | In progress | Three exponential regressions are checked. Resolve the additional mixing specifications. [Evidence](../../examples/mma19p1comprisks/exponential.md) |

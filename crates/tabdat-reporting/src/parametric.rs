@@ -101,7 +101,7 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
   if let Some(f) = frailty {
     writeln!(
       out,
-      "Independent mean-one inverse-Gaussian frailty   Variance = {}   SE = {}   95% CI [{}, {}]",
+      "Independent mean-one inverse-Gaussian frailty\nVariance = {}   SE = {}   95% CI [{}, {}]",
       show(Some(f.variance)),
       show(Some(f.standard_error)),
       show(f.confidence_lower),
@@ -116,7 +116,9 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
       show(Some(f.null_variance))
     )
     .unwrap();
-    out.push_str("PH coefficients condition on frailty. Predicted hazards and survival average over frailty.\n");
+    out.push_str(
+      "PH coefficients condition on frailty. Hazard and survival predictions are marginal.\n",
+    );
   }
   if let Some(rows) = &r.hazard_ratios {
     out.push_str(&ratio_table(rows, frailty.is_some()));

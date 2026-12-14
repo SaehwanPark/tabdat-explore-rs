@@ -149,6 +149,10 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 - [Fit the exponential re-employment model](examples/mma17p4duration/native_exponential.md)
   with `streg`, compare two UI scenarios and export current-row hazard and
   net survival predictions.
+- [Compare four models of unemployment duration](examples/mma18p1heterogeneity/duration_models.md).
+  Use `streg ..., dist(exponential) frailty(invgauss)` for independent
+  inverse-Gaussian mixing. Compare conditional hazard ratios and population
+  survival on the same 3,343 spells.
 - [Follow changing covariates over 172 risk intervals](examples/heart-cox/README.md).
   Use `stcox` with `enter(start)` and `cluster(id)`, check patient histories
   and export conditional survival and martingale residuals.

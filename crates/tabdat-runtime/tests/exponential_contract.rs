@@ -131,3 +131,90 @@ fn rate_only_all_failures_and_small_cluster_rank() {
   run(&mut s, "replace z=0");
   fail(&mut s, "streg x, dist(exponential) cluster(z)", true);
 }
+
+#[test]
+fn exponential_mixing_keeps_the_joint_covariance_and_drops_the_fit_on_boundary_failure() {
+  let mut s = sample();
+  run(&mut s, "stset t, fail(event)");
+  run(&mut s, "streg x z, dist(exponential)");
+  fail(
+    &mut s,
+    "streg x z, dist(exponential) frailty(invgauss)",
+    true,
+  );
+  run(&mut s, "replace t = t * t * t");
+  for suffix in ["", " robust", " cluster(site)"] {
+    let opts = format!("dist(exponential) frailty(invgauss){suffix}");
+    let a = run(&mut s, &format!("streg t x z, failure(event) {opts}"));
+    let b = run(&mut s, &format!("streg x z, {opts}"));
+    assert_eq!(a, b);
+    let ExecutionResult::Exponential(f) = a else {
+      panic!()
+    };
+    let frailty = f.inverse_gaussian_frailty.as_ref().unwrap();
+    assert_eq!(
+      f.cluster.as_ref().map(|c| c.group_count),
+      suffix.contains("cluster").then_some(12)
+    );
+    assert_eq!(
+      s.state().estimation,
+      Some(EstimationState::ExponentialFit(f.clone()))
+    );
+    let ExecutionResult::Lincom(l) = run(&mut s, "lincom x + lnfrailty") else {
+      panic!()
+    };
+    assert!((l.estimate - f.coefficients[1].value - frailty.log_variance).abs() < 1e-10);
+    let v = &f.covariance_matrix;
+    assert!((l.standard_error.powi(2) - v[1][1] - v[3][3] - 2. * v[1][3]).abs() < 1e-10);
+    let ExecutionResult::Test(w) = run(&mut s, "test x + lnfrailty = 0") else {
+      panic!()
+    };
+    assert!(w.is_chi2 && w.df == 1);
+    assert!((w.statistic - l.statistic * l.statistic).abs() < 1e-9);
+    let ExecutionResult::HazardContrast(hr) = run(&mut s, "lincom x, hr") else {
+      panic!()
+    };
+    assert!(hr.conditional_on_frailty);
+    fail(&mut s, "lincom x + lnfrailty, hr", false);
+    fail(&mut s, "lincom lnshape", false);
+    run(&mut s, "replace x = x + 1");
+    assert_eq!(
+      run(&mut s, "lincom x + lnfrailty"),
+      ExecutionResult::Lincom(l)
+    );
+  }
+}
+
+#[test]
+fn mixed_hazard_uses_current_time_with_missing_zero_and_invalid_rows() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *, CASE WHEN t=4.75 THEN NULL ELSE t*t*t END AS spell FROM active""" into mixed"#,
+  );
+  run(
+    &mut s,
+    "streg spell x z, failure(event) dist(exponential) frailty(invgauss)",
+  );
+  run(&mut s, "predict linear, xb");
+  run(&mut s, "predict population, hazard");
+  run(
+    &mut s,
+    r#"sql """SELECT CASE WHEN count(population)=count(spell) AND count(linear)=72 AND count(spell)<72 AND bool_and(population<exp(linear)) THEN 1 ELSE error('time needed') END FROM active""""#,
+  );
+  run(&mut s, "drop event");
+  run(&mut s, "replace spell = 0");
+  run(&mut s, "predict at_zero, hazard");
+  run(&mut s, "predict risk, cumhaz");
+  run(&mut s, "predict chance, survival");
+  run(
+    &mut s,
+    r#"sql """SELECT CASE WHEN count(at_zero)=72 AND max(abs(at_zero-exp(linear)))<1e-10 AND bool_and(risk=0 AND chance=1) THEN 1 ELSE error('time zero') END FROM active""""#,
+  );
+  run(&mut s, "replace spell = -1");
+  fail(&mut s, "predict bad, hazard", false);
+  run(&mut s, "drop spell");
+  run(&mut s, "predict index_now, xb");
+  fail(&mut s, "predict bad, hazard", false);
+  fail(&mut s, "predict bad, survival", false);
+}
