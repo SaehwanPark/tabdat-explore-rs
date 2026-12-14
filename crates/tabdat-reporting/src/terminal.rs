@@ -341,6 +341,67 @@ fn nb2_covariance_note(robust: bool, cluster: Option<&tabdat_domain::Nb2Cluster>
     "model-based inverse JOINT observed information (beta and lnalpha)"
   }
 }
+fn bayesian_ridge_report(r: &tabdat_stats::BayesianRidgeResult) -> String {
+  let mut out = format!(
+    "Bayesian ridge (empirical Bayes) for {}\nN = {}, dropped = {}, unpenalized intercept = {}\n",
+    r.outcome.escape_debug(),
+    r.observation_count,
+    r.sample.as_ref().map_or(0, |s| s.dropped_observations),
+    r.include_intercept
+  );
+  writeln!(
+    out,
+    "Iterations = {} of {}, slope tolerance = {}, last L1 change = {}",
+    r.n_iter,
+    r.max_iterations,
+    r.tolerance,
+    optional_number(r.last_slope_change)
+  )
+  .unwrap();
+  if !r.converged {
+    out.push_str("Warning. Iteration limit reached before convergence. Estimates and intervals use the last precisions.\n");
+  }
+  writeln!(
+    out,
+    "Noise precision (alpha) = {}, prior precision (lambda) = {}",
+    r.alpha, r.lambda_
+  )
+  .unwrap();
+  writeln!(
+    out,
+    "Effective slope parameters = {}, RSS = {}, R-squared = {}",
+    r.effective_slope_parameters,
+    r.residual_sum_of_squares,
+    optional_number(r.r_squared)
+  )
+  .unwrap();
+  if r.include_intercept {
+    writeln!(
+      out,
+      "Plug-in intercept = {} (fixed for uncertainty)",
+      r.coefficients[0].value
+    )
+    .unwrap();
+  }
+  out.push_str(
+    "Slope posterior conditional on fitted precisions. Equal-tail 95% credible intervals.\n",
+  );
+  out.push_str("Variable\tMean\tSD\tLower\tUpper\n");
+  for b in &r.posterior {
+    writeln!(
+      out,
+      "{}\t{}\t{}\t{}\t{}",
+      b.name.escape_debug(),
+      b.mean,
+      b.sd,
+      b.lower,
+      b.upper
+    )
+    .unwrap();
+  }
+  out
+}
+
 fn dml_report(r: &tabdat_stats::DmlResult) -> String {
   let mut out = format!(
     "Partial-linear DML for {} with treatment {}\nN = {} ({} treated, {} controls), dropped {} rows\n{} folds, seed {}, Lasso alpha = {}, nuisance intercept = {}\nControls  {}\n",
@@ -5148,6 +5209,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       text.push_str("Percentages use 0–100 units; NA means the denominator is zero. Classification uses the retained fit's probabilities and outcome; no uncertainty or hypothesis test is computed.\n");
       text
     }
+    ExecutionResult::BayesLinear(result) => bayesian_ridge_report(result),
     ExecutionResult::Dml(result) => dml_report(result),
     ExecutionResult::DrDid(result) => drdid_report(result),
     ExecutionResult::Did(result) => did_report(result),

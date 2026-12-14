@@ -56,6 +56,7 @@ struct Spectrum {
   axes: Vec<Vec<f64>>,
   squares: Vec<f64>,
   scores: Vec<f64>,
+  unresolved_square: f64,
 }
 
 struct Step {
@@ -90,8 +91,19 @@ impl Spectrum {
     if scale == 0. {
       scale = 1.;
     }
-    for v in columns.iter_mut().flatten() {
-      *v /= scale;
+    let floor = f64::EPSILON * x.len() as f64;
+    for column in &mut columns {
+      let varying = column.iter().any(|v| *v != 0.);
+      for v in &mut *column {
+        *v /= scale;
+      }
+      // A tiny input direction must not silently become an exact zero
+      // during scaling or get skipped by the first Jacobi sweep.
+      if varying && dot(column, column) <= floor * floor {
+        return Err(failed(
+          "predictor scale falls below the numerical resolution of the design",
+        ));
+      }
     }
     let axes = orthogonalize(&mut columns, 80)?;
     let y_mean = if problem.include_intercept { y_bar } else { 0. };
@@ -102,12 +114,16 @@ impl Spectrum {
       .collect::<Vec<_>>();
     let mut squares = Vec::with_capacity(p);
     let mut scores = Vec::with_capacity(p);
+    let mut unresolved_square = 0_f64;
     for col in columns {
       let norm = dot(&col, &col).sqrt();
       let eigen = (scale * norm).powi(2);
       let score = scale * dot(&col, &y);
-      if !eigen.is_finite() || !score.is_finite() || eigen == 0. && score != 0. {
+      if !eigen.is_finite() || !score.is_finite() || eigen == 0. && norm != 0. {
         return Err(failed("unrepresentable design spectrum"));
+      }
+      if norm <= floor {
+        unresolved_square = unresolved_square.max(eigen);
       }
       squares.push(eigen);
       scores.push(score);
@@ -118,7 +134,19 @@ impl Spectrum {
       axes,
       squares,
       scores,
+      unresolved_square,
     })
+  }
+
+  // After rotation, any unresolved near-null axes must have negligible
+  // energy relative to the regularization used for the slope posterior.
+  fn check_resolution(&self, penalty: f64) -> Result<(), StatsError> {
+    if self.unresolved_square > f64::EPSILON * penalty {
+      return Err(failed(
+        "ridge penalty does not resolve a near-null design direction",
+      ));
+    }
+    Ok(())
   }
 
   fn solve(&self, problem: &EstimationProblem, penalty: f64) -> Result<Step, StatsError> {
@@ -240,8 +268,14 @@ pub fn fit_bayesian_ridge(
   let mut converged = false;
   let mut steps = 0;
   for i in 1..=max_iterations {
-    if (i + 1) * (n * p + p * p) > MAX_ITERATION_CELLS {
+    if (i + 1).saturating_mul(n * p + p * p) > MAX_ITERATION_CELLS {
       return Err(failed("iteration work exceeds 100000000 cells"));
+    }
+    // With a zero centered response the first noise precision is 1/eps.
+    // All slope scores are exactly zero, regardless of rank or penalty.
+    // Check every substantive update and always check the final covariance.
+    if i > 1 || tss != 0. || (!problem.include_intercept && y_bar != 0.) {
+      design.check_resolution(lambda / alpha)?;
     }
     let step = design.solve(problem, lambda / alpha)?;
     lambda = (step.effective + PRIOR_TERM) / (dot(&step.slopes, &step.slopes) + PRIOR_TERM);
@@ -263,6 +297,7 @@ pub fn fit_bayesian_ridge(
     }
     previous = Some(step.slopes);
   }
+  design.check_resolution(lambda / alpha)?;
   let fit = design.solve(problem, lambda / alpha)?;
   let posterior_covariance = design.covariance(&fit.inverse, alpha)?;
   let mut coefficients = Vec::with_capacity(problem.parameter_count());

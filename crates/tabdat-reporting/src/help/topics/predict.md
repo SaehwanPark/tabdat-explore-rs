@@ -4,6 +4,9 @@ Installed syntax:
 `predict newvar [, xb | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | hazard | cumhaz | survival | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]`
 
 Append a DOUBLE prediction column using retained coefficients on **current rows**:
+- After `bayes linear`, `xb` (default) uses current predictors and the
+  empirical Bayes slope means and plug-in intercept. `residuals` requires
+  the current outcome. See `help bayes`.
 - After `did`, `xb` (default) gives the current control and treatment
   interaction component. It excludes the absorbed unit and time effects.
   The fitted panel declaration and input columns must still be present.

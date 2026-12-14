@@ -53,6 +53,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::PsMatch { .. }
     | Command::PsBalance { .. }
     | Command::Panel { .. }
+    | Command::Bayes { .. }
     | Command::Dml { .. }
     | Command::DrDid { .. }
     | Command::Did { .. }
@@ -2089,6 +2090,24 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         }),
         "BinaryClassificationResult",
       )
+    }
+    ExecutionResult::BayesLinear(r) => {
+      let mut data = serde_json::to_value(r).expect("finite empirical Bayes result");
+      if let Some(sample) = &r.sample {
+        data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
+      }
+      data["estimator"] = json!("bayesian_ridge");
+      data["precision_update"] = json!("mackay");
+      data["prior_shape_rate"] = json!(1e-6);
+      data["posterior_parameter_names"] = json!(r.predictors);
+      data["posterior_method"] = json!("conditional_gaussian_slopes");
+      data["credible_level"] = json!(95);
+      data["intercept_treatment"] = json!(if r.include_intercept {
+        "unpenalized_plugin"
+      } else {
+        "excluded"
+      });
+      (data, "BayesRegressionResult")
     }
     ExecutionResult::Dml(r) => {
       let mut data = serde_json::to_value(r).expect("finite dml result");

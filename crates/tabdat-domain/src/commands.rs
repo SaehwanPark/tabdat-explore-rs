@@ -354,7 +354,7 @@ pub enum Command {
   Cvridge { command: CvridgeCommand },
   /// Fit a cross-validated elastic net model (execution is deferred).
   Cvelasticnet { command: CvelasticnetCommand },
-  /// Fit a direct Bayesian linear regression model (execution is deferred).
+  /// Fit a Gaussian empirical Bayes ridge regression.
   Bayes { command: BayesCommand },
   /// Run a Bayesian estimation model using MCMC sampling (execution is deferred).
   BayesPrefix { command: BayesPrefixCommand },
@@ -1293,8 +1293,7 @@ pub struct CvelasticnetCommand {
   pub include_intercept: bool,
 }
 
-/// The parser-only direct `bayes` linear regression form retained for a later
-/// statistical runtime slice.
+/// Direct `bayes linear` evidence updates, separate from prefix sampling.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BayesCommand {
   /// The dependent variable.
@@ -1305,7 +1304,7 @@ pub struct BayesCommand {
   pub n_iter: i64,
   /// Convergence tolerance for evidence maximization, retained as string spelling (default: "0.001").
   pub tol: String,
-  /// Whether the eventual runtime should include an intercept.
+  /// Include an unpenalized plug-in intercept.
   pub include_intercept: bool,
 }
 

@@ -172,3 +172,32 @@ fn no_unbounded_iterations_invalid_samples_or_silent_covariance_substitutions() 
     assert!(fit_bayesian_ridge(&p, 300, 0.001).is_err(), "{k}");
   }
 }
+
+#[test]
+fn extreme_scales_fail_instead_of_silently_returning_prior_only_slopes() {
+  // N = 4. The nonzero column has norm 2*s after scaling. Above the
+  // Jacobi floor the orthogonal design has a closed-form posterior.
+  let fit = |s: f64| {
+    let p = EstimationProblem::new(
+      "y",
+      vec!["a".into(), "b".into()],
+      vec![3., 1., -1., -3.],
+      vec![vec![1., s], vec![1., -s], vec![-1., s], vec![-1., -s]],
+    )
+    .unwrap();
+    fit_bayesian_ridge(&p, 300, 1e-9)
+  };
+  for s in [1e-300, f64::EPSILON, 2. * f64::EPSILON] {
+    assert!(fit(s).unwrap_err().to_string().contains("predictor scale"));
+  }
+  let s = 4. * f64::EPSILON;
+  let ok = fit(s).unwrap();
+  let slope = ok.alpha * 4. * s / (ok.lambda_ + ok.alpha * 4. * s * s);
+  assert!((ok.posterior[1].mean / slope - 1.).abs() < 1e-12);
+  let mut p = sample("default");
+  for row in &mut p.design_matrix {
+    row[0] *= 1e150;
+    row[1] *= 1e-250;
+  }
+  assert!(fit_bayesian_ridge(&p, 300, 1e-9).is_err());
+}

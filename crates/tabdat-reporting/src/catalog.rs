@@ -647,7 +647,7 @@ fn get_command_schema(
         },
         ArgumentDescriptor {
           name: "indepvars".to_string(),
-          required: false,
+          required: true,
         },
       ],
       help_topic,
@@ -666,7 +666,7 @@ fn get_command_schema(
           required: false,
         },
       ],
-      syntax: "bayes model y x".to_string(),
+      syntax: "bayes linear y xvars [, n_iter(300) tol(0.001) noconstant]".to_string(),
     }),
     "bayesplot" => Ok(CommandSchemaResult {
       arguments: vec![ArgumentDescriptor {

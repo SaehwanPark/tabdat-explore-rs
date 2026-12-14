@@ -568,6 +568,15 @@ impl DuckDbBackend {
     self.add_prediction_column(dataset, prediction, PredictionLink::Linear)
   }
 
+  /// Append a linear index or residual, mapping nonfinite results to NULL.
+  pub fn add_finite_linear_prediction_column(
+    &mut self,
+    dataset: &DatasetInfo,
+    prediction: &LinearPrediction<'_>,
+  ) -> Result<DatasetInfo, DataError> {
+    self.add_prediction_column(dataset, prediction, PredictionLink::FiniteLinear)
+  }
+
   /// Apply a stable sigmoid or finite linear index through the same staging path.
   pub fn add_logit_prediction_column(
     &mut self,

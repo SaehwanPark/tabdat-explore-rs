@@ -54,6 +54,8 @@ pub(crate) fn jacobi_svd(
 }
 
 /// Returns columns of V and leaves X V in place, including any null axes.
+/// Callers supply a nonempty, rectangular matrix with finite scaled columns.
+/// Rotations skip axes whose Euclidean norm is at most N times machine epsilon.
 pub(crate) fn orthogonalize(
   columns: &mut [Vec<f64>],
   sweeps: usize,
