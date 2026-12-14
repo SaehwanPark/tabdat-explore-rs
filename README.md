@@ -261,6 +261,8 @@ seeded bootstrap and the chart. It includes independent numerical checks.
   compares three Poisson models for pharmacy visits. [Household expenditure](examples/mma24p1olscluster/household_bootstrap_ratios.md)
   uses pooled OLS, within estimation and feasible GLS. [Compare seven fits](examples/mma24p1olscluster/household_comparisons.md)
   with separate within R² and Gaussian ML standard deviations.
+  [Reopen both Vietnam source files](examples/mma24p1olscluster/native_sources.md)
+  and compare clustered fits, numeric codes and labelled text exports.
   [Compare household profiles](examples/mma24p1olscluster/profiles.md)
   using pointwise intervals and joint tests across eight panel fits.
 - [Nonlinear least squares and Gaussian likelihood](examples/mma05p2nls/gaussian.md)

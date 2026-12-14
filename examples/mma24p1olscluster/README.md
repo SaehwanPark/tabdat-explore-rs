@@ -1,5 +1,8 @@
 # Chapter 24 household OLS cluster comparison
 
+[Run from the original DTA](native_sources.md) to check every source field,
+reopen the saved data, fit the clustered model and export ordered CSV.
+
 [Compare seven quantiles with commune-level covariance](../mma04p2qreg/sandwich.md)
 using this household file and the Chapter 4 two-variable specification.
 

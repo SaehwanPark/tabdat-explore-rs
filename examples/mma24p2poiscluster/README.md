@@ -1,5 +1,8 @@
 # Chapter 24 individual pooled Poisson comparison
 
+[Run from the original DTA](../mma24p1olscluster/native_sources.md) to check every source field,
+reopen the saved data, fit the clustered model and export ordered CSV.
+
 For a descriptive extension, [compare pharmacy-visit shares across 761
 cells](fractional.md) with fractional logit and probit using the original DTA.
 
