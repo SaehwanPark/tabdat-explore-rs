@@ -202,3 +202,52 @@ fn pure_baseline_conditional_limits_and_missing_time_handling() {
   assert_eq!(rows[6][3], CellValue::Float(1.));
   assert_eq!(rows[6][7], CellValue::Null);
 }
+
+#[test]
+fn ph_diagnostics_survive_data_edits_without_publishing_the_fit_cache() {
+  let mut s = sample();
+  run(&mut s, "stset stop, failure(event) enter(start)");
+  let ExecutionResult::Cox(r) = run(&mut s, "stcox x z, kp hr") else {
+    panic!()
+  };
+  assert!(r.ph_diagnostics.is_none());
+  let state = s.state();
+  let signature = run(&mut s, "datasignature");
+  let global = run(&mut s, "estat phtest");
+  let ExecutionResult::CoxPhTest(g) = &global else {
+    panic!()
+  };
+  assert!(g.terms.is_empty());
+  check(g.statistic, 0.788_355_062_787_375_9);
+  let detailed = run(&mut s, "estat phtest, rank detail");
+  let ExecutionResult::CoxPhTest(d) = &detailed else {
+    panic!()
+  };
+  assert_eq!(d.terms.len(), 2);
+  check(d.p_value, 0.7263117438969976);
+  assert_eq!(state, s.state());
+  assert_eq!(signature, run(&mut s, "datasignature"));
+  run(&mut s, "replace start = 99");
+  run(&mut s, "drop stop event z");
+  assert_eq!(global, run(&mut s, "estat phtest"));
+  assert_eq!(detailed, run(&mut s, "estat phtest, detail rank"));
+  assert_eq!(s.state().estimation, state.estimation);
+}
+#[test]
+fn ph_tests_require_model_information_and_an_identified_time_interaction() {
+  let mut s = sample();
+  fail(&mut s, "estat phtest");
+  for line in [
+    "regress stop x",
+    CMD,
+    "stcox stop x, failure(event) robust",
+    "stcox stop, failure(event)",
+  ] {
+    run(&mut s, line);
+    fail(&mut s, "estat phtest, detail km");
+  }
+  run(&mut s, "replace stop = 1");
+  run(&mut s, "stcox stop x, failure(event)");
+  fail(&mut s, "estat phtest, log");
+  run(&mut s, "predict original, xb");
+}

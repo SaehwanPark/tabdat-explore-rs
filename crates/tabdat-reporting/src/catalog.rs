@@ -1120,6 +1120,10 @@ fn get_command_schema(
       help_topic,
       name: "estat".to_string(),
       options: vec![
+        OptionDescriptor { name: "detail".into(), required:false },
+        OptionDescriptor { name: "log".into(), required:false },
+        OptionDescriptor { name: "rank".into(), required:false },
+        OptionDescriptor { name: "km".into(), required:false },
         OptionDescriptor { name: "max".to_string(), required: false },
         OptionDescriptor { name: "ci".to_string(), required: false },
         OptionDescriptor { name: "level".to_string(), required: false },
@@ -1157,7 +1161,7 @@ fn get_command_schema(
         OptionDescriptor{name:"iid".into(),required:false},
         OptionDescriptor{name:"fstat".into(),required:false},
       ],
-      syntax: "estat bayes | estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
+      syntax: "estat phtest [, detail] [log | rank | km] | estat bayes | estat did | estat drdid | estat dml | estat vif | estat condition | estat hettest [, rhs iid|fstat] | estat firststage | estat ar, null(b1 b2 ...) | estat ar, ci [level(95)] | estat overid | estat abond | estat endogenous | estat margins | estat margins, atmeans | estat margins, discrete(variable) | estat margins, factor(variable) | estat iia, exclude(integer) | estat proportionalodds | estat overdispersion [, nb1] | estat countprob [, max(10)] | estat countgof [, max(10)] | estat gof | estat gof, group(10)".to_string(),
     }),
     "estimates" => Ok(CommandSchemaResult {
       arguments: vec![

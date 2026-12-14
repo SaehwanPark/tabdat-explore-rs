@@ -2072,6 +2072,10 @@ pub enum EstatSubcommand {
   },
   /// Joint score test for equal slopes across ordered-logit cutpoints.
   ProportionalOdds,
+  PhTest {
+    scale: crate::CoxTimeScale,
+    detail: bool,
+  },
   /// One-sided Poisson score test of excess variation in the NB2 direction.
   Overdispersion,
   /// One-sided Poisson score test of excess variation in the NB1 direction.

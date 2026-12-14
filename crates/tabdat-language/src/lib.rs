@@ -8994,6 +8994,9 @@ fn parse_estat_command(body: &str) -> Result<Command, ParseError> {
 
   let argument = &parts.arguments[0];
   let normalized_subcommand = argument.text.to_ascii_lowercase();
+  if !argument.backtick_quoted && normalized_subcommand == "phtest" {
+    return stcox::ph_test(body);
+  }
   if !argument.backtick_quoted && normalized_subcommand == "hettest" {
     let (rhs, method) = parse_hettest_options(body)?;
     return Ok(Command::Estat {

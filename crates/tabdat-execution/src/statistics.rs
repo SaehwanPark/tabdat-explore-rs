@@ -1455,6 +1455,19 @@ impl Session {
     if command.subcommand == EstatSubcommand::Condition {
       return self.execute_retained_condition();
     }
+    if let EstatSubcommand::PhTest { scale, detail } = command.subcommand {
+      let Some(EstimationState::CoxFit(fit)) = &self.estimation else {
+        return Err(RuntimeError::EstatPhTestFailed {
+          message: "requires a retained stcox fit".into(),
+        });
+      };
+      let test = fit
+        .ph_test(scale, detail)
+        .map_err(|err| RuntimeError::EstatPhTestFailed {
+          message: err.to_string(),
+        })?;
+      return Ok(ExecutionResult::CoxPhTest(Box::new(test)));
+    }
     if command.subcommand == EstatSubcommand::ProportionalOdds {
       return self.execute_proportional_odds_test();
     }

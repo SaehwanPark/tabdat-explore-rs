@@ -18,6 +18,16 @@ The declaration supplies exit, entry and event. `id()` checks for overlap.
 Request `cluster()` explicitly for covariance grouped by subject.
 For example, `stset duration, fail(failed=1)` then `stcox, kp`.
 
+After a model-based fit, `estat phtest` uses the original Breslow
+risk sets for a joint time-interaction score test. Add `detail` for
+one test per predictor. Use analysis time by default or choose
+`log`, `rank` or `km`. Ranks include all exits with average ranks for
+ties. The KM transform uses the estimated failure probability just
+before an event. Tests require predictors, at least two failure times,
+identifiable time interactions and model-based information. Explicit
+robust and cluster fits cannot supply this reference. A large p-value
+does not establish proportionality. See examples/mma17p4duration/ph.md.
+
 Unweighted Cox proportional hazards with Breslow ties. Entry defaults to zero.
 No intercept; omitting xvars fits a baseline-only Nelson–Aalen cumulative hazard.
 Its exp(-H) survival is not the Kaplan–Meier product estimate. At a tied time all
@@ -118,7 +128,7 @@ predict km_se, kpsurvival se
 
 There is no instantaneous `hazard` from baseline jumps, covariate-adjusted or
 robust prediction uncertainty, margins/named reports, weights/strata,
-other censoring/truncation, frailty or PH-adequacy diagnostic.
+other censoring/truncation or frailty.
 Net cause-specific survival is not all-cause survival or competing-risk incidence;
 conditional UI associations are not causal effects. See
 examples/mma17p4duration/cox.md for the exact bounded source-analysis contract.

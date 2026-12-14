@@ -199,3 +199,33 @@ mod tests {
     }
   }
 }
+
+pub(super) fn ph_test(body: &str) -> Result<Command, ParseError> {
+  let options = first_unquoted_comma(body)
+    .map(|i| parse_use_options(&body[i + 1..]))
+    .transpose()?
+    .unwrap_or_default();
+  let mut detail = false;
+  let mut scale = None;
+  let invalid = || ParseError::new("estat phtest accepts detail and at most one of log, rank, km");
+  for option in options {
+    if option.value != UseOptionValue::Flag {
+      return Err(invalid());
+    }
+    match option.name.to_ascii_lowercase().as_str() {
+      "detail" if !detail => detail = true,
+      "log" if scale.is_none() => scale = Some(CoxTimeScale::Log),
+      "rank" if scale.is_none() => scale = Some(CoxTimeScale::Rank),
+      "km" if scale.is_none() => scale = Some(CoxTimeScale::Km),
+      _ => return Err(invalid()),
+    }
+  }
+  Ok(Command::Estat {
+    command: EstatCommand {
+      subcommand: EstatSubcommand::PhTest {
+        scale: scale.unwrap_or(CoxTimeScale::Identity),
+        detail,
+      },
+    },
+  })
+}

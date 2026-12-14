@@ -160,6 +160,7 @@ impl Session {
       .map_err(|e| cox_error(e.to_string()))?;
     result.all_failures = all_failures;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
+    result.ph_diagnostics = None;
     if command.hazard_ratios {
       result.hazard_ratios = Some(tabdat_stats::hazard_ratios(&result.coefficients));
     }

@@ -200,3 +200,48 @@ pub(super) fn contrast(result: &tabdat_stats::HazardContrast) -> String {
   out.push_str("Delta SE on ratio scale. NA indicates an unrepresentable value.\n");
   out
 }
+
+pub(super) fn ph_test(r: &tabdat_stats::CoxPhTest) -> String {
+  use tabdat_stats::CoxTimeScale;
+  let scale = match r.time_scale {
+    CoxTimeScale::Identity => "analysis time",
+    CoxTimeScale::Log => "log time",
+    CoxTimeScale::Rank => "midrank of exit time",
+    CoxTimeScale::Km => "1 - KM just before each failure",
+  };
+  let mut out = format!(
+    "Cox proportional hazards score test   Breslow ties\nTime transform   {scale}\nRows {}   Failures {}   Distinct failure times {}\n",
+    r.observation_count, r.failure_count, r.distinct_failure_times
+  );
+  writeln!(
+    out,
+    "{:<22} {:>13} {:>6} {:>13}",
+    "Term", "Chi-square", "df", "P(upper)"
+  )
+  .unwrap();
+  for row in &r.terms {
+    writeln!(
+      out,
+      "{:<22} {:>13} {:>6} {:>13}",
+      row.name.escape_debug(),
+      show(Some(row.statistic)),
+      1,
+      show(Some(row.p_value))
+    )
+    .unwrap();
+  }
+  writeln!(
+    out,
+    "{:<22} {:>13} {:>6} {:>13}",
+    "Global",
+    show(Some(r.statistic)),
+    r.degrees_of_freedom,
+    show(Some(r.p_value))
+  )
+  .unwrap();
+  out.push_str("Null hypothesis   Constant coefficients over time.\nSmall p-values suggest time variation on the selected scale.\n");
+  if !r.terms.is_empty() {
+    out.push_str("Individual p-values are unadjusted for multiple comparisons.\n");
+  }
+  out
+}

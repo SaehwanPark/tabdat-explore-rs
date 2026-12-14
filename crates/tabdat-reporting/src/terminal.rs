@@ -4942,6 +4942,7 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       inference_number(result.mcfadden_r_squared),
       logit_estimates(&result.coefficients),
     ),
+    ExecutionResult::CoxPhTest(result) => crate::parametric::ph_test(result),
     ExecutionResult::ProportionalOddsTest(result) => format!(
       "Proportional-odds score test (expected information)\nOutcome: {}; retained N = {}; category levels = {:?}\nNull hypothesis: equal slopes across cutpoints\nScore chi2({}) = {}; p-value = {}\n",
       result.outcome.escape_debug(),

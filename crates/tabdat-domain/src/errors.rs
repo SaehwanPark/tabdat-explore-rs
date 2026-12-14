@@ -527,6 +527,7 @@ pub enum RuntimeError {
   EstatIiaFailed { message: String },
   /// A proportional-odds score test could not be evaluated.
   EstatProportionalOddsFailed { message: String },
+  EstatPhTestFailed { message:String },
   /// Count frequency reports require an owned fitted Poisson or NB2 model.
   EstatCountProbRequiresPriorCount,
   /// A bounded count distribution report failed without changing state.
@@ -1329,6 +1330,7 @@ impl fmt::Display for RuntimeError {
       }
       Self::EstatMarginsFailed { message } => write!(formatter, "estat margins: {message}"),
       Self::EstatIiaFailed { message } => write!(formatter, "estat iia: {message}"),
+      Self::EstatPhTestFailed { message } => write!(formatter,"estat phtest: {message}"),
       Self::EstatProportionalOddsFailed { message } => write!(formatter, "estat proportionalodds: {message}"),
       Self::EstatCountProbRequiresPriorCount => formatter.write_str("estat countprob requires a prior Poisson or NB2 fit"),
       Self::EstatCountProbFailed { message } => write!(formatter, "estat countprob: {message}"),
