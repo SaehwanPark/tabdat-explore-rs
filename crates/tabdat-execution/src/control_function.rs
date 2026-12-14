@@ -7,21 +7,43 @@ fn failed(reason: impl ToString) -> RuntimeError {
   RuntimeError::CfRegressFailed(reason.to_string())
 }
 
+/// The binary outcome, if present, is read last so that values outside
+/// {0,1} are rejected only after the numeric design is complete.
+#[derive(Clone, Copy)]
+pub(crate) enum SingleEndogenousRows {
+  Linear,
+  Binary,
+  BinaryPrediction,
+}
+
+impl SingleEndogenousRows {
+  fn error(self, reason: impl ToString) -> RuntimeError {
+    match self {
+      Self::Linear => failed(reason),
+      _ => RuntimeError::IvProbitFailed(reason.to_string()),
+    }
+  }
+}
+
 impl Session {
   /// Numeric inputs in positional order. Keep the cluster key in its native
   /// type until the entire numeric row has passed complete-case selection.
-  fn visit_cf_rows(
+  pub(crate) fn visit_single_endogenous_rows(
     &self,
+    mode: SingleEndogenousRows,
     names: &[&String],
     cluster: Option<&str>,
     mut visit: impl FnMut(Option<&[f64]>, Option<String>) -> Result<(), RuntimeError>,
   ) -> Result<(), RuntimeError> {
+    let command = match mode {
+      SingleEndogenousRows::Linear => "cfregress",
+      SingleEndogenousRows::Binary => "ivprobit",
+      SingleEndogenousRows::BinaryPrediction => "predict",
+    };
     let dataset = self
       .active_dataset
       .as_ref()
-      .ok_or(RuntimeError::NoActiveDataset {
-        command: "cfregress",
-      })?;
+      .ok_or(RuntimeError::NoActiveDataset { command })?;
     let columns = dataset
       .columns
       .iter()
@@ -33,11 +55,16 @@ impl Session {
       .filter(|v| !columns.contains_key(v))
       .collect::<Vec<_>>();
     if !missing.is_empty() {
-      return Err(failed(format!("unknown variable: {}", missing.join(", "))));
+      if matches!(mode, SingleEndogenousRows::BinaryPrediction) {
+        return Err(RuntimeError::PredictUnknownVariable {
+          variables: missing.into_iter().map(str::to_owned).collect(),
+        });
+      }
+      return Err(mode.error(format!("unknown variable: {}", missing.join(", "))));
     }
     for variable in names {
       if !is_numeric_data_type(columns[variable.as_str()]) {
-        return Err(failed(format!("numeric variable required: {variable}")));
+        return Err(mode.error(format!("numeric variable required: {variable}")));
       }
     }
     let projection = required
@@ -48,9 +75,7 @@ impl Session {
     self
       .backend
       .as_ref()
-      .ok_or(RuntimeError::NoActiveDataset {
-        command: "cfregress",
-      })?
+      .ok_or(RuntimeError::NoActiveDataset { command })?
       .visit_rows(
         &format!("SELECT {projection} FROM {ACTIVE_TABLE}"),
         |row| {
@@ -58,41 +83,42 @@ impl Session {
           for i in 0..names.len() {
             let cell = row
               .cell(i)
-              .map_err(|_| failed("could not read numeric input"))?;
+              .map_err(|_| mode.error("could not read numeric input"))?;
             let Some(v) = cell_to_f64(cell).filter(|x| x.is_finite()) else {
               return visit(None, None);
             };
-            values.push(v);
+            if matches!(mode, SingleEndogenousRows::Binary) && i + 1 == names.len() {
+              if !crate::binary::exact_binary_outcome(cell) {
+                return Err(mode.error("outcome must be exactly 0 or 1 on the estimation sample"));
+              }
+              values.push(if v == 0. { 0. } else { 1. });
+            } else {
+              values.push(v);
+            }
           }
           let group = if cluster.is_some() {
             let key = row
               .cell(names.len())
-              .map_err(|_| failed("could not read cluster key"))?;
+              .map_err(|_| mode.error("could not read cluster key"))?;
             Some(
               cluster_key(key)
-                .map_err(failed)?
-                .ok_or_else(|| failed("complete cluster values required on retained rows"))?,
+                .map_err(|reason| mode.error(reason))?
+                .ok_or_else(|| mode.error("complete cluster values required on retained rows"))?,
             )
           } else {
             None
           };
           visit(Some(&values), group)
         },
-        failed,
+        |reason| mode.error(reason),
       )
   }
 
-  pub(crate) fn execute_cfregress(
-    &mut self,
+  pub(crate) fn single_endogenous_problem(
+    &self,
     command: &CfRegressCommand,
-  ) -> Result<ExecutionResult, RuntimeError> {
-    self.estimation = None;
-    let mode = match (command.robust, command.cluster_variable.as_deref()) {
-      (true, Some(_)) => return Err(failed("cannot combine robust and cluster")),
-      (false, Some(name)) => ControlFunctionCovariance::Cluster(name),
-      (true, None) => ControlFunctionCovariance::Robust,
-      (false, None) => ControlFunctionCovariance::Homoskedastic,
-    };
+    mode: SingleEndogenousRows,
+  ) -> Result<InstrumentalVariablesProblem, RuntimeError> {
     let mut problem = InstrumentalVariablesProblem {
       outcome: command.outcome.clone(),
       exogenous_names: command.exogenous.clone(),
@@ -117,18 +143,23 @@ impl Session {
     let mut total = 0;
     let mut retained = Vec::new();
     let mut groups = Vec::new();
-    self.visit_cf_rows(&names, command.cluster_variable.as_deref(), |row, group| {
-      if let Some(row) = row {
-        retained.push(total);
-        problem.exogenous.push(row[..x].to_vec());
-        problem.endogenous.push(vec![row[x]]);
-        problem.instruments.push(row[x + 1..y].to_vec());
-        problem.response.push(row[y]);
-        groups.extend(group);
-      }
-      total += 1;
-      Ok(())
-    })?;
+    self.visit_single_endogenous_rows(
+      mode,
+      &names,
+      command.cluster_variable.as_deref(),
+      |row, group| {
+        if let Some(row) = row {
+          retained.push(total);
+          problem.exogenous.push(row[..x].to_vec());
+          problem.endogenous.push(vec![row[x]]);
+          problem.instruments.push(row[x + 1..y].to_vec());
+          problem.response.push(row[y]);
+          groups.extend(group);
+        }
+        total += 1;
+        Ok(())
+      },
+    )?;
     let dropped = total - retained.len();
     problem.sample = Some(
       EstimationSample::new(
@@ -138,8 +169,23 @@ impl Session {
         None,
         command.cluster_variable.is_some().then_some(groups),
       )
-      .map_err(failed)?,
+      .map_err(|reason| mode.error(reason))?,
     );
+    Ok(problem)
+  }
+
+  pub(crate) fn execute_cfregress(
+    &mut self,
+    command: &CfRegressCommand,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.estimation = None;
+    let mode = match (command.robust, command.cluster_variable.as_deref()) {
+      (true, Some(_)) => return Err(failed("cannot combine robust and cluster")),
+      (false, Some(name)) => ControlFunctionCovariance::Cluster(name),
+      (true, None) => ControlFunctionCovariance::Robust,
+      (false, None) => ControlFunctionCovariance::Homoskedastic,
+    };
+    let problem = self.single_endogenous_problem(command, SingleEndogenousRows::Linear)?;
     let result = Box::new(tabdat_stats::fit_control_function(&problem, mode).map_err(failed)?);
     self.estimation = Some(EstimationState::ControlFunctionFit(result.clone()));
     Ok(ExecutionResult::ControlFunction(result))
@@ -186,7 +232,7 @@ impl Session {
     let x = fit.exogenous.len();
     let width = x + 1 + fit.instruments.len();
     let mut values = Vec::new();
-    self.visit_cf_rows(&names, None, |row, _| {
+    self.visit_single_endogenous_rows(SingleEndogenousRows::Linear, &names, None, |row, _| {
       let Some(row) = row else {
         values.push(None);
         return Ok(());

@@ -89,6 +89,7 @@ impl Command {
       | Self::Dml { .. }
       | Self::FracReg { .. }
       | Self::EivLogit { .. }
+      | Self::IvProbit { .. }
       | Self::CfRegress { .. }
       | Self::Logit { .. }
       | Self::Probit { .. }

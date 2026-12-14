@@ -221,6 +221,8 @@ pub enum Command {
   EivLogit { command: EivLogitCommand },
   /// Unweighted fractional response by Bernoulli quasi-ML.
   FracReg { command: FracRegCommand },
+  /// Exactly identified joint Gaussian probit with one continuous endogenous regressor.
+  IvProbit { command: IvProbitCommand },
   /// Fit an unweighted two-stage linear control function model.
   CfRegress { command: CfRegressCommand },
   /// Compute a linear combination of fitted model parameters.
@@ -1400,6 +1402,11 @@ pub enum PredictKind {
   Pr,
   /// Delta-method standard error of a current-row logit/probit probability.
   PrStandardError,
+  /// Conditional probability given observed x and the reduced-form residual.
+  IvConditionalPr,
+  IvConditionalPrStandardError,
+  /// IV-probit reduced-form conditional mean of the endogenous variable.
+  IvFirstStage,
   /// Family-defined response mean (`mean`): censored/truncated Gaussian means
   /// or the explicit NLS or Gaussian log-link GEE fitted mean. Retains its legacy wire tag.
   TobitMean,
@@ -1718,6 +1725,9 @@ pub struct FracRegCommand {
   pub cluster_variable: Option<String>,
   pub include_intercept: bool,
 }
+
+/// Both commands share variable roles. IV probit requires exactly one exclusion.
+pub type IvProbitCommand = CfRegressCommand;
 
 /// Linear residual inclusion with one endogenous regressor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

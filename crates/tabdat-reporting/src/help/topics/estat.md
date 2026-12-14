@@ -55,6 +55,12 @@ no options. The calculation requires at most 128 parameters in the
 cut-specific alternative and `N × levels × (predictors + 1)^2 <= 30000000`.
 
 What it does:
+After `ivprobit`, `estat firststage` tests the excluded instrument
+coefficient and reports the first-stage scale and R-squared.
+`estat endogenous` tests atanh(rho) = 0 and reports rho. Both use
+one-degree-of-freedom asymptotic Wald chi-square tests with the fitted
+joint covariance. Weak identification can make these tests unreliable.
+
 After `cfregress`, `estat firststage` reports coefficients, standard errors,
 z, two-sided p-values, N and first-stage R². `estat endogenous` tests the last
 coefficient in the augmented equation against zero with the fitted two-stage

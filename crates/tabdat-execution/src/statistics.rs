@@ -1332,6 +1332,13 @@ impl Session {
         }),
       };
     }
+    if let Some(EstimationState::IvProbitFit(fit)) = &self.estimation {
+      match command.subcommand {
+        EstatSubcommand::FirstStage => return Ok(iv_probit::diagnostics(fit, true)),
+        EstatSubcommand::Endogenous => return Ok(iv_probit::diagnostics(fit, false)),
+        _ => {}
+      }
+    }
     if let Some(EstimationState::ControlFunctionFit(fit)) = &self.estimation {
       match command.subcommand {
         EstatSubcommand::FirstStage => return Ok(control_function::first_stage(fit)),
@@ -1795,6 +1802,16 @@ impl Session {
     &mut self,
     command: &PredictCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if matches!(self.estimation, Some(EstimationState::IvProbitFit(_)))
+      || matches!(
+        command.kind,
+        PredictKind::IvConditionalPr
+          | PredictKind::IvConditionalPrStandardError
+          | PredictKind::IvFirstStage
+      )
+    {
+      return self.execute_iv_probit_prediction(command);
+    }
     if matches!(self.estimation, Some(EstimationState::Fractional(_))) {
       return self.execute_fractional_prediction(command);
     }

@@ -47,6 +47,7 @@ mod eiv_logit;
 mod heckman;
 mod histogram;
 mod inspection;
+mod iv_probit;
 mod labels;
 mod lowess;
 mod nb2;
@@ -203,6 +204,7 @@ impl Session {
       }
       Command::FracReg { command } => self.execute_fractional(&command),
       Command::EivLogit { command } => self.execute_eiv_logit(&command),
+      Command::IvProbit { command } => self.execute_iv_probit(&command),
       Command::CfRegress { command } => self.execute_cfregress(&command),
       Command::IvRegress { command } => self.execute_ivregress(&command),
       Command::Panel { command } => self.execute_panel(command),

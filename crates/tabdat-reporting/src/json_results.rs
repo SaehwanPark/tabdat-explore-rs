@@ -172,6 +172,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
     | Command::Hurdle { .. }
     | Command::Zip { .. }
     | Command::Zinb { .. }
+    | Command::IvProbit { .. }
     | Command::FracReg { .. }
     | Command::EivLogit { .. }
     | Command::CfRegress { .. }
@@ -2311,6 +2312,30 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["assumptions"] =
         json!("independent_units_strictly_exogenous_predictors_conditional_logit_given_unit_total");
       (data, "XtLogitRegressionResult")
+    }
+    ExecutionResult::IvProbit(f) => {
+      let mut data = serde_json::to_value(f).expect("finite IV probit fit");
+      if let Some(sample) = &f.sample {
+        data["sample"] = json!({"total_observations":sample.total_observations,"dropped_observations":sample.dropped_observations});
+      }
+      data["estimator"] = json!("ivprobit");
+      data["method"] = json!("exactly_identified_joint_gaussian_ml");
+      data["covariance"] = json!(if f.cluster.is_some() {
+        "cluster_sandwich_g_over_g_minus_1"
+      } else if f.robust {
+        "robust_sandwich_n_over_n_minus_1"
+      } else {
+        "inverse_joint_observed_information"
+      });
+      data["reference_distribution"] = json!("asymptotic_standard_normal");
+      data["test_distribution"] = json!("asymptotic_chi_square");
+      data["confidence_level"] = json!(95);
+      data["converged"] = json!(true);
+      data["brier_probability"] = json!("conditional");
+      data["convergence_coordinate_system"] = json!("conditional_probit_unit_column_norm");
+      data["convergence_absolute_tolerance"] = json!(1e-10);
+      data["weak_instrument_robust"] = json!(false);
+      (data, "IvProbitResult")
     }
     ExecutionResult::Fractional(f) => (
       json!({

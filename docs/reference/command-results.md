@@ -2330,6 +2330,65 @@ Base R 4.6.2 independently checks both links at cutoffs 0.5 and 0.35; runtime
 checks cover current-data edits, boundary cutoffs, zero denominators and no-fit
 failure. See the [fixture and reference](../../examples/binary-classification/README.md).
 
+## Exactly identified IV probit
+
+`ivprobit y [exog...], endog(x) iv(z) [robust|cluster(var)] [noconstant]`
+returns `IvProbitResult`. This [binary extension of the Chapter 4
+simulation](../../examples/mma04linear/iv_probit.md) uses a continuous
+endogenous x, a single excluded instrument z and included numeric controls C.
+The intercept is present in both equations unless `noconstant` is supplied.
+The common sample excludes incomplete or nonfinite numeric rows. An outcome
+other than exact 0 or 1 on this sample fails. A requested cluster key is
+required for every retained row, with at least two groups.
+
+The [Gaussian recursive model](https://www.stata.com/manuals/rivprobit.pdf)
+has `x = C pi + z gamma + sigma v`, structural index `a = C alpha + x beta`
+and `y = 1[a + u > 0]`. Conditional on C and z, u and v are standard normal
+with correlation rho. The instrument must be exogenous, excluded from the
+outcome equation and relevant. The command does not verify those assumptions.
+
+- Under exact identification, estimate the Gaussian first stage with
+  `sigma² = RSS/N` and an unrestricted conditional probit on C, x and z.
+  Write the latter's coefficients as dC, dx and dz. Set `r = -dz/gamma`,
+  `t = sigma r` and `s = 1/sqrt(1+t²)`. Then `rho = s t`,
+  `alpha = s (dC + r pi)`, `beta = s (dx - r)` and
+  `atanh(rho) = asinh(t)`. This is a likelihood reparameterization.
+  Substitution of fitted x into an ordinary probit does not implement it.
+- `coefficients` and `first_stage_coefficients` are followed by `log_sigma`
+  and `atanh_rho` in the order of `covariance_parameter_names`. The
+  `covariance_matrix` covers all four blocks. `sigma` and `rho` give the
+  levels. `conditional_coefficients` and `conditional_covariance` describe
+  the unrestricted conditional index. `first_stage_r_squared` uses the
+  centered total with an intercept and the uncentered total without one.
+- Default `inverse_joint_observed_information` transforms both reduced
+  inverse information blocks by the full recovery Jacobian. `robust`
+  uses row scores with N/(N−1). `cluster(var)` sums joint scores within
+  groups with G/(G−1). The cross-equation terms are retained in both
+  sandwiches. `covariance_multiplier` reports the applied factor.
+  Coefficients carry asymptotic normal tests and 95% limits.
+- `estat firststage` and `estat endogenous` read the retained joint fit.
+  Their `TableResult` rows give the parameter, estimate, SE, one-df
+  chi-square, p-value and N. The first adds sigma and R² and tests
+  `gamma = 0`. The second adds rho and tests `atanh(rho) = 0`.
+  Corresponding summaries are `excluded_instrument_test` and
+  `exogeneity_test`. Weak instruments and few clusters can invalidate
+  these approximations. No weak-identification-robust inference is supplied.
+- `log_likelihood` adds `first_stage_log_likelihood` and
+  `conditional_log_likelihood`. `brier_score` uses conditional event
+  probabilities. `observation_count`, `event_count` and `sample` totals
+  and drops describe the joint sample. The session retains its row indices.
+  `iterations` and the 1e−10 scaled score and Newton-step bounds refer to
+  the conditional probit. A negligible normalized first-stage slope
+  (absolute value at most 1e−10), perfect first stage, singular design,
+  failed convergence or nonrepresentable inference clears the active fit.
+- `predict p, xb` or bare `predict p` gives a. `pr` gives Phi(a) holding
+  x fixed. `prcond` uses Phi((a + rho v)/sqrt(1−rho²)), including the
+  standardized residual computed from the current x, z and controls.
+  Both probabilities allow `se` or `interval [level(95)]` for pointwise
+  parameter uncertainty, with normal index limits transformed by Phi.
+  `firststage` uses only C and z to predict x. Missing required columns
+  fail. Incomplete rows yield NULL. All requested columns appear together.
+
 ## Fractional response
 
 `fracreg logit|probit share xvars [, robust | cluster(group)] [noconstant]`

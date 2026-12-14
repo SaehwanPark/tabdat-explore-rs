@@ -134,6 +134,7 @@ pub enum EstimationFamily {
   DynamicPanel,
   Fractional,
   EivLogit,
+  IvProbit,
   ControlFunction,
 }
 
@@ -479,6 +480,7 @@ pub enum EstimationState {
   DifferenceGmm(Box<crate::DifferenceGmmReport>),
   Fractional(Box<FractionalState>),
   EivLogitFit(Box<tabdat_stats::EivLogitResult>),
+  IvProbitFit(Box<tabdat_stats::IvProbitResult>),
   ControlFunctionFit(Box<tabdat_stats::ControlFunctionResult>),
   ControlFunction(ModelState),
 }
@@ -590,6 +592,7 @@ impl EstimationState {
       Self::DynamicPanel(..) | Self::DifferenceGmm(..) => EstimationFamily::DynamicPanel,
       Self::Fractional(_) => EstimationFamily::Fractional,
       Self::EivLogitFit(_) => EstimationFamily::EivLogit,
+      Self::IvProbitFit(_) => EstimationFamily::IvProbit,
       Self::ControlFunctionFit(..) | Self::ControlFunction(..) => EstimationFamily::ControlFunction,
     }
   }

@@ -852,7 +852,7 @@ fn failed(model: BinaryModel, message: &str) -> StatsError {
   StatsError::EstimationFailed(format!("{}: {message}", model.label()))
 }
 
-fn inference(
+pub(crate) fn inference(
   model: BinaryModel,
   name: String,
   value: f64,
@@ -1023,6 +1023,28 @@ fn probit_uses_both_tail_scores_past_probability_roundoff_and_underflow() {
     assert!((sign * mixed.residuals[0] / 0.25 + 40.02496884720634).abs() < 5e-12);
     assert!((mixed.weights[0] / 0.25 - 0.9993773315843453).abs() < 2e-10);
   }
+}
+
+/// Conditional probit score with respect to each observation's index.
+/// Preserve the same tail conventions as observed-information binary ML.
+pub(crate) fn probit_index_scores(
+  problem: &EstimationProblem,
+  result: &BinaryMleResult,
+) -> Result<Vec<f64>, StatsError> {
+  let beta = result
+    .coefficients
+    .iter()
+    .map(|b| b.value)
+    .collect::<Vec<_>>();
+  Ok(
+    evaluate(
+      &full_design(problem),
+      &problem.response,
+      &beta,
+      BinaryModel::Probit,
+    )?
+    .residuals,
+  )
 }
 
 fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
