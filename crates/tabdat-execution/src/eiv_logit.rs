@@ -19,10 +19,7 @@ impl Session {
       true,
       failed,
     )?;
-    let ratio = c
-      .ratio
-      .parse::<f64>()
-      .map_err(|_| failed("invalid ratio"))?;
+    let ratio = EivLogitCommand::parse_ratio(&c.ratio).ok_or_else(|| failed("invalid ratio"))?;
     let fit = fit_eiv_logit(&problem, ratio, c.robust).map_err(failed)?;
     self.estimation = Some(EstimationState::EivLogitFit(Box::new(fit.clone())));
     Ok(ExecutionResult::EivLogit(Box::new(fit)))

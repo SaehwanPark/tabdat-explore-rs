@@ -1692,6 +1692,19 @@ pub struct EivLogitCommand {
   pub robust: bool,
 }
 
+impl EivLogitCommand {
+  /// Only a literal zero may select the error-free likelihood. A positive
+  /// decimal with an extreme exponent can round to floating-point zero.
+  pub fn parse_ratio(raw: &str) -> Option<f64> {
+    let value = raw.parse::<f64>().ok()?;
+    if value == 0. {
+      let mantissa = raw.split(['e', 'E']).next()?;
+      return (!mantissa.bytes().any(|b| matches!(b, b'1'..=b'9'))).then_some(0.);
+    }
+    (1e-6..=100.).contains(&value).then_some(value)
+  }
+}
+
 /// Linear residual inclusion with one endogenous regressor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CfRegressCommand {

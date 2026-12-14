@@ -8472,10 +8472,7 @@ fn parse_eivlogit_command(body: &str) -> Result<Command, ParseError> {
       ("uniform01", UseOptionValue::Flag) if !uniform => uniform = true,
       ("robust", UseOptionValue::Flag) if !robust => robust = true,
       ("ratio", UseOptionValue::Number(value)) if ratio.is_none() => {
-        if !value
-          .parse::<f64>()
-          .is_ok_and(|v| v == 0. || (1e-6..=100.).contains(&v))
-        {
+        if EivLogitCommand::parse_ratio(&value).is_none() {
           return Err(ParseError::new(
             "eivlogit ratio must be zero or in [0.000001,100]",
           ));

@@ -139,6 +139,15 @@ fn misuse_and_nonidentification_clear_active_fit_but_keep_data_and_named_estimat
     &mut s,
     "sql SELECT *, 'text' AS wrong FROM active into prepared",
   );
+  let mut invalid = parse_command(cmd).unwrap();
+  let tabdat_domain::Command::EivLogit { command } = &mut invalid else {
+    panic!()
+  };
+  command.ratio = "1E-999".into();
+  assert!(matches!(
+    s.execute(invalid),
+    Err(RuntimeError::EivLogitFailed(_))
+  ));
   run(&mut s, "regress y w");
   run(&mut s, "estimates store reference");
   for line in [

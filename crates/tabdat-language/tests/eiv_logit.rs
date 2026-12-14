@@ -37,6 +37,8 @@ fn eivlogit_rejects_incompatible_designs_and_unbounded_options() {
     "eivlogit y w, uniform01 ratio(101)",
     "eivlogit y w, uniform01 ratio(-1)",
     "eivlogit y w, uniform01 ratio(1e500)",
+    "eivlogit y w, uniform01 ratio(1e-999)",
+    "eivlogit y w, uniform01 ratio(-1e-999)",
     "eivlogit y w, uniform01 ratio(1) ratio(4)",
     "eivlogit y w, uniform01 ratio(1) uniform01",
     "eivlogit y w, uniform01 ratio(1) robust robust",
