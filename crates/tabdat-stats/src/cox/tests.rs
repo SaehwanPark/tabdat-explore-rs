@@ -224,7 +224,7 @@ fn cox_score_information_finite_differences_and_dynamic_late_risks() {
   .unwrap();
   close(e.log_likelihood, -2.0 * 2.0_f64.ln(), "adaptive risk LL");
   assert_eq!(steps[1].risk_count, 2);
-  close(steps[1].log_sum, 2.0_f64.ln(), "late risk denominator");
+  close(steps[1].log_increment, -2.0_f64.ln(), "late risk increment");
 }
 
 #[test]
@@ -521,7 +521,8 @@ fn cox_log_baseline_preserves_finite_fitted_hazard_when_natural_reference_overfl
     time: 1.0,
     risk_count: 1,
     event_count: 1,
-    log_sum: -1000.0,
+    log_increment: 1000.0,
+    failure: None,
     mean: vec![2.0],
   }])
   .unwrap();
@@ -597,37 +598,61 @@ fn delayed_score_and_information_match_tied_risk_set_differences() {
   let d = [1., 0., 1., 1., 1., 0., 1.];
   let order = [0, 1, 2, 3, 4, 5, 6];
   let theta = [0.38, -0.23];
-  let eval = |b: &[f64]| evaluate(&x, &t, &d, &order, b, true, Some(&a)).unwrap();
-  let (e, risks) = eval(&theta);
-  assert_eq!(
-    risks
-      .iter()
-      .map(|s| (s.risk_count, s.event_count))
-      .collect::<Vec<_>>(),
-    [(4, 2), (3, 1), (3, 1), (1, 1)]
-  );
-  // Central differences have O(h² + eps/h) error. The entries here are O(1).
-  let h = 1e-5;
-  for j in 0..theta.len() {
-    let (mut plus, mut minus) = (theta, theta);
-    plus[j] += h;
-    minus[j] -= h;
-    let (a, b) = (eval(&plus).0, eval(&minus).0);
-    assert!(((a.log_likelihood - b.log_likelihood) / (2. * h) - e.score[j]).abs() < 1e-8);
-    for k in 0..theta.len() {
-      assert!(((a.score[k] - b.score[k]) / (2. * h) + e.information[j][k]).abs() < 1e-8);
+  for ties in [CoxTies::Breslow, CoxTies::Efron] {
+    let group = Group {
+      key: String::new(),
+      rows: order.to_vec(),
+      order: order.to_vec(),
+      center: vec![0.; 2],
+    };
+    let eval = |b: &[f64]| {
+      let (e, mut risk) = evaluate_collect(
+        &x,
+        &t,
+        &d,
+        std::slice::from_ref(&group),
+        b,
+        Collection {
+          retain: true,
+          ph: None,
+          ties,
+        },
+        Some(&a),
+      )
+      .unwrap();
+      (e, risk.pop().unwrap())
+    };
+    let (e, risks) = eval(&theta);
+    assert_eq!(
+      risks
+        .iter()
+        .map(|s| (s.risk_count, s.event_count))
+        .collect::<Vec<_>>(),
+      [(4, 2), (3, 1), (3, 1), (1, 1)]
+    );
+    // Central differences have O(h² + eps/h) error. The entries here are O(1).
+    let h = 1e-5;
+    for j in 0..theta.len() {
+      let (mut plus, mut minus) = (theta, theta);
+      plus[j] += h;
+      minus[j] -= h;
+      let (a, b) = (eval(&plus).0, eval(&minus).0);
+      assert!(((a.log_likelihood - b.log_likelihood) / (2. * h) - e.score[j]).abs() < 1e-8);
+      for k in 0..theta.len() {
+        assert!(((a.score[k] - b.score[k]) / (2. * h) + e.information[j][k]).abs() < 1e-8);
+      }
     }
-  }
-  let (_, steps) = baseline(risks).unwrap();
-  let mut total = [0.; 2];
-  for i in order {
-    let (u, _) = interval::score(&x[i], dot(&x[i], &theta), a[i], t[i], d[i], &steps).unwrap();
-    for j in 0..2 {
-      total[j] += u[j];
+    let (_, steps) = baseline(risks).unwrap();
+    let mut total = [0.; 2];
+    for i in order {
+      let (u, _, _) = interval::score(&x[i], dot(&x[i], &theta), a[i], t[i], d[i], &steps).unwrap();
+      for j in 0..2 {
+        total[j] += u[j];
+      }
     }
-  }
-  for (v, w) in total.iter().zip(&e.score) {
-    assert!((v - w).abs() < 1e-12);
+    for (v, w) in total.iter().zip(&e.score) {
+      assert!((v - w).abs() < 1e-12);
+    }
   }
 }
 

@@ -59,9 +59,23 @@ pub struct CoxBaselineCurve {
   // For start-stop predictions, sum the increments over (entry, exit].
   // Do not subtract nearly equal cumulative variances or divide by a
   // product-limit curve that might already be zero at the entry time.
-  intervals: Option<Vec<(usize, usize)>>,
+  intervals: Option<Vec<(f64, f64)>>,
   kind: CoxPredictionKind,
   z: f64,
+}
+
+// For a predictor-free fit the substep risk count drops by one with
+// each Efron substep. Compute these sums once per knot, never once per row.
+fn hazards(n: usize, d: usize, ties: super::CoxTies) -> (f64, f64) {
+  if ties.is_breslow() {
+    let n = n as f64;
+    (d as f64 / n, d as f64 / (n * n))
+  } else {
+    (0..d).fold((0., 0.), |(h, v), j| {
+      let x = 1. / (n - j) as f64;
+      (h + x, v + x * x)
+    })
+  }
 }
 
 impl CoxBaselineCurve {
@@ -105,6 +119,10 @@ impl CoxBaselineCurve {
     let mut steps = Vec::with_capacity(baseline.steps.len() + 1);
     steps.push((0.0, CoxBaselineEstimate::bounded(start, 0.0, start, start)?));
     let mut variance = 0.0_f64;
+    let mut intervals = fit
+      .entry_variable
+      .as_ref()
+      .map(|_| Vec::with_capacity(baseline.steps.len()));
     for (i, knot) in baseline.steps.iter().enumerate() {
       if !knot.time.is_finite()
         || knot.time <= steps[i].0
@@ -116,6 +134,9 @@ impl CoxBaselineCurve {
       let d = knot.event_count as f64;
       let n = knot.risk_count as f64;
       let estimate = if kind == KpSurvival {
+        if let Some(data) = &mut intervals {
+          data.push((n, d));
+        }
         let k = baseline
           .product_limit
           .and_then(|steps| steps.get(i))
@@ -147,8 +168,11 @@ impl CoxBaselineCurve {
           )?
         }
       } else {
-        // Aalen variance counts d simultaneous failures, not one jump of size d.
-        variance += d / (n * n);
+        let increment = hazards(knot.risk_count, knot.event_count, fit.ties);
+        if let Some(data) = &mut intervals {
+          data.push(increment);
+        }
+        variance += increment.1;
         let h = knot
           .cumulative_hazard
           .ok_or_else(|| invalid("missing cumulative hazard"))?;
@@ -169,13 +193,6 @@ impl CoxBaselineCurve {
       };
       steps.push((knot.time, estimate));
     }
-    let intervals = fit.entry_variable.as_ref().map(|_| {
-      baseline
-        .steps
-        .iter()
-        .map(|s| (s.risk_count, s.event_count))
-        .collect()
-    });
     Ok(Self {
       steps,
       intervals,
@@ -197,9 +214,9 @@ impl CoxBaselineCurve {
       return Ok(self.steps[0].1);
     }
     let (mut h, mut variance) = (0., 0.);
-    for &(n, d) in &knots[first..end] {
-      let (n, d) = (n as f64, d as f64);
+    for &(a, b) in &knots[first..end] {
       if self.kind == CoxPredictionKind::KpSurvival {
+        let (n, d) = (a, b);
         if d == n {
           return Ok(CoxBaselineEstimate {
             value: 0.,
@@ -211,8 +228,8 @@ impl CoxBaselineCurve {
         h -= (-d / n).ln_1p();
         variance += d / (n * (n - d));
       } else {
-        h += d / n;
-        variance += d / (n * n);
+        h += a;
+        variance += b;
       }
     }
     CoxBaselineEstimate::from_hazard(
