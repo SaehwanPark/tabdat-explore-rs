@@ -194,11 +194,54 @@ fn coefdraws_is_an_explicit_ols_table_write_with_one_valid_name() {
     "coefdraws(a) quantiles(.5)",
     "coefdraws(a) model(poisson) cluster(g)",
     "coefdraws(a) model(psmatch) nearest",
-    "coefdraws(a) model(gaussian_ar1_gee) cluster(g) time(year)",
+    "coefdraws(a) model(gaussian_ar1_gee) cluster(g)",
   ] {
     assert!(
       parse_command(&format!("bootstrap y x, seed(1) {invalid}")).is_err(),
       "{invalid}"
     );
+  }
+}
+
+#[test]
+fn gaussian_pair_draws_add_one_named_write_without_changing_legacy_wire_format() {
+  use tabdat_domain::CommandEffect::{Read, Write};
+  for suffix in [
+    "model(gaussian_ar1_gee) time(year)",
+    "model(gaussian_exchangeable_gee)",
+  ] {
+    let base = format!("bootstrap y x, seed(1) cluster(g) {suffix}");
+    let plain = parse_command(&base).unwrap();
+    assert_eq!(plain.effects(), &[Read]);
+    let old = serde_json::to_value(&plain).unwrap();
+    assert!(!old.to_string().contains("draw_table"));
+    assert_eq!(
+      serde_json::from_value::<Command>(old.clone()).unwrap(),
+      plain
+    );
+    let table = parse_command(&format!("{base} coefdraws(pairs)")).unwrap();
+    assert_eq!(table.effects(), &[Read, Write]);
+    assert_eq!(table.name(), "bootstrap");
+    let mut written = serde_json::to_value(&table).unwrap();
+    assert_eq!(
+      serde_json::from_value::<Command>(written.clone()).unwrap(),
+      table
+    );
+    assert_eq!(
+      written["payload"]["command"]
+        .as_object_mut()
+        .unwrap()
+        .remove("draw_table")
+        .unwrap(),
+      "pairs"
+    );
+    assert_eq!(written, old);
+    for invalid in [
+      "coefdraws(active)",
+      "coefdraws(a) coefdraws(b)",
+      "coefdraws(a) quantiles(.5)",
+    ] {
+      assert!(parse_command(&format!("{base} {invalid}")).is_err());
+    }
   }
 }

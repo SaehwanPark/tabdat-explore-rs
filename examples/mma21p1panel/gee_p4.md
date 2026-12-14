@@ -84,5 +84,5 @@ likelihood, R² and residual degrees of freedom. Of 120 detailed fit entries,
 the independent wage slope printed twice, its adjusted upper endpoint and
 the adjusted intercept lower endpoint. The program retains double precision.
 The last unstructured convergence update differs in the final digit. The
-source table labels conflict. Historical random draws and the missing
-unstructured bootstrap are tracked separately in the [inventory](gls_inventory.md).
+source table labels conflict. [Run the three bootstrap listings](gee_bootstrap_matrices.md)
+to inspect each refit and the source's missing unstructured result.

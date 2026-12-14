@@ -2951,9 +2951,12 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
   let draw_table = match parse_identifier_option("bootstrap", &options, "coefdraws")? {
     None => None,
     Some(names) if names.len() == 1 => {
-      if model.is_some() || options.iter().any(|o| o.name == "quantiles") {
+      let gee = matches!(model.as_deref(), Some([kind]) if
+        kind.eq_ignore_ascii_case("gaussian_exchangeable_gee") ||
+        kind.eq_ignore_ascii_case("gaussian_ar1_gee"));
+      if (model.is_some() && !gee) || options.iter().any(|o| o.name == "quantiles") {
         return Err(ParseError::new(
-          "bootstrap coefdraws() requires IID or whole-cluster OLS",
+          "bootstrap coefdraws() requires OLS or Gaussian exchangeable/AR(1) GEE",
         ));
       }
       validate_named_table_name(&names[0])?;
@@ -3058,6 +3061,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::ExchangeableGeeBootstrap {
       command: tabdat_domain::ExchangeableGeeBootstrapCommand {
+        draw_table,
         outcome: parts.arguments[0].text.clone(),
         predictors: parts.arguments[1..]
           .iter()
@@ -3095,6 +3099,7 @@ fn parse_bootstrap_command(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::Ar1GeeBootstrap {
       command: tabdat_domain::Ar1GeeBootstrapCommand {
+        draw_table,
         outcome: parts.arguments[0].text.clone(),
         predictors: parts.arguments[1..]
           .iter()

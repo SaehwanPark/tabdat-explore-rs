@@ -17,7 +17,8 @@ analyses in Cameron and Trivedi, *Microeconometrics: Methods and Applications*
   [balanced AR(1) Gaussian GEE](examples/mma21p1panel/native_ar1_gee.md)
   and a [pooled unstructured sensitivity check](examples/mma21p1panel/pooled_pivot.md).
   [Compare four panel working structures](examples/mma21p1panel/gee_p4.md)
-  with an optional group-adjusted sandwich.
+  with an optional group-adjusted sandwich and
+  [inspect paired GEE bootstrap refits](examples/mma21p1panel/gee_bootstrap_matrices.md).
   [Between regression](examples/mma21p1panel/native_between.md) gives
   each retained unit equal weight with classical or HC1 inference.
   [Predict panel unit effects](examples/mma21p1panel/random_effects_residual_correlations.md#predict-after-fitting)

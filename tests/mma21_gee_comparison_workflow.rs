@@ -291,3 +291,95 @@ fn p4_reports_adjust_each_unit_sandwich_and_preserve_exports_and_failure_boundar
     assert!(!d.path().join(file).exists());
   }
 }
+
+#[test]
+fn p4_joins_every_selected_draw_and_reports_three_standard_error_matrices() {
+  let script = include_str!("../examples/mma21p1panel/gee_bootstrap_matrices.td")
+    .replace("reps(500)", "reps(4)")
+    .replace("AND 500", "AND 4")
+    .replace("!=1500", "!=12")
+    .replace("!=5320", "!=320");
+  let mut exported = None;
+  for mode in ["--json", "--text"] {
+    let d = TestDir::new();
+    fs::write(d.path().join("MOM.csv"), INPUT).unwrap();
+    fs::write(
+      d.path().join("gee_p4.td"),
+      include_str!("../examples/mma21p1panel/gee_p4.td"),
+    )
+    .unwrap();
+    fs::write(d.path().join("draws.td"), &script).unwrap();
+    let output = tabdat_bin()
+      .current_dir(d.path())
+      .args([mode, "-f", "draws.td"])
+      .output()
+      .unwrap();
+    assert!(
+      output.status.success(),
+      "{}",
+      String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("unstrbootse was not estimated"));
+    let files = [
+      "panel_gee_bootstrap_draws.csv",
+      "panel_gee_bootstrap_matrices.csv",
+    ]
+    .map(|f| fs::read_to_string(d.path().join(f)).unwrap());
+    if mode == "--text" {
+      assert_eq!(Some(files), exported);
+      assert_eq!(text.matches("Saved 8 coefficient rows").count(), 3);
+      continue;
+    }
+    let events: Vec<Value> = text
+      .lines()
+      .map(|s| serde_json::from_str(s).unwrap())
+      .collect();
+    let draws = files[0].lines().skip(1).collect::<Vec<_>>();
+    let matrices = files[1].lines().skip(1).collect::<Vec<_>>();
+    assert_eq!((draws.len(), matrices.len()), (12, 3));
+    assert_eq!(
+      events[32]["data"]["replicate_cluster_indices"],
+      events[33]["data"]["replicate_cluster_indices"]
+    );
+    for (i, (prefix, kind)) in [
+      ("ind", "ClusterBootstrapOlsResult"),
+      ("exch", "ExchangeableGaussianGeeBootstrapResult"),
+      ("ar1", "Ar1GaussianGeeBootstrapResult"),
+    ]
+    .iter()
+    .enumerate()
+    {
+      let e = &events[31 + i];
+      assert_eq!(e["result_type"], *kind);
+      let report = &e["data"];
+      let meta = &report["coefficient_draws"];
+      assert_eq!(meta["table_name"], format!("{prefix}_draws"));
+      assert_eq!(meta["dataset"]["row_count"], 8);
+      assert_eq!(meta["coefficient_index_base"], 0);
+      assert_eq!(meta["replicate_base"], 1);
+      for r in 0..4 {
+        let row = draws[4 * i + r];
+        assert!(row.starts_with(&format!("{},{prefix}bootse,{},320,lnwg,", i + 1, r + 1)));
+        if i > 0 {
+          let cols: Vec<_> = row.split(',').collect();
+          for (j, c) in [6, 5].into_iter().enumerate() {
+            let actual = cols[c].parse::<f64>().unwrap();
+            let expected = report["replicate_coefficients"][r][j].as_f64().unwrap();
+            assert!((actual - expected).abs() < 2e-14);
+          }
+        }
+      }
+      let row = matrices[i];
+      assert!(row.starts_with(&format!("{prefix}bootse,")) && row.ends_with(",lnwg,320,4"));
+      for (j, c) in [2, 1].into_iter().enumerate() {
+        let actual = row.split(',').nth(c).unwrap().parse::<f64>().unwrap();
+        let expected = report["coefficients"][j]["standard_error"]
+          .as_f64()
+          .unwrap();
+        assert!((actual - expected).abs() < 2e-14);
+      }
+    }
+    exported = Some(files);
+  }
+}

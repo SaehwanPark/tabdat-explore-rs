@@ -62,7 +62,7 @@ manual-program within workflow, joint-case person means are computed first and
 whole persons are resampled afterward. No retained model or analytic test
 covariance is installed.
 
-## Inspect individual OLS refits
+## Inspect individual OLS and Gaussian GEE refits
 
 ```text
 bootstrap y x, cluster(person) seed(10001) reps(500) coefdraws(refits)
@@ -70,8 +70,10 @@ use refits
 sql SELECT term, stddev_samp(estimate) AS bootstrap_se FROM active GROUP BY term
 ```
 
-For IID or whole-cluster OLS only, `coefdraws(table)` stores the actual
-replicate coefficients in a new session table. The original data remain
+For IID or whole-cluster OLS and whole-entity Gaussian exchangeable or
+AR(1) GEE, `coefdraws(table)` stores the actual replicate coefficients in
+a new session table. GEE names the intercept `_cons` and OLS uses `intercept`.
+The original data remain
 active. Use a fresh identifier. An invalid name, existing table or failed
 replication leaves the data, fit and registry unchanged. No file is written.
 To save the draws, activate the table and use `export`.
@@ -219,7 +221,7 @@ parity is not claimed.
 
 ## Whole-entity Gaussian AR(1) GEE
 
-`bootstrap y xvars, model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)]`
+`bootstrap y xvars, model(gaussian_ar1_gee) cluster(unit) time(period) seed(integer) [reps(200)] [coefdraws(table)]`
 
 Resample complete entities from the current unweighted, balanced panel on
 2–10 consecutive exact integer periods. The intercept and all slopes are
@@ -238,7 +240,7 @@ retained fit and named reports are preserved.
 
 ## Whole-entity Gaussian exchangeable GEE
 
-`bootstrap y xvars, model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)]`
+`bootstrap y xvars, model(gaussian_exchangeable_gee) cluster(unit) seed(integer) [reps(200)] [coefdraws(table)]`
 
 Resample complete entities from the current unweighted Gaussian identity-link
 design with replacement. The command has no time key: each entity contributes

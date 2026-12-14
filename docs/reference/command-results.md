@@ -3185,9 +3185,11 @@ replication aborts without discard/redraw or retained-model/data mutation.
 ## Ordered OLS coefficient draws
 
 Append `coefdraws(new_table)` to the IID or `cluster(unit)` OLS pairs
-bootstrap to write a new session table. The default remains read-only.
-The optional write is incompatible with `quantiles`, `contrast` and explicit
-`model` options. The active table, its metadata, the latest fitted model
+bootstrap to write a new session table. Whole-entity Gaussian identity GEE
+also supports this option for `model(gaussian_exchangeable_gee)` and
+`model(gaussian_ar1_gee)`. The default remains read-only. Other models,
+`quantiles` and `contrast` do not accept the option. The active table, its
+metadata, the latest fitted model
 and saved estimates stay in place. A name collision, failed refit or write
 error leaves no partial table.
 
@@ -3207,6 +3209,16 @@ by replicate and then coefficient index. Use `use new_table` to activate it.
 These are paired coefficient vectors. Joining runs by replicate is meaningful
 only when the resampling units, ordered samples, generator and seed agree.
 See the [four manual matrices](../../examples/mma21p1panel/manual_bootstrap_matrices.md).
+
+### Ordered Gaussian GEE coefficient draws
+
+`Ar1GaussianGeeBootstrapResult` and `ExchangeableGaussianGeeBootstrapResult`
+use the same table layout. The rows contain exactly the existing
+`replicate_coefficients` in draw order. These use `_cons` for the intercept
+(OLS uses `intercept`). The AR(1) count stays fixed on its balanced grid.
+The exchangeable count follows `replicate_observation_counts` for the actual
+entity copies. The original rho, scale and all refitted moments remain in JSON.
+See the [three GEE matrices](../../examples/mma21p1panel/gee_bootstrap_matrices.md).
 
 ## Conditional quantile regression
 

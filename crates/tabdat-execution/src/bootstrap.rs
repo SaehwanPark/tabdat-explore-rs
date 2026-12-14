@@ -195,11 +195,7 @@ impl Session {
       .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))
   }
 
-  pub(crate) fn execute_bootstrap_draws(
-    &mut self,
-    command: &BootstrapCommand,
-    table_name: &str,
-  ) -> Result<ExecutionResult, RuntimeError> {
+  pub(crate) fn check_draw_table(&self, table_name: &str) -> Result<(), RuntimeError> {
     tabdat_language::validate_named_table_name(table_name)
       .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
     if self.named_tables.contains_key(table_name) {
@@ -207,6 +203,15 @@ impl Session {
         "table already exists: {table_name}"
       )));
     }
+    Ok(())
+  }
+
+  pub(crate) fn execute_bootstrap_draws(
+    &mut self,
+    command: &BootstrapCommand,
+    table_name: &str,
+  ) -> Result<ExecutionResult, RuntimeError> {
+    self.check_draw_table(table_name)?;
     let problem = self.bootstrap_ols_problem(command)?;
     let reps = command.replications;
     let seed = command.seed;
@@ -218,9 +223,20 @@ impl Session {
         .map(|(r, d)| (BootstrapDrawsReport::Ols(r), d))
     }
     .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    self.publish_bootstrap_draws(table_name, report, draws)
+  }
+
+  pub(crate) fn publish_bootstrap_draws(
+    &mut self,
+    table_name: &str,
+    report: BootstrapDrawsReport,
+    draws: tabdat_stats::BootstrapCoefficientDraws,
+  ) -> Result<ExecutionResult, RuntimeError> {
     let names = match &report {
       BootstrapDrawsReport::Ols(r) => &r.covariance_parameter_names,
       BootstrapDrawsReport::ClusterOls(r) => &r.bootstrap.covariance_parameter_names,
+      BootstrapDrawsReport::Ar1Gee(r) => &r.covariance_parameter_names,
+      BootstrapDrawsReport::ExchangeableGee(r) => &r.covariance_parameter_names,
     };
     let dataset = self
       .backend

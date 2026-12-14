@@ -174,9 +174,9 @@ pub enum Command {
   GammaPoissonBootstrap { command: PoissonBootstrapCommand },
   /// Read-only whole-group pairs-bootstrap normal-log-effect Poisson RE report.
   NormalPoissonBootstrap { command: PoissonBootstrapCommand },
-  /// Read-only whole-entity pairs-bootstrap Gaussian AR(1) report.
+  /// Whole-entity pairs-bootstrap Gaussian AR(1) report with optional draw table.
   Ar1GeeBootstrap { command: Ar1GeeBootstrapCommand },
-  /// Read-only whole-entity pairs-bootstrap Gaussian exchangeable GEE report.
+  /// Whole-entity pairs-bootstrap Gaussian exchangeable GEE report with optional draw table.
   ExchangeableGeeBootstrap {
     command: ExchangeableGeeBootstrapCommand,
   },
@@ -1237,6 +1237,8 @@ pub struct PoissonBootstrapCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ar1GeeBootstrapCommand {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub draw_table: Option<String>,
   pub outcome: String,
   pub predictors: Vec<String>,
   pub entity_variable: String,
@@ -1247,6 +1249,8 @@ pub struct Ar1GeeBootstrapCommand {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExchangeableGeeBootstrapCommand {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub draw_table: Option<String>,
   pub outcome: String,
   pub predictors: Vec<String>,
   pub entity_variable: String,

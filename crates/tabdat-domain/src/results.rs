@@ -28,6 +28,8 @@ pub struct BootstrapDrawsResult {
 pub enum BootstrapDrawsReport {
   Ols(BootstrapOlsResult),
   ClusterOls(ClusterBootstrapOlsResult),
+  Ar1Gee(tabdat_stats::Ar1GaussianGeeBootstrapResult),
+  ExchangeableGee(tabdat_stats::ExchangeableGaussianGeeBootstrapResult),
 }
 
 /// A column in the loaded dataset schema.

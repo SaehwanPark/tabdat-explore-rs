@@ -20,6 +20,27 @@ fn select_gee_sandwich(
   Ok(())
 }
 
+// Preserve the paired refits in their original order. Only an explicit
+// table write needs the column-major copy used by the DuckDB appender.
+fn gee_draws(
+  rows: &[Vec<f64>],
+  k: usize,
+  observation_counts: Vec<usize>,
+) -> Result<tabdat_stats::BootstrapCoefficientDraws, RuntimeError> {
+  if rows.len() != observation_counts.len() || rows.iter().any(|row| row.len() != k) {
+    return Err(RuntimeError::BootstrapFailed(
+      "unaligned GEE coefficient draws".into(),
+    ));
+  }
+  let columns = (0..k)
+    .map(|j| rows.iter().map(|row| row[j]).collect())
+    .collect();
+  Ok(tabdat_stats::BootstrapCoefficientDraws {
+    columns,
+    observation_counts,
+  })
+}
+
 impl Session {
   pub(crate) fn prepare_gee_problem(
     &self,
@@ -291,9 +312,12 @@ impl Session {
   }
 
   pub(crate) fn execute_ar1_gee_bootstrap(
-    &self,
+    &mut self,
     command: &Ar1GeeBootstrapCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if let Some(table) = &command.draw_table {
+      self.check_draw_table(table)?;
+    }
     let fit = XtGeeCommand {
       outcome: command.outcome.clone(),
       predictors: command.predictors.clone(),
@@ -317,13 +341,24 @@ impl Session {
       command.seed,
     )
     .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    if let Some(table) = &command.draw_table {
+      let draws = gee_draws(
+        &result.replicate_coefficients,
+        result.covariance_parameter_names.len(),
+        vec![result.observation_count; result.replications],
+      )?;
+      return self.publish_bootstrap_draws(table, BootstrapDrawsReport::Ar1Gee(result), draws);
+    }
     Ok(ExecutionResult::Ar1GeeBootstrap(Box::new(result)))
   }
 
   pub(crate) fn execute_exchangeable_gee_bootstrap(
-    &self,
+    &mut self,
     command: &ExchangeableGeeBootstrapCommand,
   ) -> Result<ExecutionResult, RuntimeError> {
+    if let Some(table) = &command.draw_table {
+      self.check_draw_table(table)?;
+    }
     let fit = XtGeeCommand {
       outcome: command.outcome.clone(),
       predictors: command.predictors.clone(),
@@ -344,6 +379,18 @@ impl Session {
       command.seed,
     )
     .map_err(|e| RuntimeError::BootstrapFailed(e.to_string()))?;
+    if let Some(table) = &command.draw_table {
+      let draws = gee_draws(
+        &result.replicate_coefficients,
+        result.covariance_parameter_names.len(),
+        result.replicate_observation_counts.clone(),
+      )?;
+      return self.publish_bootstrap_draws(
+        table,
+        BootstrapDrawsReport::ExchangeableGee(result),
+        draws,
+      );
+    }
     Ok(ExecutionResult::ExchangeableGeeBootstrap(Box::new(result)))
   }
 

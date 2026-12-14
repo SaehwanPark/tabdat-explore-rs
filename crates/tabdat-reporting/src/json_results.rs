@@ -195,6 +195,35 @@ pub fn supports_script_command(command: &Command) -> bool {
   supports_batch_command(command)
 }
 
+fn ar1_gee_bootstrap_json(
+  result: &tabdat_stats::Ar1GaussianGeeBootstrapResult,
+) -> (Value, &'static str) {
+  let mut data = serde_json::to_value(result).expect("finite AR(1) GEE bootstrap result");
+  data["estimator"] = json!("cluster_pairs_bootstrap_gaussian_ar1_gee");
+  data["seed"] = json!(result.seed.to_string());
+  data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
+  data["cluster_count"] = json!(result.cluster_labels.len());
+  data["cluster_order"] = json!("first_seen_complete_case");
+  data["cluster_index_base"] = json!(0);
+  data["covariance_convention"] = json!("whole_cluster_pairs_b_minus_1");
+  (data, "Ar1GaussianGeeBootstrapResult")
+}
+
+fn exchangeable_gee_bootstrap_json(
+  result: &tabdat_stats::ExchangeableGaussianGeeBootstrapResult,
+) -> (Value, &'static str) {
+  let mut data =
+    serde_json::to_value(result).expect("finite exchangeable Gaussian GEE bootstrap result");
+  data["estimator"] = json!("cluster_pairs_bootstrap_gaussian_exchangeable_gee");
+  data["seed"] = json!(result.seed.to_string());
+  data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
+  data["cluster_count"] = json!(result.cluster_labels.len());
+  data["cluster_order"] = json!("first_seen_complete_case");
+  data["cluster_index_base"] = json!(0);
+  data["covariance_convention"] = json!("whole_cluster_pairs_b_minus_1");
+  (data, "ExchangeableGaussianGeeBootstrapResult")
+}
+
 fn cluster_bootstrap_json(result: &tabdat_domain::ClusterBootstrapOlsResult) -> Value {
   let mut data = bootstrap_json(&result.bootstrap);
   data["estimator"] = json!("cluster_pairs_bootstrap_ols");
@@ -275,29 +304,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["simultaneous_coverage"] = json!(false);
       (data, "QuantileBootstrapResult")
     }
-    ExecutionResult::Ar1GeeBootstrap(result) => {
-      let mut data = serde_json::to_value(result).expect("finite AR(1) GEE bootstrap result");
-      data["estimator"] = json!("cluster_pairs_bootstrap_gaussian_ar1_gee");
-      data["seed"] = json!(result.seed.to_string());
-      data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
-      data["cluster_count"] = json!(result.cluster_labels.len());
-      data["cluster_order"] = json!("first_seen_complete_case");
-      data["cluster_index_base"] = json!(0);
-      data["covariance_convention"] = json!("whole_cluster_pairs_b_minus_1");
-      (data, "Ar1GaussianGeeBootstrapResult")
-    }
-    ExecutionResult::ExchangeableGeeBootstrap(result) => {
-      let mut data =
-        serde_json::to_value(result).expect("finite exchangeable Gaussian GEE bootstrap result");
-      data["estimator"] = json!("cluster_pairs_bootstrap_gaussian_exchangeable_gee");
-      data["seed"] = json!(result.seed.to_string());
-      data["sample"] = json!({"total_observations":result.sample.total_observations,"dropped_observations":result.sample.dropped_observations});
-      data["cluster_count"] = json!(result.cluster_labels.len());
-      data["cluster_order"] = json!("first_seen_complete_case");
-      data["cluster_index_base"] = json!(0);
-      data["covariance_convention"] = json!("whole_cluster_pairs_b_minus_1");
-      (data, "ExchangeableGaussianGeeBootstrapResult")
-    }
+    ExecutionResult::Ar1GeeBootstrap(result) => ar1_gee_bootstrap_json(result),
+    ExecutionResult::ExchangeableGeeBootstrap(result) => exchangeable_gee_bootstrap_json(result),
     ExecutionResult::NormalPoissonBootstrap(result) => {
       let mut data = serde_json::to_value(result).expect("finite normal Poisson bootstrap result");
       data["estimator"] = json!("cluster_pairs_bootstrap_normal_poisson_re");
@@ -357,6 +365,10 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
     }
     ExecutionResult::BootstrapDraws(result) => {
       let (mut data, kind) = match &result.report {
+        tabdat_domain::BootstrapDrawsReport::Ar1Gee(r) => ar1_gee_bootstrap_json(r),
+        tabdat_domain::BootstrapDrawsReport::ExchangeableGee(r) => {
+          exchangeable_gee_bootstrap_json(r)
+        }
         tabdat_domain::BootstrapDrawsReport::Ols(r) => (bootstrap_json(r), "BootstrapOlsResult"),
         tabdat_domain::BootstrapDrawsReport::ClusterOls(r) => {
           (cluster_bootstrap_json(r), "ClusterBootstrapOlsResult")

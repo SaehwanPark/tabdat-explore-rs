@@ -32,4 +32,6 @@ emit('/observation_count',N); emit('/replications',B)
 f$pooled_fitted <- fitted(fit); f$pooled_residual <- residuals(fit)
 dir.create(args[2]); write.csv(do.call(rbind,rows),file.path(args[2],'reference.csv'),row.names=FALSE,quote=FALSE)
 write.csv(f,file.path(args[2],'predictions.csv'),row.names=FALSE,quote=FALSE)
+write.csv(data.frame(replication=seq_len(B),intercept=bs[,1],slope=bs[,2]),
+          file.path(args[2],'replicates.csv'),row.names=FALSE,quote=FALSE)
 cat(R.version.string,'N',N,'G',G,'B',B,'seed',seed,'bootstrap SE',sqrt(diag(V)),'\n')
