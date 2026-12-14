@@ -2,7 +2,9 @@
 
 For all four published columns, the variance test, exclusion tests and manual
 Shea calculation, use the [Table 4.5 reproduction](table_4_5.md). It emulates
-the author's float storage. The shorter examples below retain CSV precision.
+the author's float storage. The [first-stage extension](first_stage.md)
+checks the age identity, HC1 tests and the Cragg–Donald statistic. The
+shorter examples below retain CSV precision.
 
 The author's `DATA66.dat` is a fixed-width file and is not redistributed here.
 After obtaining it from the [author's data page](https://cameron.econ.ucdavis.edu/mmabook/mmadata.html), run this from the repository root:

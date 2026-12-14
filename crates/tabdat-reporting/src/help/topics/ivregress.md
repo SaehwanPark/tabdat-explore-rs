@@ -16,7 +16,10 @@ regressors are supported when the instrument matrix identifies the full design.
 After 2SLS, `estimates store NAME` retains the fit-time sample, full selected
 covariance and ordered regressor and excluded instrument lists for comparison.
 Use `estimates table` to compare the structural fit with alternatives.
-The first-stage tests are available on the original fit.
+The original fit includes conventional first-stage F tests. Run
+`estat firststage` for tests using the fitted covariance choice, adjusted
+Shea partial R² and the homoskedastic Cragg–Donald minimum eigenvalue.
+The command uses the retained 2SLS design, independent of later column edits.
 
 Sample and inference:
 Rows with missing or non-finite values in the outcome, regressors, excluded

@@ -982,3 +982,112 @@ fn four_instrument_robust_ar_confidence_sets_report_json_text_and_reject_twenty_
   );
   assert!(!fixture.0.join("should-not-exist.csv").exists());
 }
+
+#[test]
+fn estat_firststage_json_and_text_separate_relevance_from_coefficient_inference() {
+  let fixture = Fixture::new();
+  for (mode, method, f, label) in [
+    (
+      "",
+      "classical_excluded_instrument_partial_f",
+      56.63516253857779,
+      "classical partial F(2, 56)",
+    ),
+    (
+      "robust",
+      "hc1_excluded_instrument_wald_f",
+      64.27335801768292,
+      "HC1 Wald F(2, 56)",
+    ),
+  ] {
+    fs::write(fixture.0.join("stage.td"),
+      format!("use data.csv\nivregress 2sls y w, endog(x1 x2) iv(z1 z2) {mode}\nestat firststage\ndrop z1\nestat firststage\nlincom x1\n")
+    ).unwrap();
+    let events = json_lines(&fixture.run(&["--json", "-f", "stage.td"]));
+    assert_eq!(events.len(), 6);
+    assert_eq!(events[2], events[4]);
+    assert_eq!(events[2]["result_type"], "FirstStageResult");
+    assert_eq!(events[2]["schema_version"], 1);
+    assert_eq!(events[5]["result_type"], "LincomResult");
+    let r = &events[2]["data"];
+    assert_eq!(r["test"], method);
+    assert_eq!(r["weak_iv_robust"], false);
+    assert_eq!(r["minimum_eigenvalue_method"], "cragg_donald_f");
+    assert_eq!(
+      r["sample"]["retained_indices"],
+      json!((0..60).collect::<Vec<_>>())
+    );
+    assert_eq!(r["residual_df"], 56);
+    assert_eq!(r["excluded_instruments"], json!(["z1", "z2"]));
+    close(&r["rows"][0]["f_statistic"], f);
+    close(
+      &r["rows"][1]["adjusted_shea_partial_r_squared"],
+      0.2660921815162828,
+    );
+    let result = fixture.run(&["--text", "-f", "stage.td"]);
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    for expected in [
+      label,
+      "Cragg–Donald minimum eigenvalue",
+      "Adj Shea",
+      "Relevance only",
+      "estat ar",
+    ] {
+      assert!(text.contains(expected), "{text}");
+    }
+    if mode.is_empty() {
+      close(&r["minimum_eigenvalue"], 10.10211270493283);
+      assert!(text.contains("10.10211"), "{text}");
+    } else {
+      assert!(r["minimum_eigenvalue"].is_null());
+      assert!(text.contains("requires homoskedastic covariance"), "{text}");
+    }
+  }
+}
+
+#[test]
+fn estat_firststage_cluster_and_missing_fit_boundaries() {
+  let fixture = confidence_fixture(1.0, -0.6, 0.);
+  let commands = [
+    "use data.csv",
+    "ivregress 2sls y w, endog(x1) iv(z1 z2) cluster(group_id)",
+    "estat firststage",
+  ];
+  let events = json_lines(&fixture.batch("--json", &commands));
+  let r = &events[2]["data"];
+  assert_eq!(r["test"], "cr1_excluded_instrument_wald_f");
+  assert_eq!(r["denominator_df"], 9);
+  assert_eq!(r["residual_df"], 36);
+  assert_eq!(r["cluster_group_count"], 10);
+  assert_eq!(r["cluster_variable"], "group_id");
+  let text = fixture.batch("--text", &commands);
+  assert!(text.status.success());
+  assert!(
+    String::from_utf8(text.stdout)
+      .unwrap()
+      .contains("CR1 Wald, cluster(group_id), G = 10 F(2, 9)")
+  );
+  for mode in ["--json", "--text"] {
+    let failure = fixture.batch(
+      mode,
+      &[
+        "use data.csv",
+        "regress y w",
+        "estat firststage",
+        "export late.csv",
+      ],
+    );
+    assert!(!failure.status.success());
+    let message = format!(
+      "{}{}",
+      String::from_utf8_lossy(&failure.stderr),
+      String::from_utf8_lossy(&failure.stdout)
+    );
+    assert!(
+      message.contains("estat firststage requires a prior 2SLS fit"),
+      "{message}"
+    );
+    assert!(!fixture.0.join("late.csv").exists());
+  }
+}

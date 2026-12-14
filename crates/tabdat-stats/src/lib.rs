@@ -252,9 +252,9 @@ pub use heckman_ml::{
   fit_heckman_ml, heckman_ml_predict_row,
 };
 pub use iv::{
-  AndersonRubinResult, FirstStageDiagnostic, InstrumentalVariablesProblem, IvOptions, IvResult,
-  RobustAndersonRubinResult, anderson_rubin_test, fit_two_stage_least_squares,
-  robust_anderson_rubin_test,
+  AndersonRubinResult, FirstStageDiagnostic, FirstStageReport, FirstStageRow,
+  InstrumentalVariablesProblem, IvOptions, IvResult, RobustAndersonRubinResult,
+  anderson_rubin_test, first_stage_report, fit_two_stage_least_squares, robust_anderson_rubin_test,
 };
 pub use iv_confidence::{
   AndersonRubinConfidenceSet, ArConfidenceInterval, ArConfidenceSetShape, ProjectedArConfidenceSet,

@@ -325,3 +325,209 @@ fn clustered_two_stage_least_squares_requires_two_sample_clusters() {
     Err(StatsError::InsufficientObservations(_))
   ));
 }
+
+fn overidentified_stages() -> InstrumentalVariablesProblem {
+  let mut p = reference_problem();
+  p.instrument_names.push("z3".into());
+  for (i, row) in p.instruments.iter_mut().enumerate() {
+    let t = (i + 1) as f64;
+    row.push((t / 2.6).sin() + (t / 1.8).cos());
+  }
+  p
+}
+
+fn stage_match(actual: f64, expected: f64) {
+  // R LAPACK eigenvalues on cross-products vs QR and Jacobi. Relative
+  // even for tiny F tails, which must not round to zero.
+  assert!(
+    (actual - expected).abs() < 2e-10 * expected.abs(),
+    "{actual} vs {expected}"
+  );
+}
+
+#[test]
+fn first_stage_report_matches_independent_r_all_covariances() {
+  // tests/fixtures/first_stage_report.R. 5 auxiliary parameters vs 4 structural.
+  let p = overidentified_stages();
+  let mut rows = vec![];
+  for (cov, fs, ps, correction, denom) in [
+    (
+      CovarianceType::NonRobust,
+      [37.15895362530116, 13.73779540289959],
+      [2.933209224660542e-13, 8.408359257360958e-7],
+      1.,
+      55,
+    ),
+    (
+      CovarianceType::RobustHc1,
+      [42.92463559376528, 10.25521002434502],
+      [1.977571081410957e-14, 1.829153174695591e-5],
+      60. / 55.,
+      55,
+    ),
+    (
+      CovarianceType::Cluster("group".into()),
+      [22.609554792581815, 2.658014251292421],
+      [5.237903304962872e-5, 0.1001754901618095],
+      12. / 11. * 59. / 55.,
+      11,
+    ),
+  ] {
+    let r = tabdat_stats::first_stage_report(&p, &cov).unwrap();
+    assert_eq!(r.sample, *p.sample.as_ref().unwrap());
+    assert_eq!(r.excluded_instruments, p.instrument_names);
+    assert_eq!(r.exogenous, p.exogenous_names);
+    assert_eq!(
+      (
+        r.observation_count,
+        r.auxiliary_parameter_count,
+        r.residual_df
+      ),
+      (60, 5, 55)
+    );
+    assert_eq!((r.numerator_df, r.denominator_df), (3, denom));
+    assert_eq!(r.cluster_group_count, (denom == 11).then_some(12));
+    stage_match(r.covariance_correction, correction);
+    if cov == CovarianceType::NonRobust {
+      stage_match(r.minimum_eigenvalue.unwrap(), 6.731685126831485);
+      assert!(r.minimum_eigenvalue_unavailable_reason.is_none());
+    } else {
+      assert!(r.minimum_eigenvalue.is_none());
+      assert_eq!(
+        r.minimum_eigenvalue_unavailable_reason.as_deref(),
+        Some("requires_homoskedastic_covariance")
+      );
+    }
+    assert_eq!(r.rows.len(), 2);
+    let inline = fit_two_stage_least_squares(
+      &p,
+      &IvOptions {
+        covariance_type: cov,
+      },
+    )
+    .unwrap();
+    for (i, x) in r.rows.iter().enumerate() {
+      assert_eq!(x.endogenous, p.endogenous_names[i]);
+      assert_eq!(x.partial_r_squared, inline.first_stage[i].partial_r_squared);
+      assert_eq!(
+        x.shea_partial_r_squared,
+        inline.first_stage[i].shea_partial_r_squared
+      );
+      stage_match(
+        inline.first_stage[i].f_statistic.unwrap(),
+        [37.15895362530116, 13.73779540289959][i],
+      );
+      assert!(x.unavailable_reason.is_none());
+      stage_match(x.f_statistic.unwrap(), fs[i]);
+      stage_match(x.p_value.unwrap(), ps[i]);
+      stage_match(
+        x.r_squared.unwrap(),
+        [0.7144439765628205, 0.5735222395302049][i],
+      );
+      stage_match(
+        x.adjusted_r_squared.unwrap(),
+        [0.6936762657673894, 0.5425056751324016][i],
+      );
+      stage_match(
+        x.partial_r_squared.unwrap(),
+        [0.6696237560546114, 0.4283539726925505][i],
+      );
+      stage_match(
+        x.shea_partial_r_squared.unwrap(),
+        [0.4618129059286352, 0.2954187199999658][i],
+      );
+      stage_match(
+        x.adjusted_shea_partial_r_squared.unwrap(),
+        [0.4329814544605264, 0.2576732942856783][i],
+      );
+    }
+    rows.push(r.rows);
+  }
+  assert_ne!(rows[0], rows[1]);
+}
+
+#[test]
+fn first_stage_root_invariant_to_units_bases_and_structural_outcome() {
+  let mut p = overidentified_stages();
+  p.response.fill(0.);
+  for row in &mut p.instruments {
+    row[2] -= 2. * row[0];
+    row[0] *= -1e3;
+    row.swap(1, 2);
+  }
+  for row in &mut p.endogenous {
+    row[0] += 4. * row[1];
+    row[1] *= 1e-4;
+    row.swap(0, 1);
+  }
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).unwrap();
+  stage_match(r.minimum_eigenvalue.unwrap(), 6.731685126831485);
+}
+
+#[test]
+fn first_stage_without_included_columns_or_intercept_matches_r() {
+  let mut p = reference_problem();
+  p.include_intercept = false;
+  p.exogenous_names.clear();
+  p.exogenous.iter_mut().for_each(Vec::clear);
+  p.sample = None;
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).unwrap();
+  assert_eq!(r.denominator_df, 58);
+  stage_match(r.minimum_eigenvalue.unwrap(), 17.23075155703934);
+  stage_match(
+    r.rows[0].adjusted_shea_partial_r_squared.unwrap(),
+    0.4340304843223396,
+  );
+  stage_match(
+    r.rows[1].adjusted_shea_partial_r_squared.unwrap(),
+    0.4196511948524022,
+  );
+  for row in r.rows {
+    stage_match(row.r_squared.unwrap(), row.partial_r_squared.unwrap());
+  }
+  p.endogenous_names.truncate(1);
+  for row in &mut p.endogenous {
+    row.truncate(1);
+  }
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).unwrap();
+  assert_eq!(r.minimum_eigenvalue, r.rows[0].f_statistic);
+  stage_match(r.minimum_eigenvalue.unwrap(), 21.41914950971244);
+  assert!(tabdat_stats::first_stage_report(&p, &CovarianceType::Cluster("g".into())).is_err());
+}
+
+#[test]
+fn first_stage_distinguishes_singular_errors_and_unavailable_wald_from_zero() {
+  let mut p = overidentified_stages();
+  p.sample.as_mut().unwrap().cluster_groups = Some((0..60).map(|i| (i % 3).to_string()).collect());
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::Cluster("g".into())).unwrap();
+  for row in &r.rows {
+    assert!(row.f_statistic.is_none() && row.p_value.is_none() && row.partial_r_squared.is_some());
+    assert_eq!(
+      row.unavailable_reason.as_deref(),
+      Some("insufficient_cluster_rank")
+    );
+  }
+  for (row, z) in p.endogenous.iter_mut().zip(&p.instruments) {
+    row[1] = 2. * row[0] + z[0];
+  }
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).unwrap();
+  assert!(r.minimum_eigenvalue.is_none());
+  assert_eq!(
+    r.minimum_eigenvalue_unavailable_reason.as_deref(),
+    Some("singular_first_stage_residuals")
+  );
+  assert!(r.rows.iter().all(|row| row.f_statistic.is_some()));
+  for (row, z) in p.endogenous.iter_mut().zip(&p.instruments) {
+    row[1] = z[0];
+  }
+  let r = tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).unwrap();
+  assert!(r.minimum_eigenvalue.is_none());
+  assert_eq!(
+    r.rows[1].unavailable_reason.as_deref(),
+    Some("zero_first_stage_residual_variance")
+  );
+  assert_eq!(r.rows[1].partial_r_squared, Some(1.));
+  assert!(r.rows[1].p_value.is_none());
+  p.instruments[0].pop();
+  assert!(tabdat_stats::first_stage_report(&p, &CovarianceType::NonRobust).is_err());
+}

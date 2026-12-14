@@ -170,6 +170,7 @@ pub fn supports_batch_command(command: &Command) -> bool {
             | EstatSubcommand::AndersonRubin { .. }
             | EstatSubcommand::AndersonRubinConfidenceSet { .. }
             | EstatSubcommand::AndersonRubinProjectedConfidenceSet { .. }
+            | EstatSubcommand::FirstStage
             | EstatSubcommand::Overid
             | EstatSubcommand::DynamicPanelSerialCorrelation
             | EstatSubcommand::Hausman
@@ -436,6 +437,18 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["test"] = json!("joint_panel_fe_re_covariance_difference");
       data["covariance"] = json!("model_based_nonrobust");
       (data, "JointPanelHausmanResult")
+    }
+    ExecutionResult::FirstStage(report) => {
+      let mut data = json!(report);
+      data["test"] = json!(match report.covariance.as_str() {
+        "nonrobust" => "classical_excluded_instrument_partial_f",
+        "robust" => "hc1_excluded_instrument_wald_f",
+        _ => "cr1_excluded_instrument_wald_f",
+      });
+      data["reference_distribution"] = json!("f");
+      data["minimum_eigenvalue_method"] = json!("cragg_donald_f");
+      data["weak_iv_robust"] = json!(false);
+      (data, "FirstStageResult")
     }
     ExecutionResult::WuHausman(result) => {
       let mut data = serde_json::to_value(result).expect("finite Wu-Hausman result");
