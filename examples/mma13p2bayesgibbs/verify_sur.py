@@ -81,7 +81,7 @@ class GaussianVariates:
     raise ValueError(f"Marsaglia--Tsang failed for chi-square df={degrees}")
 
 
-def write_observations(path):
+def write_observations(path, n=N):
   normal = statistics.NormalDist()
   x1_stream = GaussianVariates(SEED)
   x2_stream = GaussianVariates(SEED + 10000)
@@ -90,7 +90,7 @@ def write_observations(path):
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(OBS_FIELDS)
     expected = []
-    for row in range(1, N + 1):
+    for row in range(1, n + 1):
       x1, x2 = normal.inv_cdf(x1_stream.uniform()), normal.inv_cdf(x2_stream.uniform())
       z1, z2 = normal.inv_cdf(error_stream.uniform()), normal.inv_cdf(error_stream.uniform())
       y1, y2 = 1.0 + x1 + z1, 1.0 + x2 - 0.5 * z1 + math.sqrt(0.75) * z2
@@ -100,28 +100,28 @@ def write_observations(path):
   return expected
 
 
-def write_innovations(path):
-  sweeps = BURN + RETAINED
+def write_innovations(path, n=N, retained=RETAINED):
+  sweeps = BURN + retained
   beta, chi1, offdiag, chi2 = (GaussianVariates(SEED + offset) for offset in (30000, 40000, 50000, 60000))
   with path.open("w", newline="") as stream:
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(INNOVATION_FIELDS)
     for sweep in range(1, sweeps + 1):
       values = (sweep, beta.normal(), beta.normal(), beta.normal(), beta.normal(),
-                chi1.chi_square(N + 5), offdiag.normal(), chi2.chi_square(N + 4))
+                chi1.chi_square(n + 5), offdiag.normal(), chi2.chi_square(n + 4))
       writer.writerow((sweep, *(format(value, ".17g") for value in values[1:])))
 
 
-def write_run(path):
+def write_run(path, n=N, retained=RETAINED, tau=TAU):
   with path.open("w", newline="") as stream:
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(("observations", "burn", "retained", "tau", "seed", "prior_df"))
-    writer.writerow((N, BURN, RETAINED, TAU, SEED, 5))
+    writer.writerow((n, BURN, retained, tau, SEED, 5))
 
 
-def check_observations(native, expected):
+def check_observations(native, expected, n=N):
   actual = rows(native / "observations.csv")
-  if not actual or list(actual[0]) != list(OBS_FIELDS) or len(actual) != N:
+  if not actual or list(actual[0]) != list(OBS_FIELDS) or len(actual) != n:
     raise ValueError("observations.csv schema or count changed")
   for index, (row, expected_row) in enumerate(zip(actual, expected, strict=True), 1):
     if int(float(row["row"])) != index:
@@ -130,19 +130,19 @@ def check_observations(native, expected):
       close(row[field], value, f"observation {index} {field}", 2e-10)
 
 
-def check_run(native):
+def check_run(native, n=N, retained=RETAINED, tau=TAU):
   actual = rows(native / "run.csv")
   fields = ("observations", "burn", "retained", "tau", "seed", "prior_df")
   if len(actual) != 1 or tuple(actual[0]) != fields:
     raise ValueError("native run.csv schema changed")
-  expected = (N, BURN, RETAINED, TAU, SEED, 5)
+  expected = (n, BURN, retained, tau, SEED, 5)
   if tuple(float(actual[0][field]) for field in fields) != expected:
     raise ValueError("native run.csv configuration changed")
 
 
-def check_draws(native, reference):
+def check_draws(native, reference, retained=RETAINED):
   actual, expected = rows(native / "draws.csv"), rows(reference / "draws.csv")
-  if list(actual[0]) != list(DRAW_FIELDS) or list(expected[0]) != list(DRAW_FIELDS) or len(actual) != RETAINED or len(expected) != RETAINED:
+  if list(actual[0]) != list(DRAW_FIELDS) or list(expected[0]) != list(DRAW_FIELDS) or len(actual) != retained or len(expected) != retained:
     raise ValueError("draws.csv schema, count, or keys changed")
   for index, (row, ref) in enumerate(zip(actual, expected, strict=True), 1):
     if int(float(row["draw"])) != index or int(float(ref["draw"])) != index:
@@ -161,7 +161,7 @@ def moments(values):
   return mean, sd, mean / sd
 
 
-def check_summary(native, reference, draws):
+def check_summary(native, reference, draws, retained=RETAINED):
   actual, expected = rows(native / "summary.csv"), rows(reference / "summary.csv")
   if list(actual[0]) != list(SUMMARY_FIELDS) or list(expected[0]) != list(SUMMARY_FIELDS) or len(actual) != 14:
     raise ValueError("summary.csv schema or count changed")
@@ -173,10 +173,10 @@ def check_summary(native, reference, draws):
     for field in ("mean", "sd", "mean_over_sd"):
       close(row[field], ref[field], f"summary {row['segment']} {row['parameter']} {field}")
   columns = {name: [float(row[name]) for row in draws] for name in PARAMETERS}
-  half = RETAINED // 2
+  half = retained // 2
   if all(all(draws[index][name] == draws[index + half][name] for name in PARAMETERS) for index in range(half)):
     raise ValueError("last-half posterior segment duplicates the full segment")
-  for segment, values in (("all", columns), ("last_half", {name: value[RETAINED // 2:] for name, value in columns.items()})):
+  for segment, values in (("all", columns), ("last_half", {name: value[retained // 2:] for name, value in columns.items()})):
     for parameter in PARAMETERS:
       mean, sd, ratio = moments(values[parameter])
       row = next(row for row in actual if row["segment"] == segment and row["parameter"] == parameter)
