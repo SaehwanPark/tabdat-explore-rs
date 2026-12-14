@@ -1,6 +1,6 @@
 # stcox
 
-`stcox time [xvars], failure(event) [enter(start)] [robust | cluster(group)] [kp] [hr | nohr]`
+`stcox time [xvars], failure(event) [enter(start)] [strata(group)] [robust | cluster(group)] [kp] [hr | nohr]`
 
 Choose `hr` to display hazard ratios in predictor order. `nohr` selects
 the default PH coefficients. A ratio is exp(b) for a one-unit change
@@ -13,10 +13,24 @@ examples/mma17p4duration/hazard_ratios.md for all four models.
 Use `lincom`, `lincom expression, hr` and `test` to compare profiles
 and jointly test restrictions with the retained covariance.
 
-After `stset`, use `stcox [xvars] [, robust | cluster(group)] [kp]`.
+After `stset`, use `stcox [xvars] [, strata(group)] [robust | cluster(group)] [kp]`.
 The declaration supplies exit, entry and event. `id()` checks for overlap.
 Request `cluster()` explicitly for covariance grouped by subject.
 For example, `stset duration, fail(failed=1)` then `stcox, kp`.
+
+Use `strata(group)` to estimate common slopes with separate baseline
+hazards. Risk sets, ties and baseline means are local to each stratum.
+Keep the stratification variable out of the predictors. Compare profiles
+within a stratum. A subject can switch strata at interval boundaries.
+`cluster(id)` still sums the subject's scores across those strata.
+The PH diagnostic uses pooled time transforms with local risk sets.
+
+Use one numeric, Boolean or text key. Missing and nonfinite keys drop
+from the fit. Predict with the same key type and current values except
+for `xb`, which needs no key. A missing key gives NULL and an unseen
+key fails the prediction. A stratum with no failures retains a flat
+curve. Use `stcox, strata(ui) kp` after `stset` for separate unadjusted
+curves with pointwise uncertainty. See examples/mma17p4duration/strata.md.
 
 After a model-based fit, `estat phtest` uses the original Breslow
 risk sets for a joint time-interaction score test. Add `detail` for
@@ -51,7 +65,7 @@ For a start-stop fit, `cumhaz`, `survival`, `kpsurvival` and `martingale`
 use current entry and exit. Integrate the retained steps over the current
 interval only. These survival predictions condition on reaching entry.
 Multiply successive conditional survivals for a complete covariate path.
-`hazjump` requires only current exit and X. `martingale` also requires the
+`hazjump` requires current exit, X and any stratum key. `martingale` also requires the
 current exact binary event and returns event minus cumulative hazard.
 A missing required input produces NULL. A finite invalid interval or event
 fails before publishing any column. See `examples/heart-cox`.
@@ -80,8 +94,8 @@ partial-likelihood ratio; robust fits withhold its p-value/reference. Partial
 likelihood is not a duration density or a cross-family AIC comparison.
 
 The owned Breslow baseline reports failure knots, risk/event counts, log/natural
-increments and cumulative H, and exp(-H). Its reference vector is ALL retained
-predictor means (including dummy means), in predictor order, not dummy-zero R
+increments and cumulative H, and exp(-H). Its reference vector is all retained
+predictor means within the risk stratum (including dummy means), in predictor order, not dummy-zero R
 centering. Unrepresentable natural quantities are NA/JSON null; log values remain
 finite. The predictor-free model offers pointwise uncertainty as described below.
 
@@ -127,7 +141,7 @@ predict km_se, kpsurvival se
 ```
 
 There is no instantaneous `hazard` from baseline jumps, covariate-adjusted or
-robust prediction uncertainty, margins/named reports, weights/strata,
+robust prediction uncertainty, margins/named reports, weights or multiple strata keys,
 other censoring/truncation or frailty.
 Net cause-specific survival is not all-cause survival or competing-risk incidence;
 conditional UI associations are not causal effects. See

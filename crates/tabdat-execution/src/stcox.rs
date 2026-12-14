@@ -52,13 +52,33 @@ impl Session {
         return Err(cox_error(format!("unknown cluster variable {cluster:?}")));
       }
     }
+    let key_type = command
+      .strata_variable
+      .as_ref()
+      .map(|name| {
+        let column = dataset
+          .columns
+          .iter()
+          .find(|c| c.name == *name)
+          .ok_or_else(|| cox_error(format!("unknown strata variable {name:?}")))?;
+        if !is_numeric_data_type(&column.data_type)
+          && !matches!(column.data_type.as_str(), "VARCHAR" | "BOOLEAN")
+        {
+          return Err(cox_error(
+            "strata() requires numeric, text or Boolean keys".into(),
+          ));
+        }
+        Ok(column.data_type.clone())
+      })
+      .transpose()?;
     let query = format!(
       "SELECT {} FROM {ACTIVE_TABLE}",
       crate::stset::projection(
         names
           .iter()
           .copied()
-          .chain(command.cluster_variable.as_deref()),
+          .chain(command.cluster_variable.as_deref())
+          .chain(command.strata_variable.as_deref()),
         all_failures
       )
     );
@@ -66,6 +86,7 @@ impl Session {
     let mut retained = Vec::new();
     let mut start = Vec::new();
     let mut groups = command.cluster_variable.as_ref().map(|_| Vec::new());
+    let mut strata = Vec::new();
     let mut time = Vec::new();
     let mut events = Vec::new();
     let mut design_matrix = Vec::new();
@@ -88,6 +109,19 @@ impl Session {
             };
             values.push(value);
           }
+          let key = if command.strata_variable.is_some() {
+            let cell = row
+              .cell(names.len() + usize::from(groups.is_some()))
+              .map_err(|_| cox_error("could not read stratum".into()))?;
+            let Some(key) =
+              crate::row_conversion::cluster_key(cell).map_err(|e| cox_error(e.into()))?
+            else {
+              return Ok(());
+            };
+            Some(key)
+          } else {
+            None
+          };
           if let Some(groups) = &mut groups {
             let cell = row
               .cell(names.len())
@@ -125,6 +159,9 @@ impl Session {
               ));
             }
           };
+          if let Some(key) = key {
+            strata.push(key);
+          }
           retained.push(index);
           time.push(values[0]);
           events.push(event);
@@ -156,8 +193,20 @@ impl Session {
         .map(|name| (name, start.as_slice())),
       cluster_variable: command.cluster_variable.as_deref(),
     };
-    let mut result = tabdat_stats::fit_cox_intervals(&problem, &options, command.kp, sampling)
-      .map_err(|e| cox_error(e.to_string()))?;
+    let mut result = tabdat_stats::fit_cox_stratified(
+      &problem,
+      &options,
+      command.kp,
+      sampling,
+      command
+        .strata_variable
+        .as_deref()
+        .map(|name| (name, strata.as_slice())),
+    )
+    .map_err(|e| cox_error(e.to_string()))?;
+    if let Some(groups) = &mut result.strata {
+      groups.key_type = key_type;
+    }
     result.all_failures = all_failures;
     self.estimation = Some(EstimationState::CoxFit(Box::new(result.clone())));
     result.ph_diagnostics = None;
@@ -204,16 +253,32 @@ impl Session {
         "prediction requires a successful stcox fit".into(),
       ));
     };
-    if kind == Kind::KpSurvival && state.kp_baseline.is_none() {
+    if kind == Kind::KpSurvival && !state.has_product_limit() {
       return Err(cox_error(
         "predict kpsurvival requires stcox ..., kp".into(),
       ));
     }
-    let curve = if se || command.interval {
-      Some(
-        tabdat_stats::CoxBaselineCurve::new(state, kind, level)
-          .map_err(|e| cox_error(e.to_string()))?,
-      )
+    let strata = state.strata.as_ref().filter(|_| kind != Kind::Xb);
+    // Build uncertainty curves once per fitted stratum. Even an empty
+    // current table must reject unavailable uncertainty or a bad level.
+    let curves = if se || command.interval {
+      let mut curves = std::collections::BTreeMap::new();
+      let mut add = |key| -> Result<(), RuntimeError> {
+        let curve = state
+          .baseline_for(key)
+          .and_then(|b| tabdat_stats::CoxBaselineCurve::from_baseline(b, kind, level))
+          .map_err(|e| cox_error(e.to_string()))?;
+        curves.insert(key, curve);
+        Ok(())
+      };
+      if let Some(s) = strata {
+        for l in &s.levels {
+          add(Some(l.key.as_str()))?;
+        }
+      } else {
+        add(None)?;
+      }
+      Some(curves)
     } else {
       None
     };
@@ -242,6 +307,10 @@ impl Session {
     if residual && !state.all_failures {
       names.push(state.failure_variable.clone());
     }
+    let numeric_count = names.len();
+    if let Some(s) = strata {
+      names.push(s.variable.clone());
+    }
     let missing: Vec<String> = names
       .iter()
       .filter(|n| !dataset.columns.iter().any(|c| c.name == **n))
@@ -250,7 +319,19 @@ impl Session {
     if !missing.is_empty() {
       return Err(RuntimeError::PredictUnknownVariable { variables: missing });
     }
-    for name in &names {
+    if let Some(s) = strata
+      && let Some(ty) = &s.key_type
+      && dataset
+        .columns
+        .iter()
+        .any(|c| c.name == s.variable && &c.data_type != ty)
+    {
+      return Err(cox_error(format!(
+        "prediction requires {:?} with its fitted stratum type {ty}",
+        s.variable
+      )));
+    }
+    for name in &names[..numeric_count] {
       if dataset
         .columns
         .iter()
@@ -279,8 +360,8 @@ impl Session {
       .visit_rows(
         &query,
         |row| {
-          let mut values = Vec::with_capacity(names.len());
-          for j in 0..names.len() {
+          let mut values = Vec::with_capacity(numeric_count);
+          for j in 0..numeric_count {
             let cell = row
               .cell(j)
               .map_err(|_| cox_error("could not read prediction cell".into()))?;
@@ -290,12 +371,26 @@ impl Session {
             };
             values.push(value);
           }
+          let key = if strata.is_some() {
+            let cell = row
+              .cell(numeric_count)
+              .map_err(|_| RuntimeError::PredictFailed)?;
+            let Some(key) =
+              crate::row_conversion::cluster_key(cell).map_err(|e| cox_error(e.into()))?
+            else {
+              output.push((None, None, None));
+              return Ok(());
+            };
+            Some(key)
+          } else {
+            None
+          };
           let event = if residual && state.all_failures {
             Some(1.)
           } else if residual {
             values.pop();
             let cell = row
-              .cell(names.len() - 1)
+              .cell(numeric_count - 1)
               .map_err(|_| RuntimeError::PredictFailed)?;
             match exact_integer_code(cell) {
               Some(0) => Some(0.),
@@ -319,7 +414,13 @@ impl Session {
           } else {
             values.pop()
           };
-          let prediction = if let Some(curve) = &curve {
+          let prediction = if let Some(curves) = &curves {
+            let curve = curves.get(&key.as_deref()).ok_or_else(|| {
+              cox_error(format!(
+                "unseen stratum {:?}",
+                key.as_deref().unwrap_or_default()
+              ))
+            })?;
             let t = time.ok_or(RuntimeError::PredictFailed)?;
             let point = match start {
               Some(a) => curve.between(a, t),
@@ -332,15 +433,21 @@ impl Session {
               (Some(point.value), point.lower, point.upper)
             }
           } else {
-            let point = match start {
-              Some(a) => tabdat_stats::cox_predict_interval(
-                state,
-                &values,
-                a,
-                time.ok_or(RuntimeError::PredictFailed)?,
-                kind,
-              ),
-              None => tabdat_stats::cox_predict_row(state, &values, time, kind),
+            let point = if kind == Kind::Xb {
+              tabdat_stats::cox_predict_row(state, &values, None, kind)
+            } else {
+              let baseline = state
+                .baseline_for(key.as_deref())
+                .map_err(|e| cox_error(e.to_string()))?;
+              match start {
+                Some(a) => baseline.predict_interval(
+                  &values,
+                  a,
+                  time.ok_or(RuntimeError::PredictFailed)?,
+                  kind,
+                ),
+                None => baseline.predict_row(&values, time, kind),
+              }
             }
             .map_err(|e| cox_error(e.to_string()))?;
             (Some(event.map_or(point, |d| d - point)), None, None)

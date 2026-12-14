@@ -251,3 +251,164 @@ fn ph_tests_require_model_information_and_an_identified_time_interaction() {
   fail(&mut s, "estat phtest, log");
   run(&mut s, "predict original, xb");
 }
+
+#[test]
+fn stratified_intervals_preserve_keys_and_individual_rows_across_predictions() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *,(id+start)%2 AS g FROM active""" into prepared"#,
+  );
+  run(&mut s, "label variable start \"Risk begins\"");
+  run(&mut s, "stset stop, failure(event) enter(start)");
+  let ExecutionResult::Cox(fit) = run(&mut s, "stcox x z, strata(g) cluster(id) kp hr") else {
+    panic!()
+  };
+  let strata = fit.strata.as_ref().unwrap();
+  assert_eq!(strata.variable, "g");
+  assert_eq!(strata.levels.len(), 2);
+  assert_eq!(fit.cluster_count, Some(36));
+  check(fit.omnibus_wald.statistic.unwrap(), 1.611_522_525_500_364_2);
+  let saved = s.state();
+  run(&mut s, "drop id");
+  for (name, kind) in [
+    ("index", "xb"),
+    ("h", "cumhaz"),
+    ("surv", "survival"),
+    ("product", "kpsurvival"),
+    ("j", "hazjump"),
+    ("m", "martingale"),
+  ] {
+    run(&mut s, &format!("predict {name}, {kind}"));
+  }
+  let reference = include_str!("../../tabdat-stats/tests/fixtures/cox_intervals/strata/points.csv");
+  let mut checked = 0;
+  for (row, line) in values(&mut s).iter().zip(reference.lines().skip(1)) {
+    for (cell, text) in row[6..].iter().zip(line.split(',').skip(2)) {
+      check(number(cell), text.parse().unwrap());
+      checked += 1;
+    }
+  }
+  assert_eq!(checked, 432);
+  assert_eq!(saved.labels, s.state().labels);
+  assert_eq!(saved.estimation, s.state().estimation);
+  run(&mut s, "replace g = 9 if x > 0");
+  for mode in ["hazjump", "cumhaz", "survival", "kpsurvival", "martingale"] {
+    fail(&mut s, &format!("predict bad, {mode}"));
+  }
+  run(&mut s, "drop g");
+  run(&mut s, "predict index2, xb");
+  fail(&mut s, "predict missing, survival");
+  run(&mut s, "lincom x + z, hr");
+  assert_eq!(saved.estimation, s.state().estimation);
+}
+
+#[test]
+fn stratum_membership_precedes_support_and_preserves_adjacent_decimal_labels() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *,
+    CASE WHEN id=1 THEN NULL WHEN id<19 THEN '9007199254740992.000000000000000001'::DECIMAL(38,18)
+    ELSE '9007199254740992.000000000000000002'::DECIMAL(38,18) END AS g,
+    CASE WHEN id=2 THEN NULL ELSE id END AS unit,
+    CASE WHEN id IN (1,2) THEN 2 ELSE event END AS d FROM active""" into keyed"#,
+  );
+  let ExecutionResult::Cox(fit) = run(
+    &mut s,
+    "stcox stop x z, failure(d) enter(start) strata(g) cluster(unit)",
+  ) else {
+    panic!()
+  };
+  let strata = fit.strata.as_ref().unwrap();
+  assert_eq!(strata.levels.len(), 2);
+  for (i, level) in strata.levels.iter().enumerate() {
+    assert_eq!(
+      level.key,
+      format!("900719925474099200000000000000000{}e-18", i + 1)
+    );
+    assert_eq!(level.observation_count, [32, 36][i]);
+    let expected = include_str!("../../tabdat-stats/tests/fixtures/cox_intervals/observations.csv")
+      .lines()
+      .skip(1)
+      .enumerate()
+      .filter_map(|(j, line)| {
+        let id = line.split(',').nth(3).unwrap().parse::<usize>().unwrap();
+        (id > 2 && usize::from(id >= 19) == i).then_some(j)
+      })
+      .collect::<Vec<_>>();
+    assert_eq!(level.retained_indices, expected);
+  }
+  assert_eq!(fit.cluster_count, Some(34));
+  assert_eq!(fit.observation_count, 68);
+  run(&mut s, "predict h, cumhaz");
+  assert_eq!(
+    values(&mut s)
+      .iter()
+      .filter(|r| r.last() == Some(&CellValue::Null))
+      .count(),
+    2
+  );
+  fail(&mut s, "predict invalid, martingale");
+  run(&mut s, "replace d = 0 if id == 2");
+  run(&mut s, "predict m, martingale");
+  fail(&mut s, "predict kp, kpsurvival");
+}
+
+#[test]
+fn current_key_selects_local_baseline_and_intervals_atomically() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT * FROM (VALUES
+    (1,1,'a'),(1,0,'a'),(2,1,'a'),(1,1,'b'),(2,1,'b'),(3,0,'c'),(1,0,NULL)) t(t,d,g)""" into simple"#,
+  );
+  run(&mut s, "stset t, failure(d)");
+  run(&mut s, "stcox, strata(g) kp");
+  run(&mut s, "predict product, kpsurvival interval");
+  run(&mut s, "predict se, cumhaz se");
+  let rows = values(&mut s);
+  check(number(&rows[0][3]), 2. / 3.);
+  check(number(&rows[3][3]), 0.5);
+  check(number(&rows[5][3]), 1.);
+  check(number(&rows[0][6]), 1. / 3.);
+  check(number(&rows[3][6]), 0.5);
+  check(number(&rows[5][6]), 0.);
+  assert_eq!(
+    &rows[2][3..6],
+    &[CellValue::Float(0.), CellValue::Null, CellValue::Null]
+  );
+  assert!(rows[6][3..].iter().all(|c| *c == CellValue::Null));
+  run(&mut s, "replace g = \"b\" if d == 0");
+  run(&mut s, "predict updated, survival interval");
+  check(number(&values(&mut s)[1][7]), (-0.5_f64).exp());
+  run(&mut s, "replace g = \"other\" if t == 3");
+  fail(&mut s, "predict stale, cumhaz interval");
+  fail(&mut s, "predict stale, kpsurvival se");
+  run(&mut s, "drop g");
+  run(&mut s, "generate g = 1");
+  fail(&mut s, "predict wrong_type, cumhaz");
+}
+
+#[test]
+fn invalid_stratifications_clear_only_the_failed_fit() {
+  let mut s = sample();
+  run(
+    &mut s,
+    r#"sql """SELECT *, (id%2=0) AS g, 'z'::BLOB AS bytes FROM active""" into keys"#,
+  );
+  run(&mut s, "stset stop, enter(start)");
+  for name in ["absent", "x", "stop", "start", "bytes"] {
+    run(&mut s, "stcox x, strata(g)");
+    let sig = run(&mut s, "datasignature");
+    let state = s.state();
+    assert!(parse_command("stcox x, strata(g g)").is_err());
+    assert_eq!(state, s.state());
+    let err = s
+      .execute(parse_command(&format!("stcox x, strata({name})")).unwrap())
+      .unwrap_err();
+    assert!(matches!(err, RuntimeError::StcoxFailed(_)), "{err}");
+    assert!(s.state().estimation.is_none());
+    assert_eq!(sig, run(&mut s, "datasignature"));
+  }
+}

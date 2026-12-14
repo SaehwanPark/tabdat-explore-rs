@@ -29,14 +29,14 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     || parts.missing_condition_expression
   {
     return Err(ParseError::new(
-      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [robust | cluster(group)] [kp]",
+      "stcox expects syntax: stcox <time_var> [xvars], failure(<event>) [enter(start)] [strata(group)] [robust | cluster(group)] [kp]",
     ));
   }
   for option in &mut options {
     option.name.make_ascii_lowercase();
     if !matches!(
       option.name.as_str(),
-      "failure" | "robust" | "kp" | "enter" | "cluster" | "hr" | "nohr"
+      "failure" | "robust" | "kp" | "enter" | "strata" | "cluster" | "hr" | "nohr"
     ) {
       return Err(ParseError::new(format!(
         "stcox unsupported option: {}",
@@ -79,6 +79,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   };
   let entry_variable = variable("enter")?;
   let cluster_variable = variable("cluster")?;
+  let strata_variable = variable("strata")?;
   if cluster_variable.is_some() && options.iter().any(|o| o.name == "robust") {
     return Err(ParseError::new(
       "stcox accepts either robust or cluster(), not both",
@@ -92,6 +93,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
     }
     return Ok(Command::DeclaredStcox {
       command: DeclaredStcoxCommand {
+        strata_variable,
         hazard_ratios,
         predictors: parts.arguments.into_iter().map(|a| a.text).collect(),
         robust: options.iter().any(|o| o.name == "robust"),
@@ -124,6 +126,7 @@ pub(super) fn parse(body: &str) -> Result<Command, ParseError> {
   }
   Ok(Command::Stcox {
     command: StcoxCommand {
+      strata_variable,
       hazard_ratios,
       entry_variable,
       cluster_variable,
