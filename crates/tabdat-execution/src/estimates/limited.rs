@@ -68,7 +68,7 @@ impl Fit<'_> {
       log_likelihood: self.log_likelihood,
       log_likelihood_convention: self
         .log_likelihood
-        .map(|_| "iid_lower_censored_gaussian".into()),
+        .map(|_| TOBIT_LOG_LIKELIHOOD_CONVENTION.into()),
       event_count: None,
       cluster_variable: None,
       cluster_count: None,

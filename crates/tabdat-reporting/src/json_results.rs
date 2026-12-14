@@ -1762,7 +1762,7 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "covariance":"model_based_joint_observed_beta_lnsigma_information", "covariance_correction":1.0,
         "reference_distribution":"asymptotic_standard_normal", "confidence_level":95.0,
         "log_likelihood":result.log_likelihood,
-        "log_likelihood_convention":"gaussian_uncensored_density_and_left_censor_probability",
+        "log_likelihood_convention":tabdat_domain::TOBIT_LOG_LIKELIHOOD_CONVENTION,
         "null_log_likelihood":result.null_log_likelihood,
         "null_model":if result.include_intercept {"intercept_and_scale_refitted_same_sample_bound"}else{"zero_latent_location_scale_refitted_same_sample_bound"},
         "likelihood_ratio":result.likelihood_ratio, "likelihood_ratio_df":result.likelihood_ratio_df,

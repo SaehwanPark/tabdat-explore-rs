@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub const TOBIT_LOG_LIKELIHOOD_CONVENTION: &str =
+  "gaussian_uncensored_density_and_left_censor_probability";
 pub const MAX_STORED_ESTIMATES: usize = 32;
 pub const MAX_COMPARISON_MODELS: usize = 8;
 pub const MAX_COMPARISON_TERMS: usize = 64;
@@ -228,6 +230,29 @@ pub struct SelectionStageReport {
   pub selected_sample: tabdat_stats::EstimationSample,
   pub sigma: f64,
   pub rho: f64,
+}
+
+impl EstimateSnapshot {
+  pub fn selection_stage(&self) -> Option<&SelectionStageReport> {
+    match &self.limited_outcome {
+      Some(LimitedOutcomeDetails::HeckmanTwoStep(s)) => Some(s),
+      _ => None,
+    }
+  }
+
+  /// First-seen probit terms, in their own equation even when a name
+  /// already occurs in the outcome block.
+  pub fn selection_names(models: &[Self]) -> Vec<&str> {
+    let mut names = Vec::new();
+    for s in models.iter().filter_map(Self::selection_stage) {
+      for name in &s.selection_covariance_parameter_names {
+        if !names.contains(&name.as_str()) {
+          names.push(name.as_str());
+        }
+      }
+    }
+    names
+  }
 }
 
 /// Reporting uses retained inference, never refits or current-data reconstruction.

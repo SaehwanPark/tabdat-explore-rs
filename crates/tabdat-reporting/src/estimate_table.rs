@@ -3,7 +3,6 @@
 use std::fmt::Write;
 use tabdat_domain::{
   EstimateSnapshot, EstimateTableResult, LimitedOutcomeDetails, LinearReportSpecification,
-  SelectionStageReport,
 };
 
 fn number(value: Option<f64>) -> String {
@@ -24,13 +23,6 @@ fn row(
     write!(output, "\t{}", value(model).escape_debug()).unwrap();
   }
   output.push('\n');
-}
-
-fn selection(m: &EstimateSnapshot) -> Option<&SelectionStageReport> {
-  match &m.limited_outcome {
-    Some(LimitedOutcomeDetails::HeckmanTwoStep(s)) => Some(s),
-    _ => None,
-  }
 }
 
 fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
@@ -86,23 +78,26 @@ fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
     );
     output.push_str("Tobit uses normal z for coefficients. Joint covariance includes log sigma. The scale ratio has no zero-null test.\n");
   }
-  if !models.iter().any(|m| selection(m).is_some()) {
+  if !models.iter().any(|m| m.selection_stage().is_some()) {
     return;
   }
   row(output, "Selection outcome", models, |m| {
-    selection(m).map_or_else(|| "NA".into(), |s| s.selection_outcome.clone())
+    m.selection_stage()
+      .map_or_else(|| "NA".into(), |s| s.selection_outcome.clone())
   });
   row(output, "Selected rows", models, |m| {
-    selection(m).map_or_else(|| "NA".into(), |s| s.selected_count.to_string())
+    m.selection_stage()
+      .map_or_else(|| "NA".into(), |s| s.selected_count.to_string())
   });
   row(output, "Unselected rows", models, |m| {
-    selection(m).map_or_else(|| "NA".into(), |s| s.unselected_count.to_string())
+    m.selection_stage()
+      .map_or_else(|| "NA".into(), |s| s.unselected_count.to_string())
   });
   row(output, "Selection log likelihood", models, |m| {
-    number(selection(m).map(|s| s.selection_log_likelihood))
+    number(m.selection_stage().map(|s| s.selection_log_likelihood))
   });
   row(output, "Selection exclusions", models, |m| {
-    selection(m).map_or_else(
+    m.selection_stage().map_or_else(
       || "NA".into(),
       |s| {
         if s.excluded_selection_predictors.is_empty() {
@@ -113,19 +108,11 @@ fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
       },
     )
   });
-  let mut names = Vec::new();
-  for s in models.iter().filter_map(selection) {
-    for name in &s.selection_covariance_parameter_names {
-      if !names.contains(name) {
-        names.push(name.clone());
-      }
-    }
-  }
-  for name in names {
+  for name in EstimateSnapshot::selection_names(models) {
     for field in ["coefficient", "standard error", "statistic"] {
       row(output, &format!("Select {name} {field}"), models, |m| {
         number(
-          selection(m)
+          m.selection_stage()
             .and_then(|s| s.selection_coefficients.iter().find(|c| c.name == name))
             .map(|c| match field {
               "coefficient" => c.value,
@@ -137,10 +124,10 @@ fn limited_rows(output: &mut String, models: &[EstimateSnapshot]) {
     }
   }
   row(output, "Two-step sigma", models, |m| {
-    number(selection(m).map(|s| s.sigma))
+    number(m.selection_stage().map(|s| s.sigma))
   });
   row(output, "Two-step rho", models, |m| {
-    number(selection(m).map(|s| s.rho))
+    number(m.selection_stage().map(|s| s.rho))
   });
   output.push_str("Heckman two-step N counts selection rows. The corrected outcome includes the Mills coefficient. Separate probit and outcome blocks use normal z. There is no joint likelihood or cross-equation test.\n");
 }

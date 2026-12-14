@@ -1407,7 +1407,9 @@ impl Session {
             }
           }
         }
-        if parameter_names.len() > MAX_COMPARISON_TERMS {
+        if parameter_names.len() + EstimateSnapshot::selection_names(&models).len()
+          > MAX_COMPARISON_TERMS
+        {
           return Err(failure(
             "comparison union exceeds 64 coefficients; request fewer models",
           ));

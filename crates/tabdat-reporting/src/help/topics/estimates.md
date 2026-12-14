@@ -8,9 +8,29 @@ Installed syntax:
 
 Keep immutable reporting snapshots of successful current OLS, WLS,
 diagonal GLS, 2SLS, logit,
-probit, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
+probit, Tobit, two-step Heckman, Poisson, NB2, explicit-formula NLS, model-based linear or Poisson
 FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and
 compare them without refitting.
+
+After `tobit`, retain the censoring rule, counts and joint beta/log-sigma
+covariance. The scale row gives sigma, its delta SE and their descriptive
+ratio. There is no test of sigma equal to zero.
+
+After `heckman ..., twostep`, N counts eligible selection rows. The outcome
+coefficients include the Mills coefficient. The estimate retains corrected
+outcome covariance and the selection probit as separate blocks with two
+fit-time samples. Selection and outcome names count separately toward
+the 64-term union limit. Only the probit has a log likelihood. There is
+no joint likelihood or cross-equation test. The default joint ML fit
+does not support named reports.
+
+```text
+tobit ycens lnwage, ll(0)
+estimates store cens
+heckman ytrunc lnwage, selectdep(dy) select(lnwage) twostep
+estimates store selected
+estimates table cens selected
+```
 
 After `xtreg ..., be`, N counts jointly finite source rows. Between mean
 rows, R-squared, TSS, RSS and root MSE refer to G equally weighted units.

@@ -13,7 +13,11 @@ heckman y x1, selectdep(d) select(z1 z2) noconstant
 At least one outcome and one selection predictor are required. `d` is numeric
 exact0/1:1 means the outcome is observed/selected. `noconstant` removes the
 intercept from both equations. Robust and cluster covariance, weights, factors,
-named model storage, general tests and prediction uncertainty are unavailable.
+general tests and prediction uncertainty are unavailable.
+For `twostep`, `estimates store NAME` saves both stages for `estimates table`.
+N counts the eligible probit sample. Inspect the selected count and the
+two covariance blocks separately. There is no joint two-step likelihood.
+Named reports are unavailable after the default joint ML fit.
 
 ## Sample and model
 

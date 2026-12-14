@@ -492,3 +492,42 @@ fn two_step_reports_preserve_distinct_samples_inference_and_selection_equation()
     assert_eq!(saved, table);
   }
 }
+
+#[test]
+fn selection_terms_count_separately_toward_the_comparison_union_bound() {
+  let fixture = Fixture::new("exclusion");
+  let mut s = fixture.load();
+  fit(&mut s, true);
+  run(&mut s, "estimates store first");
+  let cols: Vec<_> = (0..59).map(|i| format!("c{i}")).collect();
+  let mut csv = format!("out,{}\n", cols.join(","));
+  for i in 0..70 {
+    let values: Vec<_> = (0..59).map(|j| if i == j { "1" } else { "0" }).collect();
+    csv.push_str(&format!("{},{}\n", i % 7 + 1, values.join(",")));
+  }
+  let path = fixture.0.join("wide.csv");
+  fs::write(&path, csv).unwrap();
+  run(&mut s, &format!("use \"{}\"", path.display()));
+  for (n, label) in [(58, "exact"), (59, "over")] {
+    run(
+      &mut s,
+      &format!("regress out {}, noconstant", cols[..n].join(" ")),
+    );
+    run(&mut s, &format!("estimates store {label}"));
+  }
+  let before = s.state();
+  assert!(
+    fail(&mut s, "estimates table over first")
+      .to_string()
+      .contains("64 coefficients")
+  );
+  let ExecutionResult::EstimateTable(table) = run(&mut s, "estimates table exact first") else {
+    panic!("table")
+  };
+  assert_eq!(table.parameter_names.len(), 61);
+  assert_eq!(
+    tabdat_domain::EstimateSnapshot::selection_names(&table.models),
+    ["intercept", "w", "z"]
+  );
+  assert_eq!(s.state(), before);
+}
