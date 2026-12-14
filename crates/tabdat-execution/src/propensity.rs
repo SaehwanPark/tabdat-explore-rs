@@ -24,6 +24,9 @@ fn match_method(
     PsMatchMethod::Radius { radius } => MatchMethod::Radius {
       radius: parse(radius)?,
     },
+    PsMatchMethod::RadiusWithNearestFallback { radius } => MatchMethod::RadiusWithNearestFallback {
+      radius: parse(radius)?,
+    },
     PsMatchMethod::Kernel { bandwidth } => MatchMethod::Kernel {
       bandwidth: parse(bandwidth)?,
     },

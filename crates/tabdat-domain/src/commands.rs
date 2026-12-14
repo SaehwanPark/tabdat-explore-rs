@@ -772,6 +772,9 @@ pub enum PsMatchMethod {
   Radius {
     radius: String,
   },
+  RadiusWithNearestFallback {
+    radius: String,
+  },
   Kernel {
     bandwidth: String,
   },

@@ -15,6 +15,7 @@ const MAX_STORED_LINKS: usize = 200_000;
 pub enum MatchMethod {
   Nearest,
   Radius { radius: f64 },
+  RadiusWithNearestFallback { radius: f64 },
   Kernel { bandwidth: f64 },
   Strata { initial_blocks: usize, alpha: f64 },
 }
@@ -29,6 +30,9 @@ pub struct Matching {
   pub selected_controls: usize,
   pub matched_treated: usize,
   pub matched_controls: usize,
+  /// Number of treated people with no partner strictly inside the radius.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub fallback_treated: Option<usize>,
   pub pairs: usize,
   pub equal_treated: Contrast,
   /// Radius-only diagnostic. Each link has equal weight on the control side.
@@ -66,6 +70,9 @@ pub struct MatchUnit {
   pub frequency_weight: Option<f64>,
   pub block: Option<usize>,
   pub nearest_gap: Option<f64>,
+  /// Present for treated units when nearest fallback was explicitly requested.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub nearest_fallback: Option<bool>,
   pub control_mean: Option<f64>,
   /// Complete-sample positions of a treated unit's nearest or radius controls.
   pub control_indices: Option<Vec<usize>>,
@@ -290,7 +297,9 @@ fn match_with_grid(
       alpha,
       false,
     )?),
-    MatchMethod::Radius { radius } if !radius.is_finite() || radius <= 0. || radius > 1. => {
+    MatchMethod::Radius { radius } | MatchMethod::RadiusWithNearestFallback { radius }
+      if !radius.is_finite() || radius <= 0. || radius > 1. =>
+    {
       return Err(invalid("requires 0 < radius <= 1"));
     }
     MatchMethod::Kernel { bandwidth } if !bandwidth.is_finite() || bandwidth <= 0. => {
@@ -298,7 +307,11 @@ fn match_with_grid(
     }
     _ => None,
   };
-  let is_radius = matches!(method, MatchMethod::Radius { .. });
+  let fallback_radius = match method {
+    MatchMethod::RadiusWithNearestFallback { radius } => Some(radius),
+    _ => None,
+  };
+  let is_radius = matches!(method, MatchMethod::Radius { .. }) || fallback_radius.is_some();
   let save_links = matches!(method, MatchMethod::Nearest) || is_radius;
   let mut units = Vec::new();
   let (mut tr, mut co) = (Vec::new(), Vec::new());
@@ -323,6 +336,7 @@ fn match_with_grid(
       frequency_weight: is_radius.then_some(0.),
       block: grid.as_ref().and_then(|g| g.block_by_observation[i]),
       nearest_gap: None,
+      nearest_fallback: None,
       control_mean: None,
       control_indices: (t && save_links).then(Vec::new),
     });
@@ -342,12 +356,20 @@ fn match_with_grid(
     if grid.is_none() {
       units[i].nearest_gap = Some(minimum);
     }
+    // Equality lies outside the strict radius. Fall back for this person only,
+    // over the same eligible controls, keeping every exact tie at the minimum.
+    let fallback = fallback_radius.map(|r| minimum >= r);
+    units[i].nearest_fallback = fallback;
     links.clear();
     for &j in &co {
       let d = gap(j);
       let w = match method {
         MatchMethod::Nearest if d == minimum => 1.,
-        MatchMethod::Radius { radius } if d < radius => 1.,
+        MatchMethod::Radius { radius } | MatchMethod::RadiusWithNearestFallback { radius }
+          if d < radius || (fallback == Some(true) && d == minimum) =>
+        {
+          1.
+        }
         MatchMethod::Strata { .. } if units[i].block == units[j].block => 1.,
         MatchMethod::Kernel { bandwidth } => {
           // Divide by the largest Gaussian weight before normalizing. Avoid
@@ -440,6 +462,11 @@ fn match_with_grid(
     selected_controls: co.len(),
     matched_treated: mt.len(),
     matched_controls: mc.len(),
+    fallback_treated: fallback_radius.map(|_| {
+      tr.iter()
+        .filter(|&&i| units[i].nearest_fallback == Some(true))
+        .count()
+    }),
     pairs,
     equal_treated: sample.contrast(false, fixed_se)?,
     pair_frequency: is_radius
@@ -504,6 +531,72 @@ mod tests {
     close(raw.fixed_weight_se.unwrap(), (100. + 1084. / 9_f64).sqrt());
     let err = match_outcomes(&T, &P, &Y, MatchMethod::Radius { radius: 0.125 }, false).unwrap_err();
     assert!(err.to_string().contains("no matched"));
+  }
+
+  #[test]
+  fn nearest_fallback_is_per_person_strict_at_the_boundary_and_obeys_support() {
+    let t = [true, true, false, false, false, false, false];
+    let p = [0.25, 0.8125, 0.125, 0.375, 0.8125, 0.875, 0.9375];
+    let y = [10., 30., 2., 4., 10., 14., 16.];
+    let method = MatchMethod::RadiusWithNearestFallback { radius: 0.125 };
+    let full = match_outcomes(&t, &p, &y, method, false).unwrap();
+    assert_eq!(full.fallback_treated, Some(1));
+    assert_eq!(full.observations[0].nearest_fallback, Some(true));
+    assert_eq!(full.observations[1].nearest_fallback, Some(false));
+    assert!(
+      full.observations[2..]
+        .iter()
+        .all(|u| u.nearest_fallback.is_none())
+    );
+    assert_eq!(full.observations[0].control_indices, Some(vec![2, 3]));
+    assert_eq!(full.observations[1].control_indices, Some(vec![4, 5]));
+    assert_eq!(full.observations[6].status, MatchStatus::Unmatched);
+    assert_eq!(full.equal_treated.difference, 12.5);
+    close(
+      full.equal_treated.fixed_weight_se.unwrap(),
+      (100. + 91. / 12_f64).sqrt(),
+    );
+    let limited = match_outcomes(&t, &p, &y, method, true).unwrap();
+    assert_eq!(limited.fallback_treated, Some(1));
+    assert_eq!(limited.observations[0].control_indices, Some(vec![3]));
+    assert_eq!(limited.observations[1].control_indices, Some(vec![4]));
+    assert_eq!(limited.observations[2].status, MatchStatus::OutsideSupport);
+    assert_eq!(limited.equal_treated.difference, 13.);
+    let plain = match_outcomes(&t, &p, &y, MatchMethod::Radius { radius: 0.125 }, false).unwrap();
+    assert_eq!(plain.fallback_treated, None);
+    assert_eq!(plain.matched_treated, 1);
+    assert_eq!(plain.equal_treated.difference, 18.);
+  }
+
+  #[test]
+  fn nearest_fallback_keeps_radius_weights_and_refuses_invalid_inputs() {
+    let method = MatchMethod::RadiusWithNearestFallback { radius: 0.25 };
+    let b = match_outcomes(&T, &P, &Y, method, false).unwrap();
+    assert_eq!(b.fallback_treated, Some(0));
+    assert_eq!(b.equal_treated.difference, 4.);
+    close(b.pair_frequency.unwrap().difference, -2. / 3.);
+    let narrow = MatchMethod::RadiusWithNearestFallback { radius: 0.01 };
+    let b = match_outcomes(&T, &P, &Y, narrow, false).unwrap();
+    assert_eq!(b.fallback_treated, Some(2));
+    assert_eq!(b.equal_treated.difference, 4.);
+    close(b.pair_frequency.unwrap().difference, -2. / 3.);
+    assert!(match_outcomes(&T, &[0., 0., 1., 1., 1.], &Y, narrow, true).is_err());
+    for radius in [f64::NAN, 0., 1.1, f64::INFINITY] {
+      assert!(
+        match_outcomes(
+          &T,
+          &P,
+          &Y,
+          MatchMethod::RadiusWithNearestFallback { radius },
+          false
+        )
+        .is_err()
+      );
+    }
+    let t: Vec<_> = (0..1000).map(|i| i % 2 == 0).collect();
+    let p: Vec<_> = t.iter().map(|&a| if a { 0. } else { 1. }).collect();
+    let err = match_outcomes(&t, &p, &vec![1.; 1000], narrow, false).unwrap_err();
+    assert!(err.to_string().contains("200000 stored"));
   }
 
   #[test]

@@ -1,6 +1,6 @@
 # psmatch
 
-`psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]`
+`psmatch outcome treatment score, {nearest | radius(#) [fallback(nearest)] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]`
 
 Compare observed outcomes with controls matched on a supplied probability.
 For example, run `logit treated age education`, `predict p, pr` and

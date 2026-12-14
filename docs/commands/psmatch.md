@@ -1,7 +1,7 @@
 # Comparing matched outcomes
 
 ```text
-psmatch outcome treatment score, {nearest | radius(#) | kernel(#) | strata(#) [alpha(#)]} [comsup detail]
+psmatch outcome treatment score, {nearest | radius(#) [fallback(nearest)] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]
 ```
 
 Compare outcomes across two groups using a supplied probability of treatment.

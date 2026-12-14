@@ -444,7 +444,7 @@ fn matching_requires_one_method_and_exposes_supported_options() {
         .contains("psmatch outcome treatment score")
     );
     if flag == "--describe-command" {
-      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 7);
+      assert_eq!(row["data"]["options"].as_array().unwrap().len(), 8);
     }
   }
 }

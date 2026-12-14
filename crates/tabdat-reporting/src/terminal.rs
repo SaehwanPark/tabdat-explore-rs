@@ -2493,6 +2493,9 @@ fn render_psmatch_bootstrap(result: &tabdat_domain::PsMatchBootstrapResult) -> S
     let method = match c.method {
       MatchMethod::Nearest => "Nearest".into(),
       MatchMethod::Radius { radius } => format!("Radius < {radius}"),
+      MatchMethod::RadiusWithNearestFallback { radius } => {
+        format!("Radius < {radius}, nearest fallback")
+      }
       MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel h={bandwidth}"),
       MatchMethod::Strata {
         initial_blocks,
@@ -2544,6 +2547,9 @@ fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
   let method = match b.method {
     MatchMethod::Nearest => "Nearest, equal split across exact ties".to_string(),
     MatchMethod::Radius { radius } => format!("Radius, distance < {radius}"),
+    MatchMethod::RadiusWithNearestFallback { radius } => {
+      format!("Radius, distance < {radius}, nearest fallback with equal shares for ties")
+    }
     MatchMethod::Kernel { bandwidth } => format!("Gaussian kernel, bandwidth {bandwidth}"),
     MatchMethod::Strata {
       initial_blocks,
@@ -2567,6 +2573,13 @@ fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
     b.matched_controls,
     b.selected_controls
   );
+  if let Some(fallback) = b.fallback_treated {
+    let _ = writeln!(
+      out,
+      "Treated using nearest fallback {fallback} of {}",
+      b.selected_treated
+    );
+  }
   if matches!(b.method, MatchMethod::Nearest) {
     let ties = b
       .observations
@@ -2628,6 +2641,7 @@ fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
     );
     for (index, unit) in result.complete_indices.iter().zip(&b.observations) {
       let status = match unit.status {
+        MatchStatus::Matched if unit.nearest_fallback == Some(true) => "matched (nearest fallback)",
         MatchStatus::Matched => "matched",
         MatchStatus::Unmatched => "unmatched",
         MatchStatus::OutsideSupport => "outside",
