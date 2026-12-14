@@ -151,7 +151,7 @@ fn rejects_out_of_scope_use_forms_without_an_active_dataset() {
   }
   assert_eq!(
     session.execute(lazy).unwrap_err().to_string(),
-    "use runtime slice supports only eager local Parquet or CSV loads"
+    "use supports eager local Parquet, CSV and Stata files with CSV options only for CSV"
   );
 
   let uri = Command::Use {
@@ -163,7 +163,7 @@ fn rejects_out_of_scope_use_forms_without_an_active_dataset() {
   };
   assert_eq!(
     session.execute(uri).unwrap_err().to_string(),
-    "use runtime slice supports only eager local Parquet or CSV loads"
+    "use supports eager local Parquet, CSV and Stata files with CSV options only for CSV"
   );
 
   let mut options = fixture.command();
@@ -172,7 +172,7 @@ fn rejects_out_of_scope_use_forms_without_an_active_dataset() {
   }
   assert_eq!(
     session.execute(options).unwrap_err().to_string(),
-    "use runtime slice supports only eager local Parquet or CSV loads"
+    "use supports eager local Parquet, CSV and Stata files with CSV options only for CSV"
   );
 
   let mut header = fixture.command();
@@ -181,7 +181,7 @@ fn rejects_out_of_scope_use_forms_without_an_active_dataset() {
   }
   assert_eq!(
     session.execute(header).unwrap_err().to_string(),
-    "use runtime slice supports only eager local Parquet or CSV loads"
+    "use supports eager local Parquet, CSV and Stata files with CSV options only for CSV"
   );
 
   let mut polars_lazy = fixture.command();
@@ -196,7 +196,7 @@ fn rejects_out_of_scope_use_forms_without_an_active_dataset() {
   }
   assert_eq!(
     session.execute(polars_lazy).unwrap_err().to_string(),
-    "use runtime slice supports only eager local Parquet or CSV loads"
+    "use supports eager local Parquet, CSV and Stata files with CSV options only for CSV"
   );
 
   assert!(session.active_dataset().is_none());

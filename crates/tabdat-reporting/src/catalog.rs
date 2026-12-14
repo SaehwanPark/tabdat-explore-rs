@@ -2159,8 +2159,8 @@ fn get_command_schema(
       }],
       help_topic,
       name: "save".to_string(),
-      options: vec![],
-      syntax: "save filename".to_string(),
+      options: vec![OptionDescriptor { name:"replace".to_string(), required:false }],
+      syntax: "save filename [, replace]".to_string(),
     }),
     "scatter" => Ok(CommandSchemaResult {
       arguments: vec![

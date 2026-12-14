@@ -29,7 +29,10 @@ seeded bootstrap and the chart. It includes independent numerical checks.
 
 - Persistent interactive sessions, readable batch output and sequential scripts.
 - Local eager CSV, Parquet and fixed-width Stata loading into DuckDB, inspection, summaries,
-  frequency tables and bounded data transformations. [Prepare a log price
+  frequency tables and bounded data transformations. [Save labelled Stata data](docs/reference/command-results.md#saving-stata-files)
+  with `save survey.dta` and inspect the restored labels with `label list`.
+  Use `save survey.parquet` for native types or `export survey.csv` for text.
+  [Prepare a log price
   ratio](examples/mma14p1binary/README.md#individual-binary-fit-and-ame-recipes)
   with `generate`. Use `ln` for a natural log and `log` for base ten.
   [Compare observed and

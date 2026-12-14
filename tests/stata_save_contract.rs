@@ -253,3 +253,54 @@ fn stata_save_preserves_the_fit_panel_dictionary_and_file_on_success_and_failure
     ExecutionResult::Lincom(_)
   ));
 }
+
+#[test]
+fn stata_save_is_discoverable_and_reports_located_failure_without_later_effects() {
+  let cmd = tabdat_bin()
+    .args(["--json", "--describe-command", "save"])
+    .output()
+    .unwrap();
+  assert!(cmd.status.success());
+  let schema: Value = serde_json::from_slice(&cmd.stdout).unwrap();
+  assert_eq!(schema["data"]["syntax"], "save filename [, replace]");
+  assert_eq!(
+    schema["data"]["options"],
+    serde_json::json!([{"name":"replace","required":false}])
+  );
+  let help = tabdat_bin()
+    .args(["--json", "--help-topic", "save"])
+    .output()
+    .unwrap();
+  let text: Value = serde_json::from_slice(&help.stdout).unwrap();
+  let text = text["data"]["text"].as_str().unwrap();
+  for part in [".dta", "118", "2,045", "label list", "replace", ".parquet"] {
+    assert!(text.contains(part), "{part}");
+  }
+
+  let dir = TestDir::new();
+  fs::write(
+    dir.path().join("job.td"),
+    format!("use \"{SOURCE}\"\nrun save.td\n"),
+  )
+  .unwrap();
+  fs::write(dir.path().join("save.td"),"sql select id, if(id=1,'',note) as note from active into rows2\nsave checked.dta\nsave never.parquet\n").unwrap();
+  let out = tabdat_bin()
+    .current_dir(dir.path())
+    .args(["--json", "-f", "job.td"])
+    .output()
+    .unwrap();
+  assert_eq!(out.status.code(), Some(1));
+  let lines = std::str::from_utf8(&out.stdout)
+    .unwrap()
+    .lines()
+    .collect::<Vec<_>>();
+  assert_eq!(lines.len(), 3);
+  let failure: Value = serde_json::from_str(lines[2]).unwrap();
+  assert_eq!(failure["error"]["type"], "ScriptError");
+  for label in ["save.td", "row 2, column note", "empty string"] {
+    assert!(lines[2].contains(label), "{}", lines[2]);
+  }
+  for name in ["never.parquet", "checked.dta"] {
+    assert!(!dir.path().join(name).exists());
+  }
+}

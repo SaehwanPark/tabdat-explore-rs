@@ -77,6 +77,11 @@ fn stage_stata(
     })?);
   }
   let bindings = labels::bind(metadata, &positions, &types)?;
+  let tables = metadata
+    .value_sets
+    .iter()
+    .map(labels::Table::prepare)
+    .collect::<Result<Vec<_>, _>>()?;
   let mut observed = 0;
   scan(&mut |row| {
     observed += 1;
@@ -148,6 +153,6 @@ fn stage_stata(
     .and_then(|w| w.finish())
     .map_err(|e| e.to_string())?;
   let mut file = sink.into_inner().map_err(|e| e.to_string())?;
-  labels::write(&mut file, &metadata.value_sets)?;
+  labels::write(&mut file, &tables).map_err(|e| e.to_string())?;
   Ok((stage, output))
 }

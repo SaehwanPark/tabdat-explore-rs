@@ -702,7 +702,7 @@ impl fmt::Display for RuntimeError {
         "{command} requires an active dataset; run use <path> first"
       ),
       Self::UnsupportedUseConfiguration => {
-        formatter.write_str("use runtime slice supports only eager local Parquet or CSV loads")
+        formatter.write_str("use supports eager local Parquet, CSV and Stata files with CSV options only for CSV")
       }
       Self::NonUtf8Path { path } => {
         write!(formatter, "use path is not valid UTF-8: {}", path.display())

@@ -112,65 +112,82 @@ pub(super) fn bind<'a>(
   Ok(bindings)
 }
 
-fn block(set: &ValueLabelSet) -> Result<Vec<u8>, String> {
-  let invalid = |reason: &str| format!("value-label set {}: {reason}", set.name);
-  if !valid_name(&set.name) || set.mappings.is_empty() || set.mappings.len() > 65_536 {
-    return Err(invalid("expected a Stata name and 1 to 65,536 labels"));
-  }
-  let mut sorted = BTreeMap::new();
-  for (value, label) in &set.mappings {
-    let LabelValue::Integer(code) = value else {
-      return Err(invalid("only integer keys can be saved"));
-    };
-    if !LONG.contains(code) || sorted.insert(*code as i32, label).is_some() {
-      return Err(invalid(
-        "keys must be unique, nonmissing Stata long integers",
-      ));
+pub(super) struct Table<'a> {
+  name: &'a str,
+  entries: BTreeMap<i32, &'a str>,
+  length: u32,
+  size: u32,
+}
+
+impl<'a> Table<'a> {
+  pub fn prepare(set: &'a ValueLabelSet) -> Result<Self, String> {
+    let invalid = |reason: &str| format!("value-label set {}: {reason}", set.name);
+    if !valid_name(&set.name) || set.mappings.is_empty() || set.mappings.len() > 65_536 {
+      return Err(invalid("expected a Stata name and 1 to 65,536 labels"));
     }
-    if label.contains('\0') || label.chars().count() > 32_000 {
-      return Err(invalid("NUL or over 32,000 characters in a label"));
+    let mut entries = BTreeMap::new();
+    let mut length = 0u32;
+    for (value, label) in &set.mappings {
+      let LabelValue::Integer(code) = value else {
+        return Err(invalid("only integer keys can be saved"));
+      };
+      if !LONG.contains(code) || entries.insert(*code as i32, label.as_str()).is_some() {
+        return Err(invalid(
+          "keys must be unique, nonmissing Stata long integers",
+        ));
+      }
+      if label.contains('\0') || label.chars().count() > 32_000 {
+        return Err(invalid("NUL or over 32,000 characters in a label"));
+      }
+      length = length
+        .checked_add(label.len() as u32 + 1)
+        .ok_or_else(|| invalid("label text is too large"))?;
     }
+    // n, txtlen, n offsets, n signed codes and NUL-terminated UTF-8 strings.
+    let size = length
+      .checked_add(8 + 8 * entries.len() as u32)
+      .filter(|&size| size <= i32::MAX as u32)
+      .ok_or_else(|| invalid("label table is too large"))?;
+    Ok(Self {
+      name: &set.name,
+      entries,
+      length,
+      size,
+    })
   }
-  let count = sorted.len() as u32;
-  let mut len = 0u32;
-  let mut offsets = Vec::with_capacity(sorted.len());
-  for label in sorted.values() {
-    offsets.push(len);
-    len = len
-      .checked_add(label.len() as u32 + 1)
-      .ok_or_else(|| invalid("label text is too large"))?;
+
+  fn write(&self, out: &mut impl Write) -> io::Result<()> {
+    out.write_all(b"<lbl>")?;
+    out.write_all(&self.size.to_le_bytes())?;
+    let mut name = [0; 129 + 3];
+    name[..self.name.len()].copy_from_slice(self.name.as_bytes());
+    out.write_all(&name)?;
+    out.write_all(&(self.entries.len() as u32).to_le_bytes())?;
+    out.write_all(&self.length.to_le_bytes())?;
+    let mut offset = 0u32;
+    for label in self.entries.values() {
+      out.write_all(&offset.to_le_bytes())?;
+      offset += label.len() as u32 + 1;
+    }
+    for code in self.entries.keys() {
+      out.write_all(&code.to_le_bytes())?;
+    }
+    for label in self.entries.values() {
+      out.write_all(label.as_bytes())?;
+      out.write_all(&[0])?;
+    }
+    out.write_all(b"</lbl>")
   }
-  // n, txtlen, n offsets, n signed codes and NUL-terminated UTF-8 strings.
-  let size = len
-    .checked_add(8 + 8 * count)
-    .filter(|&size| size <= i32::MAX as u32)
-    .ok_or_else(|| invalid("label table is too large"))?;
-  let mut data = b"<lbl>".to_vec();
-  data.extend(size.to_le_bytes());
-  let mut name = [0; 129 + 3];
-  name[..set.name.len()].copy_from_slice(set.name.as_bytes());
-  data.extend(name);
-  data.extend(count.to_le_bytes());
-  data.extend(len.to_le_bytes());
-  for offset in offsets {
-    data.extend(offset.to_le_bytes());
-  }
-  for code in sorted.keys() {
-    data.extend(code.to_le_bytes());
-  }
-  for label in sorted.values() {
-    data.extend(label.as_bytes());
-    data.push(0);
-  }
-  data.extend(b"</lbl>");
-  Ok(data)
 }
 
 const OPEN: &[u8] = b"<value_labels>";
 const CLOSE: &[u8] = b"</value_labels>";
 const END: &[u8] = b"</stata_dta>";
 
-fn install(file: &mut File, blocks: &[Vec<u8>]) -> io::Result<()> {
+pub(super) fn write(file: &mut File, tables: &[Table<'_>]) -> io::Result<()> {
+  if tables.is_empty() {
+    return Ok(());
+  }
   // Release 118 with no dataset label and no timestamp. The header and
   // 14-slot map fit in this prefix even for a single variable and no rows.
   let invalid = || {
@@ -206,8 +223,12 @@ fn install(file: &mut File, blocks: &[Vec<u8>]) -> io::Result<()> {
     return Err(invalid());
   }
   file.seek(SeekFrom::Start(start + OPEN.len() as u64))?;
-  for block in blocks {
-    file.write_all(block)?;
+  {
+    let mut out = io::BufWriter::new(&mut *file);
+    for table in tables {
+      table.write(&mut out)?;
+    }
+    out.flush()?;
   }
   file.write_all(CLOSE)?;
   let end = file.stream_position()?;
@@ -217,12 +238,4 @@ fn install(file: &mut File, blocks: &[Vec<u8>]) -> io::Result<()> {
   file.write_all(&end.to_le_bytes())?;
   file.write_all(&length.to_le_bytes())?;
   file.flush()
-}
-
-pub(super) fn write(file: &mut File, sets: &[ValueLabelSet]) -> Result<(), String> {
-  if sets.is_empty() {
-    return Ok(());
-  }
-  let blocks = sets.iter().map(block).collect::<Result<Vec<_>, _>>()?;
-  install(file, &blocks).map_err(|e| e.to_string())
 }

@@ -2427,7 +2427,7 @@ pub fn render_interactive_help(topic: Option<&str>) -> Result<String, String> {
       "  Panel diagnostics: xtdes/xtdescribe, xtsum\n",
       "  Linear analysis: regress, predict, lincom, test\n",
       "  Mean comparisons: ttest x == 0; ttest x == y; ttest x, by(group) [welch]\n",
-      "  Scripts/files: run <script.td>, save <file.parquet>, export <file.csv>\n",
+      "  Scripts/files: run <script.td>, save <file.parquet|file.dta>, export <file.csv>\n",
       "  Help: help [topic] or ?[topic]; example: help summarize\n",
       "  Leave: exit, quit, or EOF\n",
       "Supported forms/options are bounded; reference topics may include parser-only or future syntax.\n",

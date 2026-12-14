@@ -141,8 +141,9 @@ fn value_label_update_rejects_an_unexpected_trailer_before_modifying_bytes() {
     mappings: vec![(LabelValue::Integer(1), "A".into())],
   }];
   assert!(
-    labels::write(&mut file, &labels)
+    labels::write(&mut file, &[labels::Table::prepare(&labels[0]).unwrap()])
       .unwrap_err()
+      .to_string()
       .contains("layout")
   );
   assert_eq!(fs::read(&target).unwrap(), original);
