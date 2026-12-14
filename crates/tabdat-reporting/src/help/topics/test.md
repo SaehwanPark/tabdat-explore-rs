@@ -1,5 +1,11 @@
 # test
 
+After `qreg`, `test farm hhsize` jointly tests two slopes at one
+conditional quantile. The Wald chi-square uses the full selected
+covariance with one df per independent restriction and no denominator
+df. Clustered fits require fewer restrictions than groups. A singular
+restriction covariance fails. Use `help bootstrap` to compare quantiles.
+
 After `streg` or `stcox`, `test` uses the full fitted covariance for a
 joint Wald chi-square test. For example `test rr_ui dr_ui` tests two
 interactions at once. Constraints apply to PH coefficients on the log

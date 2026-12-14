@@ -13,6 +13,10 @@ Examples:
 - `qreg cost age bmi, quantile(0.25)`
 - `qreg cost age bmi, quantile(0.25) robust`
 - `qreg cost age bmi, quantile(0.25) cluster(household)`
+- `lincom _cons + 45 * age + 25 * bmi`
+- `test age bmi`
+- `predict center, xb interval level(90)`
+- `predict uncertainty, stdp`
 - `predict fitted_quantile`
 - `predict residual, residuals`
 - `export predictions.csv`
@@ -49,8 +53,7 @@ Separate fits do not supply cross-quantile covariance. Use
 paired coefficients for each draw. See `help bootstrap`. The optional
 `bootstrap ..., quantiles(...) contrast(variable)` report supports one
 higher-minus-lower coefficient contrast for exactly two quantiles, with shared
-IID-row or whole-cluster pairs and asymptotic normal inference; it is not a
-general `test`/`lincom` interface for the retained qreg fit. Add
+IID-row or whole-cluster pairs and asymptotic normal inference. Add
 `cluster(unit)` to request whole-cluster resampling. That separate report assumes
 many independent sampled clusters and preserves the active fit.
 
@@ -64,11 +67,24 @@ nonisolated solutions, rank deficiency, insufficient residual spacing and
 nonpositive/overflowing sparsity or uncertainty fail rather than returning an
 approximate successful fit. Runtime is not guaranteed at the numerical limits.
 
-`predict` supports xb (the fitted conditional quantile, default) and residuals
-on current rows. It uses retained coefficients without refitting. Prediction
-column errors preserve data/model state. NULL/NaN/infinity arithmetic follows the
-existing linear prediction contract. Quantile `lincom`, `test`, `estat margins`,
-named estimate storage and prediction intervals are not installed.
+Within one retained quantile, `lincom` estimates an affine combination
+with a two-sided normal test and a 95% confidence interval. `test` uses
+the Wald chi-square with one df per independent restriction. Both use the
+full selected covariance without residual df. Use `intercept` for a fitted
+constant. `_cons` works unless it names a predictor. Zero-variance
+contrasts and singular tests fail. Clustered tests require fewer
+restrictions than groups.
+
+`predict` uses retained coefficients on current rows. Bare xb returns the
+conditional quantile. Residuals subtract it from the current outcome.
+These point operations retain linear SQL NULL, NaN and infinity behavior.
+`stdp` and `xb se` give the standard error of the fitted quantile.
+`xb interval [level(95)]` gives the estimate and pointwise normal limits,
+holding X fixed. Missing or nonfinite predictors yield NULL in uncertainty
+columns. No outcome or cluster key is required. Errors preserve data and
+model state. These limits do not cover future observations or the entire
+curve. See `examples/mma04p2qreg/inference.md`. Named estimate storage
+and `estat margins` remain unavailable.
 
 Pseudo R² is `1 - check_loss/null_check_loss`; the null model uses an empirical
 unconditional quantile and is absent without an intercept. Check loss at the
