@@ -31,22 +31,25 @@ shape <- function(d, controls, endog, excluded, outcome, constant=TRUE) {
 }
 args <- commandArgs(trailingOnly=TRUE)
 options(digits=17)
+stopifnot(length(args) <= 1)
 if (length(args)==1) {
+  emit <- function(x) cat(paste(sprintf("%.17g",x),collapse=","),"\n",sep="")
   d <- read.csv(args[1],na.strings="",check.names=FALSE)
   controls <- c("black","south76","smsa76",paste0("reg",2:9),"smsa66","momdad14",
     "sinmom14","nodaded","nomomed","daded","momed",paste0("famed",1:8))
   f <- shape(subset(d,nlsflt==1),controls,c("grade76","exp76","expsq76"),
     c("col4","age76","agesq76"),"wage76")
   stopifnot(f$n==3010)
-  print(f$score("grade76",.1))
-  print(f$score("exp76",.04))
-  print(f$score(c("grade76","exp76"),c(.1,.04)))
+  emit(f$score("grade76",.1))
+  emit(f$score("exp76",.04))
   forward <- f$score(c("grade76","exp76"),c(.1,.04))
   reverse <- f$score(c("exp76","grade76"),c(.04,.1))
   stopifnot(max(abs(forward-reverse))<1e-11)
-  print(f$score(c("grade76","expsq76"),c(.1,-.001)))
-  for (lev in c(.95,.90,.99)) print(f$interval("grade76",.1,.5,lev))
-  print(f$interval("exp76",.04,.2))
+  emit(forward)
+  emit(reverse)
+  emit(f$score(c("grade76","expsq76"),c(.1,-.001)))
+  for (lev in c(.95,.90,.99)) emit(f$interval("grade76",.1,.5,lev))
+  emit(f$interval("exp76",.04,.2))
 } else {
   d <- read.csv("crates/tabdat-stats/tests/fixtures/robust_ar_data.csv")
   for(const in c(TRUE,FALSE)) {

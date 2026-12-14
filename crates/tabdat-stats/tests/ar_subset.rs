@@ -157,3 +157,41 @@ fn protects_nuisance_rank_and_rejects_invalid_subsets_or_undefined_variance() {
   assert!(test(&p, &["x1".into()], &[2.]).is_err());
   assert!(ci(&p, "x1", 95.).is_err());
 }
+
+#[test]
+fn distinguishes_boundary_fallback_from_flat_target_innovation() {
+  let mut p = fixture(true);
+  // Orthogonal cosines have equal norm. Choose the nuisance concentration
+  // to coincide with qchisq(.95,2) (base R) after the df scaling.
+  let strength = (5.99146454710798_f64 / 65.).sqrt();
+  for i in 0..70 {
+    let basis = |j: usize| (std::f64::consts::TAU * (i * j) as f64 / 70.).cos();
+    p.exogenous[i][0] = basis(1);
+    p.instruments[i] = vec![basis(2), basis(3), basis(4)];
+    p.endogenous[i] = vec![basis(2) + basis(5), strength * basis(3) + basis(6)];
+    p.response[i] = 0.2 * p.endogenous[i][0] + 0.3 * p.endogenous[i][1] + basis(7);
+  }
+  let set = ci(&p, "x1", 95.).unwrap();
+  assert_eq!(set.shape, Shape::AllReal);
+  assert!(set.all_real_conservative_fallback);
+  assert_eq!(ci(&p, "x1", 90.).unwrap().shape, Shape::Bounded);
+  // As in DATA66, two endogenous columns can sum to an instrument
+  // after removing controls. The sole nuisance innovation still has rank.
+  for i in 0..70 {
+    p.endogenous[i][1] += p.instruments[i][1];
+    p.endogenous[i][0] = p.instruments[i][0] - p.endogenous[i][1] - 6.;
+    p.response[i] = 0.2 * p.endogenous[i][0]
+      + 0.3 * p.endogenous[i][1]
+      + (std::f64::consts::TAU * (7 * i) as f64 / 70.).cos();
+  }
+  let set = ci(&p, "x1", 95.).unwrap();
+  assert_eq!(set.shape, Shape::Bounded);
+  let interval = &set.intervals[0];
+  // With a target innovation of zero the remaining target direction is
+  // orthogonal to the nuisance direction. The endpoints follow directly.
+  near(interval.lower.unwrap(), 0.2 - strength);
+  near(interval.upper.unwrap(), 0.2 + strength);
+  for b in [0.2 - strength, 0.2 + strength] {
+    near(test(&p, &["x1".into()], &[b]).unwrap().p_value, 0.05);
+  }
+}

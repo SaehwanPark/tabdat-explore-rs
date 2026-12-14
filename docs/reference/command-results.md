@@ -4809,6 +4809,28 @@ Linear JSON results reuse the supplied statistics without recalculation:
   bounded to exactly two endogenous regressors and two excluded instruments.
   HAC/survey covariance remain unsupported. The retained sample/design/groups
   are used without refits, current-column reads or state mutation.
+- `SubsetAndersonRubinResult` (`estat ar, subset(names) null(values)`)
+  and `SubsetAndersonRubinConfidenceSet` (`estat ar, subset(name) ci [level(95)]`)
+  follow homoskedastic multi-endogenous 2SLS. Both return
+  `test: "anderson_rubin_subset"`, `covariance: "homoskedastic"`,
+  `reference_distribution: "asymptotic_chi_square_upper_bound"`,
+  `weak_iv_robust: true`, `assumptions` and
+  `endogenous_nuisance_policy: "minimize_joint_ratio_under_null"`.
+  `tested_endogenous` follows the request. `nuisance_endogenous` and
+  `excluded_instruments` follow fit order. `observation_count`,
+  `auxiliary_parameter_count` and `auxiliary_residual_df` use the retained
+  full instrument design, including controls and any constant.
+  `degrees_of_freedom` subtracts the number of nuisance slopes from the
+  number of excluded instruments. The test returns matching `null_values`,
+  `statistic` on the chi-square scale and `p_value`. Inversion returns
+  `confidence_level`, `critical_chi_square`, `shape`, `intervals` and
+  `all_real_conservative_fallback`. A strictly negative nuisance direction
+  gives the full line with the flag false. Numerically ambiguous curvature
+  gives the full line with the flag true. Both commands require at least
+  one tested and one unrestricted endogenous coefficient, independent
+  nuisance innovations and positive adjusted residual variance. Failures
+  preserve state. See [the DATA66 example](../../examples/mma04p4ivweak/ar_subset.md)
+  for assumptions and the rank failure.
 - `ProjectedAndersonRubinConfidenceSet`
   (`estat ar, ci coefficient(name) [level(95)]` after a nonrobust multi-endogenous
   2SLS fit): analytic projection of the joint homoskedastic AR nonrejection region

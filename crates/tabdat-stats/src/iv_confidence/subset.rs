@@ -216,6 +216,25 @@ pub fn subset_anderson_rubin_test(
   })
 }
 
+fn degenerate_at_some_null(y: &[f64], x: &[f64]) -> bool {
+  let yy = dot(y, y);
+  if yy <= 1e-24 {
+    return true;
+  }
+  // A target can lie exactly in span(C,Z,W), e.g. schooling when
+  // experience = age - schooling - 6. Then e does not depend on b.
+  let xx = dot(x, x);
+  if xx <= 1e-24 {
+    return false;
+  }
+  let slope = dot(x, y) / xx;
+  y.iter()
+    .zip(x)
+    .map(|(y, x)| (y - slope * x).powi(2))
+    .sum::<f64>()
+    <= 1e-24 * yy
+}
+
 /// Invert the reduced-df subset statistic for one named coefficient. The
 /// older projection of a joint finite-sample F region is a separate command.
 pub fn subset_anderson_rubin_confidence_set(
@@ -247,21 +266,7 @@ pub fn subset_anderson_rubin_confidence_set(
       .map(|row| row[design.targets[0]])
       .collect(),
   )?;
-  // A target can lie exactly in span(C,Z,W), e.g. schooling when
-  // experience = age - schooling - 6. In that case e does not depend on b.
-  let xx = dot(&x.e, &x.e);
-  let yy = dot(&y.e, &y.e);
-  if yy <= 1e-24
-    || (xx > 1e-24 && {
-      let slope = dot(&x.e, &y.e) / xx;
-      y.e
-        .iter()
-        .zip(&x.e)
-        .map(|(y, x)| (y - slope * x).powi(2))
-        .sum::<f64>()
-        <= 1e-24 * yy
-    })
-  {
+  if degenerate_at_some_null(&y.e, &x.e) {
     return Err(invalid(
       "subset AR residual variance degenerates along the tested coefficient",
     ));
