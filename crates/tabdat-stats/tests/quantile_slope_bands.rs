@@ -21,7 +21,7 @@ fn uneven_cluster_sup_t_matches_quantreg_on_the_requested_slope_only() {
   assert_eq!(result.band_method, GRID_SUP_T_METHOD);
   assert!(result.simultaneous_coverage);
   // Independent quantreg simplex refits on 80 common group draws.
-  assert!((result.critical_value - 2.3453408111865892).abs() < 1e-11);
+  assert!((result.critical_value - 2.345_340_811_186_589).abs() < 1e-11);
   assert!((result.ols_coefficient + 0.500964600155790).abs() < 1e-11);
   assert!((result.points[1].lower + 1.099837403695016).abs() < 1e-11);
   assert!((result.points[1].upper - 0.178437000319033).abs() < 1e-11);

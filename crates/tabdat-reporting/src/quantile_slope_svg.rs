@@ -1,3 +1,4 @@
+use crate::scatter_svg::{Domain, label as checked_label, line_ticks, tick};
 use std::fmt::Write;
 use tabdat_stats::{GRID_SUP_T_METHOD, POINTWISE_NORMAL_METHOD, QuantileSlopeBandResult};
 
@@ -18,95 +19,11 @@ pub struct RenderedQuantileSlopeSvg {
   pub height: u32,
 }
 
-fn xml(value: &str) -> Result<String, String> {
-  let mut escaped = String::new();
-  for character in value.chars() {
-    if !(matches!(character, '\t' | '\n' | '\r')
-      || ('\u{20}'..='\u{d7ff}').contains(&character)
-      || ('\u{e000}'..='\u{fffd}').contains(&character)
-      || ('\u{10000}'..='\u{10ffff}').contains(&character))
-    {
-      return Err("plot label contains an invalid XML character".into());
-    }
-    match character {
-      '\t' => escaped.push_str("&#x9;"),
-      '\n' => escaped.push_str("&#xA;"),
-      '\r' => escaped.push_str("&#xD;"),
-      '&' => escaped.push_str("&amp;"),
-      '<' => escaped.push_str("&lt;"),
-      '>' => escaped.push_str("&gt;"),
-      '"' => escaped.push_str("&quot;"),
-      '\'' => escaped.push_str("&apos;"),
-      _ => escaped.push(character),
-    }
-  }
-  Ok(escaped)
-}
-
-fn checked_label(value: &str) -> Result<String, String> {
-  if value.is_empty() || value.chars().count() > 80 {
-    return Err("plot labels must contain 1 to 80 characters".into());
-  }
-  xml(value)
-}
-
-fn tick(value: f64) -> String {
-  if value != 0.0 && (value.abs() < 0.01 || value.abs() >= 1e4) {
-    format!("{value:.2e}")
-  } else {
-    let text = format!("{value:.3}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" {
-      "0".into()
-    } else {
-      text.into()
-    }
-  }
-}
-
-#[derive(Clone, Copy)]
-struct Domain {
-  low: f64,
-  high: f64,
-}
-
 #[derive(Clone, Copy)]
 struct SeriesStyle {
   name: &'static str,
   color: &'static str,
   dash: &'static str,
-}
-
-impl Domain {
-  fn padded(values: impl Iterator<Item = f64>) -> Result<Self, String> {
-    let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
-    for value in values {
-      if !value.is_finite() {
-        return Err("plot coordinates must be finite".into());
-      }
-      low = low.min(value);
-      high = high.max(value);
-    }
-    let span = high - low;
-    if !span.is_finite() || span < 0.0 {
-      return Err("plot range has no finite span".into());
-    }
-    let padding = if span == 0.0 {
-      low.abs().max(1.0) * 0.05
-    } else {
-      span * 0.05
-    };
-    low -= padding;
-    high += padding;
-    if !low.is_finite() || !high.is_finite() || high <= low || !(high - low).is_finite() {
-      return Err("plot range cannot be represented with positive finite padding".into());
-    }
-    Ok(Self { low, high })
-  }
-
-  fn fraction(self, value: f64) -> f64 {
-    (value - self.low) / (self.high - self.low)
-  }
 }
 
 fn map_x(domain: Domain, value: f64) -> f64 {
@@ -226,7 +143,7 @@ pub fn render_quantile_slope_svg(
     };
     let unit = result.cluster_count.map_or_else(
       || "IID row pairs".to_owned(),
-      |g| format!("{g} independent groups"),
+      |g| format!("{g} whole groups"),
     );
     writeln!(
       svg,
@@ -234,18 +151,21 @@ pub fn render_quantile_slope_svg(
       result.replications, result.critical_value
     ).unwrap();
   }
-  for index in 0..=5 {
-    let fraction = f64::from(index) / 5.0;
-    let (x, y) = (
-      LEFT + PLOT_WIDTH * fraction,
-      TOP + PLOT_HEIGHT * (1.0 - fraction),
-    );
-    writeln!(
+  if extended {
+    grid_axes(&mut svg, x_domain, y_domain, &result.quantiles);
+  } else {
+    for index in 0..=5 {
+      let fraction = f64::from(index) / 5.0;
+      let (x, y) = (
+        LEFT + PLOT_WIDTH * fraction,
+        TOP + PLOT_HEIGHT * (1.0 - fraction),
+      );
+      writeln!(
       svg,
       "<path d=\"M{LEFT} {y}h{PLOT_WIDTH}M{x} {TOP}v{PLOT_HEIGHT}\" fill=\"none\" stroke=\"#ddd\"/>"
     )
     .unwrap();
-    writeln!(
+      writeln!(
       svg,
       "<text x=\"{}\" y=\"{}\" text-anchor=\"end\">{}</text><text x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{}</text>",
       LEFT - 8.0,
@@ -255,6 +175,7 @@ pub fn render_quantile_slope_svg(
       tick(x_domain.low + (x_domain.high - x_domain.low) * fraction)
     )
     .unwrap();
+    }
   }
   writeln!(
     svg,
@@ -368,6 +289,52 @@ pub fn render_quantile_slope_svg(
     width: WIDTH,
     height: HEIGHT,
   })
+}
+
+// Show the actual grid. Skip only labels that would overlap, keeping a
+// tick and a full-precision tooltip for every requested quantile.
+fn grid_axes(svg: &mut String, xd: Domain, yd: Domain, quantiles: &[f64]) {
+  let mut edge = 0.;
+  let bottom = TOP + PLOT_HEIGHT;
+  for &tau in quantiles {
+    let x = map_x(xd, tau);
+    let label = tau.to_string();
+    let half = 3.6 * label.len() as f64;
+    writeln!(
+      svg,
+      "<path d=\"M{x} {bottom}v5\" stroke=\"#444\"><title>{label}</title></path>"
+    )
+    .unwrap();
+    if x - half >= edge && x + half < f64::from(WIDTH) {
+      writeln!(
+        svg,
+        "<text class=\"grid-quantile\" x=\"{x}\" y=\"{}\" text-anchor=\"middle\">{label}</text>",
+        bottom + 20.
+      )
+      .unwrap();
+      edge = x + half + 5.;
+    }
+  }
+  let values = line_ticks(yd);
+  let precise = values.windows(2).any(|pair| tick(pair[0]) == tick(pair[1]));
+  for value in values {
+    let y = map_y(yd, value);
+    let label = if precise {
+      format!("{value:e}")
+    } else {
+      tick(value)
+    };
+    let color = if value == 0. { "#899baa" } else { "#e0e5e9" };
+    let fit = if label.len() > 8 {
+      " textLength=\"55\" lengthAdjust=\"spacingAndGlyphs\""
+    } else {
+      ""
+    };
+    writeln!(svg,
+      "<path d=\"M{LEFT} {y}h{PLOT_WIDTH}\" stroke=\"{color}\"/><text x=\"{}\" y=\"{}\" text-anchor=\"end\"{fit}>{label}</text>",
+      LEFT - 8., y + 4.
+    ).unwrap();
+  }
 }
 
 fn write_series(

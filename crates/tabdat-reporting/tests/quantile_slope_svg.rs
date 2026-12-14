@@ -137,6 +137,9 @@ fn simultaneous_svg_marks_only_evaluated_quantiles_and_explains_resampling() {
   assert!(svg.contains("data-simultaneous-coverage=\"true\""));
   assert!(svg.contains("requested quantile grid only"));
   assert!(svg.contains("5 groups on A&amp;B"));
+  assert_eq!(svg.matches("class=\"grid-quantile\"").count(), 2);
+  assert!(svg.contains(">0.25</text>"));
+  assert!(svg.contains(">0.75</text>"));
   assert!(!svg.contains("1.96"));
   data.cluster_variable = None;
   assert!(render_quantile_slope_svg(&data, None).is_err());
