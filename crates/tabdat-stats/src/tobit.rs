@@ -56,9 +56,13 @@ pub struct TobitResult {
   pub predictor_names: Vec<String>,
   pub include_intercept: bool,
   pub lower_limit: f64,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub upper_limit: Option<f64>,
   pub observation_count: usize,
   pub left_censored_count: usize,
   pub uncensored_count: usize,
+  #[serde(default)]
+  pub right_censored_count: usize,
   pub coefficients: Vec<TobitEstimate>,
   pub scale: TobitScale,
   /// Coefficient order (intercept first when present), then lnsigma; correction1.
@@ -85,6 +89,8 @@ pub struct TobitResult {
 pub struct TobitMarginalEffects {
   pub observation_count: usize,
   pub lower_limit: f64,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub upper_limit: Option<f64>,
   pub effects: Vec<TobitEstimate>,
 }
 
@@ -136,6 +142,7 @@ fn evaluate(
   x: &[Vec<f64>],
   y: &[f64],
   lower: f64,
+  upper: Option<f64>,
   response_scale: f64,
   theta: &[f64],
 ) -> Result<Evaluation, StatsError> {
@@ -151,10 +158,18 @@ fn evaluate(
   let mut correction = 0.0;
   for (row, &outcome) in x.iter().zip(y) {
     let index: f64 = row.iter().zip(theta).map(|(a, b)| a * b).sum();
-    let censored = outcome <= lower;
-    let value = if censored { lower } else { outcome } / response_scale;
+    let left_censored = outcome <= lower;
+    let right_censored = !left_censored && upper.is_some_and(|u| outcome >= u);
+    let censored = left_censored || right_censored;
+    let value = if left_censored {
+      lower
+    } else if right_censored {
+      upper.expect("upper limit")
+    } else {
+      outcome
+    } / response_scale;
     let residual = value * gamma - index;
-    let (contribution, first, curvature) = if censored {
+    let (contribution, first, curvature) = if left_censored {
       let probability = normal_cdf(residual);
       if !probability.is_finite() || probability <= 0.0 {
         return Err(failed(
@@ -169,6 +184,21 @@ fn evaluate(
       };
       let mills = normal_pdf(residual) / probability;
       (log_probability, mills, mills * (residual + mills))
+    } else if right_censored {
+      let neg_res = -residual;
+      let probability = normal_cdf(neg_res);
+      if !probability.is_finite() || probability <= 0.0 {
+        return Err(failed(
+          "censor probability is outside the represented numerical range",
+        ));
+      }
+      let log_probability = if neg_res >= 0.0 {
+        (-normal_cdf(residual)).ln_1p()
+      } else {
+        probability.ln()
+      };
+      let mills = normal_pdf(neg_res) / probability;
+      (log_probability, -mills, mills * (neg_res + mills))
     } else {
       let constant = 0.5 * (2.0 * std::f64::consts::PI).ln();
       (
@@ -219,6 +249,7 @@ fn optimize(
   x: &[Vec<f64>],
   y: &[f64],
   lower: f64,
+  upper: Option<f64>,
   response_scale: f64,
   options: &TobitOptions,
 ) -> Result<Solution, StatsError> {
@@ -226,7 +257,7 @@ fn optimize(
   let mut initial = vec![0.0; p];
   initial[p - 1] = 1.0;
   crate::gaussian_mle::maximize(initial, y.len(), options.max_iterations, "tobit", |theta| {
-    evaluate(x, y, lower, response_scale, theta)
+    evaluate(x, y, lower, upper, response_scale, theta)
   })
 }
 
@@ -242,18 +273,31 @@ fn full_design(problem: &EstimationProblem) -> Vec<Vec<f64>> {
     .collect()
 }
 
-/// Fit on the already-selected joint finite sample. Rows at/below the limit
-/// contribute a probability at the LIMIT, not a density at their recorded value.
-/// All-uncensored data are valid Gaussian MLE; all-censored data are unidentified.
+/// Fit on the already-selected joint finite sample. Rows at/below the lower limit
+/// (or at/above the optional upper limit) contribute a probability at the limit,
+/// not a density at their recorded value.
 pub fn fit_tobit(
   problem: &EstimationProblem,
   lower_limit: f64,
   options: &TobitOptions,
 ) -> Result<TobitResult, StatsError> {
+  fit_tobit_limits(problem, lower_limit, None, options)
+}
+
+/// Fit lower-censored or two-limit Gaussian Tobit on the already-selected sample.
+pub fn fit_tobit_limits(
+  problem: &EstimationProblem,
+  lower_limit: f64,
+  upper_limit: Option<f64>,
+  options: &TobitOptions,
+) -> Result<TobitResult, StatsError> {
   problem.validate()?;
-  if !lower_limit.is_finite() || options.max_iterations == 0 {
+  if !lower_limit.is_finite()
+    || upper_limit.is_some_and(|u| !u.is_finite() || u <= lower_limit)
+    || options.max_iterations == 0
+  {
     return Err(invalid(
-      "lower limit must be finite and iteration limit positive",
+      "limits must be finite with lower < upper, and iteration limit positive",
     ));
   }
   if problem.weights.is_some()
@@ -283,9 +327,12 @@ pub fn fit_tobit(
     .iter()
     .filter(|y| **y <= lower_limit)
     .count();
-  if left_censored_count == n {
+  let right_censored_count =
+    upper_limit.map_or(0, |u| problem.response.iter().filter(|y| **y >= u).count());
+  let uncensored_count = n - left_censored_count - right_censored_count;
+  if uncensored_count == 0 {
     return Err(invalid(
-      "all observations are left-censored; no finite regular fit is identified",
+      "all observations are censored; no finite regular fit is identified",
     ));
   }
   let original_x = full_design(problem);
@@ -305,13 +352,28 @@ pub fn fit_tobit(
   let response_scale = problem
     .response
     .iter()
-    .map(|&y| if y <= lower_limit { lower_limit } else { y })
+    .map(|&y| {
+      if y <= lower_limit {
+        lower_limit
+      } else if let Some(u) = upper_limit.filter(|&u| y >= u) {
+        u
+      } else {
+        y
+      }
+    })
     .map(f64::abs)
     .fold(0.0, f64::max);
   if !response_scale.is_finite() || response_scale <= 0.0 {
     return Err(invalid("degenerate response scale"));
   }
-  let solution = optimize(&x, &problem.response, lower_limit, response_scale, options)?;
+  let solution = optimize(
+    &x,
+    &problem.response,
+    lower_limit,
+    upper_limit,
+    response_scale,
+    options,
+  )?;
   let gamma = solution.theta[k];
   let sigma = response_scale / gamma;
   let log_sigma = sigma.ln();
@@ -379,6 +441,7 @@ pub fn fit_tobit(
     &null_x,
     &problem.response,
     lower_limit,
+    upper_limit,
     response_scale,
     options,
   )?;
@@ -403,9 +466,11 @@ pub fn fit_tobit(
     predictor_names: problem.predictor_names.clone(),
     include_intercept: problem.include_intercept,
     lower_limit,
+    upper_limit,
     observation_count: n,
     left_censored_count,
-    uncensored_count: n - left_censored_count,
+    uncensored_count,
+    right_censored_count,
     coefficients,
     scale,
     covariance,
@@ -430,12 +495,23 @@ pub fn fit_tobit(
     result.fitted_uncensored_probabilities.push(probability);
     result.fitted_observed_means.push(mean);
     result.mean_uncensored_probability += probability;
-    let z = (latent - lower_limit) / sigma;
-    let density = normal_pdf(z);
-    for (j, &value) in full.iter().enumerate() {
-      result.mean_probability_gradient[j] += density * value / sigma;
+    if let Some(upper) = upper_limit {
+      let z1 = (lower_limit - latent) / sigma;
+      let z2 = (upper - latent) / sigma;
+      let d1 = normal_pdf(z1);
+      let d2 = normal_pdf(z2);
+      for (j, &value) in full.iter().enumerate() {
+        result.mean_probability_gradient[j] += (d1 - d2) * value / sigma;
+      }
+      result.mean_probability_gradient[k] += z1 * d1 - z2 * d2;
+    } else {
+      let z = (latent - lower_limit) / sigma;
+      let density = normal_pdf(z);
+      for (j, &value) in full.iter().enumerate() {
+        result.mean_probability_gradient[j] += density * value / sigma;
+      }
+      result.mean_probability_gradient[k] -= z * density;
     }
-    result.mean_probability_gradient[k] -= z * density;
   }
   // Divide once: accumulating p/N can round a saturated mean above one.
   result.mean_uncensored_probability /= n as f64;
@@ -475,14 +551,33 @@ pub fn tobit_predict_row(
     .zip(&result.coefficients)
     .map(|(x, b)| x * b.value)
     .sum();
-  let z = (latent - result.lower_limit) / result.scale.value;
-  let probability = normal_cdf(z);
-  let mean = result.lower_limit + result.scale.value * (z * probability + normal_pdf(z));
-  if [latent, z, probability, mean]
-    .iter()
-    .any(|v| !v.is_finite())
-    || mean < result.lower_limit
-  {
+  let (probability, mean) = if let Some(upper) = result.upper_limit {
+    if !upper.is_finite() || upper <= result.lower_limit {
+      return Err(invalid("upper limit must be finite and above lower limit"));
+    }
+    let z1 = (result.lower_limit - latent) / result.scale.value;
+    let z2 = (upper - latent) / result.scale.value;
+    let p_left = normal_cdf(z1);
+    let p_right = normal_cdf(-z2);
+    let prob = (normal_cdf(z2) - p_left).clamp(0.0, 1.0);
+    let m = (result.lower_limit * p_left
+      + upper * p_right
+      + prob * latent
+      + result.scale.value * (normal_pdf(z1) - normal_pdf(z2)))
+    .clamp(result.lower_limit, upper);
+    (prob, m)
+  } else {
+    let z = (latent - result.lower_limit) / result.scale.value;
+    let probability = normal_cdf(z);
+    let mean = result.lower_limit + result.scale.value * (z * probability + normal_pdf(z));
+    if !z.is_finite() || mean < result.lower_limit {
+      return Err(failed(
+        "prediction is non-finite or outside the represented censor-mean range",
+      ));
+    }
+    (probability, mean)
+  };
+  if [latent, probability, mean].iter().any(|v| !v.is_finite()) {
     return Err(failed(
       "prediction is non-finite or outside the represented censor-mean range",
     ));
@@ -542,6 +637,7 @@ pub fn tobit_average_marginal_effects(
   Ok(TobitMarginalEffects {
     observation_count: result.observation_count,
     lower_limit: result.lower_limit,
+    upper_limit: result.upper_limit,
     effects,
   })
 }
@@ -561,20 +657,22 @@ mod tests {
     ];
     let y = [-2.0, -0.8, 0.2, 1.5, 2.7];
     let theta = [0.2, -0.3, 1.4];
-    let e = evaluate(&x, &y, -0.8, 2.7, &theta).unwrap();
-    for j in 0..3 {
-      let h = 1e-5;
-      let mut plus = theta;
-      let mut minus = theta;
-      plus[j] += h;
-      minus[j] -= h;
-      let a = evaluate(&x, &y, -0.8, 2.7, &plus).unwrap();
-      let b = evaluate(&x, &y, -0.8, 2.7, &minus).unwrap();
-      let gradient = (a.log_likelihood - b.log_likelihood) / (2.0 * h);
-      assert!((gradient - e.score[j]).abs() < 1e-8);
-      for i in 0..3 {
-        let information = -(a.score[i] - b.score[i]) / (2.0 * h);
-        assert!((information - e.information[i][j]).abs() < 1e-8);
+    for upper in [None, Some(2.7)] {
+      let e = evaluate(&x, &y, -0.8, upper, 2.7, &theta).unwrap();
+      for j in 0..3 {
+        let h = 1e-5;
+        let mut plus = theta;
+        let mut minus = theta;
+        plus[j] += h;
+        minus[j] -= h;
+        let a = evaluate(&x, &y, -0.8, upper, 2.7, &plus).unwrap();
+        let b = evaluate(&x, &y, -0.8, upper, 2.7, &minus).unwrap();
+        let gradient = (a.log_likelihood - b.log_likelihood) / (2.0 * h);
+        assert!((gradient - e.score[j]).abs() < 1e-8);
+        for i in 0..3 {
+          let information = -(a.score[i] - b.score[i]) / (2.0 * h);
+          assert!((information - e.information[i][j]).abs() < 1e-8);
+        }
       }
     }
   }

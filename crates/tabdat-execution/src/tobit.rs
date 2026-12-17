@@ -12,8 +12,8 @@ impl Session {
     // Existing fit-family convention: a failed new fit clears stale inference,
     // while fitting itself never changes data, column metadata or labels.
     self.estimation = None;
-    if command.upper_limit.is_some() || command.robust || command.cluster_variable.is_some() {
-      return Err(tobit_error("only lower-censored IID model-based Gaussian inference is implemented; upper censoring, robust and cluster options are unavailable".into()));
+    if command.robust || command.cluster_variable.is_some() {
+      return Err(tobit_error("only IID model-based Gaussian inference is implemented; robust and cluster options are unavailable".into()));
     }
     let lower = command
       .lower_limit
@@ -21,6 +21,17 @@ impl Session {
       .ok()
       .filter(|v| v.is_finite())
       .ok_or_else(|| tobit_error("ll() must be a finite numeric lower limit".into()))?;
+    let upper = command
+      .upper_limit
+      .as_deref()
+      .map(|raw| {
+        raw
+          .parse::<f64>()
+          .ok()
+          .filter(|v| v.is_finite())
+          .ok_or_else(|| tobit_error("ul() must be a finite numeric upper limit".into()))
+      })
+      .transpose()?;
     let parameter_count = command.predictors.len() + usize::from(command.include_intercept);
     if !(1..=32).contains(&parameter_count) {
       return Err(tobit_error(
@@ -102,8 +113,13 @@ impl Session {
     .map_err(|e| tobit_error(e.to_string()))?
     .with_intercept(command.include_intercept)
     .with_sample(sample);
-    let result = tabdat_stats::fit_tobit(&problem, lower, &tabdat_stats::TobitOptions::default())
-      .map_err(|e| tobit_error(e.to_string()))?;
+    let result = tabdat_stats::fit_tobit_limits(
+      &problem,
+      lower,
+      upper,
+      &tabdat_stats::TobitOptions::default(),
+    )
+    .map_err(|e| tobit_error(e.to_string()))?;
     self.estimation = Some(EstimationState::TobitFit(Box::new(result.clone())));
     Ok(ExecutionResult::Tobit(Box::new(result)))
   }

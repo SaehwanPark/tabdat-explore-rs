@@ -2271,12 +2271,12 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["convergence_tolerance"] = json!(1e-10);
       (data, "WeibullResult")
     }
-    ExecutionResult::Tobit(result) => (
-      json!({
+    ExecutionResult::Tobit(result) => {
+      let mut data = json!({
         "estimator":"tobit", "distribution":"iid_homoskedastic_gaussian",
         "outcome":result.outcome, "predictors":result.predictor_names,
         "include_intercept":result.include_intercept, "lower_limit":result.lower_limit,
-        "censoring":"recorded_response_at_or_below_lower_limit",
+        "censoring": if result.upper_limit.is_some() { "recorded_response_at_or_outside_limits" } else { "recorded_response_at_or_below_lower_limit" },
         "observation_count":result.observation_count, "left_censored_count":result.left_censored_count,
         "uncensored_count":result.uncensored_count, "sample":result.sample,
         "mean_uncensored_probability":result.mean_uncensored_probability,
@@ -2301,9 +2301,13 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         "convergence_step_normalization":"1_plus_abs_parameter", "convergence_tolerance":1e-10,
         "max_abs_scaled_score":result.max_abs_scaled_score,
         "max_abs_scaled_newton_step":result.max_abs_scaled_newton_step,
-      }),
-      "TobitResult",
-    ),
+      });
+      if let Some(upper) = result.upper_limit {
+        data["upper_limit"] = json!(upper);
+        data["right_censored_count"] = json!(result.right_censored_count);
+      }
+      (data, "TobitResult")
+    }
     ExecutionResult::TobitMarginalEffects(result) => (
       json!({
         "estimator":"tobit", "effect":"average_continuous_observed_censored_mean_derivative",

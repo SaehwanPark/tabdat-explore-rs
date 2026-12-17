@@ -374,7 +374,7 @@ fn prediction_failures_are_atomic_and_failed_new_fits_clear_stale_inference() {
       .to_string()
       .contains("1..32 location parameters")
   );
-  for options in ["robust", "cluster(source_row)", "ul(10)"] {
+  for options in ["robust", "cluster(source_row)", "ul(0)"] {
     let before = s.state();
     let data = rows(&mut s);
     assert!(matches!(
