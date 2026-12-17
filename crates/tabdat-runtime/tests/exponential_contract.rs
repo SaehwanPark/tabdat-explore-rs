@@ -183,6 +183,25 @@ fn exponential_mixing_keeps_the_joint_covariance_and_drops_the_fit_on_boundary_f
       ExecutionResult::Lincom(l)
     );
   }
+  for suffix in ["", " robust", " cluster(site)"] {
+    let opts = format!("dist(exponential) frailty(gamma){suffix}");
+    let ExecutionResult::Exponential(f) =
+      run(&mut s, &format!("streg t x z, failure(event) {opts}"))
+    else {
+      panic!()
+    };
+    assert!(f.inverse_gaussian_frailty.is_none());
+    let frailty = f.gamma_frailty.as_ref().unwrap();
+    assert!(frailty.variance > 0.);
+    let ExecutionResult::Lincom(l) = run(&mut s, "lincom x + lnfrailty") else {
+      panic!()
+    };
+    assert!((l.estimate - f.coefficients[1].value - frailty.log_variance).abs() < 1e-10);
+    let ExecutionResult::HazardContrast(hr) = run(&mut s, "lincom x, hr") else {
+      panic!()
+    };
+    assert!(hr.conditional_on_frailty);
+  }
 }
 
 #[test]

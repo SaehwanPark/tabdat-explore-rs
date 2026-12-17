@@ -1,11 +1,11 @@
-//! Exponential PH with independent mean-one inverse-Gaussian frailty.
+//! Exponential PH with independent mean-one frailty (inverse-Gaussian or gamma).
 use super::*;
 use crate::{
   InverseGaussianFrailty,
   distributions::chi_square_tail,
   estimates::normal_inference,
   gaussian_mle::Solution,
-  inverse_gaussian::{self as ig, Baseline},
+  inverse_gaussian::{self as ig, Baseline, FrailtyDistribution},
   matrix::joint_score_sandwich,
 };
 
@@ -17,6 +17,42 @@ pub fn fit_exponential_inverse_gaussian(
   events: &[f64],
   robust: bool,
   cluster_variable: Option<&str>,
+) -> Result<ExponentialResult, StatsError> {
+  fit_exponential_frailty(
+    problem,
+    failure_variable,
+    events,
+    robust,
+    cluster_variable,
+    FrailtyDistribution::InverseGaussian,
+  )
+}
+
+/// Joint ML of PH coefficients and log variance under unshared mean-one gamma frailty.
+pub fn fit_exponential_gamma(
+  problem: &EstimationProblem,
+  failure_variable: &str,
+  events: &[f64],
+  robust: bool,
+  cluster_variable: Option<&str>,
+) -> Result<ExponentialResult, StatsError> {
+  fit_exponential_frailty(
+    problem,
+    failure_variable,
+    events,
+    robust,
+    cluster_variable,
+    FrailtyDistribution::Gamma,
+  )
+}
+
+fn fit_exponential_frailty(
+  problem: &EstimationProblem,
+  failure_variable: &str,
+  events: &[f64],
+  robust: bool,
+  cluster_variable: Option<&str>,
+  dist: FrailtyDistribution,
 ) -> Result<ExponentialResult, StatsError> {
   problem.validate()?;
   let n = problem.observation_count();
@@ -78,6 +114,7 @@ pub fn fit_exponential_inverse_gaussian(
     .collect();
   let logs: Vec<_> = problem.response.iter().map(|t| t.ln()).collect();
   let solution = ig::optimize(
+    dist,
     &x,
     &logs,
     events,
@@ -86,16 +123,14 @@ pub fn fit_exponential_inverse_gaussian(
     (&start, fit.normalized_log_likelihood),
     problem.include_intercept,
   )?
-  .ok_or_else(|| {
-    failed("no regular positive inverse-Gaussian frailty variance; zero-variance boundary")
-  })?;
+  .ok_or_else(|| failed("no regular positive frailty variance; zero-variance boundary"))?;
   let normalized = solution.evaluation.log_likelihood;
   let log_variance = solution.theta[k];
   let df = fit.likelihood_ratio_df;
   let (null, null_variance) = if df == 0 {
     (normalized, log_variance.exp())
   } else {
-    fit_null(&fit, &logs, events)?
+    fit_null(dist, &fit, &logs, events)?
   };
   let lr = 2. * (normalized - null);
   if !lr.is_finite() || lr < -64. * f64::EPSILON * (1. + normalized.abs() + null.abs()) {
@@ -108,7 +143,7 @@ pub fn fit_exponential_inverse_gaussian(
     .as_ref()
     .and_then(|s| s.cluster_groups.as_deref());
   let mut covariance = if fit.robust {
-    let scores = spell_scores(&solution, &x, &logs, events);
+    let scores = spell_scores(dist, &solution, &x, &logs, events);
     joint_score_sandwich(&solution.inverse, &scores, groups)
   } else {
     solution.inverse
@@ -134,11 +169,12 @@ pub fn fit_exponential_inverse_gaussian(
         .ok_or_else(|| failed("invalid coefficient uncertainty"))
     })
     .collect::<Result<_, _>>()?;
-  fit.inverse_gaussian_frailty = Some(InverseGaussianFrailty::report(
-    log_variance,
-    covariance[k][k],
-    null_variance,
-  )?);
+  let report =
+    InverseGaussianFrailty::report_for(dist, log_variance, covariance[k][k], null_variance)?;
+  match dist {
+    FrailtyDistribution::InverseGaussian => fit.inverse_gaussian_frailty = Some(report),
+    FrailtyDistribution::Gamma => fit.gamma_frailty = Some(report),
+  }
   fit.omnibus_wald = omnibus_wald(
     &beta,
     &covariance,
@@ -179,6 +215,7 @@ pub fn fit_exponential_inverse_gaussian(
 }
 
 fn fit_null(
+  dist: FrailtyDistribution,
   fit: &ExponentialResult,
   logs: &[f64],
   events: &[f64],
@@ -194,6 +231,7 @@ fn fit_null(
   let x = vec![vec![1.; start.len()]; logs.len()];
   let boundary = fit.null_normalized_log_likelihood;
   let candidate = ig::optimize(
+    dist,
     &x,
     logs,
     events,
@@ -209,6 +247,7 @@ fn fit_null(
 }
 
 fn spell_scores(
+  dist: FrailtyDistribution,
   solution: &Solution,
   x: &[Vec<f64>],
   logs: &[f64],
@@ -220,7 +259,7 @@ fn spell_scores(
     .zip(events)
     .map(|((row, t), &event)| {
       let eta: f64 = row.iter().zip(&solution.theta).map(|(v, b)| v * b).sum();
-      let (s, f) = ig::scores(eta + t, log_variance, event);
+      let (s, f) = ig::scores_dist(dist, eta + t, log_variance, event);
       row.iter().map(|v| v * s).chain([f]).collect()
     })
     .collect()

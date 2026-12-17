@@ -1,4 +1,4 @@
-//! Independent mean-one inverse-Gaussian mixing for duration models.
+//! Independent mean-one frailty mixing (inverse-Gaussian and gamma) for duration models.
 use crate::{
   StatsError,
   gaussian_mle::{Evaluation, Solution},
@@ -6,8 +6,23 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
-fn failed(message: &str) -> StatsError {
-  StatsError::EstimationFailed(format!("inverse-Gaussian frailty: {message}"))
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrailtyDistribution {
+  InverseGaussian,
+  Gamma,
+}
+
+impl FrailtyDistribution {
+  fn label(self) -> &'static str {
+    match self {
+      Self::InverseGaussian => "inverse-Gaussian frailty",
+      Self::Gamma => "gamma frailty",
+    }
+  }
+}
+
+fn failed(dist: FrailtyDistribution, message: &str) -> StatsError {
+  StatsError::EstimationFailed(format!("{}: {message}", dist.label()))
 }
 
 /// Mean-one inverse-Gaussian frailty with one independent draw per spell.
@@ -24,18 +39,22 @@ pub struct InverseGaussianFrailty {
 }
 
 impl InverseGaussianFrailty {
-  pub(super) fn report(
+  pub(super) fn report_for(
+    dist: FrailtyDistribution,
     log_variance: f64,
     log_variance_cov: f64,
     null_variance: f64,
   ) -> Result<Self, StatsError> {
     let estimate =
       crate::estimates::normal_inference("lnfrailty".into(), log_variance, log_variance_cov)
-        .ok_or_else(|| failed("invalid log-variance uncertainty"))?;
+        .ok_or_else(|| failed(dist, "invalid log-variance uncertainty"))?;
     let variance = log_variance.exp();
     let standard_error = variance * estimate.standard_error;
     if !standard_error.is_finite() || !variance.is_finite() || variance <= 0.0 {
-      return Err(failed("unrepresentable frailty variance or standard error"));
+      return Err(failed(
+        dist,
+        "unrepresentable frailty variance or standard error",
+      ));
     }
     let interval = estimate
       .confidence_lower
@@ -70,24 +89,46 @@ pub(super) struct MarginalHazard {
 }
 
 impl MarginalHazard {
-  fn new(log_h: f64, log_variance: f64) -> Self {
-    let log_twice_product = (log_h + log_variance) + LN_2;
-    let log_s = 0.5 * (log_twice_product.max(0.0) + (-log_twice_product.abs()).exp().ln_1p());
-    // s = sqrt(1 + 2*variance*H). Rationalizing (s - 1)/variance
-    // keeps the marginal cumulative hazard accurate as variance goes to zero.
-    Self {
-      log_cumulative: (log_h - log_s) + (LN_2 - (-log_s).exp().ln_1p()),
-      log_hazard_adjustment: -log_s,
+  fn new(dist: FrailtyDistribution, log_h: f64, log_variance: f64) -> Self {
+    match dist {
+      FrailtyDistribution::InverseGaussian => {
+        let log_twice_product = (log_h + log_variance) + LN_2;
+        let log_s = 0.5 * (log_twice_product.max(0.0) + (-log_twice_product.abs()).exp().ln_1p());
+        // s = sqrt(1 + 2*variance*H). Rationalizing (s - 1)/variance
+        // keeps the marginal cumulative hazard accurate as variance goes to zero.
+        Self {
+          log_cumulative: (log_h - log_s) + (LN_2 - (-log_s).exp().ln_1p()),
+          log_hazard_adjustment: -log_s,
+        }
+      }
+      FrailtyDistribution::Gamma => {
+        let z = log_h + log_variance;
+        let log_1_plus_u = z.max(0.0) + (-z.abs()).exp().ln_1p();
+        let log_cumulative = if z < -9.21 {
+          let u = z.exp();
+          log_h + (u * (-0.5 + u * (1.0 / 3.0 + u * (-0.25 + 0.2 * u)))).ln_1p()
+        } else {
+          log_1_plus_u.ln() - log_variance
+        };
+        Self {
+          log_cumulative,
+          log_hazard_adjustment: -log_1_plus_u,
+        }
+      }
     }
   }
 
-  pub(super) fn for_prediction(log_h: f64, log_variance: f64) -> Result<Self, StatsError> {
+  pub(super) fn for_prediction_dist(
+    dist: FrailtyDistribution,
+    log_h: f64,
+    log_variance: f64,
+  ) -> Result<Self, StatsError> {
     if !log_variance.is_finite() || !log_variance.exp().is_finite() || log_variance.exp() <= 0.0 {
-      return Err(failed("invalid retained inverse-Gaussian frailty variance"));
+      return Err(failed(dist, "invalid retained frailty variance"));
     }
-    let hazard = Self::new(log_h, log_variance);
+    let hazard = Self::new(dist, log_h, log_variance);
     if !hazard.log_cumulative.is_finite() || !hazard.log_hazard_adjustment.is_finite() {
-      return Err(failed("unrepresentable marginal frailty log hazard"));
+      return Err(failed(dist, "unrepresentable marginal frailty log hazard"));
     }
     Ok(hazard)
   }
@@ -103,34 +144,82 @@ struct RowDerivatives {
   variance_information: f64,
 }
 
-fn row_derivatives(log_h: f64, log_variance: f64, event: f64) -> RowDerivatives {
-  let marginal = MarginalHazard::new(log_h, log_variance);
-  let log_s = -marginal.log_hazard_adjustment;
-  // c is the derivative of marginal H with respect to conditional log(H).
-  // r = 1 - 1/s^2 gives the derivative of log(s) with respect to either log input.
-  let c = (log_h - log_s).exp();
-  let r = -(-2.0 * log_s).exp_m1();
-  let survival_difference = c * (0.5 * log_s).tanh();
-  let event_curvature = 0.5 * event * r * (-2.0 * log_s).exp();
-  let half_rc = 0.5 * r * c;
-  RowDerivatives {
-    cumulative_hazard: marginal.log_cumulative.exp(),
-    log_adjustment: -log_s,
-    log_h_score: event * (1.0 - 0.5 * r) - c,
-    variance_score: survival_difference - 0.5 * event * r,
-    log_h_information: event_curvature + c * (1.0 - 0.5 * r),
-    cross_information: event_curvature - half_rc,
-    variance_information: event_curvature + survival_difference - half_rc,
+fn row_derivatives(
+  dist: FrailtyDistribution,
+  log_h: f64,
+  log_variance: f64,
+  event: f64,
+) -> RowDerivatives {
+  let marginal = MarginalHazard::new(dist, log_h, log_variance);
+  match dist {
+    FrailtyDistribution::InverseGaussian => {
+      let log_s = -marginal.log_hazard_adjustment;
+      // c is the derivative of marginal H with respect to conditional log(H).
+      // r = 1 - 1/s^2 gives the derivative of log(s) with respect to either log input.
+      let c = (log_h - log_s).exp();
+      let r = -(-2.0 * log_s).exp_m1();
+      let survival_difference = c * (0.5 * log_s).tanh();
+      let event_curvature = 0.5 * event * r * (-2.0 * log_s).exp();
+      let half_rc = 0.5 * r * c;
+      RowDerivatives {
+        cumulative_hazard: marginal.log_cumulative.exp(),
+        log_adjustment: -log_s,
+        log_h_score: event * (1.0 - 0.5 * r) - c,
+        variance_score: survival_difference - 0.5 * event * r,
+        log_h_information: event_curvature + c * (1.0 - 0.5 * r),
+        cross_information: event_curvature - half_rc,
+        variance_information: event_curvature + survival_difference - half_rc,
+      }
+    }
+    FrailtyDistribution::Gamma => {
+      let log_1_plus_u = -marginal.log_hazard_adjustment;
+      let z = log_h + log_variance;
+      let (q, p) = if z >= 0.0 {
+        let e = (-z).exp();
+        let q = 1.0 / (1.0 + e);
+        (q, q * e)
+      } else {
+        let e = z.exp();
+        let p = 1.0 / (1.0 + e);
+        (e * p, p)
+      };
+      let hp = (log_h - log_1_plus_u).exp();
+      let (term1, diff) = if z < -9.21 {
+        let u = z.exp();
+        let hu = (log_h + z).exp();
+        let t1 = hu * (0.5 + u * (-2.0 / 3.0 + u * (0.75 - 0.8 * u)));
+        let df = hu * (-0.5 + u * (4.0 / 3.0 + u * (-2.25 + 3.2 * u)));
+        (t1, df)
+      } else {
+        let t1 = (log_1_plus_u - q) * (-log_variance).exp();
+        (t1, t1 - hp * q)
+      };
+      RowDerivatives {
+        cumulative_hazard: marginal.log_cumulative.exp(),
+        log_adjustment: -log_1_plus_u,
+        log_h_score: event * p - hp,
+        variance_score: term1 - event * q,
+        log_h_information: event * q * p + hp * p,
+        cross_information: (event * p - hp) * q,
+        variance_information: diff + event * q * p,
+      }
+    }
   }
 }
 
-pub(super) fn scores(log_h: f64, log_variance: f64, event: f64) -> (f64, f64) {
-  let d = row_derivatives(log_h, log_variance, event);
+pub(super) fn scores_dist(
+  dist: FrailtyDistribution,
+  log_h: f64,
+  log_variance: f64,
+  event: f64,
+) -> (f64, f64) {
+  let d = row_derivatives(dist, log_h, log_variance, event);
   (d.log_h_score, d.variance_score)
 }
 
 #[allow(clippy::needless_range_loop)]
 fn evaluate(
+  dist: FrailtyDistribution,
   x: &[Vec<f64>],
   log_time: &[f64],
   events: &[f64],
@@ -151,6 +240,7 @@ fn evaluate(
     || log_variance.exp() == 0.0
   {
     return Err(failed(
+      dist,
       "shape and frailty variance must be finite and positive",
     ));
   }
@@ -166,7 +256,7 @@ fn evaluate(
     let shape_term = matches!(baseline, Baseline::Weibull { .. }).then_some(&l);
     let eta: f64 = row.iter().zip(params).map(|(v, b)| v * b).sum();
     let log_h = eta + gamma * l;
-    let d = row_derivatives(log_h, log_variance, event);
+    let d = row_derivatives(dist, log_h, log_variance, event);
     let contribution = event * (log_shape + log_h + d.log_adjustment) - d.cumulative_hazard;
     add_compensated(&mut likelihood, &mut likelihood_error, contribution);
     for (i, &z_i) in row.iter().chain(shape_term).enumerate() {
@@ -209,6 +299,7 @@ fn evaluate(
     || information.iter().flatten().any(|v| !v.is_finite())
   {
     return Err(failed(
+      dist,
       "unrepresentable frailty likelihood, score or information",
     ));
   }
@@ -219,7 +310,9 @@ fn evaluate(
   })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn optimize(
+  dist: FrailtyDistribution,
   x: &[Vec<f64>],
   log_time: &[f64],
   events: &[f64],
@@ -247,8 +340,8 @@ pub(super) fn optimize(
       start,
       x.len(),
       max_iterations,
-      "inverse-Gaussian frailty",
-      |params| evaluate(x, log_time, events, baseline, params),
+      dist.label(),
+      |params| evaluate(dist, x, log_time, events, baseline, params),
     ) && candidate.evaluation.log_likelihood > ordinary_likelihood + minimum_improvement
       && best
         .as_ref()
@@ -277,7 +370,8 @@ pub(super) fn optimize(
     // one-sided score at the ordinary fit is consistent with zero variance.
     if !boundary_score.is_finite() || boundary_score > 0.0 {
       return Err(failed(
-        "inverse-Gaussian frailty solver did not establish an interior maximum",
+        dist,
+        "frailty solver did not establish an interior maximum",
       ));
     }
   }
@@ -294,31 +388,36 @@ mod tests {
     let x = vec![vec![0.7, -0.15], vec![1.2, 0.3], vec![1.5, 0.8]];
     let log_time = [-1.4, 0.8, 2.2];
     let events = [0.0, 1.0, 1.0];
-    for log_variance in [-20.0, -0.6, 1.7, 5.6] {
-      for (baseline, params) in [
-        (
-          Baseline::Weibull { log_scale: 1.3 },
-          vec![0.2, -0.4, 1.6, log_variance],
-        ),
-        (Baseline::Exponential, vec![0.2, -0.4, log_variance]),
-      ] {
-        let e = evaluate(&x, &log_time, &events, baseline, &params).unwrap();
-        let delta = 1e-5;
-        for j in 0..params.len() {
-          let mut above = params.clone();
-          let mut below = params.clone();
-          above[j] += delta;
-          below[j] -= delta;
-          let plus = evaluate(&x, &log_time, &events, baseline, &above).unwrap();
-          let minus = evaluate(&x, &log_time, &events, baseline, &below).unwrap();
-          let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
-          assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
-          for i in 0..params.len() {
-            let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
-            assert!(
-              (curvature - e.information[i][j]).abs() < 1e-8,
-              "observed information coordinate ({i}, {j})",
-            );
+    for dist in [
+      FrailtyDistribution::InverseGaussian,
+      FrailtyDistribution::Gamma,
+    ] {
+      for log_variance in [-20.0, -0.6, 1.7, 5.6] {
+        for (baseline, params) in [
+          (
+            Baseline::Weibull { log_scale: 1.3 },
+            vec![0.2, -0.4, 1.6, log_variance],
+          ),
+          (Baseline::Exponential, vec![0.2, -0.4, log_variance]),
+        ] {
+          let e = evaluate(dist, &x, &log_time, &events, baseline, &params).unwrap();
+          let delta = 1e-5;
+          for j in 0..params.len() {
+            let mut above = params.clone();
+            let mut below = params.clone();
+            above[j] += delta;
+            below[j] -= delta;
+            let plus = evaluate(dist, &x, &log_time, &events, baseline, &above).unwrap();
+            let minus = evaluate(dist, &x, &log_time, &events, baseline, &below).unwrap();
+            let slope = (plus.log_likelihood - minus.log_likelihood) / (2.0 * delta);
+            assert!((slope - e.score[j]).abs() < 1e-8, "score coordinate {j}");
+            for i in 0..params.len() {
+              let curvature = (minus.score[i] - plus.score[i]) / (2.0 * delta);
+              assert!(
+                (curvature - e.information[i][j]).abs() < 1e-8,
+                "observed information coordinate ({i}, {j})",
+              );
+            }
           }
         }
       }
@@ -327,15 +426,29 @@ mod tests {
 
   #[test]
   fn marginal_hazards_support_small_variance_and_large_conditional_hazards() {
-    for log_h in [-700.0, -1.4, 8.0, 40.0] {
-      let result = MarginalHazard::for_prediction(log_h, -700.0).unwrap();
-      assert!((result.log_cumulative - log_h).abs() < 1e-13);
-      assert!(result.log_hazard_adjustment.abs() < 1e-13);
+    for dist in [
+      FrailtyDistribution::InverseGaussian,
+      FrailtyDistribution::Gamma,
+    ] {
+      for log_h in [-700.0, -1.4, 8.0, 40.0] {
+        let result = MarginalHazard::for_prediction_dist(dist, log_h, -700.0).unwrap();
+        assert!((result.log_cumulative - log_h).abs() < 1e-13);
+        assert!(result.log_hazard_adjustment.abs() < 1e-13);
+      }
     }
-    let result = MarginalHazard::for_prediction(1000.0, 4.0).unwrap();
+    let result =
+      MarginalHazard::for_prediction_dist(FrailtyDistribution::InverseGaussian, 1000.0, 4.0)
+        .unwrap();
     assert!(result.log_cumulative.exp().is_finite());
     assert!((result.log_cumulative - (0.5 * (1000.0 - 4.0 + LN_2))).abs() < 1e-12);
     assert_eq!((-result.log_cumulative.exp()).exp(), 0.0);
+    let gamma_result =
+      MarginalHazard::for_prediction_dist(FrailtyDistribution::Gamma, 1000.0, 4.0).unwrap();
+    assert!(gamma_result.log_cumulative.exp().is_finite());
+    assert!(
+      ((-gamma_result.log_cumulative.exp()).exp() - (-1004.0 * (-4.0_f64).exp()).exp()).abs()
+        < 1e-18
+    );
   }
 
   #[test]

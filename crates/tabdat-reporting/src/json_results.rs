@@ -29,8 +29,11 @@ fn binary_wald_json(test: Option<&tabdat_domain::BinaryOmnibusWald>) -> Value {
   })
 }
 
-fn add_frailty_predictions(data: &mut Value) {
-  data["frailty"] = json!("inverse_gaussian_unshared_mean_one");
+fn add_frailty_predictions(data: &mut Value, kind: tabdat_stats::FrailtyDistribution) {
+  data["frailty"] = json!(match kind {
+    tabdat_stats::FrailtyDistribution::InverseGaussian => "inverse_gaussian_unshared_mean_one",
+    tabdat_stats::FrailtyDistribution::Gamma => "gamma_unshared_mean_one",
+  });
   data["prediction_scope"] = json!("population_marginal_not_posterior_frailty_effects");
   data["prediction_labels"] = json!({
     "xb": "conditional_ph_index",
@@ -2074,8 +2077,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       data["converged"] = json!(true);
       data["convergence_coordinate_system"] = json!("unit_norm_scaled_design");
       data["convergence_tolerance"] = json!(1e-10);
-      if result.inverse_gaussian_frailty.is_some() {
-        add_frailty_predictions(&mut data);
+      if let Some((kind, _)) = result.frailty_report() {
+        add_frailty_predictions(&mut data, kind);
         if result.hazard_ratios.is_some() {
           data["hazard_ratio_scale"] = json!("one_unit_at_fixed_other_predictors_and_frailty");
         }
@@ -2190,7 +2193,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
         .map(|c| c.name.as_str())
         .chain(std::iter::once("lnshape"))
         .collect::<Vec<_>>();
-      let frailty = result.inverse_gaussian_frailty.is_some();
+      let frailty_kind = result.frailty_report().map(|(k, _)| k);
+      let frailty = frailty_kind.is_some();
       if frailty {
         covariance_parameter_names.push("lnfrailty");
       }
@@ -2216,8 +2220,8 @@ pub fn serialize_execution_result(result: &ExecutionResult) -> Option<String> {
       } else {
         "ph_coefficients_then_lnshape"
       });
-      if frailty {
-        add_frailty_predictions(&mut data);
+      if let Some(kind) = frailty_kind {
+        add_frailty_predictions(&mut data, kind);
       }
       data["reference_distribution"] = json!("asymptotic_standard_normal");
       data["confidence_level"] = json!(95.0);

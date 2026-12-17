@@ -76,6 +76,8 @@ pub struct WeibullResult {
   pub shape: WeibullShape,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub inverse_gaussian_frailty: Option<WeibullFrailty>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub gamma_frailty: Option<WeibullFrailty>,
   /// Full observed inverse or row-score sandwich in PH beta, lnshape and optional lnfrailty order.
   pub covariance_matrix: Vec<Vec<f64>>,
   pub covariance_correction: f64,
@@ -241,7 +243,22 @@ pub fn fit_weibull(
   events: &[f64],
   options: &WeibullOptions,
 ) -> Result<WeibullResult, StatsError> {
-  fit_weibull_model(problem, failure_variable, events, options, false)
+  fit_weibull_model(problem, failure_variable, events, options, None)
+}
+
+impl WeibullResult {
+  pub fn frailty_report(&self) -> Option<(crate::FrailtyDistribution, &WeibullFrailty)> {
+    self
+      .inverse_gaussian_frailty
+      .as_ref()
+      .map(|f| (crate::FrailtyDistribution::InverseGaussian, f))
+      .or_else(|| {
+        self
+          .gamma_frailty
+          .as_ref()
+          .map(|f| (crate::FrailtyDistribution::Gamma, f))
+      })
+  }
 }
 
 /// Fit the same Weibull PH model with unshared inverse-Gaussian frailties.
@@ -252,7 +269,30 @@ pub fn fit_weibull_inverse_gaussian(
   events: &[f64],
   options: &WeibullOptions,
 ) -> Result<WeibullResult, StatsError> {
-  fit_weibull_model(problem, failure_variable, events, options, true)
+  fit_weibull_model(
+    problem,
+    failure_variable,
+    events,
+    options,
+    Some(frailty::FrailtyDistribution::InverseGaussian),
+  )
+}
+
+/// Fit the same Weibull PH model with unshared mean-one gamma frailties.
+/// A regular, positive frailty variance is required for full-model inference.
+pub fn fit_weibull_gamma(
+  problem: &EstimationProblem,
+  failure_variable: &str,
+  events: &[f64],
+  options: &WeibullOptions,
+) -> Result<WeibullResult, StatsError> {
+  fit_weibull_model(
+    problem,
+    failure_variable,
+    events,
+    options,
+    Some(frailty::FrailtyDistribution::Gamma),
+  )
 }
 
 fn fit_weibull_model(
@@ -260,12 +300,13 @@ fn fit_weibull_model(
   failure_variable: &str,
   events: &[f64],
   options: &WeibullOptions,
-  inverse_gaussian: bool,
+  frailty_dist: Option<frailty::FrailtyDistribution>,
 ) -> Result<WeibullResult, StatsError> {
+  let has_frailty = frailty_dist.is_some();
   problem.validate()?;
   let n = problem.observation_count();
   let k = problem.parameter_count();
-  let p = k + 1 + usize::from(inverse_gaussian);
+  let p = k + 1 + usize::from(has_frailty);
   if options.max_iterations == 0 || failure_variable.trim().is_empty() {
     return Err(invalid(
       "iteration limit must be positive and failure name nonempty",
@@ -288,7 +329,7 @@ fn fit_weibull_model(
     || n <= p
     || n.checked_mul(p * p).is_none_or(|v| v > MAX_WEIBULL_WORK)
   {
-    let dimension = if inverse_gaussian {
+    let dimension = if has_frailty {
       "P=K+shape+frailty"
     } else {
       "P=K+shape"
@@ -329,7 +370,7 @@ fn fit_weibull_model(
       "parameter names must be unique and not reserved lnshape",
     ));
   }
-  if inverse_gaussian && names.iter().any(|s| s.eq_ignore_ascii_case("lnfrailty")) {
+  if has_frailty && names.iter().any(|s| s.eq_ignore_ascii_case("lnfrailty")) {
     return Err(invalid(
       "lnfrailty is reserved by the inverse-Gaussian frailty model",
     ));
@@ -375,8 +416,9 @@ fn fit_weibull_model(
     problem.include_intercept,
     options,
   )?;
-  let solution = if inverse_gaussian {
+  let solution = if let Some(dist) = frailty_dist {
     frailty::optimize(
+      dist,
       &x,
       &log_time,
       events,
@@ -385,9 +427,7 @@ fn fit_weibull_model(
       (&ordinary.theta, ordinary.evaluation.log_likelihood),
       problem.include_intercept,
     )?
-    .ok_or_else(|| {
-      failed("no regular positive inverse-Gaussian frailty variance; zero-variance boundary")
-    })?
+    .ok_or_else(|| failed("no regular positive frailty variance; zero-variance boundary"))?
   } else {
     ordinary
   };
@@ -406,7 +446,7 @@ fn fit_weibull_model(
     info[i][k] *= gamma;
     info[k][i] *= gamma;
   }
-  if inverse_gaussian {
+  if has_frailty {
     info[k + 1][k] *= gamma;
     info[k][k + 1] *= gamma;
   }
@@ -416,7 +456,7 @@ fn fit_weibull_model(
     .map(|r| r.iter().map(|v| v / n as f64).collect())
     .collect();
   let mut covariance = choice_information_inverse(&average).map_err(|_| {
-    failed(if inverse_gaussian {
+    failed(if has_frailty {
       "singular joint beta/logshape/logvariance observed information"
     } else {
       "singular joint beta/logshape observed information"
@@ -441,7 +481,8 @@ fn fit_weibull_model(
       let (log_h_score, variance_score) = log_variance.map_or_else(
         || (d - log_h.exp(), None),
         |variance| {
-          let (score, variance_score) = frailty::scores(log_h, variance, d);
+          let dist = frailty_dist.expect("frailty distribution");
+          let (score, variance_score) = frailty::scores_dist(dist, log_h, variance, d);
           (score, Some(variance_score))
         },
       );
@@ -524,8 +565,9 @@ fn fit_weibull_model(
     problem.include_intercept,
     options,
   )?;
-  let (null, null_variance) = if inverse_gaussian {
+  let (null, null_variance) = if let Some(dist) = frailty_dist {
     match frailty::optimize(
+      dist,
       &null_x,
       &log_time,
       events,
@@ -552,7 +594,8 @@ fn fit_weibull_model(
   };
   let frailty_result = log_variance
     .map(|log_variance| {
-      WeibullFrailty::report(log_variance, covariance[k + 1][k + 1], null_variance)
+      let dist = frailty_dist.expect("frailty distribution");
+      WeibullFrailty::report_for(dist, log_variance, covariance[k + 1][k + 1], null_variance)
     })
     .transpose()?;
   // Optimize the normalized objective: its omitted constant is parameter-free,
@@ -581,7 +624,15 @@ fn fit_weibull_model(
     censored_count: n - failures,
     coefficients,
     shape: shape_result,
-    inverse_gaussian_frailty: frailty_result,
+    inverse_gaussian_frailty: matches!(
+      frailty_dist,
+      Some(frailty::FrailtyDistribution::InverseGaussian)
+    )
+    .then(|| frailty_result.clone())
+    .flatten(),
+    gamma_frailty: matches!(frailty_dist, Some(frailty::FrailtyDistribution::Gamma))
+      .then_some(frailty_result)
+      .flatten(),
     covariance_matrix: covariance,
     covariance_correction: correction,
     log_likelihood: normalized - normalization,
@@ -590,9 +641,7 @@ fn fit_weibull_model(
     null_normalized_log_likelihood: null_normalized,
     likelihood_ratio: lr,
     likelihood_ratio_df: df,
-    likelihood_ratio_p_value: (!options.robust
-      && df > 0
-      && (!inverse_gaussian || null_variance > 0.0))
+    likelihood_ratio_p_value: (!options.robust && df > 0 && (!has_frailty || null_variance > 0.0))
       .then(|| chi_square_tail(lr, df)),
     omnibus_wald: omnibus,
     iterations: solution.iterations,
@@ -676,8 +725,8 @@ pub fn weibull_predict_row(
   if !log_h.is_finite() {
     return Err(failed("unrepresentable log cumulative hazard"));
   }
-  let value = if let Some(frailty) = &result.inverse_gaussian_frailty {
-    let marginal = frailty::MarginalHazard::for_prediction(log_h, frailty.log_variance)?;
+  let value = if let Some((dist, frailty)) = result.frailty_report() {
+    let marginal = frailty::MarginalHazard::for_prediction_dist(dist, log_h, frailty.log_variance)?;
     match kind {
       WeibullPredictionKind::Xb => unreachable!(),
       WeibullPredictionKind::Hazard => {

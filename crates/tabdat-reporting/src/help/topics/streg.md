@@ -1,7 +1,7 @@
 # streg
 
 Fit an exponential model with
-`streg time_var [xvars], failure(event_var) dist(exponential) [frailty(invgauss)] [robust | cluster(group)] [hr | nohr] [noconstant]`.
+`streg time_var [xvars], failure(event_var) dist(exponential) [frailty(invgauss|gamma)] [robust | cluster(group)] [hr | nohr] [noconstant]`.
 After `stset` omit `time_var` and `failure()`. For a single constant rate
 use `streg, dist(exponential)`. With `noconstant` give at least one predictor.
 Choose `hr` to display hazard ratios in predictor order. `nohr` selects
@@ -45,7 +45,7 @@ Wald is unavailable. No observation weights or delayed entry.
 
 Additional forms
 
-`streg time_var xvars, failure(event_var) dist(weibull) [robust noconstant] [frailty(invgauss)]`
+`streg time_var xvars, failure(event_var) dist(weibull) [robust noconstant] [frailty(invgauss|gamma)]`
 or `streg time_var xvars, failure(event_var) dist(gompertz) [robust noconstant]`.
 Weibull and Gompertz require at least one explicit predictor.
 
@@ -80,7 +80,7 @@ implies positive survival mass at infinity: do not force the tail to0 or call it
 identified causal cure. Hazard units are inverse recorded time; gamma rescales
 inversely with time units. Density/normalized likelihood conventions match above.
 
-Use `frailty(invgauss)` with `dist(exponential)` or `dist(weibull)`.
+Use `frailty(invgauss)` or `frailty(gamma)` with `dist(exponential)` or `dist(weibull)`.
 It fits one independent, mean-one inverse-Gaussian multiplier per spell.
 The joint covariance adds `lnfrailty` after the PH coefficients and any
 Weibull `lnshape`. Clustering an exponential fit groups the scores only.

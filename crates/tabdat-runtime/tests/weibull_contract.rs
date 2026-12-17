@@ -511,3 +511,89 @@ fn weibull_inverse_gaussian_frailty_is_opt_in_and_predictions_are_marginal() {
   assert!(s.state().estimation.is_none());
   assert_eq!(run(&mut s, "datasignature"), signature);
 }
+
+#[test]
+fn weibull_gamma_frailty_is_opt_in_and_predictions_are_marginal() {
+  let f = Fixture::new();
+  let mut s = f.load();
+  // On this fixture, gamma frailty hits the zero-variance boundary and fails cleanly.
+  assert!(matches!(
+    fail(
+      &mut s,
+      "streg spell reprate age, failure(censor1) dist(weibull) frailty(gamma)"
+    ),
+    RuntimeError::StregFailed(_)
+  ));
+
+  // On a dataset with genuine heterogeneity, gamma frailty fits and predicts marginally.
+  let dir = std::env::temp_dir().join(format!(
+    "tabdat-weibull-gamma-{}-{}",
+    std::process::id(),
+    NEXT.fetch_add(1, Ordering::Relaxed)
+  ));
+  fs::create_dir(&dir).unwrap();
+  let csv_path = dir.join("gamma.csv");
+  let time = [
+    0.4137, 0.2409, 0.4461, 2.9388, 1.2569, 0.6604, 1.1457, 10.4277, 3.5000, 0.5464, 4.0499,
+    0.1609, 8.9727, 0.3495, 1.3811, 1.3670, 1.6233, 1.2808, 0.4017, 9.8567, 0.3559, 0.0977, 2.2558,
+    3.7598, 3.5557, 2.3729, 0.8518, 0.4381, 0.1181, 0.7249, 0.9388, 0.0902, 4.4971, 0.1214, 3.0021,
+    3.3158, 13.9598, 5.7049, 2.9951, 0.2377, 1.9383, 1.1173, 0.3798, 0.9377, 1.9952, 9.4010,
+    2.9566, 0.1526, 0.4249, 0.4423, 1.9784, 0.6045, 0.0686, 3.0755, 2.2328, 1.7090, 0.0472, 0.0610,
+    0.5812, 1.5503, 2.9971, 1.3534, 1.5067, 0.0488, 4.1771, 2.6037, 2.3011, 0.1386, 0.1803, 0.8628,
+    0.3807, 0.5433, 0.8277, 3.2298, 0.8289, 5.5870, 0.1007, 1.8799, 0.0994, 0.6240,
+  ];
+  let event = [
+    1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0,
+    1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0,
+    0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1,
+  ];
+  let x1 = [
+    0.5855, 0.7095, -0.1093, -0.4535, 0.6059, -1.8180, 0.6301, -0.2762, -0.2842, -0.9193, -0.1162,
+    1.8173, 0.3706, 0.5202, -0.7505, 0.8169, -0.8864, -0.3316, 1.1207, 0.2987, 0.7796, 1.4558,
+    -0.6443, -1.5531, -1.5977, 1.8051, -0.4816, 0.6204, 0.6121, -0.1623, 0.8119, 2.1968, 2.0492,
+    1.6324, 0.2543, 0.4912, -0.3241, -1.6621, 1.7677, 0.0258, 1.1285, -2.3804, -1.0603, 0.9371,
+    0.8545, 1.4607, -1.4131, 0.5674, 0.5832, -1.3068, -0.5404, 1.9477, 0.0536, 0.3517, -0.6710,
+    0.2780, 0.6912, 0.8238, 2.1451, -2.3469, 0.1496, -1.3425, 0.5533, 1.5900, -0.5869, -1.8324,
+    0.8881, 1.5935, 0.5169, -1.2957, 0.0546, -0.7846, -1.0494, 2.3305, 1.4027, 0.9426, 0.8263,
+    -0.8115, 0.4762, 1.0213,
+  ];
+  let x2 = [
+    1, 1, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1,
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1,
+    1, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0,
+  ];
+  let mut csv = String::from("t,event,x1,x2\n");
+  for i in 0..80 {
+    csv.push_str(&format!("{},{},{},{}\n", time[i], event[i], x1[i], x2[i]));
+  }
+  fs::write(&csv_path, csv).unwrap();
+  let mut sg = Session::new();
+  run(&mut sg, &format!("use \"{}\"", csv_path.display()));
+  let ExecutionResult::Weibull(r) = run(
+    &mut sg,
+    "streg t x1 x2, failure(event) dist(weibull) frailty(gamma)",
+  ) else {
+    panic!("Weibull")
+  };
+  assert!(r.inverse_gaussian_frailty.is_none());
+  let frailty = r.gamma_frailty.as_ref().unwrap();
+  assert!(frailty.variance > 0.0);
+  assert_eq!(r.covariance_matrix.len(), r.coefficients.len() + 2);
+  for (target, kind) in [
+    ("gamma_hazard", "hazard"),
+    ("gamma_cumhaz", "cumhaz"),
+    ("gamma_survival", "survival"),
+  ] {
+    run(&mut sg, &format!("predict {target}, {kind}"));
+  }
+  let actual = rows(&mut sg);
+  for target in ["gamma_hazard", "gamma_cumhaz", "gamma_survival"] {
+    let column = index(&sg, target);
+    assert!(
+      actual[1..]
+        .iter()
+        .any(|row| !matches!(row[column], CellValue::Null))
+    );
+  }
+  let _ = fs::remove_dir_all(&dir);
+}

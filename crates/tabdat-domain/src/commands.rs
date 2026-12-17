@@ -1177,11 +1177,12 @@ pub enum StregDistribution {
   Exponential,
 }
 
-/// Optional frailty distribution for the bounded Weibull extension.
+/// Optional unshared frailty distribution for exponential and Weibull PH models.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StregFrailty {
   InverseGaussian,
+  Gamma,
 }
 
 /// Entry-zero exponential, Weibull or Gompertz PH. One-way clustering

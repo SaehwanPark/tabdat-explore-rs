@@ -74,12 +74,12 @@ impl<'a> PhInference<'a> {
     match self {
       Self::Weibull(r) => {
         terms.push(("lnshape", r.shape.log_value));
-        if let Some(frailty) = &r.inverse_gaussian_frailty {
+        if let Some((_, frailty)) = r.frailty_report() {
           terms.push(("lnfrailty", frailty.log_variance));
         }
       }
       Self::Exponential(r) => {
-        if let Some(frailty) = &r.inverse_gaussian_frailty {
+        if let Some((_, frailty)) = r.frailty_report() {
           terms.push(("lnfrailty", frailty.log_variance));
         }
       }
@@ -167,8 +167,8 @@ impl<'a> PhInference<'a> {
       log_hazard_ratio,
       conditional_on_failure_count: matches!(self, Self::Cox(r) if r.ties == crate::CoxTies::Exactp),
       conditional_on_frailty: match self {
-        Self::Weibull(r) => r.inverse_gaussian_frailty.is_some(),
-        Self::Exponential(r) => r.inverse_gaussian_frailty.is_some(),
+        Self::Weibull(r) => r.frailty_report().is_some(),
+        Self::Exponential(r) => r.frailty_report().is_some(),
         _ => false,
       },
       confidence_level: fit.confidence_level,

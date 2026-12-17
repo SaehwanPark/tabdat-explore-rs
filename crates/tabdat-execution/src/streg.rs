@@ -173,15 +173,17 @@ impl Session {
           robust: command.robust,
           ..Default::default()
         };
-        let mut result = if command.frailty.is_some() {
-          tabdat_stats::fit_weibull_inverse_gaussian(
+        let mut result = match command.frailty {
+          Some(StregFrailty::InverseGaussian) => tabdat_stats::fit_weibull_inverse_gaussian(
             &problem,
             &command.failure_variable,
             &events,
             &options,
-          )
-        } else {
-          tabdat_stats::fit_weibull(&problem, &command.failure_variable, &events, &options)
+          ),
+          Some(StregFrailty::Gamma) => {
+            tabdat_stats::fit_weibull_gamma(&problem, &command.failure_variable, &events, &options)
+          }
+          None => tabdat_stats::fit_weibull(&problem, &command.failure_variable, &events, &options),
         }
         .map_err(|e| streg_error(e.to_string()))?;
         result.all_failures = all_failures;
@@ -214,10 +216,10 @@ impl Session {
         Ok(ExecutionResult::Gompertz(Box::new(result)))
       }
       StregDistribution::Exponential => {
-        let fit = if command.frailty.is_some() {
-          tabdat_stats::fit_exponential_inverse_gaussian
-        } else {
-          tabdat_stats::fit_exponential
+        let fit = match command.frailty {
+          Some(StregFrailty::InverseGaussian) => tabdat_stats::fit_exponential_inverse_gaussian,
+          Some(StregFrailty::Gamma) => tabdat_stats::fit_exponential_gamma,
+          None => tabdat_stats::fit_exponential,
         };
         let mut result = fit(
           &problem,
@@ -310,7 +312,7 @@ impl Session {
     let mut names = predictors.clone();
     let timed = command.kind != PredictKind::Xb
       && !(command.kind == PredictKind::Hazard
-        && matches!(state, EstimationState::ExponentialFit(s) if s.inverse_gaussian_frailty.is_none()));
+        && matches!(state, EstimationState::ExponentialFit(s) if s.frailty_report().is_none()));
     if timed {
       names.push(time_variable.clone());
     }
