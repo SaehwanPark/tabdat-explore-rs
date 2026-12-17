@@ -3,6 +3,8 @@
 ## Use and develop TabDat
 
 - [Project overview and quickstart](../README.md)
+- [User manual (GitHub Pages)](https://saehwanpark.github.io/tabdat-explore-rs/)
+- [Supported mathematical & statistical features](reference/statistical-features.md)
 - [Graduate lab with included data, diagnostics, estimates and exports](../examples/graduate/README.md)
 - [Current capabilities and guarantees](../SPEC.md)
 - [CLI, scripts and interactive editing](guides/cli-and-editor.md)
