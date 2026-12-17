@@ -319,7 +319,9 @@ pub use estimates::{
   CoefficientEstimate, CovarianceMatrix, CovarianceType, EstimationDiagnostics, FitStatistics,
   NormalEstimate,
 };
-pub use fixed_effects::{FixedEffect, FixedEffectsResult, UnitEffectsFTest, fit_fixed_effects};
+pub use fixed_effects::{
+  FixedEffect, FixedEffectsResult, MundlakTest, UnitEffectsFTest, fit_fixed_effects,
+};
 pub use hausman_taylor::{HausmanTaylorResult, HausmanTaylorRole, fit_hausman_taylor};
 pub use heckman::{
   HeckmanPredictionKind, HeckmanTwoStepResult, MAX_HECKMAN_OBSERVATIONS, MAX_HECKMAN_PARAMETERS,

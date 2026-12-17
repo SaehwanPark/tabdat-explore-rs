@@ -3277,6 +3277,20 @@ fn fixed_effects_result_data(state: &tabdat_domain::FixedEffectsState) -> Value 
   if let Some(reason) = &result.unit_effects_f_test_unavailable_reason {
     data["unit_effects_f_test_unavailable_reason"] = json!(reason);
   }
+  if let Some(test) = &result.mundlak_test {
+    data["mundlak_test"] = json!({
+      "null":"unit-mean coefficients are zero (correlated random effects)",
+      "f_statistic":Number::from_f64(test.f_statistic),
+      "df_num":test.df_num,
+      "df_denom":test.df_denom,
+      "p_value":Number::from_f64(test.p_value),
+      "tested_variables":test.tested_variables,
+      "reference":"cluster_robust_mundlak_wald"
+    });
+  }
+  if let Some(reason) = &result.mundlak_test_unavailable_reason {
+    data["mundlak_test_unavailable_reason"] = json!(reason);
+  }
   data
 }
 

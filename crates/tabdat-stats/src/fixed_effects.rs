@@ -30,6 +30,17 @@ pub struct UnitEffectsFTest {
   pub p_value: f64,
 }
 
+/// Cluster-robust Mundlak (1978) correlated random effects Wald F test
+/// of H0: unit-mean coefficients = 0 in the augmented pooled OLS model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MundlakTest {
+  pub f_statistic: f64,
+  pub df_num: usize,
+  pub df_denom: usize,
+  pub p_value: f64,
+  pub tested_variables: Vec<String>,
+}
+
 /// One-way within fit, with optional classical inference under the retained normalization.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FixedEffectsResult {
@@ -59,6 +70,11 @@ pub struct FixedEffectsResult {
   /// Why the conventional pooled-versus-within F test was not reported.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub unit_effects_f_test_unavailable_reason: Option<String>,
+  /// Cluster-robust Mundlak (1978) correlated random effects Wald F test.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub mundlak_test: Option<MundlakTest>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub mundlak_test_unavailable_reason: Option<String>,
 }
 
 fn normalized_level_model(
@@ -181,6 +197,116 @@ fn unit_effects_f_test(
       df_num,
       df_denom,
       p_value,
+    }),
+    None,
+  )
+}
+
+fn mundlak_unit_effects_test(
+  problem: &EstimationProblem,
+  entity_variable: &str,
+  effects: &[FixedEffect],
+  group_index: &[usize],
+) -> (Option<MundlakTest>, Option<String>) {
+  let unavailable = |reason: &str| (None, Some(reason.to_owned()));
+  let g = effects.len();
+  if g < 2 {
+    return unavailable("the retained panel has fewer than two units for a cluster-robust test");
+  }
+  let n = problem.observation_count();
+  let k = problem.predictor_names.len();
+  let mut varying = Vec::new();
+  let mut tested_variables = Vec::new();
+  for j in 0..k {
+    let mut min_m = f64::INFINITY;
+    let mut max_m = f64::NEG_INFINITY;
+    for unit in effects {
+      let m = unit.predictor_means[j];
+      min_m = min_m.min(m);
+      max_m = max_m.max(m);
+    }
+    if max_m - min_m > 1e-12 * (1.0 + max_m.abs().max(min_m.abs())) {
+      varying.push(j);
+      tested_variables.push(problem.predictor_names[j].clone());
+    }
+  }
+  let q = varying.len();
+  if q == 0 {
+    return unavailable("no predictor has between-unit variation for the Mundlak test");
+  }
+  if q >= g {
+    return unavailable("too few panel units relative to tested unit means");
+  }
+  if n <= 1 + k + q {
+    return unavailable("insufficient observations for the Mundlak augmented regression");
+  }
+  let mut aug_names = problem.predictor_names.clone();
+  for &j in &varying {
+    aug_names.push(format!("__mundlak_mean_{}", problem.predictor_names[j]));
+  }
+  let aug_design: Vec<Vec<f64>> = problem
+    .design_matrix
+    .iter()
+    .zip(group_index)
+    .map(|(row, &unit_idx)| {
+      let mut r = row.clone();
+      for &j in &varying {
+        r.push(effects[unit_idx].predictor_means[j]);
+      }
+      r
+    })
+    .collect();
+  let Ok(mut aug_problem) = EstimationProblem::new(
+    problem.outcome.clone(),
+    aug_names,
+    problem.response.clone(),
+    aug_design,
+  ) else {
+    return unavailable("could not construct Mundlak augmented problem");
+  };
+  aug_problem.include_intercept = true;
+  let unit_keys: Vec<String> = group_index
+    .iter()
+    .map(|&idx| effects[idx].key.clone())
+    .collect();
+  aug_problem.sample = Some(crate::EstimationSample {
+    total_observations: n,
+    dropped_observations: 0,
+    retained_indices: (0..n).collect(),
+    weights: None,
+    cluster_groups: Some(unit_keys),
+  });
+  let Ok(aug_fit) = fit_least_squares_with_options(
+    &aug_problem,
+    &LeastSquaresOptions {
+      covariance_type: CovarianceType::Cluster(entity_variable.to_owned()),
+    },
+  ) else {
+    return unavailable("Mundlak augmented regression could not be estimated");
+  };
+  let total_params = 1 + k + q;
+  let mut r_matrix = vec![vec![0.0; total_params]; q];
+  for (row_idx, r_row) in r_matrix.iter_mut().enumerate() {
+    r_row[1 + k + row_idx] = 1.0;
+  }
+  let rhs = vec![0.0; q];
+  let Ok(test) =
+    PostEstimationModel::from_least_squares(&aug_fit).test_linear_hypothesis(&r_matrix, &rhs)
+  else {
+    return unavailable("Mundlak cluster-robust Wald test is rank-deficient");
+  };
+  let p_value =
+    f_distribution_survival_probability(test.f_statistic, test.df_num as f64, test.df_denom as f64);
+  if !test.f_statistic.is_finite() || !p_value.is_finite() {
+    return unavailable("Mundlak cluster-robust Wald test is nonfinite");
+  }
+  (
+    Some(MundlakTest {
+      f_statistic: test.f_statistic,
+      df_num: test.df_num,
+      df_denom: test.df_denom,
+      p_value,
+      tested_variables,
     }),
     None,
   )
@@ -374,6 +500,8 @@ pub fn fit_fixed_effects(
   let singleton_groups = members.iter().filter(|rows| rows.len() == 1).count();
   let (unit_effects_f_test, unit_effects_f_test_unavailable_reason) =
     unit_effects_f_test(problem, &within, g);
+  let (mundlak_test, mundlak_test_unavailable_reason) =
+    mundlak_unit_effects_test(problem, entity_variable, &effects, &group_index);
   let (normalized_level, normalized_level_unavailable_reason) =
     match normalized_level_model(&within, common_intercept, &grand_x) {
       Ok(model) => (Some(model), None),
@@ -394,6 +522,8 @@ pub fn fit_fixed_effects(
     singleton_groups,
     unit_effects_f_test,
     unit_effects_f_test_unavailable_reason,
+    mundlak_test,
+    mundlak_test_unavailable_reason,
   })
 }
 
@@ -432,5 +562,60 @@ mod tests {
         .unwrap_err()
         .contains("negative variance")
     );
+  }
+
+  #[test]
+  fn mundlak_cluster_robust_unit_effects_test_matches_r() {
+    let y = [
+      3.672494, 6.724182, 5.375756, 4.662485, 3.861256, 4.723812, 3.253936, 4.028576, 7.439628,
+      8.385592, 6.693405, 6.289860, -3.308720, -3.200833, -2.443320, -3.102693, 5.908222, 6.929198,
+      5.168984, 3.596640, 1.711634, 5.766858, 3.708953, 3.161253, -4.285203, -3.168041, -5.001001,
+      -5.778548, -3.109730, -1.972720, -3.870061, -1.400928, -2.204549, -1.133353, 2.892801,
+      -0.108070, 1.503024, 5.413742, 1.255868, 1.007339, -1.779467, -5.113184, -1.485743,
+      -5.025213, 5.774054, 6.127108, 6.587574, 9.237621, -3.132005, -2.138970, -2.061155,
+      -2.537190, 1.133765, 0.018352, 1.524731, -0.206572, 0.994328, 0.410868, 0.537187, 3.347481,
+    ];
+    let x1 = [
+      0.989091, 1.987729, 2.291913, 2.911251, 2.304429, 1.202866, 2.453687, 1.216474, 3.791391,
+      3.819433, 2.837516, 1.736333, -2.039129, -2.155174, -0.538051, -1.863498, 2.046208, 2.858502,
+      1.953473, 0.786481, 0.401298, 2.050686, 0.661333, 0.562328, -1.061014, -0.761055, -1.486433,
+      -2.102843, -1.294152, -1.116233, -2.250160, -1.280023, -2.675962, -2.377925, 0.032051,
+      -0.647795, -0.567972, 1.120589, -0.498144, -1.339937, -1.290109, -2.236918, -1.097531,
+      -2.666966, 1.410647, 1.120664, 1.193686, 1.642222, -2.125832, -1.443406, -0.871994,
+      -1.396697, -0.730124, -0.678345, -0.493615, -1.147944, -0.440609, -0.984890, -0.757965,
+      0.729967,
+    ];
+    let x2 = [
+      0.186346, -0.852189, 0.642667, 0.706515, 1.286454, -0.703653, 1.454849, -1.076983, 0.085503,
+      0.050143, 0.510339, -0.906114, -0.056851, -0.353075, 0.141126, -0.232689, 0.602868, 1.188810,
+      1.448173, 1.109343, 0.565631, -1.354352, -1.354640, -0.963790, 2.698141, 1.876915, 2.886574,
+      1.294060, 1.085099, 0.226899, 1.427002, -1.134937, -0.020713, -1.418461, -0.982254, 0.826768,
+      -2.724808, -2.947940, -1.192807, -2.688355, -2.278758, -0.139293, -1.682203, -1.084668,
+      -2.345641, -2.447785, -3.566365, -4.129251, 0.047258, 0.537733, 0.508491, 0.844758,
+      -1.092897, 0.044318, -1.405406, -0.154009, 0.046324, -0.112572, -1.292950, -0.352078,
+    ];
+    let entities: Vec<String> = (0..60).map(|i| format!("{}", i / 4 + 1)).collect();
+    let design: Vec<Vec<f64>> = x1.iter().zip(x2).map(|(&a, b)| vec![a, b]).collect();
+    let mut problem =
+      EstimationProblem::new("y", vec!["x1".into(), "x2".into()], y.to_vec(), design).unwrap();
+    problem.sample = Some(crate::EstimationSample {
+      total_observations: 60,
+      dropped_observations: 0,
+      retained_indices: (0..60).collect(),
+      weights: None,
+      cluster_groups: Some(entities),
+    });
+    let clustered = fit_fixed_effects(&problem, "id", true).unwrap();
+    assert!(clustered.unit_effects_f_test.is_none());
+    let mundlak = clustered.mundlak_test.as_ref().expect("mundlak test");
+    assert_eq!(mundlak.df_num, 2);
+    assert_eq!(mundlak.df_denom, 14);
+    assert_eq!(mundlak.tested_variables, vec!["x1", "x2"]);
+    assert!(
+      (mundlak.f_statistic - 12.716843532429).abs() < 1e-4,
+      "got {}",
+      mundlak.f_statistic
+    );
+    assert!((mundlak.p_value - 0.000710926250).abs() < 1e-6);
   }
 }
