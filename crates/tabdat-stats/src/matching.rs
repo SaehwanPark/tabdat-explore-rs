@@ -1,5 +1,6 @@
 //! Descriptive outcome contrasts on supplied scores. The optional working
 //! standard errors hold the score, sample, assignment and reuse weights fixed.
+use crate::distributions::normal_cdf;
 use crate::error::StatsError;
 use crate::matrix::add_compensated;
 use crate::propensity::{Balance, ScoreSplit, partition, sum, validate_scores};
@@ -59,6 +60,12 @@ pub struct Contrast {
   pub largest_control_share: f64,
   pub fixed_weight_se: Option<f64>,
   pub difference_over_se: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub abadie_imbens_se: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub abadie_imbens_z: Option<f64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub abadie_imbens_p_value: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +273,9 @@ impl MatchedSample<'_> {
         .filter(|&s| s > 0.)
         .map(|s| finite(difference / s))
         .transpose()?,
+      abadie_imbens_se: None,
+      abadie_imbens_z: None,
+      abadie_imbens_p_value: None,
     })
   }
 }
@@ -370,6 +380,8 @@ fn match_with_grid(
   }
   let mut pairs = 0;
   let mut corrections = vec![0.; units.len()];
+  let mut k2 = vec![0.; units.len()];
+  let mut k2_corrections = vec![0.; units.len()];
   let mut links = Vec::with_capacity(co.len());
   for &i in &tr {
     let gap = |j: usize| (scores[i] - scores[j]).abs();
@@ -439,6 +451,7 @@ fn match_with_grid(
       control.partners += 1;
       control.status = MatchStatus::Matched;
       add_compensated(&mut control.weight, &mut corrections[j], w);
+      add_compensated(&mut k2[j], &mut k2_corrections[j], w * w);
       add_compensated(&mut matched, &mut correction, w * outcomes[j]);
     }
     let unit = &mut units[i];
@@ -485,6 +498,25 @@ fn match_with_grid(
   } else {
     (None, Uncertainty::ByUnit)
   };
+  let mut equal_treated = sample.contrast(false, fixed_se)?;
+  if nearest && mt.len() >= 2 && co.len() >= 3 {
+    let ai_se = abadie_imbens_att_se(
+      scores,
+      outcomes,
+      &units,
+      &mt,
+      &mc,
+      &co,
+      &k2,
+      equal_treated.difference,
+    )?;
+    equal_treated.abadie_imbens_se = Some(ai_se);
+    if ai_se > 0. {
+      let z = finite(equal_treated.difference / ai_se)?;
+      equal_treated.abadie_imbens_z = Some(z);
+      equal_treated.abadie_imbens_p_value = Some(2. * normal_cdf(-z.abs()));
+    }
+  }
   Ok(Matching {
     method,
     common_support,
@@ -500,13 +532,100 @@ fn match_with_grid(
         .count()
     }),
     pairs,
-    equal_treated: sample.contrast(false, fixed_se)?,
+    equal_treated,
     pair_frequency: is_radius
       .then(|| sample.contrast(true, Uncertainty::ByUnit))
       .transpose()?,
     stratification,
     observations: units,
   })
+}
+
+/// Abadie-Imbens (2006) analytical variance for nearest-neighbor ATT matching
+/// with replacement, using J=2 within-control-group nearest neighbors for
+/// conditional outcome variance sigma_0^2(S_i).
+#[allow(clippy::too_many_arguments)]
+fn abadie_imbens_att_se(
+  scores: &[f64],
+  outcomes: &[f64],
+  units: &[MatchUnit],
+  mt: &[usize],
+  mc: &[usize],
+  co: &[usize],
+  k2: &[f64],
+  att: f64,
+) -> Result<f64, StatsError> {
+  let nt = mt.len() as f64;
+  let mut treated_var = 0.;
+  let mut treated_corr = 0.;
+  for &i in mt {
+    let y0_hat = units[i].control_mean.expect("matched treated control mean");
+    let diff = outcomes[i] - y0_hat - att;
+    add_compensated(&mut treated_var, &mut treated_corr, diff * diff);
+  }
+
+  let mut sorted_co: Vec<(f64, usize)> = co.iter().map(|&idx| (scores[idx], idx)).collect();
+  sorted_co.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+  let mut pos_by_idx = vec![usize::MAX; units.len()];
+  for (pos, &(_, idx)) in sorted_co.iter().enumerate() {
+    pos_by_idx[idx] = pos;
+  }
+
+  let mut control_var = 0.;
+  let mut control_corr = 0.;
+  for &j in mc {
+    let km = units[j].weight * nt;
+    let weight_factor = km * km - k2[j];
+    if weight_factor <= 0. {
+      continue;
+    }
+    let pos = pos_by_idx[j];
+    let s0 = scores[j];
+    let mut left = pos.checked_sub(1);
+    let mut right = (pos + 1 < sorted_co.len()).then_some(pos + 1);
+    let mut sum_y = 0.;
+    let mut sum_y_corr = 0.;
+    let mut count = 0usize;
+    let mut d2 = f64::INFINITY;
+    loop {
+      let dl = left.map(|l| (s0 - sorted_co[l].0).abs());
+      let dr = right.map(|r| (sorted_co[r].0 - s0).abs());
+      let take_left = match (dl, dr) {
+        (Some(l), Some(r)) => l <= r,
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        (None, None) => break,
+      };
+      let d = if take_left { dl.unwrap() } else { dr.unwrap() };
+      if count >= 2 && d > d2 {
+        break;
+      }
+      let nb_idx = if take_left {
+        let p = left.unwrap();
+        left = p.checked_sub(1);
+        sorted_co[p].1
+      } else {
+        let p = right.unwrap();
+        right = (p + 1 < sorted_co.len()).then_some(p + 1);
+        sorted_co[p].1
+      };
+      add_compensated(&mut sum_y, &mut sum_y_corr, outcomes[nb_idx]);
+      count += 1;
+      if count == 2 {
+        d2 = d;
+      }
+    }
+    let mean_y = sum_y / count as f64;
+    let resid = outcomes[j] - mean_y;
+    let sigma2_0 = (count as f64 / (count + 1) as f64) * resid * resid;
+    add_compensated(
+      &mut control_var,
+      &mut control_corr,
+      weight_factor * sigma2_0,
+    );
+  }
+  let var = (treated_var + control_var) / (nt * nt);
+  finite(var.max(0.).sqrt())
 }
 
 #[cfg(test)]
@@ -790,5 +909,39 @@ mod tests {
         match_outcomes(&t, &vec![0.5; n], &vec![1.; n], MatchMethod::Nearest, false).unwrap_err();
       assert!(err.to_string().contains(why));
     }
+  }
+
+  #[test]
+  fn abadie_imbens_analytical_se_matches_r_with_reuse_and_ties() {
+    let t = [
+      true, true, true, true, true, false, false, false, false, false, false,
+    ];
+    let s = [
+      0.20, 0.22, 0.45, 0.46, 0.80, 0.10, 0.21, 0.21, 0.44, 0.70, 0.90,
+    ];
+    let y = [10., 12., 15., 14., 20., 4., 6., 8., 9., 11., 13.];
+    let res = match_outcomes(&t, &s, &y, MatchMethod::Nearest, false).unwrap();
+    let c = &res.equal_treated;
+    assert!((c.difference - 5.2).abs() < 1e-12);
+    assert!((c.abadie_imbens_se.unwrap() - 0.827848617401).abs() < 1e-10);
+    assert!((c.abadie_imbens_z.unwrap() - 6.281341649543).abs() < 1e-10);
+    assert!((c.abadie_imbens_p_value.unwrap() - 0.000000000336).abs() < 1e-12);
+
+    // Non-nearest methods do not emit Abadie-Imbens analytical SEs.
+    let kern = match_outcomes(&t, &s, &y, MatchMethod::Kernel { bandwidth: 0.1 }, false).unwrap();
+    assert!(kern.equal_treated.abadie_imbens_se.is_none());
+    let rad = match_outcomes(&t, &s, &y, MatchMethod::Radius { radius: 0.2 }, false).unwrap();
+    assert!(rad.equal_treated.abadie_imbens_se.is_none());
+
+    // Fewer than 3 controls leaves Abadie-Imbens SE undefined.
+    let small = match_outcomes(
+      &[true, true, false, false],
+      &[0.2, 0.8, 0.1, 0.9],
+      &[5., 7., 2., 3.],
+      MatchMethod::Nearest,
+      false,
+    )
+    .unwrap();
+    assert!(small.equal_treated.abadie_imbens_se.is_none());
   }
 }
