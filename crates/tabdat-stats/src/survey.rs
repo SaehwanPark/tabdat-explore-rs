@@ -55,6 +55,7 @@ pub struct SurveyEstimates {
 pub struct SurveyDesign {
   weights: Vec<f64>,
   strata: Vec<Vec<Vec<usize>>>,
+  stratum_fpc_factors: Vec<f64>,
   summary: SurveySummary,
 }
 
@@ -86,10 +87,20 @@ impl SurveyDesign {
     psus: &[String],
     strata: Option<&[String]>,
   ) -> Result<Self, StatsError> {
+    Self::new_with_fpc(weights, psus, strata, None)
+  }
+
+  pub fn new_with_fpc(
+    weights: Vec<f64>,
+    psus: &[String],
+    strata: Option<&[String]>,
+    fpc: Option<&[f64]>,
+  ) -> Result<Self, StatsError> {
     let n = weights.len();
     if !(1..=MAX_SURVEY_ROWS).contains(&n)
       || psus.len() != n
       || strata.is_some_and(|h| h.len() != n)
+      || fpc.is_some_and(|f| f.len() != n)
     {
       return Err(invalid(format!(
         "survey design requires 1..{MAX_SURVEY_ROWS} aligned rows"
@@ -98,6 +109,13 @@ impl SurveyDesign {
     if weights.iter().any(|v| !v.is_finite() || *v <= 0.) {
       return Err(invalid(
         "all survey weights must be finite and strictly positive",
+      ));
+    }
+    if let Some(f) = fpc
+      && f.iter().any(|v| !v.is_finite() || *v <= 0.)
+    {
+      return Err(invalid(
+        "all survey fpc values must be finite and strictly positive",
       ));
     }
     let population_size = finite(sum(weights.iter().copied()))?;
@@ -120,6 +138,35 @@ impl SurveyDesign {
         "Taylor linearization requires at least two PSUs in each sampled stratum",
       ));
     }
+    let stratum_fpc_factors = if let Some(fpc_values) = fpc {
+      let mut factors = Vec::with_capacity(strata.len());
+      for stratum in &strata {
+        let mh = stratum.len() as f64;
+        let first_idx = stratum[0][0];
+        let v0 = fpc_values[first_idx];
+        for psu in stratum {
+          for &row_idx in psu {
+            let v = fpc_values[row_idx];
+            if (v - v0).abs() > 1e-12 * v0.abs().max(1.0) {
+              return Err(invalid("survey fpc must be constant within each stratum"));
+            }
+          }
+        }
+        let factor = if v0 <= 1.0 {
+          1.0 - v0
+        } else if v0 >= mh {
+          1.0 - mh / v0
+        } else {
+          return Err(invalid(
+            "survey fpc must be in (0, 1] or >= stratum PSU count",
+          ));
+        };
+        factors.push(factor.max(0.0));
+      }
+      factors
+    } else {
+      vec![1.0; strata.len()]
+    };
     let summary = SurveySummary {
       observation_count: n,
       population_size,
@@ -132,6 +179,7 @@ impl SurveyDesign {
     Ok(Self {
       weights,
       strata,
+      stratum_fpc_factors,
       summary,
     })
   }
@@ -164,8 +212,9 @@ impl SurveyDesign {
     let p = columns.len();
     let mut covariance = vec![vec![0.; p]; p];
     let mut corrections = covariance.clone();
-    for stratum in &self.strata {
+    for (stratum_idx, stratum) in self.strata.iter().enumerate() {
       let m = stratum.len() as f64;
+      let fpc_factor = self.stratum_fpc_factors[stratum_idx];
       let mut totals = Vec::with_capacity(p);
       for col in columns {
         let mut units = stratum
@@ -180,7 +229,7 @@ impl SurveyDesign {
       }
       for (j, x) in totals.iter().enumerate() {
         for (k, y) in totals[..=j].iter().enumerate() {
-          let cross = sum(x.iter().zip(y).map(|(a, b)| a * b)) * (m / (m - 1.));
+          let cross = sum(x.iter().zip(y).map(|(a, b)| a * b)) * (m / (m - 1.)) * fpc_factor;
           add_compensated(&mut covariance[j][k], &mut corrections[j][k], cross);
           covariance[k][j] = finite(covariance[j][k])?;
         }

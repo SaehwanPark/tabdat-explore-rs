@@ -314,3 +314,62 @@ fn constant_response_has_no_spurious_survey_t_ratios() {
   }
   assert!(fit.test(&[vec![0., 1., 0.]], &[0.]).is_err());
 }
+
+#[test]
+fn finite_population_correction_matches_r_and_rejects_invalid_fpc() {
+  let strata = ["A", "A", "A", "A", "A", "A", "B", "B", "B", "B"].map(String::from);
+  let psus = ["1", "1", "2", "2", "3", "3", "4", "4", "5", "5"].map(String::from);
+  let weights = vec![2., 2., 3., 3., 4., 4., 5., 5., 6., 6.];
+  let fpc_pop = vec![10., 10., 10., 10., 10., 10., 5., 5., 5., 5.];
+  let fpc_frac = vec![0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.4];
+  let y = vec![10., 12., 14., 16., 18., 20., 22., 24., 26., 28.];
+  let x = vec![1., 2., 2., 3., 3., 4., 4., 5., 5., 6.];
+  let members = vec![true; 10];
+
+  for fpc in [&fpc_pop, &fpc_frac] {
+    let d = SurveyDesign::new_with_fpc(weights.clone(), &psus, Some(&strata), Some(fpc)).unwrap();
+    let tot = d
+      .estimate(SurveyStatistic::Total, &[y.clone()], &members)
+      .unwrap();
+    assert!((tot.estimates[0] - 840.0).abs() < 1e-10);
+    assert!((tot.standard_errors[0] - 107.098085883922).abs() < 1e-9);
+
+    let mean = d
+      .estimate(SurveyStatistic::Mean, &[y.clone()], &members)
+      .unwrap();
+    assert!((mean.estimates[0] - 21.0).abs() < 1e-10);
+    assert!((mean.standard_errors[0] - 1.109504393862).abs() < 1e-9);
+
+    let reg = d
+      .regress(&["x".into()], &[y.clone(), x.clone()], &members)
+      .unwrap();
+    assert!((reg.coefficients[0].value - 6.0).abs() < 1e-10);
+    assert!((reg.coefficients[1].value - 3.75).abs() < 1e-10);
+    assert!((reg.coefficients[0].standard_error.unwrap() - 0.330382117782).abs() < 1e-9);
+    assert!((reg.coefficients[1].standard_error.unwrap() - 0.084842455101).abs() < 1e-9);
+  }
+
+  // 100% sampled strata yield zero variance.
+  let fpc_full = vec![1.0; 10];
+  let d_full =
+    SurveyDesign::new_with_fpc(weights.clone(), &psus, Some(&strata), Some(&fpc_full)).unwrap();
+  let mean_full = d_full
+    .estimate(SurveyStatistic::Mean, &[y.clone()], &members)
+    .unwrap();
+  assert_eq!(mean_full.standard_errors[0], 0.0);
+
+  // Invalid FPC: non-constant within stratum, between 1 and m_h, or <= 0.
+  let mut non_const = fpc_pop.clone();
+  non_const[0] = 9.0;
+  assert!(
+    SurveyDesign::new_with_fpc(weights.clone(), &psus, Some(&strata), Some(&non_const)).is_err()
+  );
+
+  let between = vec![1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 5., 5., 5., 5.];
+  assert!(
+    SurveyDesign::new_with_fpc(weights.clone(), &psus, Some(&strata), Some(&between)).is_err()
+  );
+
+  let non_pos = vec![0.0; 10];
+  assert!(SurveyDesign::new_with_fpc(weights, &psus, Some(&strata), Some(&non_pos)).is_err());
+}

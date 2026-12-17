@@ -1192,8 +1192,12 @@ fn survey_roles(design: &tabdat_domain::SurveySpecification) -> String {
     .strata
     .as_ref()
     .map_or_else(|| "one stratum".to_owned(), |s| format!("strata {s:?}"));
+  let fpc = design
+    .fpc
+    .as_ref()
+    .map_or_else(String::new, |f| format!(", fpc {f:?}"));
   format!(
-    "Survey design — PSU {:?}, probability weight {:?}, {strata}",
+    "Survey design — PSU {:?}, probability weight {:?}, {strata}{fpc}",
     design.psu, design.weight
   )
 }
