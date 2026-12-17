@@ -2,7 +2,8 @@
 
 A fast, terminal-first **exploratory data analysis and graduate microeconometrics** application written in Rust. TabDat pairs Stata-inspired commands with an embedded DuckDB engine and native numerical backends—no Python or R runtime required.
 
-> **User Manual & Command Reference:** [https://saehwanpark.github.io/tabdat-explore-rs/](https://saehwanpark.github.io/tabdat-explore-rs/)  
+> **User Manual & Command Reference:** [https://saehwanpark.github.io/tabdat-explore-rs/](https://saehwanpark.github.io/tabdat-explore-rs/)
+>
 > **Supported Math & Statistical Features:** [docs/reference/statistical-features.md](docs/reference/statistical-features.md)
 
 ---
