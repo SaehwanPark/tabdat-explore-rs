@@ -39,8 +39,9 @@ Try the included [graduate worker-training lab](examples/graduate/README.md) (OL
 
 ```sh
 lab="$PWD/examples/graduate"
+bin="$PWD/target/release/tabdat-explore-rs"
 work=$(mktemp -d)
-(cd "$work" && cp "$lab/workers.csv" . && "$PWD/target/release/tabdat-explore-rs" --text -f "$lab/analysis.td")
+(cd "$work" && cp "$lab/workers.csv" . && "$bin" --text -f "$lab/analysis.td")
 ```
 
 Or run an interactive session on your own CSV/Parquet/Stata file:
