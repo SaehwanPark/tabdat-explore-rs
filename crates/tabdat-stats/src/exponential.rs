@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 mod frailty;
-pub use frailty::fit_exponential_inverse_gaussian;
+pub use frailty::{fit_exponential_gamma, fit_exponential_inverse_gaussian};
 
 pub const MAX_EXPONENTIAL_OBSERVATIONS: usize = 10_000;
 pub const MAX_EXPONENTIAL_PARAMETERS: usize = 64;
@@ -40,6 +40,8 @@ pub struct ExponentialResult {
   /// With independent frailty the last covariance coordinate is lnfrailty.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub inverse_gaussian_frailty: Option<crate::InverseGaussianFrailty>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub gamma_frailty: Option<crate::InverseGaussianFrailty>,
   pub covariance_matrix: Vec<Vec<f64>>,
   pub covariance_correction: f64,
   pub log_likelihood: f64,
@@ -167,6 +169,7 @@ pub fn fit_exponential(
     censored_count: n - failure_count,
     coefficients: fit.coefficients,
     inverse_gaussian_frailty: None,
+    gamma_frailty: None,
     covariance_matrix: fit.covariance,
     covariance_correction,
     log_likelihood,
@@ -232,6 +235,23 @@ fn positive(log: f64) -> Result<f64, StatsError> {
 
 /// Current-time survival can round to one or zero. A direct request for a
 /// positive hazard must be representable. Only an unmixed hazard is constant in time.
+impl ExponentialResult {
+  pub fn frailty_report(
+    &self,
+  ) -> Option<(crate::FrailtyDistribution, &crate::InverseGaussianFrailty)> {
+    self
+      .inverse_gaussian_frailty
+      .as_ref()
+      .map(|f| (crate::FrailtyDistribution::InverseGaussian, f))
+      .or_else(|| {
+        self
+          .gamma_frailty
+          .as_ref()
+          .map(|f| (crate::FrailtyDistribution::Gamma, f))
+      })
+  }
+}
+
 pub fn exponential_predict_row(
   result: &ExponentialResult,
   row: &[f64],
@@ -240,9 +260,10 @@ pub fn exponential_predict_row(
 ) -> Result<f64, StatsError> {
   use ExponentialPredictionKind::*;
   let xb = index(result, row)?;
+  let frailty = result.frailty_report();
   match kind {
     Xb => return Ok(xb),
-    Hazard if result.inverse_gaussian_frailty.is_none() => return positive(xb),
+    Hazard if frailty.is_none() => return positive(xb),
     _ => {}
   }
   let t = time
@@ -256,9 +277,12 @@ pub fn exponential_predict_row(
     };
   }
   let mut log = xb + t.ln();
-  if let Some(frailty) = &result.inverse_gaussian_frailty {
-    let marginal =
-      crate::inverse_gaussian::MarginalHazard::for_prediction(log, frailty.log_variance)?;
+  if let Some((dist, frailty)) = frailty {
+    let marginal = crate::inverse_gaussian::MarginalHazard::for_prediction_dist(
+      dist,
+      log,
+      frailty.log_variance,
+    )?;
     if kind == Hazard {
       return positive(xb + marginal.log_hazard_adjustment);
     }

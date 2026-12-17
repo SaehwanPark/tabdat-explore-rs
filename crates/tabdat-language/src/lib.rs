@@ -5913,8 +5913,11 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
         }
         match values[0].to_ascii_lowercase().as_str() {
           "invgauss" => Some(StregFrailty::InverseGaussian),
+          "gamma" => Some(StregFrailty::Gamma),
           _ => {
-            return Err(ParseError::new("streg option frailty must be invgauss"));
+            return Err(ParseError::new(
+              "streg option frailty must be invgauss or gamma",
+            ));
           }
         }
       }
@@ -5926,7 +5929,7 @@ fn parse_streg_command(body: &str) -> Result<Command, ParseError> {
   };
   if frailty.is_some() && distribution == StregDistribution::Gompertz {
     return Err(ParseError::new(
-      "streg option frailty(invgauss) requires dist(exponential) or dist(weibull)",
+      "streg option frailty requires dist(exponential) or dist(weibull)",
     ));
   }
 
@@ -16849,6 +16852,21 @@ mod tests {
     assert_eq!(command.distribution, StregDistribution::Exponential);
     assert_eq!(command.frailty, Some(StregFrailty::InverseGaussian));
     assert!(command.robust);
+    let Command::Streg { command } =
+      parse_command("streg time age, failure(died) dist(weibull) frailty(gamma)").unwrap()
+    else {
+      panic!("streg")
+    };
+    assert_eq!(command.frailty, Some(StregFrailty::Gamma));
+    let Command::Streg { command } =
+      parse_command("streg time age, failure(died) dist(exponential) frailty(gamma) cluster(id)")
+        .unwrap()
+    else {
+      panic!("streg")
+    };
+    assert_eq!(command.distribution, StregDistribution::Exponential);
+    assert_eq!(command.frailty, Some(StregFrailty::Gamma));
+    assert_eq!(command.cluster_variable.as_deref(), Some("id"));
   }
 
   #[test]
@@ -16924,11 +16942,11 @@ mod tests {
       ),
       (
         "streg time age, failure(event) dist(weibull) frailty(lognormal)",
-        "streg option frailty must be invgauss",
+        "streg option frailty must be invgauss or gamma",
       ),
       (
         "streg time age, failure(event) dist(gompertz) frailty(invgauss)",
-        "streg option frailty(invgauss) requires dist(exponential) or dist(weibull)",
+        "streg option frailty requires dist(exponential) or dist(weibull)",
       ),
       (
         "streg time age, failure(event) dist(weibull) frailty(invgauss) frailty(invgauss)",

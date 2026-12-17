@@ -139,7 +139,7 @@ mod exponential;
 pub use exponential::{
   ExponentialPredictionKind, ExponentialResult, MAX_EXPONENTIAL_OBSERVATIONS,
   MAX_EXPONENTIAL_PARAMETERS, MAX_EXPONENTIAL_WORK, exponential_predict_row, fit_exponential,
-  fit_exponential_inverse_gaussian,
+  fit_exponential_gamma, fit_exponential_inverse_gaussian,
 };
 mod gompertz;
 mod heckman;
@@ -229,7 +229,7 @@ pub mod sample;
 mod tobit;
 pub mod traits;
 mod truncated_gaussian;
-pub use inverse_gaussian::InverseGaussianFrailty;
+pub use inverse_gaussian::{FrailtyDistribution, InverseGaussianFrailty};
 mod weibull;
 
 pub use competing_incidence::{
@@ -252,7 +252,7 @@ pub use gompertz::{
 pub use weibull::{
   MAX_WEIBULL_OBSERVATIONS, MAX_WEIBULL_PARAMETERS, MAX_WEIBULL_WORK, WeibullEstimate,
   WeibullFrailty, WeibullOmnibusWald, WeibullOptions, WeibullPredictionKind, WeibullResult,
-  WeibullShape, fit_weibull, fit_weibull_inverse_gaussian, weibull_predict_row,
+  WeibullShape, fit_weibull, fit_weibull_gamma, fit_weibull_inverse_gaussian, weibull_predict_row,
 };
 
 pub use truncated_gaussian::{

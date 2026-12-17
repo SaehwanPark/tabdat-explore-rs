@@ -5890,16 +5890,21 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       )
     }
     ExecutionResult::Weibull(r) => {
+      let frailty_info = r.frailty_report();
       let coefficients = ph_table(
         &r.coefficients,
         r.hazard_ratios.as_deref(),
-        RatioScale::hazard(r.inverse_gaussian_frailty.is_some()),
+        RatioScale::hazard(frailty_info.is_some()),
       );
-      let has_frailty = r.inverse_gaussian_frailty.is_some();
-      let frailty_note = if has_frailty {
-        "Unshared mean-one inverse-Gaussian frailty. Hazard, cumulative hazard and survival predictions are marginal.\n"
-      } else {
-        ""
+      let has_frailty = frailty_info.is_some();
+      let frailty_note = match frailty_info {
+        Some((tabdat_stats::FrailtyDistribution::InverseGaussian, _)) => {
+          "Unshared mean-one inverse-Gaussian frailty. Hazard, cumulative hazard and survival predictions are marginal.\n"
+        }
+        Some((tabdat_stats::FrailtyDistribution::Gamma, _)) => {
+          "Unshared mean-one gamma frailty. Hazard, cumulative hazard and survival predictions are marginal.\n"
+        }
+        None => "",
       };
       let shape_note = if has_frailty {
         "Shape = 1 defines a constant conditional baseline hazard. The marginal hazard varies with time.\n"
@@ -5913,19 +5918,13 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
       };
       let lr_note = if r.robust {
         " (robust LR reference withheld)"
-      } else if r
-        .inverse_gaussian_frailty
-        .as_ref()
-        .is_some_and(|frailty| frailty.null_variance == 0.0)
-      {
+      } else if frailty_info.is_some_and(|(_, frailty)| frailty.null_variance == 0.0) {
         " (null frailty variance is on its boundary)"
       } else {
         ""
       };
-      let frailty_summary = r
-        .inverse_gaussian_frailty
-        .as_ref()
-        .map(|frailty| {
+      let frailty_summary = frailty_info
+        .map(|(_, frailty)| {
           format!(
             "Frailty variance = {}; delta SE = {}; log variance = {}; SE(log variance) = {}; positive log-Wald95 interval = [{}, {}]; null variance = {}\n",
             inference_number(frailty.variance),

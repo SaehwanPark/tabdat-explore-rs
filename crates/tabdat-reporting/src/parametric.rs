@@ -68,9 +68,8 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
     let note = if r.robust {
       " (robust LR reference withheld)"
     } else if r
-      .inverse_gaussian_frailty
-      .as_ref()
-      .is_some_and(|f| f.null_variance == 0.)
+      .frailty_report()
+      .is_some_and(|(_, f)| f.null_variance == 0.)
     {
       " (null variance at zero, LR reference withheld)"
     } else {
@@ -97,11 +96,15 @@ pub(super) fn exponential(r: &ExponentialResult) -> String {
       writeln!(out, "Wald unavailable ({reason})").unwrap();
     }
   }
-  let frailty = r.inverse_gaussian_frailty.as_ref();
-  if let Some(f) = frailty {
+  let frailty = r.frailty_report();
+  if let Some((kind, f)) = frailty {
+    let label = match kind {
+      tabdat_stats::FrailtyDistribution::InverseGaussian => "inverse-Gaussian",
+      tabdat_stats::FrailtyDistribution::Gamma => "gamma",
+    };
     writeln!(
       out,
-      "Independent mean-one inverse-Gaussian frailty\nVariance = {}   SE = {}   95% CI [{}, {}]",
+      "Independent mean-one {label} frailty\nVariance = {}   SE = {}   95% CI [{}, {}]",
       show(Some(f.variance)),
       show(Some(f.standard_error)),
       show(f.confidence_lower),
