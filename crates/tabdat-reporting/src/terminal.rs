@@ -2622,6 +2622,15 @@ fn render_psmatch(result: &tabdat_domain::PsMatchResult) -> String {
       number(c.fixed_weight_se),
       number(c.difference_over_se)
     );
+    if let Some(ai_se) = c.abadie_imbens_se {
+      let _ = writeln!(
+        out,
+        "  Abadie-Imbens SE {:.6}   z {}   p-value {}",
+        ai_se,
+        number(c.abadie_imbens_z),
+        number(c.abadie_imbens_p_value)
+      );
+    }
   };
   report("Equal weight per matched treated unit", &b.equal_treated);
   if let Some(raw) = &b.pair_frequency {
