@@ -7,6 +7,8 @@ pub struct SurveySpecification {
   pub psu: String,
   pub weight: String,
   pub strata: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub fpc: Option<String>,
 }
 
 impl SurveySpecification {
@@ -15,6 +17,7 @@ impl SurveySpecification {
       Some(self.psu.as_str()),
       Some(self.weight.as_str()),
       self.strata.as_deref(),
+      self.fpc.as_deref(),
     ]
     .into_iter()
     .flatten()

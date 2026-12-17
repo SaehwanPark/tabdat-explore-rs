@@ -1,7 +1,7 @@
 use super::*;
 
 const SET: &str =
-  "svyset expects psu [pweight=weight] [, strata(group)], no arguments, or svyset, clear";
+  "svyset expects psu [pweight=weight] [, strata(group) fpc(var)], no arguments, or svyset, clear";
 const PREFIX: &str = "svy expects svy [, subpop(indicator)]: mean|total variable [variables] or regress|logit|logistic|probit|poisson outcome predictor [predictors]";
 
 fn name(text: &str, syntax: &str) -> Result<String, ParseError> {
@@ -34,6 +34,44 @@ fn option(text: &str, key: &str, syntax: &str) -> Result<String, ParseError> {
   Ok(v.text.clone())
 }
 
+fn parse_svyset_options(after: &str) -> Result<(Option<String>, Option<String>), ParseError> {
+  let Some(opts) = after.strip_prefix(',') else {
+    return Err(ParseError::new(SET));
+  };
+  let ts = tokenize(opts)?;
+  if ts.is_empty() {
+    return Err(ParseError::new(SET));
+  }
+  let mut strata = None;
+  let mut fpc = None;
+  let mut idx = 0;
+  while idx < ts.len() {
+    if idx + 4 > ts.len() {
+      return Err(ParseError::new(SET));
+    }
+    let (k, open, v, close) = (&ts[idx], &ts[idx + 1], &ts[idx + 2], &ts[idx + 3]);
+    if !matches!(k.kind, TokenKind::Identifier { quoted: false })
+      || open.kind != TokenKind::Symbol
+      || open.text != "("
+      || close.kind != TokenKind::Symbol
+      || close.text != ")"
+      || !matches!(v.kind, TokenKind::Identifier { .. })
+      || v.text.is_empty()
+    {
+      return Err(ParseError::new(SET));
+    }
+    if k.text.eq_ignore_ascii_case("strata") && strata.is_none() {
+      strata = Some(v.text.clone());
+    } else if k.text.eq_ignore_ascii_case("fpc") && fpc.is_none() {
+      fpc = Some(v.text.clone());
+    } else {
+      return Err(ParseError::new(SET));
+    }
+    idx += 4;
+  }
+  Ok((strata, fpc))
+}
+
 pub(super) fn parse_svyset(body: &str) -> Result<Command, ParseError> {
   let body = body.trim();
   let command = if body.is_empty() {
@@ -63,21 +101,16 @@ pub(super) fn parse_svyset(body: &str) -> Result<Command, ParseError> {
       return Err(ParseError::new(SET));
     }
     let after = rest[end + 1..].trim();
-    let strata = if after.is_empty() {
-      None
+    let (strata, fpc) = if after.is_empty() {
+      (None, None)
     } else {
-      Some(option(
-        after
-          .strip_prefix(',')
-          .ok_or_else(|| ParseError::new(SET))?,
-        "strata",
-        SET,
-      )?)
+      parse_svyset_options(after)?
     };
     let design = SurveySpecification {
       psu,
       weight: value.text.clone(),
       strata,
+      fpc,
     };
     if !design.valid() {
       return Err(ParseError::new(

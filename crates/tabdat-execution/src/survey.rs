@@ -59,6 +59,7 @@ impl Session {
       for name in [&mut d.psu, &mut d.weight]
         .into_iter()
         .chain(d.strata.iter_mut())
+        .chain(d.fpc.iter_mut())
       {
         if name == old {
           *name = new.to_string();
@@ -118,6 +119,10 @@ impl Session {
         "at most {MAX_SURVEY_ROWS} rows, {MAX_SURVEY_COLUMNS} analysis columns and {MAX_SURVEY_CELLS} analysis cells"
       )));
     }
+    let fpc_col = spec
+      .fpc
+      .as_ref()
+      .map(|_| 2 + usize::from(spec.strata.is_some()));
     let mut names = spec.columns().collect::<Vec<_>>();
     let indicator = subpop.map(|key| {
       names.push(key);
@@ -131,7 +136,9 @@ impl Session {
         .iter()
         .find(|col| col.name == *name)
         .ok_or_else(|| failed(format!("unknown survey column: {name}")))?;
-      if (i == 1 || Some(i) == indicator || i >= start) && !is_numeric_data_type(&col.data_type) {
+      if (i == 1 || Some(i) == fpc_col || Some(i) == indicator || i >= start)
+        && !is_numeric_data_type(&col.data_type)
+      {
         return Err(failed(format!("numeric survey column required: {name}")));
       }
     }
@@ -142,6 +149,7 @@ impl Session {
       .join(", ");
     let mut psus = Vec::new();
     let mut strata = spec.strata.as_ref().map(|_| Vec::new());
+    let mut fpc_values = spec.fpc.as_ref().map(|_| Vec::new());
     let (mut weights, mut members, mut retained) = (Vec::new(), Vec::new(), Vec::new());
     let mut columns = vec![Vec::new(); variables.len()];
     let mut values = vec![0.; variables.len()];
@@ -168,6 +176,13 @@ impl Session {
             .strata
             .as_ref()
             .map(|_| identifier(row, 2))
+            .transpose()?;
+          let fpc = fpc_col
+            .map(|col_idx| {
+              cell_to_f64(field(row, col_idx)?)
+                .filter(|v| v.is_finite() && *v > 0.)
+                .ok_or_else(|| failed("a finite positive fpc value is required on every row"))
+            })
             .transpose()?;
           let member = if let Some(i) = indicator {
             let cell = field(row, i)?;
@@ -205,6 +220,9 @@ impl Session {
           if let (Some(keys), Some(id)) = (&mut strata, stratum) {
             keys.push(id);
           }
+          if let (Some(vals), Some(v)) = (&mut fpc_values, fpc) {
+            vals.push(v);
+          }
           weights.push(weight);
           members.push(member);
           retained.push(index);
@@ -212,7 +230,9 @@ impl Session {
         },
         failed,
       )?;
-    let design = SurveyDesign::new(weights, &psus, strata.as_deref()).map_err(failed)?;
+    let design =
+      SurveyDesign::new_with_fpc(weights, &psus, strata.as_deref(), fpc_values.as_deref())
+        .map_err(failed)?;
     let omitted = total - retained.len();
     let sample = EstimationSample::new(
       retained,

@@ -27,11 +27,22 @@ fn declarations_prefix_options_and_quoted_identifiers_round_trip() {
   assert_eq!(command.statistic, SurveyStatistic::Mean);
   assert_eq!(command.subpopulation.as_deref(), Some("member:group"));
   assert_eq!(command.variables, ["age", "Body weight"]);
+  let fpc_set = parse_command("svyset psu [pweight=w], fpc(n) strata(h)").unwrap();
+  let Command::Svyset {
+    command: SvysetCommand::Set { design: fpc_design },
+  } = &fpc_set
+  else {
+    panic!()
+  };
+  assert_eq!(fpc_design.strata.as_deref(), Some("h"));
+  assert_eq!(fpc_design.fpc.as_deref(), Some("n"));
   for cmd in [
     set,
+    fpc_set,
     query,
     parse_command("svy: total y").unwrap(),
     parse_command("svyset cluster [pweight=w]").unwrap(),
+    parse_command("svyset psu [pweight=w], fpc(n)").unwrap(),
     parse_command("svyset").unwrap(),
     parse_command("svyset, clear").unwrap(),
   ] {
@@ -52,7 +63,8 @@ fn reject_conflicting_roles_unknown_estimators_non_domains_and_partial_designs()
     "svyset psu [pweight=w] , strata(w)",
     "svyset u [pweight=U]",
     "svyset u [pweight=w], strata(h) strata(i)",
-    "svyset u [pweight=w], fpc(n)",
+    "svyset u [pweight=w], fpc(n) fpc(m)",
+    "svyset u [pweight=w], fpc(w)",
     "svyset u [pweight=w], clear",
     "svyset, singleunit(centered)",
     "svyset, clear strata(x)",
