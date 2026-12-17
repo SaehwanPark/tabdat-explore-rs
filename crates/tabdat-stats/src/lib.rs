@@ -439,7 +439,7 @@ pub use survey::{
 };
 pub use tobit::{
   TobitEstimate, TobitMarginalEffects, TobitOptions, TobitResult, TobitScale, fit_tobit,
-  tobit_average_marginal_effects, tobit_predict_row,
+  fit_tobit_limits, tobit_average_marginal_effects, tobit_predict_row,
 };
 pub use traits::Estimator;
 pub use ttest::{

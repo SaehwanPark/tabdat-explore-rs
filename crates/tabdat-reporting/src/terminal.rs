@@ -5994,33 +5994,55 @@ pub fn render_execution_result(result: &ExecutionResult) -> String {
         shape_note
       )
     }
-    ExecutionResult::Tobit(result) => format!(
-      "Lower-censored Gaussian Tobit maximum likelihood (IID homoskedastic model)\nOutcome: {}; lower limit = {}; N = {}; left-censored = {}; uncensored = {}\nCandidate rows = {}; excluded missing/nonfinite = {}; Newton iterations = {}\nLog likelihood = {}; refitted same-sample null log likelihood = {}\nLR chi2({}) = {}; p-value = {}\nFull joint beta/lnsigma inverse observed information; correction1; asymptotic normal95, not Student t.\n{}Sigma = {}; delta SE = {}; log-Wald95 interval = [{}, {}]\nNo sigma=0 Wald test. Coefficients describe the latent mean, not observed-mean effects.\nUse predict ..., pr for P(Y*>lower|X), predict ..., mean for E[max(lower,Y*)|X], estat margins for continuous observed-mean effects.\n",
-      result.outcome.escape_debug(),
-      inference_number(result.lower_limit),
-      result.observation_count,
-      result.left_censored_count,
-      result.uncensored_count,
-      result
-        .sample
-        .as_ref()
-        .map_or(result.observation_count, |s| s.total_observations),
-      result.sample.as_ref().map_or(0, |s| s.dropped_observations),
-      result.iterations,
-      inference_number(result.log_likelihood),
-      inference_number(result.null_log_likelihood),
-      result.likelihood_ratio_df,
-      inference_number(result.likelihood_ratio),
-      result
-        .likelihood_ratio_p_value
-        .map(logit_number)
-        .unwrap_or_else(|| "NA".into()),
-      tobit_estimates(&result.coefficients),
-      inference_number(result.scale.value),
-      inference_number(result.scale.standard_error),
-      inference_number(result.scale.confidence_lower),
-      inference_number(result.scale.confidence_upper),
-    ),
+    ExecutionResult::Tobit(result) => {
+      let (header, limits, counts) = if let Some(upper) = result.upper_limit {
+        (
+          "Two-limit Gaussian Tobit maximum likelihood (IID homoskedastic model)",
+          format!(
+            "lower limit = {}; upper limit = {}",
+            inference_number(result.lower_limit),
+            inference_number(upper)
+          ),
+          format!(
+            "left-censored = {}; uncensored = {}; right-censored = {}",
+            result.left_censored_count, result.uncensored_count, result.right_censored_count
+          ),
+        )
+      } else {
+        (
+          "Lower-censored Gaussian Tobit maximum likelihood (IID homoskedastic model)",
+          format!("lower limit = {}", inference_number(result.lower_limit)),
+          format!(
+            "left-censored = {}; uncensored = {}",
+            result.left_censored_count, result.uncensored_count
+          ),
+        )
+      };
+      format!(
+        "{header}\nOutcome: {}; {limits}; N = {}; {counts}\nCandidate rows = {}; excluded missing/nonfinite = {}; Newton iterations = {}\nLog likelihood = {}; refitted same-sample null log likelihood = {}\nLR chi2({}) = {}; p-value = {}\nFull joint beta/lnsigma inverse observed information; correction1; asymptotic normal95, not Student t.\n{}Sigma = {}; delta SE = {}; log-Wald95 interval = [{}, {}]\nNo sigma=0 Wald test. Coefficients describe the latent mean, not observed-mean effects.\nUse predict ..., pr for P(Y*>lower|X), predict ..., mean for E[max(lower,Y*)|X], estat margins for continuous observed-mean effects.\n",
+        result.outcome.escape_debug(),
+        result.observation_count,
+        result
+          .sample
+          .as_ref()
+          .map_or(result.observation_count, |s| s.total_observations),
+        result.sample.as_ref().map_or(0, |s| s.dropped_observations),
+        result.iterations,
+        inference_number(result.log_likelihood),
+        inference_number(result.null_log_likelihood),
+        result.likelihood_ratio_df,
+        inference_number(result.likelihood_ratio),
+        result
+          .likelihood_ratio_p_value
+          .map(logit_number)
+          .unwrap_or_else(|| "NA".into()),
+        tobit_estimates(&result.coefficients),
+        inference_number(result.scale.value),
+        inference_number(result.scale.standard_error),
+        inference_number(result.scale.confidence_lower),
+        inference_number(result.scale.confidence_upper),
+      )
+    }
     ExecutionResult::TobitMarginalEffects(result) => format!(
       "Tobit continuous observed-censored-mean average partial effects; retained estimation N = {}; lower limit = {}\nDerivatives of E[max(lower,Y*)|X], not latent slopes, truncated means, discrete changes or causal effects.\nConditional-on-X full joint beta/lnsigma delta covariance; correction1, asymptotic normal95.\n{}{}",
       result.observation_count,
