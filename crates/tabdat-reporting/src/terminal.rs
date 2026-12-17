@@ -2111,6 +2111,17 @@ fn fixed_effects(state: &tabdat_domain::FixedEffectsState) -> String {
     )
     .unwrap();
   }
+  if let Some(test) = &result.mundlak_test {
+    writeln!(
+      output,
+      "Mundlak cluster-robust unit-effects Wald test (H0: unit-mean coeffs = 0): F({}, {}) = {}; p = {}",
+      test.df_num,
+      test.df_denom,
+      inference_number(test.f_statistic),
+      inference_number(test.p_value)
+    )
+    .unwrap();
+  }
   if let Some(model) = &result.normalized_level {
     let mut weights = vec![0.0; model.parameters.len()];
     weights[0] = 1.0;
