@@ -101,7 +101,7 @@ save entry.dta</code></pre>
     <h2>Scenario 1: Data Preparation &amp; Exploratory Analysis</h2>
   </div>
   <p class="lead">Before fitting any model, inspect key uniqueness, missingness, distributions, and pairwise correlations. TabDat distinguishes SQL <code>NULL</code> from finite numbers and reports excluded rows explicitly.</p>
-  
+
   <div class="block">
   <h3>Inspect Keys, Summaries &amp; Distributions</h3>
   <p>Check panel or observation keys with <code>isid</code>, inspect missingness with <code>missing</code>, compute percentiles with <code>summarize ..., detail</code>, and plot histograms with kernel density overlays:</p>
@@ -217,7 +217,7 @@ mkspline sp_tr = training, cubic nknots(4)</code></pre>
     <h2>Scenario 4: Panel Data (FE, RE, GEE &amp; Dynamic GMM)</h2>
   </div>
   <p class="lead">Declare panel structure once per table, inspect participation patterns, compare within/between/random-effects estimators, test random effects vs. fixed effects (Mundlak/Hausman), and fit GEE or dynamic Arellano–Bond models.</p>
-  
+
   <div class="block">
   <h3>Panel Declaration, Decomposition &amp; Linear FE/RE</h3>
   <p>Use <code>panel</code> to register <code>id</code> and <code>time</code>, inspect structure with <code>xtdes</code> and <code>xtsum</code>, and fit fixed/random effects with cluster-robust Mundlak tests:</p>
@@ -254,7 +254,7 @@ xtabond logpay training, lags(1) twostep vce(robust)</code></pre>
     <h2>Scenario 5: Binary, Multinomial &amp; Ordered Choice Models</h2>
   </div>
   <p class="lead">Estimate logit, probit, IV probit, fractional response, multinomial/conditional/nested logit, and ordered logit models, complete with average marginal effects, discrete changes, and specification tests.</p>
-  
+
   <div class="block">
   <h3>Binary Logit/Probit, Marginal Effects &amp; Calibration</h3>
   <p>Compute product-rule average marginal effects (AMEs), 0/1 discrete probability changes, Hosmer–Lemeshow goodness-of-fit, and predicted probabilities:</p>
@@ -285,7 +285,7 @@ estat brant</code></pre>
     <h2>Scenario 6: Count Data, Overdispersion, Hurdle &amp; Zero-Inflated</h2>
   </div>
   <p class="lead">Model count outcomes with Poisson and Negative Binomial (NB2) regression, test for overdispersion, handle excess zeros via hurdle or zero-inflated mixtures, and forecast discrete count probabilities.</p>
-  
+
   <div class="block">
   <h3>Poisson, NB2 &amp; Overdispersion Score Tests</h3>
   <p>Include exposure/offsets, test for NB1/NB2 overdispersion, and compute pointwise mean intervals or future-count intervals:</p>
@@ -313,7 +313,7 @@ zinb visits offer skill, inflate(offer skill)</code></pre>
     <h2>Scenario 7: Censored, Truncated &amp; Sample Selection Models</h2>
   </div>
   <p class="lead">Handle corner-solution and censored outcomes with one-limit or two-limit Tobit, truncated regression, censored median regression (CLAD), and Heckman sample selection.</p>
-  
+
   <div class="block">
   <h3>One- &amp; Two-Limit Tobit and CLAD</h3>
   <p>Specify lower and/or upper censoring bounds with <code>ll()</code> and <code>ul()</code>, or fit distribution-free censored least absolute deviations:</p>
@@ -343,7 +343,7 @@ heckman log_spend age income, select(any_spend = age income site) twostep</code>
     <h2>Scenario 8: Survival &amp; Duration Analysis</h2>
   </div>
   <p class="lead">Declare duration, failure, and delayed-entry structure with <code>stset</code>, plot Kaplan–Meier and Nelson–Aalen curves with risk tables, fit Cox PH and parametric frailty models, and estimate competing-risk cumulative incidence.</p>
-  
+
   <div class="block">
   <h3>Setup, Nonparametric Curves &amp; Log-Rank Tests</h3>
   <p>Declare survival times, summarize incidence rates and quartiles, plot survival curves by group, and run log-rank tests:</p>
@@ -374,7 +374,7 @@ stcif spell, fail(exit_type)</code></pre>
     <h2>Scenario 9: Causal Inference &amp; Complex Survey Designs</h2>
   </div>
   <p class="lead">Estimate treatment effects using difference-in-differences, doubly robust DiD, propensity-score matching, and double/debiased machine learning, or account for stratified, clustered, probability-weighted survey designs.</p>
-  
+
   <div class="block">
   <h3>Difference-in-Differences, Matching &amp; DML</h3>
   <p>Run two-way panel DiD, two-period doubly robust DiD, propensity-score balance/matching with Abadie–Imbens variance, and cross-fitted Lasso DML:</p>
@@ -404,7 +404,7 @@ svy, subpop(female): logit diabetes age bmi</code></pre>
     <h2>Scenario 10: Bayesian MCMC, Multiple Imputation &amp; Regularization</h2>
   </div>
   <p class="lead">Run Gibbs/MCMC posterior simulation for linear, logit, and SUR models with trace/ACF diagnostic plots, impute missing data with Rubin/Barnard–Rubin pooling, or fit cross-validated Lasso/Ridge/Elastic Net.</p>
-  
+
   <div class="block">
   <h3>Bayesian Regression, SUR &amp; Chain Diagnostics</h3>
   <p>Prefix <code>regress</code>, <code>logit</code>, or <code>sureg</code> with <code>bayes:</code>, inspect posterior summaries, and export SVG trace/density/autocorrelation panels:</p>
@@ -439,7 +439,7 @@ postlasso y x1 x2 x3 x4</code></pre>
   <div class="cmd-grid"><article class="cmd-card" data-cmd="use">
   <header class="cmd-head">
     <code class="cmd-name">use</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>use &lt;path&gt;</code> <code>use &quot;path with spaces,commas.csv&quot;, delimiter(&lt;char&gt;) has_header(true|false)</code></p>
 <p>What it does: Load a local eager CSV, Parquet or Stata DTA file into the active dataset slot, or reactivate a session-local named table.</p>
@@ -450,7 +450,7 @@ postlasso y x1 x2 x3 x4</code></pre>
 </article><article class="cmd-card" data-cmd="save">
   <header class="cmd-head">
     <code class="cmd-name">save</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>save &lt;path&gt; [, replace]</code></p>
 <p>What it does: Write the active data, including prediction columns, in row and column order. The path selects Parquet (<code>.parquet</code>) or Stata (<code>.dta</code>). Use <code>export</code> for CSV. Saving preserves the active source, data, labels, panel settings and model.</p>
@@ -461,7 +461,7 @@ postlasso y x1 x2 x3 x4</code></pre>
 </article><article class="cmd-card" data-cmd="export">
   <header class="cmd-head">
     <code class="cmd-name">export</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>export &lt;path&gt; [, replace]</code></p>
 <p>What it does: Write the current active dataset to a local CSV file with a header. Requires an active dataset; does not change its source path, rows, schema, labels or saved regression model.</p>
@@ -472,7 +472,7 @@ postlasso y x1 x2 x3 x4</code></pre>
 </article><article class="cmd-card" data-cmd="sql">
   <header class="cmd-head">
     <code class="cmd-name">sql</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>sql query</code>, <code>sql &quot;&quot;&quot; ... &quot;&quot;&quot;</code>, or either form followed by <code>into name</code>.</p>
 <p>What it does: Run an installed SELECT/WITH query against the active relation exposed as <code>active</code>. Without <code>into</code>, return owned table rows; with <code>into</code>, create/replace and activate a session-local named table. Requires an active dataset even for a constant query.</p>
@@ -493,7 +493,7 @@ ORDER BY x, y
 </article><article class="cmd-card" data-cmd="append">
   <header class="cmd-head">
     <code class="cmd-name">append</code>
-    
+
   </header>
   <div class="cmd-body"><p>Terminal success now shows <code>Appended: N rows, K columns</code> using owned current metadata, without a rescan or invented source-size/added-row diagnostics. Inspect values with <code>head</code>/<code>describe</code>; existing compatible-schema and ordering rules remain.</p>
 <p>How to invoke: <code>append table_name</code></p>
@@ -504,7 +504,7 @@ ORDER BY x, y
 </article><article class="cmd-card" data-cmd="join">
   <header class="cmd-head">
     <code class="cmd-name">join</code>
-    
+
   </header>
   <div class="cmd-body"><p>Terminal success now shows <code>Joined: N rows, K columns</code> using the owned post-join metadata. Inspect actual values with <code>head</code>/<code>describe</code>; no key, direction, matched-row, cardinality or affected-row counters are inferred or rescanned.</p>
 <p>How to invoke: <code>join table_name on keyvars [, how=inner|left suffix(_right)]</code></p>
@@ -515,7 +515,7 @@ ORDER BY x, y
 </article><article class="cmd-card" data-cmd="reshape">
   <header class="cmd-head">
     <code class="cmd-name">reshape</code>
-    
+
   </header>
   <div class="cmd-body"><p>Terminal success now shows <code>Reshaped: N rows, K columns</code> using owned metadata, not guessed direction/stubs/changed-row diagnostics. Inspect the selected layout with <code>head</code>/<code>describe</code>; no reporting scan or pivot-semantics change is added.</p>
 <p>How to invoke: <code>reshape long|wide varlist, i(idvars) j(jvar)</code></p>
@@ -526,7 +526,7 @@ ORDER BY x, y
 </article><article class="cmd-card" data-cmd="collapse">
   <header class="cmd-head">
     <code class="cmd-name">collapse</code>
-    
+
   </header>
   <div class="cmd-body"><p>Replace the active dataset with a grouped aggregate relation.</p>
 <pre><code>
@@ -561,7 +561,7 @@ save group-means.parquet
   <div class="cmd-grid"><article class="cmd-card" data-cmd="generate">
   <header class="cmd-head">
     <code class="cmd-name">generate</code>
-    
+
   </header>
   <div class="cmd-body"><p>Append one numeric column to the active dataset.</p>
 <pre><code>
@@ -589,7 +589,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="replace">
   <header class="cmd-head">
     <code class="cmd-name">replace</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>replace varname = &lt;expression&gt; [if &lt;condition&gt;]</code></p>
 <p>What it does: Update an existing numeric or string column, optionally for rows satisfying a boolean condition.</p>
@@ -599,7 +599,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="recode">
   <header class="cmd-head">
     <code class="cmd-name">recode</code>
-    
+
   </header>
   <div class="cmd-body"><p>Terminal success now shows <code>Recoded: N rows, K columns</code> using owned post-operation metadata. It does not infer rules, matches, changed-cell or overflow counts; inspect stored values with <code>head</code>. Existing first-match/native promotion semantics remain.</p>
 <p>How to invoke: <code>recode varlist (rule) [(rule) ...], generate(new_varlist)</code> or <code>..., replace</code></p>
@@ -610,7 +610,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="encode">
   <header class="cmd-head">
     <code class="cmd-name">encode</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>encode &lt;strvar&gt;, generate(&lt;newvar&gt;) [, label(&lt;lblname&gt;)]</code></p>
 <p>What it does: Convert a string variable into a new integer-coded variable (1..K for sorted unique nonmissing values), create a matching value-label set, and attach it.</p>
@@ -620,7 +620,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="decode">
   <header class="cmd-head">
     <code class="cmd-name">decode</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>decode &lt;numvar&gt;, generate(&lt;newvar&gt;)</code></p>
 <p>What it does: Convert a numeric variable that has attached value labels into a new string variable of those labels. Codes without labels become missing.</p>
@@ -630,7 +630,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="label">
   <header class="cmd-head">
     <code class="cmd-name">label</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>label variable varname &quot;text&quot;</code>, <code>label variable varname, clear</code>, <code>label define set_name value &quot;text&quot; ... [, replace]</code>, <code>label values varname set_name</code>, <code>label values varname, clear</code>, <code>label list [set_name ...]</code>, <code>label drop set_name ...</code></p>
 <p>What it does: Manage bounded session-local variable labels and named value-label dictionaries on the active dataset, without changing cells or cached models.</p>
@@ -640,7 +640,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="keep">
   <header class="cmd-head">
     <code class="cmd-name">keep</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>keep varlist</code> or <code>keep if &lt;predicate&gt;</code></p>
 <p>What it does: Project requested columns, or retain rows whose bounded predicate is TRUE.</p>
@@ -650,7 +650,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="drop">
   <header class="cmd-head">
     <code class="cmd-name">drop</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>drop varlist</code> or <code>drop if &lt;predicate&gt;</code></p>
 <p>What it does: Remove requested columns, or remove rows whose bounded predicate is TRUE.</p>
@@ -660,7 +660,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="select">
   <header class="cmd-head">
     <code class="cmd-name">select</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>select varlist</code></p>
 <p>What it does: Keep only the requested columns in request order, like <code>keep varlist</code>.</p>
@@ -670,7 +670,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="rename">
   <header class="cmd-head">
     <code class="cmd-name">rename</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>rename old_name new_name</code></p>
 <p>What it does: Rename one existing column without changing its position, values, native type or row order.</p>
@@ -680,7 +680,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="sort">
   <header class="cmd-head">
     <code class="cmd-name">sort</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>sort varlist</code></p>
 <p>What it does: Stable-sort current rows by ascending columns, applied left-to-right. Numeric values use numeric order, text uses native lexicographic order, booleans are false before true, and SQL NULLs are last.</p>
@@ -690,7 +690,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="gsort">
   <header class="cmd-head">
     <code class="cmd-name">gsort</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>gsort [+|-]varlist</code></p>
 <p>What it does: Stable-sort current rows by per-key directions, applied left-to-right. Prefix an unquoted key with <code>+</code> for ascending or <code>-</code> for descending; an omitted prefix is ascending. SQL NULLs are last in both directions.</p>
@@ -700,7 +700,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="by">
   <header class="cmd-head">
     <code class="cmd-name">by</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>by groupvars: count</code> or <code>by groupvars: summarize [numeric_vars]</code></p>
 <p>What it does: Run the installed read-only grouped count or native grouped mean, not an arbitrary command runner. Both forms support readable terminal/--text and CLI-v1 JSON.</p>
@@ -712,7 +712,7 @@ generate high = ln(pay) &gt; 3
 </article><article class="cmd-card" data-cmd="mkspline">
   <header class="cmd-head">
     <code class="cmd-name">mkspline</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>mkspline stub = variable, cubic knots(values)</code></p>
 <p>Generate a restricted cubic spline basis for a numeric column. Supply 3 to 32 strictly increasing finite knots, including both boundary knots, separated by spaces. They use the source variable&#x27;s units. Specify the same knots in every sample you want to compare.</p>
@@ -730,7 +730,7 @@ predict curve, xb interval
   <div class="cmd-grid"><article class="cmd-card" data-cmd="describe">
   <header class="cmd-head">
     <code class="cmd-name">describe</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>describe</code></p>
 <p>What it does: Show dataset shape, columns, and types.</p>
@@ -741,7 +741,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="codebook">
   <header class="cmd-head">
     <code class="cmd-name">codebook</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>codebook [varlist]</code></p>
 <p>What it does: Show compact owned profiles: variable/type, non-NULL and SQL-NULL counts, native non-NULL distinct count, and up to three non-NULL scan examples. Examples can repeat; they are not a distinct-value list. Default order follows the schema; explicit order and repeated variables are preserved. Empty/all-NULL columns have no examples. Stored empty strings and non-finite numbers are nonmissing.</p>
@@ -752,7 +752,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="count">
   <header class="cmd-head">
     <code class="cmd-name">count</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>count [if expr]</code></p>
 <p>What it does: Count all current rows, or only rows for which a bounded predicate is TRUE. FALSE and NULL/UNKNOWN predicate rows are excluded. An empty selection returns zero. Unlike summarize&#x27;s per-variable finite samples or tabulate&#x27;s default category-NULL exclusions, every selected row counts regardless of unrelated NULL/nonfinite/empty values. This is not a cached estimation-sample count.</p>
@@ -764,7 +764,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="head">
   <header class="cmd-head">
     <code class="cmd-name">head</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>head [n]</code></p>
 <p>What it does: Preview the first <code>n</code> rows of the active dataset in its current row order. <code>head 0</code> returns no rows.</p>
@@ -773,7 +773,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="tail">
   <header class="cmd-head">
     <code class="cmd-name">tail</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>tail [n]</code></p>
 <p>What it does: Preview the last <code>n</code> rows of the active dataset in their original relative order. <code>tail 0</code> returns no rows.</p>
@@ -782,7 +782,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="summarize">
   <header class="cmd-head">
     <code class="cmd-name">summarize</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>summarize [varlist] [if &lt;predicate&gt;] [, detail]</code></p>
 <p>What it does: Show descriptive statistics for one or more numeric variables. Each variable uses its own finite, non-NULL sample: count, mean, sample SD, minimum and maximum all exclude SQL NULL, NaN and positive/negative infinity. Sample SD uses N-1 and is undefined below two observations. An empty finite sample has count zero and undefined mean/SD/extrema. Finite arithmetic overflow can still fail native aggregates; this is not a general numerical-stability guarantee. <code>missing</code> counts SQL NULL only and can therefore report a larger nonmissing count.</p>
@@ -795,7 +795,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="tabulate">
   <header class="cmd-head">
     <code class="cmd-name">tabulate</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>tabulate rowvar [colvar] [if expr] [, row col missing nolabel]</code></p>
 <p><code>tabulate [if expr], rows(rowvar) [columns(colvar)] [row col missing nolabel]</code></p>
@@ -810,7 +810,7 @@ predict curve, xb interval
 </article><article class="cmd-card" data-cmd="correlate">
   <header class="cmd-head">
     <code class="cmd-name">correlate</code>
-    
+
   </header>
   <div class="cmd-body"><p>Compute a Pearson correlation matrix or sample covariance matrix. <code>corr</code> is a short form. Specify 2 to 64 distinct numeric columns in display order.</p>
 <pre><code>
@@ -824,7 +824,7 @@ correlate income spending if year == 2, covariance
 </article><article class="cmd-card" data-cmd="corr">
   <header class="cmd-head">
     <code class="cmd-name">corr</code>
-    
+
   </header>
   <div class="cmd-body"><p>Compute a Pearson correlation matrix or sample covariance matrix. <code>corr</code> is a short form. Specify 2 to 64 distinct numeric columns in display order.</p>
 <pre><code>
@@ -838,7 +838,7 @@ correlate income spending if year == 2, covariance
 </article><article class="cmd-card" data-cmd="missing">
   <header class="cmd-head">
     <code class="cmd-name">missing</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>missing [varlist]</code></p>
 <p>What it does: Show total, missing, nonmissing, and missing-percentage counts for active dataset columns. Missing means SQL NULL in the loaded relation. Stored empty strings, user-defined sentinel codes, NaN and infinity are not treated as missing. Statistical commands can separately exclude non-finite numeric values, so their estimation count need not equal this nonmissing count. CSV loading may turn empty fields into NULL before this report runs.</p>
@@ -848,7 +848,7 @@ correlate income spending if year == 2, covariance
 </article><article class="cmd-card" data-cmd="duplicates">
   <header class="cmd-head">
     <code class="cmd-name">duplicates</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>duplicates [report] [varlist]</code></p>
 <p>What it does: Report owned duplicate-key aggregates for all public columns by default, or requested keys. It diagnoses only: no rows are listed, tagged, removed or repaired.</p>
@@ -858,7 +858,7 @@ correlate income spending if year == 2, covariance
 </article><article class="cmd-card" data-cmd="isid">
   <header class="cmd-head">
     <code class="cmd-name">isid</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>isid varlist [, missok]</code></p>
 <p>What it does: Assert that the requested key combination uniquely identifies current active rows. Successful validation is read-only; it does not repair data or impose a persistent join/reshape constraint.</p>
@@ -868,7 +868,7 @@ correlate income spending if year == 2, covariance
 </article><article class="cmd-card" data-cmd="assert">
   <header class="cmd-head">
     <code class="cmd-name">assert</code>
-    
+
   </header>
   <div class="cmd-body"><p>Check every active row against a bounded predicate before analysis or persistence.</p>
 <pre><code>
@@ -887,7 +887,7 @@ Failed rows: 0
 </article><article class="cmd-card" data-cmd="datasignature">
   <header class="cmd-head">
     <code class="cmd-name">datasignature</code>
-    
+
   </header>
   <div class="cmd-body"><p>Compute a deterministic SHA-256 fingerprint of the active relation for reproducibility checks.</p>
 <pre><code>
@@ -908,7 +908,7 @@ Signature: &lt;64 lowercase hexadecimal characters&gt;
 </article><article class="cmd-card" data-cmd="ttest">
   <header class="cmd-head">
     <code class="cmd-name">ttest</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: - <code>ttest x == 0</code>: one-sample test of the mean against a numeric null. - <code>ttest x == y</code>: paired test of the mean row-wise difference x minus y against zero. - <code>ttest x, by(group)</code>: independent two-group test, assuming equal variances (pooled). - <code>ttest x, by(group) welch</code>: independent unequal-variance test (Welch).</p>
 <p>What it does: Compare a numeric mean or mean difference using a Student-t reference distribution. <code>unequal</code> is an alias for the flag <code>welch</code>; it applies only to the by(group) form. Load data with <code>use</code> first. No prior regression is required. Both successful and failed tests leave the active data and cached regression unchanged.</p>
@@ -918,7 +918,7 @@ Signature: &lt;64 lowercase hexadecimal characters&gt;
 </article><article class="cmd-card" data-cmd="condition">
   <header class="cmd-head">
     <code class="cmd-name">condition</code>
-    
+
   </header>
   <div class="cmd-body"><p>Measure near dependencies before fitting or on an existing linear fit.</p>
 <pre><code>
@@ -938,7 +938,7 @@ estat condition
   <div class="cmd-grid"><article class="cmd-card" data-cmd="regress">
   <header class="cmd-head">
     <code class="cmd-name">regress</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>regress y x1 x2 [c.x#c.z] [, robust cluster(var) noconstant wls(var) gls(var)]</code> or <code>regress y x1 x2 if &lt;predicate&gt; [, ...]</code></p>
 <p>What it does: Fit an ordinary, weighted, or generalized least-squares regression. With <code>if</code>, fit the same model on the TRUE predicate cohort without filtering active data.</p>
@@ -955,7 +955,7 @@ estat condition
 </article><article class="cmd-card" data-cmd="ivregress">
   <header class="cmd-head">
     <code class="cmd-name">ivregress</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>ivregress 2sls y [exog...], endog(x1 x2) iv(z1 z2) [robust|cluster(id)|noconstant]</code></p>
 <p><code>ivregress gmm y [exog...], endog(x1 x2) iv(z1 z2 z3) robust|cluster(id) [noconstant]</code></p>
@@ -973,7 +973,7 @@ estat condition
 </article><article class="cmd-card" data-cmd="cfregress">
   <header class="cmd-head">
     <code class="cmd-name">cfregress</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>cfregress y [exog...], endog(x) iv(z...) [robust|cluster(var)] [noconstant]</code></p>
 <p>Fit a linear control function with one endogenous regressor. On the same complete finite rows, regress x on the included variables and all excluded instruments, then regress y on the included variables, observed x and the estimated first-stage residual. <code>noconstant</code> removes both intercepts. A missing cluster key on an otherwise usable row fails. Each design must have full rank and positive residual degrees of freedom. Perfect fits and numerically degenerate equations fail.</p>
@@ -992,7 +992,7 @@ predict e, residuals
 </article><article class="cmd-card" data-cmd="reg3">
   <header class="cmd-head">
     <code class="cmd-name">reg3</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>reg3 (outcome predictors) (outcome predictors) [...] [, endog(variables) exog(instruments) ireg3]</code></p>
 <p>Estimate a linear simultaneous system by three-stage least squares (3SLS). Use two to eight distinct outcomes. Each equation has an automatic intercept and needs at least one numeric predictor. Every outcome is endogenous wherever it occurs as a predictor. List additional endogenous predictors in <code>endog()</code>. Every other predictor is a common instrument. Use <code>exog()</code> only for extra instruments outside all equations. Specify at least one endogenous predictor.</p>
@@ -1011,7 +1011,7 @@ predict err, residuals equation(y)
 </article><article class="cmd-card" data-cmd="sureg">
   <header class="cmd-head">
     <code class="cmd-name">sureg</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>sureg (outcome predictors) (outcome predictors) [...] [, isure corr]</code></p>
 <p>For paired Bayesian sampling with one predictor per equation see <code>help bayes_prefix</code> and <code>bayes: sureg (y1 x1) (y2 x2)</code>.</p>
@@ -1034,7 +1034,7 @@ predict err2, residuals equation(y2)
 </article><article class="cmd-card" data-cmd="nl">
   <header class="cmd-head">
     <code class="cmd-name">nl</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit bounded, unweighted nonlinear least squares with an **explicit mean formula**. Both text and CLI-v1 JSON/script execution are supported.</p>
 <pre><code>
@@ -1076,7 +1076,7 @@ export &quot;nls_predictions.csv&quot;
   <div class="cmd-grid"><article class="cmd-card" data-cmd="panel">
   <header class="cmd-head">
     <code class="cmd-name">panel</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>panel [id time | clear]</code></p>
 <p>Declare two distinct columns that together uniquely identify the observations in the current dataset. Both keys must be present and finite on every row. Keys retain their native types. A declaration neither sorts the data nor changes a retained model. Estimators apply their own type and period checks.</p>
@@ -1094,7 +1094,7 @@ panel clear
 </article><article class="cmd-card" data-cmd="xtreg">
   <header class="cmd-head">
     <code class="cmd-name">xtreg</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed bounded syntax: <code>xtreg y xvars, fe|re|mle|ht|be [id(unit) time(year)]</code> FE and default RE accept <code>robust</code> or <code>cluster(unit)</code>; robust clusters on the declared unit. RE also accepts <code>vcmethod(swamy_arora|equal_group_between)</code>; the default is <code>swamy_arora</code>. The opt-in equal-group method supports model-based covariance only.</p>
 <p><code>be</code> regresses unit means on an intercept and unit means of the predictors. For example, <code>xtreg hours wage, be id(person) time(year) robust</code> gives each person equal weight. Keys follow the FE checks below. Means use jointly finite rows. Singletons count and empty units drop. G retained units must exceed p slopes plus one. Default inference is classical. Here <code>robust</code> requests HC1 on means with G/(G-p-1). Both use Student t(G-p-1) and the selected covariance for the joint slope F. Omit <code>cluster()</code>.</p>
@@ -1117,7 +1117,7 @@ panel clear
 </article><article class="cmd-card" data-cmd="xtgee">
   <header class="cmd-head">
     <code class="cmd-name">xtgee</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtgee y xvars, family(gaussian) link(identity) corr(independent|exchangeable) id(group)</code></p>
 <p>Fits bounded, unweighted Gaussian identity-link population-averaged GEE models with independent or exchangeable within-group working correlation. All four options are required. The two log-link forms and time-keyed AR(1) and unstructured correlations are described below. Other correlations, weights, offsets, factors and survey design are not supported. No time variable is needed for independent or exchangeable correlation. Complete finite outcome, predictor and group rows are used; singletons remain. Up to 40,000 candidate rows, 32 numeric slopes, 10,000 groups and 20,000,000 row-parameter-squared units are allowed. There must be more groups than parameters.</p>
@@ -1178,7 +1178,7 @@ estimates store adjusted, covariance(sandwich)
 </article><article class="cmd-card" data-cmd="xtlogit">
   <header class="cmd-head">
     <code class="cmd-name">xtlogit</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtlogit y xvars, fe [robust]</code></p>
 <p>Estimate a bounded fixed-effects binary logit model after <code>panel id time</code>. Use numeric predictors that vary within units. Both keys must be unique as a pair. A unit may have unequal spacing or fewer periods than others.</p>
@@ -1196,7 +1196,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="xtpoisson">
   <header class="cmd-head">
     <code class="cmd-name">xtpoisson</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed bounded syntax: <code>xtpoisson y xvars, fe|re id(group) [distribution(gamma|normal) for re]</code></p>
 <p>Choose exactly one of fe or re and one structural group variable. No persistent panel declaration or time key is needed. Predictors are numeric columns, not factor expansions. All three methods use joint-finite model cases, exact integer counts0..100000, and model-based inference only. Raw group keys must be nonmissing/finite numeric, text or boolean, even on omitted model rows; exact wide integer/decimal group identity is preserved. No weights or offsets.</p>
@@ -1229,7 +1229,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="xtabond">
   <header class="cmd-head">
     <code class="cmd-name">xtabond</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtabond y [xvars], id(unit) time(period) [lags(n) instlag(n) maxlag(n) collapse system twostep robust predetermined(varlist) endogenous(varlist) timeeffects]</code></p>
 <p>Declare <code>panel unit period</code> first to omit <code>id(unit) time(period)</code>. Supply both options for a command-local override. Partial pairs fail. Estimate a dynamic panel regression by Arellano–Bond difference GMM. Panel keys must uniquely identify rows. Time records an integer period; a difference uses two consecutive periods in the same unit.</p>
@@ -1240,7 +1240,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="xtdata">
   <header class="cmd-head">
     <code class="cmd-name">xtdata</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtdata varlist, within|between|lag(k)|lead(k)|diff(k)</code></p>
 <p>After <code>panel id time</code>, append transformed numeric variables in the requested order. Original columns, row order, keys, labels and fitted models are retained. Each transformation uses the rows currently in the table.</p>
@@ -1257,7 +1257,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
 </article><article class="cmd-card" data-cmd="xtdes">
   <header class="cmd-head">
     <code class="cmd-name">xtdes</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtdes, i(panelvar) t(timevar) [patterns(#)]</code></p>
 <p>The <code>xtdescribe</code> spelling is an alias. Both panel and numeric time keys must be explicit even when <code>panel</code> keys are set. The command is read-only, uses all active rows, permits repeated panel-time keys, and reports those duplicates. It does not infer a calendar step or declared delta.</p>
@@ -1266,7 +1266,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
 </article><article class="cmd-card" data-cmd="xtdescribe">
   <header class="cmd-head">
     <code class="cmd-name">xtdescribe</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtdes, i(panelvar) t(timevar) [patterns(#)]</code></p>
 <p>The <code>xtdescribe</code> spelling is an alias. Both panel and numeric time keys must be explicit even when <code>panel</code> keys are set. The command is read-only, uses all active rows, permits repeated panel-time keys, and reports those duplicates. It does not infer a calendar step or declared delta.</p>
@@ -1275,7 +1275,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
 </article><article class="cmd-card" data-cmd="xtsum">
   <header class="cmd-head">
     <code class="cmd-name">xtsum</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>xtsum [varlist], i(panelvar)</code></p>
 <p>Compute overall, between-panel, and within-panel summaries for numeric data. The panel identifier is explicit because this runtime does not retain an <code>xtset</code> declaration. No time variable or unique panel-time key is required.</p>
@@ -1290,7 +1290,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
   <div class="cmd-grid"><article class="cmd-card" data-cmd="logit">
   <header class="cmd-head">
     <code class="cmd-name">logit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>logit y x1 c.x#c.z i.group [, robust cluster(group) noconstant]</code></p>
 <p>Fit an unweighted independent-Bernoulli binary logit model. Reports model-based inverse-Fisher covariance, coefficient standard errors, normal z tests/95% intervals, log likelihood, LR chi-square and McFadden pseudo-R². No N-K covariance scaling or Student-t inference is used for the default model-based fit.</p>
@@ -1304,7 +1304,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
 </article><article class="cmd-card" data-cmd="probit">
   <header class="cmd-head">
     <code class="cmd-name">probit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>probit y x1 c.x#c.z i.group [, robust cluster(group) noconstant]</code></p>
 <p>Fit an unweighted independent-Bernoulli binary probit model. Reports model-based inverse observed-information (OIM) covariance from Newton steps, coefficient standard errors, normal z tests/95% intervals, log likelihood, LR chi-square and McFadden pseudo-R². No N-K covariance scaling or Student-t inference is used for the default model-based fit.</p>
@@ -1318,7 +1318,7 @@ regress lnhr_diff1 lnwg_diff1, cluster(id)
 </article><article class="cmd-card" data-cmd="ivprobit">
   <header class="cmd-head">
     <code class="cmd-name">ivprobit</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>ivprobit y [exog...], endog(x) iv(z) [robust|cluster(var)] [noconstant]</code></p>
 <p>Fit a joint Gaussian structural probit with one continuous endogenous regressor and one excluded instrument. Use numeric variables and an exact binary response. Supply included controls before the comma. Both equations include an intercept unless <code>noconstant</code> is requested.</p>
@@ -1337,7 +1337,7 @@ predict fitted_x, firststage
 </article><article class="cmd-card" data-cmd="fracreg">
   <header class="cmd-head">
     <code class="cmd-name">fracreg</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>fracreg logit|probit share xvars [, robust | cluster(group)] [noconstant]</code></p>
 <p>Model the conditional mean of a proportion. Use fractions between 0 and 1, including exact zeros and ones. Keep proportions on their original scale. Each retained row contributes once, even when cell sizes differ.</p>
@@ -1355,7 +1355,7 @@ predict fitted, pr interval level(90)
 </article><article class="cmd-card" data-cmd="eivlogit">
   <header class="cmd-head">
     <code class="cmd-name">eivlogit</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>eivlogit y w, uniform01 ratio(r) [robust]</code></p>
 <p>Use this correction when a single continuous predictor is measured with known Gaussian error. It assumes a latent X uniform on [0,1], an observed W = X + U with independent normal U of mean zero and variance r/12, and a binary 0/1 response with conditional log odds a + bX. Supply the variance ratio r. It is fixed throughout estimation.</p>
@@ -1369,7 +1369,7 @@ predict uncertainty, pr se
 </article><article class="cmd-card" data-cmd="maxscore">
   <header class="cmd-head">
     <code class="cmd-name">maxscore</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>maxscore binary_y continuous_x</code></p>
 <p>Fit a bounded binary maximum-score classifier with an intercept and exactly one continuous predictor. The outcome must be exact numeric 0/1. Missing or nonfinite outcome/predictor rows are excluded; a finite nonbinary outcome in an otherwise usable row fails the fit. The estimator searches every split between distinct observed predictor values in both slope directions and includes both constant classifiers. It reports all tied empirical-score maximizers and a deterministically selected unit-Euclidean-norm coefficient representative.</p>
@@ -1383,7 +1383,7 @@ predict predicted_charter, class
 </article><article class="cmd-card" data-cmd="mlogit">
   <header class="cmd-head">
     <code class="cmd-name">mlogit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit an unweighted multinomial logit with a shared person-level numeric design:</p>
 <pre><code>
@@ -1407,7 +1407,7 @@ estat iia, exclude(1)
 </article><article class="cmd-card" data-cmd="clogit">
   <header class="cmd-head">
     <code class="cmd-name">clogit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit unweighted single-choice McFadden conditional logit on long-format data:</p>
 <pre><code>
@@ -1428,7 +1428,7 @@ predict uncertainty, pr se
 </article><article class="cmd-card" data-cmd="nlogit">
   <header class="cmd-head">
     <code class="cmd-name">nlogit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Two explicitly selected, bounded two-level nested-choice models. Earlier non-normalized utilities retain their original behavior:</p>
 <pre><code>
@@ -1449,7 +1449,7 @@ predict probability, pr
 </article><article class="cmd-card" data-cmd="ologit">
   <header class="cmd-head">
     <code class="cmd-name">ologit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit a proportional-odds logistic regression for an ordered outcome.</p>
 <pre><code>
@@ -1471,7 +1471,7 @@ estat proportionalodds
   <div class="cmd-grid"><article class="cmd-card" data-cmd="poisson">
   <header class="cmd-head">
     <code class="cmd-name">poisson</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>poisson y [x1 x2 ...] [, offset(var) exposure(var) robust cluster(var) noconstant]</code></p>
 <p>Fit unweighted log-link count regression, E[y|X]=exp(X beta), using model-based Poisson ML, independent-row robust QMLE or one-way clustered QMLE. <code>robust</code> and <code>cluster(var)</code> are mutually exclusive. An intercept is default; no predictors gives an intercept-only fit. <code>noconstant</code> requires predictors.</p>
@@ -1489,7 +1489,7 @@ estat proportionalodds
 </article><article class="cmd-card" data-cmd="nbreg">
   <header class="cmd-head">
     <code class="cmd-name">nbreg</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>nbreg y [x1 x2 ...] [, offset(var) exposure(var) robust cluster(var) noconstant]</code></p>
 <p>Fit unweighted **NB2** count regression: E[y|X]=mu=exp(X beta), Var[y|X]=mu+alpha*mu^2, alpha=exp(lnalpha)&gt;0, size=1/alpha. This is not NB1 or an arbitrary variance-power model. An intercept is default; no predictors fits an intercept-only NB2. <code>noconstant</code> requires predictors. <code>robust</code> and one-way <code>cluster(var)</code> are mutually exclusive.</p>
@@ -1507,7 +1507,7 @@ estat proportionalodds
 </article><article class="cmd-card" data-cmd="zip">
   <header class="cmd-head">
     <code class="cmd-name">zip</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>zip y xvars, inflate(zvars) [robust | cluster(unit)] [noconstant]</code></p>
 <p>Fit a zero-inflated Poisson model by joint maximum likelihood. A structural zero occurs with probability <code>pi = logit_inverse(Z*gamma)</code>. Otherwise a Poisson count has mean <code>mu = exp(X*beta)</code> and variance <code>mu</code>. Both components can generate zeros. The overall mean is <code>(1-pi)*mu</code>.</p>
@@ -1527,7 +1527,7 @@ predict r, pearson
 </article><article class="cmd-card" data-cmd="zinb">
   <header class="cmd-head">
     <code class="cmd-name">zinb</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>zinb y xvars, inflate(zvars) [robust | cluster(unit)] [noconstant]</code></p>
 <p>Fit a zero-inflated NB2 model by joint maximum likelihood. A structural zero occurs with probability <code>pi = logit_inverse(Z*gamma)</code>. Otherwise a NB2 count has mean <code>mu = exp(X*beta)</code> and variance <code>mu + alpha*mu^2</code>. Both components can generate zeros. The overall mean is <code>(1-pi)*mu</code>. Dispersion is estimated as <code>lnalpha = log(alpha)</code>, with size <code>1/alpha</code>. The z test for lnalpha=0 compares alpha to 1. It does not test Poisson.</p>
@@ -1547,7 +1547,7 @@ predict r, pearson
 </article><article class="cmd-card" data-cmd="hurdle">
   <header class="cmd-head">
     <code class="cmd-name">hurdle</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>hurdle y xvars, positive(zvars) [nb2] [robust | cluster(unit)] [noconstant]</code></p>
 <p>Fit a logit for observing any positive count and a zero-truncated Poisson (default) or NB2 for its size. All zeros come from the first equation. With p = inverse_logit(Z*gamma), mu = exp(X*beta) and f the untruncated count mass, P(Y=0) = 1-p, P(Y=k) = p*f(k)/(1-f(0)) for k&gt;0. NB2 has variance mu + alpha*mu² before truncation.</p>
@@ -1571,7 +1571,7 @@ predict r, pearson
   <div class="cmd-grid"><article class="cmd-card" data-cmd="tobit">
   <header class="cmd-head">
     <code class="cmd-name">tobit</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>tobit y x1 x2, ll(number) [noconstant]</code></p>
 <p>Fit the classic lower-censored Gaussian model Y*=X beta+epsilon, epsilon IID N(0,sigma^2). This is censoring, not truncation: recorded y&lt;=lower contributes P(Y*&lt;=lower|X), evaluated at the **limit**, not the recorded value; y&gt;lower contributes its Gaussian density. Recorded responses are preserved. No observations are deleted or altered by fitting.</p>
@@ -1584,7 +1584,7 @@ predict r, pearson
 </article><article class="cmd-card" data-cmd="truncreg">
   <header class="cmd-head">
     <code class="cmd-name">truncreg</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>truncreg y x1 x2, ll(number) [noconstant]</code></p>
 <p>IID homoskedastic Gaussian regression conditional on Y*&gt;lower. The continuous outcome is observed only in the retained population above a KNOWN fixed limit. This is **truncation, not censoring**: do not replace unavailable outcomes with zero or the bound. Use tobit for a censored response, or explicit Heckman twostep for its distinct Gaussian selection model. Distributional assumptions are substantive; these coefficients/effects do not establish causality.</p>
@@ -1596,7 +1596,7 @@ predict r, pearson
 </article><article class="cmd-card" data-cmd="clad">
   <header class="cmd-head">
     <code class="cmd-name">clad</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>clad y x, ll(number) seed(integer) [reps(100) dropboundary]</code></p>
 <p>Fit a local lower-censored median regression with one continuous predictor and an intercept. Supply the observed outcome clipped at the lower limit. A value below that limit is invalid. Use a full, unweighted sample of independent observations. No factors, interactions or upper censoring.</p>
@@ -1613,7 +1613,7 @@ predict observed, median
 </article><article class="cmd-card" data-cmd="heckman">
   <header class="cmd-head">
     <code class="cmd-name">heckman</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit an IID Gaussian sample-selection model. The bare form uses joint maximum likelihood; <code>twostep</code> explicitly requests the conventional generated-regressor estimator:</p>
 <pre><code>
@@ -1653,7 +1653,7 @@ predict all_dollars, expall
   <div class="cmd-grid"><article class="cmd-card" data-cmd="qreg">
   <header class="cmd-head">
     <code class="cmd-name">qreg</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>qreg y xvars [, quantile(value) robust | cluster(unit) noconstant]</code></p>
 <p>Fit an unweighted linear conditional quantile, minimizing the check loss <code>sum(r * (tau - I[r &lt; 0]))</code>. The default is the median (<code>tau=0.5</code>); supported finite quantiles range from 0.05 through 0.95. Coefficients describe conditional quantiles, not means. An intercept is included unless <code>noconstant</code> is requested.</p>
@@ -1672,7 +1672,7 @@ predict all_dollars, expall
 </article><article class="cmd-card" data-cmd="sqreg">
   <header class="cmd-head">
     <code class="cmd-name">sqreg</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>sqreg y xvars, quantiles(values) seed(integer) [reps(200) cluster(unit) noconstant]</code></p>
 <p>Fit two to nineteen conditional quantiles with common bootstrap draws and retain the equations for inference. Use increasing values in .05 through .95, an explicit unsigned seed and 2 to 5,000 replications. Use plain names for unweighted numeric predictors. A new failed fit clears previous estimation. See <code>help bootstrap</code> for sample, RNG, rank and work limits.</p>
@@ -1690,7 +1690,7 @@ predict error, equation(q50) residuals
 </article><article class="cmd-card" data-cmd="qregplot">
   <header class="cmd-head">
     <code class="cmd-name">qregplot</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>qregplot y xvars, coefficient(x) quantiles(values) seed(integer) [reps(200) noconstant cluster(unit) simultaneous] saving(&quot;file.svg&quot;) noopen [title(&quot;text&quot;)]</code></p>
 <p>Fit joint conditional quantiles with common pairs bootstrap draws and render one selected slope against quantile. The active sample is the ordered joint complete-finite outcome/predictor sample. Predictors are numeric columns; one listed predictor must be selected by <code>coefficient()</code>. Quantiles must contain 2–19 strictly increasing finite values from .05 through .95. The seed is an explicit unsigned 64-bit integer; replications are 2–5000 (default 200). The underlying fit requires N&gt;K, N≤10,000, K≤32 and N×K²≤10,000,000; the joint bootstrap also bounds N×K²×Q×(B+1) at 100,000,000, where K includes the intercept, Q is the number of quantiles and B is the replication count.</p>
@@ -1707,7 +1707,7 @@ qregplot lnmed lntotal, coefficient(lntotal) quantiles(.05 .1 .15 .2 .25 .3 .35 
 </article><article class="cmd-card" data-cmd="lpoly">
   <header class="cmd-head">
     <code class="cmd-name">lpoly</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>lpoly y x, bwidth(h) kernel(epan2) generate(name) [degree(0|1) at(grid) se(name) slope(name) slopese(name) neighbors(name)]</code></p>
 <p>Fit a local mean or line using all current rows with finite x and y. Supply a positive fixed bandwidth in x units. The Epanechnikov kernel gives positive weight only within h of the evaluation point. Equal x values receive equal weight. No automatic bandwidth selection, interpolation or graph is applied.</p>
@@ -1719,7 +1719,7 @@ line fit years, saving(&quot;wage.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="lowess">
   <header class="cmd-head">
     <code class="cmd-name">lowess</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>lowess y x, gen(newvar) [bandwidth=&lt;0,1&gt;] [tiebounds(lower upper)]</code></p>
 <p>Omitting bandwidth preserves the existing parser default 2/3. Specify 0.8 explicitly for a Stata-default-span source-data adaptation; the algorithms&#x27; historical tie conventions are not thereby made identical.</p>
@@ -1738,7 +1738,7 @@ line fit years, saving(&quot;wage.svg&quot;) noopen
   <div class="cmd-grid"><article class="cmd-card" data-cmd="stset">
   <header class="cmd-head">
     <code class="cmd-name">stset</code>
-    
+
   </header>
   <div class="cmd-body"><p>Declare how to read survival times on the active table.</p>
 <pre><code>
@@ -1760,7 +1760,7 @@ stset, clear
 </article><article class="cmd-card" data-cmd="stdescribe">
   <header class="cmd-head">
     <code class="cmd-name">stdescribe</code>
-    
+
   </header>
   <div class="cmd-body"><p>Use <code>stdescribe</code> or <code>stdes</code> after <code>stset</code> for an unweighted description of current follow-up. Both forms preserve data and the fitted model.</p>
 <pre><code>
@@ -1772,7 +1772,7 @@ stdes
 </article><article class="cmd-card" data-cmd="stdes">
   <header class="cmd-head">
     <code class="cmd-name">stdes</code>
-    
+
   </header>
   <div class="cmd-body"><p>Use <code>stdescribe</code> or <code>stdes</code> after <code>stset</code> for an unweighted description of current follow-up. Both forms preserve data and the fitted model.</p>
 <pre><code>
@@ -1784,7 +1784,7 @@ stdes
 </article><article class="cmd-card" data-cmd="stsum">
   <header class="cmd-head">
     <code class="cmd-name">stsum</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>stsum [, by(group)]</code> reports subjects, failures, time at risk, incidence and the 25th, 50th and 75th percentiles of survival time after <code>stset</code>.</p>
 <pre><code>
@@ -1797,7 +1797,7 @@ stsum, by(ui)
 </article><article class="cmd-card" data-cmd="sts">
   <header class="cmd-head">
     <code class="cmd-name">sts</code>
-    
+
   </header>
   <div class="cmd-body"><p>Use the current table&#x27;s <code>stset</code> roles to report unadjusted survival.</p>
 <pre><code>
@@ -1825,7 +1825,7 @@ sts generate cumhaz = na
 </article><article class="cmd-card" data-cmd="stcox">
   <header class="cmd-head">
     <code class="cmd-name">stcox</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>stcox time [xvars], failure(event) [enter(start)] [strata(group)] [breslow | efron | exactp] [robust | cluster(group)] [kp] [hr | nohr]</code></p>
 <p>Choose <code>hr</code> to display hazard ratios in predictor order. <code>nohr</code> selects the default PH coefficients. A ratio is exp(b) for a one-unit change holding other predictor columns fixed. It uses a delta-method standard error, the log-scale z test of HR = 1 and exponentiated 95% confidence limits. Compound changes need all related columns, including interactions. JSON preserves the coefficients and adds <code>hazard_ratios</code> only with <code>hr</code>. At least one predictor is required for <code>hr</code>. See examples/mma17p4duration/hazard_ratios.md for all four models. Use <code>lincom</code>, <code>lincom expression, hr</code> and <code>test</code> to compare profiles and jointly test restrictions with the retained covariance.</p>
@@ -1868,7 +1868,7 @@ predict km_se, kpsurvival se
 </article><article class="cmd-card" data-cmd="streg">
   <header class="cmd-head">
     <code class="cmd-name">streg</code>
-    
+
   </header>
   <div class="cmd-body"><p>Fit an exponential model with <code>streg time_var [xvars], failure(event_var) dist(exponential) [frailty(invgauss)] [robust | cluster(group)] [hr | nohr] [noconstant]</code>. After <code>stset</code> omit <code>time_var</code> and <code>failure()</code>. For a single constant rate use <code>streg, dist(exponential)</code>. With <code>noconstant</code> give at least one predictor. Choose <code>hr</code> to display hazard ratios in predictor order. <code>nohr</code> selects the default PH coefficients. A ratio is exp(b) for a one-unit change holding other predictor columns fixed. It uses a delta-method standard error, the log-scale z test of HR = 1 and exponentiated 95% confidence limits. Compound changes need all related columns, including interactions. JSON preserves the coefficients and adds <code>hazard_ratios</code> only with <code>hr</code>. At least one predictor is required for <code>hr</code>. See examples/mma17p4duration/hazard_ratios.md for all four models. Use <code>lincom</code>, <code>lincom expression, hr</code> and <code>test</code> to compare profiles and jointly test restrictions with the retained covariance. The ratio table omits the intercept, shape and frailty variance. With <code>frailty(invgauss)</code> ratios are conditional on a fixed frailty value. Predicted hazards remain marginal.</p>
 <pre><code>
@@ -1897,7 +1897,7 @@ predict net, survival
 </article><article class="cmd-card" data-cmd="stcif">
   <header class="cmd-head">
     <code class="cmd-name">stcif</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>stcif time cause</code></p>
 <p>Estimate overall survival and competing-risk cumulative incidence by the Aalen–Johansen method. Each row represents one independent spell entering at time zero. Use a finite nonnegative time and a nonnegative integer cause code. Code zero denotes right censoring. Each positive code denotes a distinct terminal event.</p>
@@ -1909,7 +1909,7 @@ predict net, survival
   <div class="cmd-grid"><article class="cmd-card" data-cmd="did">
   <header class="cmd-head">
     <code class="cmd-name">did</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>did y [controls], treat(var) post(var) [robust | cluster(id)]</code></p>
 <p>Fit a bounded difference-in-differences regression on a declared panel. Use a binary treatment **group** constant within unit and a common binary post indicator that changes once from 0 to 1 over ordered integer periods. A 0/1 time key can also serve as post. Use distinct variables otherwise.</p>
@@ -1928,7 +1928,7 @@ predict component, xb
 </article><article class="cmd-card" data-cmd="drdid">
   <header class="cmd-head">
     <code class="cmd-name">drdid</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>drdid y [covariates], treat(var) post(var) [method(or|ipw|aipw) robust bootstrap(n) seed(n)]</code></p>
 <p>Estimate the average treatment effect on the treated (ATT) in a declared two-period panel. Use a fixed binary treatment **group** in both periods and a common post indicator, 0 then 1. A binary time key can serve as post. Use distinct variables otherwise.</p>
@@ -1947,7 +1947,7 @@ drdid earnings age schooling, treat(treated) post(post) bootstrap(200) seed(42)
 </article><article class="cmd-card" data-cmd="psbalance">
   <header class="cmd-head">
     <code class="cmd-name">psbalance</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>psbalance treatment score covariates [, blocks(#) alpha(#) comsup detail]</code></p>
 <p>Check treatment-group differences within strata of a supplied probability. For example, after <code>logit treated age education</code> and <code>predict p, pr</code>, run <code>psbalance treated p age education, comsup detail</code>. The data, current fit and named estimates stay intact.</p>
@@ -1958,7 +1958,7 @@ drdid earnings age schooling, treat(treated) post(post) bootstrap(200) seed(42)
 </article><article class="cmd-card" data-cmd="psmatch">
   <header class="cmd-head">
     <code class="cmd-name">psmatch</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>psmatch outcome treatment score, {nearest [ties(all|first)] | radius(#) [fallback(nearest) [ties(all|first)]] | kernel(#) | strata(#) [alpha(#)]} [comsup detail]</code></p>
 <p>Compare observed outcomes with controls matched on a supplied probability. For example, run <code>logit treated age education</code>, <code>predict p, pr</code> and <code>psbalance treated p age education, comsup</code>. Then try <code>psmatch earnings treated p, nearest comsup</code> or <code>psmatch earnings treated p, radius(0.01) comsup detail</code>.</p>
@@ -1969,7 +1969,7 @@ drdid earnings age schooling, treat(treated) post(post) bootstrap(200) seed(42)
 </article><article class="cmd-card" data-cmd="dml">
   <header class="cmd-head">
     <code class="cmd-name">dml</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>dml linear y controls, treat(d) [folds(n) alpha(number) robust seed(n) noconstant]</code></p>
 <p>Estimate a partial-linear treatment coefficient by cross-fitting two Lasso regressions. Use a binary treatment and at least one numeric control. Only complete, finite rows enter. The sample must include both groups.</p>
@@ -1983,7 +1983,7 @@ estat dml
 </article><article class="cmd-card" data-cmd="svyset">
   <header class="cmd-head">
     <code class="cmd-name">svyset</code>
-    
+
   </header>
   <div class="cmd-body"><p>Declare the active table&#x27;s one-stage probability sample before using <code>svy</code>. Supply the primary sampling unit (PSU) and a positive probability weight. If sampling is stratified, also name the stratum variable.</p>
 <pre><code>
@@ -2002,7 +2002,7 @@ svyset, clear
 </article><article class="cmd-card" data-cmd="svy">
   <header class="cmd-head">
     <code class="cmd-name">svy</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>svy [, subpop(indicator)]: mean|total variable [variables]</code></p>
 <p><code>svy [, subpop(indicator)]: regress outcome predictor [predictors]</code></p>
@@ -2061,7 +2061,7 @@ svy, subpop(rural): poisson others age female
   <div class="cmd-grid"><article class="cmd-card" data-cmd="bayes">
   <header class="cmd-head">
     <code class="cmd-name">bayes</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>bayes linear y xvars [, n_iter(300) tol(0.001) noconstant] | bayes [, draws(1000) burnin(1000) chains(4) thin(1) seed(0) prior(name,dist)]: regress y xvars [, noconstant] | bayes [, options]: logit y xvars [, noconstant] | bayes [, options]: sureg (y1 x1) (y2 x2)</code></p>
 <p>Use <code>bayes: regress</code> to sample the full Gaussian posterior and <code>bayes: logit</code> for binary responses. For two related outcomes use <code>bayes: sureg (y1 x1) (y2 x2)</code> with one predictor in each equation. See <code>help bayes_prefix</code> for priors, diagnostics, prediction and limits.</p>
@@ -2078,7 +2078,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="bayesplot">
   <header class="cmd-head">
     <code class="cmd-name">bayesplot</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>bayesplot trace|density|autocorrelation, saving(path.svg) noopen</code></p>
 <p>Use a fresh local SVG path after <code>bayes: regress</code>, <code>bayes: logit</code> or <code>bayes: sureg</code>. Each panel shows one parameter in model order on the original scale with posterior mean, SD, R-hat and effective sample sizes. An included intercept comes first within each equation. A single Gaussian regression also shows residual SD. A system shows two variances and a covariance. The artifact uses the retained chains even if the active columns change.</p>
@@ -2093,7 +2093,7 @@ bayesplot autocorrelation, saving(&quot;acf.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="mi">
   <header class="cmd-head">
     <code class="cmd-name">mi</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>mi gaussian y x1 x2, id(row_id) seed(integer) imputations(10) burnin(500) thin(1000) into(completed estimates [trace]) [analysis(ols|logit) joint diagnostics(draws)]</code></p>
 <p>Draw completed datasets under a joint Gaussian model for the fully observed outcome and two partly observed numeric predictors. Use a unique, nonmissing BIGINT key. The original outcome and observed predictor values are copied as DOUBLE. Rows are ordered by imputation number and input key. Supply a nonnegative 64-bit seed, 2–100 imputations, 0–10,000 burn-in sweeps and 1–10,000 sweeps between saved datasets.</p>
@@ -2105,7 +2105,7 @@ bayesplot autocorrelation, saving(&quot;acf.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="lasso">
   <header class="cmd-head">
     <code class="cmd-name">lasso</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>lasso linear y xvars [, alpha(1) noconstant]</code></p>
 <p>Lasso uses a fixed positive <code>alpha</code> on unweighted numeric data. The penalty applies to slopes in the supplied predictor units. An included intercept is unpenalized. Changing measurement units can change the fit.</p>
@@ -2120,7 +2120,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="ridge">
   <header class="cmd-head">
     <code class="cmd-name">ridge</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>ridge linear y xvars [, alpha(1) noconstant]</code></p>
 <p>Ridge uses a fixed positive <code>alpha</code> on unweighted numeric data. The penalty applies to slopes in the supplied predictor units. An included intercept is unpenalized. Changing measurement units can change the fit.</p>
@@ -2135,7 +2135,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="elasticnet">
   <header class="cmd-head">
     <code class="cmd-name">elasticnet</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>elasticnet linear y xvars [, alpha(1) l1_ratio(0.5) noconstant]</code></p>
 <p>Elastic net uses a fixed positive <code>alpha</code> on unweighted numeric data. The penalty applies to slopes in the supplied predictor units. An included intercept is unpenalized. Changing measurement units can change the fit.</p>
@@ -2150,7 +2150,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="cvlasso">
   <header class="cmd-head">
     <code class="cmd-name">cvlasso</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>cvlasso linear y x1 x2 [, cv(k) noconstant]</code></p>
 <p>Choose a penalty for Lasso on complete, finite rows. Use one or more distinct numeric predictors in their supplied units. An intercept is included and unpenalized unless you specify <code>noconstant</code>.</p>
@@ -2164,7 +2164,7 @@ predict fitted
 </article><article class="cmd-card" data-cmd="cvridge">
   <header class="cmd-head">
     <code class="cmd-name">cvridge</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>cvridge linear y x1 x2 [, cv(k) noconstant]</code></p>
 <p>Choose a penalty for Ridge on complete, finite rows. Use one or more distinct numeric predictors in their supplied units. An intercept is included and unpenalized unless you specify <code>noconstant</code>.</p>
@@ -2178,7 +2178,7 @@ predict fitted
 </article><article class="cmd-card" data-cmd="cvelasticnet">
   <header class="cmd-head">
     <code class="cmd-name">cvelasticnet</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>cvelasticnet linear y x1 x2 [, cv(k) l1_ratio(r1 r2 ...) noconstant]</code></p>
 <p>Choose a mix and penalty for elastic net on complete, finite rows. Use one or more distinct numeric predictors in their supplied units. An intercept is included and unpenalized unless you specify <code>noconstant</code>.</p>
@@ -2192,7 +2192,7 @@ predict fitted
 </article><article class="cmd-card" data-cmd="postlasso">
   <header class="cmd-head">
     <code class="cmd-name">postlasso</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>postlasso linear y xvars [, alpha(1) robust noconstant]</code></p>
 <p>Post-Lasso uses a fixed positive <code>alpha</code> on unweighted numeric data. The penalty applies to slopes in the supplied predictor units. An included intercept is unpenalized. Changing measurement units can change the fit.</p>
@@ -2208,7 +2208,7 @@ predict error, residuals
 </article><article class="cmd-card" data-cmd="bootstrap">
   <header class="cmd-head">
     <code class="cmd-name">bootstrap</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>bootstrap y xvars, seed(integer) [reps(200) noconstant] [cluster(unit)] [quantiles(values) [contrast(variable)]] [coefdraws(table)]</code></p>
 <p>By default, compute a read-only pairs-bootstrap OLS report on CURRENT complete-finite outcome/predictor rows, with an intercept unless noconstant is specified. At least one slope is required. The existing OLS sample/type rules apply; there are no weights, analytic robust covariance modes, factors or if clauses on this bounded command. Without cluster(unit), do not pairs-resample person-years when independent units are people. For a Between regression, first form the audited person means and resample those rows.</p>
@@ -2295,7 +2295,7 @@ sql SELECT replicate, term, estimate FROM active WHERE term IN (&#x27;q0.25:x&#x
   <div class="cmd-grid"><article class="cmd-card" data-cmd="predict">
   <header class="cmd-head">
     <code class="cmd-name">predict</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>predict newvar [, xb | stdp | xb se | xb interval | class | xbu | u | e | theta | residuals | pearson | deviance | pr | pr se | pr interval | pr outcome(code) [se | interval] | xb outcome(code) [se | interval] | stdp outcome(code) | prcond | prcond se | prcond interval | firststage | mean | median | mills | ycond | yexpected | expcond | expall | sigma | n | positive | n interval | mu [se | interval] | hazard | hazjump | martingale | cumhaz [se | interval] | survival [se | interval] | kpsurvival [se | interval] | pmf(k) | pmf(k) se | pmf(k) interval | cdf(k) | cdf(k) se | cdf(k) interval | pmf(cutoff_variable) | pmf(cutoff_variable) se | pmf(cutoff_variable) interval | cdf(cutoff_variable) | cdf(cutoff_variable) se | cdf(cutoff_variable) interval]</code></p>
 <p>After <code>sqreg</code> specify a reported equation, for example <code>predict median, equation(q50) xb interval level(90)</code>. Use <code>xb</code>, <code>stdp</code>, <code>xb se</code>, <code>xb interval</code> or <code>residuals</code>. Pointwise t limits describe the fitted conditional quantile at current X. Only residuals need the outcome.</p>
@@ -2320,7 +2320,7 @@ sql SELECT replicate, term, estimate FROM active WHERE term IN (&#x27;q0.25:x&#x
 </article><article class="cmd-card" data-cmd="lincom">
   <header class="cmd-head">
     <code class="cmd-name">lincom</code>
-    
+
   </header>
   <div class="cmd-body"><p>After <code>ivregress gmm</code>, <code>lincom lrprice + 1</code> tests a unit price elasticity in a log-log model. Contrasts use the full fixed-weight sandwich and a standard normal reference. Use <code>intercept</code> for an included constant.</p>
 <p>After <code>xtgee</code> with <code>covariance(working)</code> or <code>covariance(sandwich)</code>, <code>lincom _cons + 1.5 * logr - 3</code> compares a population linear index with 3 at LOGR 1.5. With a log link this compares log means. The selected covariance gives a normal z test and 95% limits. A zero-variance contrast fails. See <code>help xtgee</code>.</p>
@@ -2341,7 +2341,7 @@ sql SELECT replicate, term, estimate FROM active WHERE term IN (&#x27;q0.25:x&#x
 </article><article class="cmd-card" data-cmd="test">
   <header class="cmd-head">
     <code class="cmd-name">test</code>
-    
+
   </header>
   <div class="cmd-body"><p>After <code>ivregress gmm</code>, <code>test (lrprice = -1) (lrincome = 0)</code> uses the full fixed-weight sandwich for a Wald chi-square test of independent restrictions. The reference assumes strongly identifying instruments.</p>
 <p>After <code>xtgee</code> with <code>covariance(working)</code> or <code>covariance(sandwich)</code>, <code>test (_cons + 1.5 * logr = 3) (logr = 0.55)</code> jointly tests an index and a slope. Use independent restrictions on the linear predictor scale. The Wald chi-square uses the selected covariance with no denominator df or extra group adjustment. See <code>help xtgee</code>.</p>
@@ -2360,7 +2360,7 @@ sql SELECT replicate, term, estimate FROM active WHERE term IN (&#x27;q0.25:x&#x
 </article><article class="cmd-card" data-cmd="estat">
   <header class="cmd-head">
     <code class="cmd-name">estat</code>
-    
+
   </header>
   <div class="cmd-body"><p>After a model-based <code>stcox</code> with predictors, use <code>estat phtest</code> for a global score test of constant coefficients. <code>estat phtest, detail</code> adds a one-df test per predictor with no multiplicity correction. The default time function is analysis time. Choose one of <code>log</code>, <code>rank</code> or <code>km</code> for log time, midranks of all exit times, or one minus the Kaplan–Meier estimate just before each failure. With <code>exactp</code> the score and information condition on each risk set&#x27;s failure count. See <code>help stcox</code>.</p>
 <p>How to invoke: <code>estat bayes</code> (after <code>bayes: regress</code>, <code>bayes: logit</code> or <code>bayes: sureg</code>, see <code>help bayes_prefix</code>) <code>estat dml</code> (after <code>dml linear</code>, counts, split and held-out errors) <code>estat drdid</code> (after <code>drdid</code>, paired counts and propensity weight diagnostics) <code>estat did</code> (after <code>did</code>, four cell counts, means, changes and fitted contrast) <code>estat vif</code> <code>estat hettest [, rhs iid|fstat]</code> (see <code>help hettest</code> for OLS assumptions) <code>estat condition</code> (see <code>help condition</code> for the retained linear design and scaling) <code>estat firststage</code> <code>estat ar, null(b1 b2 ...)</code> <code>estat ar, ci [level(95)]</code> <code>estat ar, ci coefficient(name) [level(95)]</code> <code>estat ar, subset(names) null(values)</code> <code>estat ar, subset(name) ci [level(95)]</code> <code>estat overid</code> <code>estat gmmcompare [, into(TABLE)]</code> <code>estat abond</code> (after <code>xtabond</code>) <code>estat hausman</code> (after bounded balanced nonclustered RE-GLS) <code>estat endogenous</code> <code>estat margins</code> (after logit, probit, ologit, Poisson, NB2, Gaussian Tobit or truncreg) <code>estat margins, atmeans</code> (after mlogit) <code>estat margins, discrete(variable)</code> (after logit, probit or ologit) <code>estat margins, factor(variable)</code> (after logit or probit with a factor term) <code>estat iia, exclude(integer)</code> (after mlogit) <code>estat proportionalodds</code> (after ologit) <code>estat overdispersion</code> (after Poisson) <code>estat overdispersion, nb1</code> (after Poisson; linear NB1 variance direction) <code>estat countprob [, max(10)]</code> (after Poisson or NB2) <code>estat countgof [, max(10)]</code> (after a model-based unclustered or one-way clustered NB2 fit) <code>estat gof</code> (after <code>hurdle</code>, <code>zip</code> or <code>zinb</code>) <code>estat gof, group(10)</code> (after an unweighted model-based logit or probit fit) <code>estat classification [, cutoff(#)]</code> (after logit or probit; default cutoff 0.5)</p>
@@ -2555,7 +2555,7 @@ estat ar, ci coefficient(x1) level(95)
 </article><article class="cmd-card" data-cmd="estimates">
   <header class="cmd-head">
     <code class="cmd-name">estimates</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: - <code>estimates store NAME</code> - <code>estimates store NAME, covariance(working)</code> or <code>covariance(sandwich)</code> (Gaussian or Poisson GEE) - <code>estimates table NAME [NAME ...] [, criteria | into(TABLE)]</code> - <code>estimates drop NAME [NAME ...]</code></p>
 <p>Keep immutable reporting snapshots of successful current OLS, WLS, diagonal GLS, 2SLS, two-step linear IV GMM, logit, probit, Tobit, joint ML or two-step Heckman, Poisson, NB2, explicit-formula NLS, linear FE/RE with model-based or unit-cluster covariance, Poisson FE/RE, equal-unit between regression, or an explicitly selected Gaussian or Poisson GEE inference, and compare them without refitting.</p>
@@ -2620,7 +2620,7 @@ estimates table linear binary
 </article><article class="cmd-card" data-cmd="hettest">
   <header class="cmd-head">
     <code class="cmd-name">hettest</code>
-    
+
   </header>
   <div class="cmd-body"><p>Test constant error variance after unweighted, nonrobust OLS with an intercept. Both <code>hettest</code> and <code>estat hettest</code> use the original fitted values, residuals and estimation rows, even after later edits.</p>
 <pre><code>
@@ -2636,7 +2636,7 @@ estat hettest, rhs fstat
 </article><article class="cmd-card" data-cmd="sktest">
   <header class="cmd-head">
     <code class="cmd-name">sktest</code>
-    
+
   </header>
   <div class="cmd-body"><p>Use <code>sktest varlist [if expr] [, noadjust]</code> to check marginal normality. Each variable uses its own finite observations among rows passing the filter. Inspect the separate sample counts.</p>
 <pre><code>
@@ -2650,7 +2650,7 @@ sktest e if income &gt; 0, noadjust
 </article><article class="cmd-card" data-cmd="line">
   <header class="cmd-head">
     <code class="cmd-name">line</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>line y1 [y2 y3 y4] x, saving(&quot;file.svg&quot;) noopen [title(&quot;text&quot;)]</code></p>
 <p>Draw one to four numeric series against the last variable. Use a new local SVG path and <code>noopen</code>. The graph uses current column values and variable labels. No model is fitted. For a scatter layer with optional fitted curves see <code>help scatter</code>.</p>
@@ -2662,7 +2662,7 @@ line survival estimated time, title(&quot;Survival curves&quot;) saving(&quot;cu
 </article><article class="cmd-card" data-cmd="scatter">
   <header class="cmd-head">
     <code class="cmd-name">scatter</code>
-    
+
   </header>
   <div class="cmd-body"><p>Installed syntax: <code>scatter yvar xvar, saving(&quot;file.svg&quot;) noopen [lines(var1 var2 var3) jitter(number) title(&quot;text&quot;)]</code></p>
 <p>Save an SVG scatter plot of current numeric columns, optionally overlaying up to three numeric line columns (for example, previously generated fitted values). Both saving() and noopen are required. Use a new .svg path: there is no replace option, implicit output filename or automatic opening. Open the resulting SVG in an SVG-capable viewer/browser yourself. PNG and other plot families remain uninstalled; accepting older bare/saving-only syntax does not make it executable.</p>
@@ -2676,7 +2676,7 @@ line survival estimated time, title(&quot;Survival curves&quot;) saving(&quot;cu
 </article><article class="cmd-card" data-cmd="bar">
   <header class="cmd-head">
     <code class="cmd-name">bar</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>bar varname, [missing] saving(path.svg) noopen</code></p>
 <p>Compare category frequencies in the active data. Bars use descending count and break ties by the original category value. For example, numeric 2 precedes 10. A variable label supplies the subtitle. Attached value labels do not replace raw categories. Use <code>decode</code> to create a text column first if you want the label text as the grouping variable.</p>
@@ -2689,7 +2689,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="histogram">
   <header class="cmd-head">
     <code class="cmd-name">histogram</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>histogram varname, saving(&quot;file.svg&quot;) noopen [bins=n | discrete] [density] [kdensity]</code></p>
 <p>Plot a numeric column in equal-width bins. The default is ten bins on a count scale. Use <code>bins=n</code> for 1 through 512 bins and <code>density</code> to scale bar heights by count divided by the finite sample size and bin width.</p>
@@ -2704,14 +2704,14 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
   <div class="cmd-grid"><article class="cmd-card" data-cmd="help">
   <header class="cmd-head">
     <code class="cmd-name">help</code>
-    
+
   </header>
   <div class="cmd-body"><p><code>help [command]</code> or <code>?[command]</code></p>
 <p>Display packaged workflow guidance or command-specific syntax and semantics.</p></div>
 </article><article class="cmd-card" data-cmd="status">
   <header class="cmd-head">
     <code class="cmd-name">status</code>
-    
+
   </header>
   <div class="cmd-body"><p>Active panel and survey declarations, when present, are shown without scanning the rows. <code>svyset</code> rechecks the current table&#x27;s survey design.</p>
 <p>How to invoke: <code>status</code></p>
@@ -2722,7 +2722,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="set">
   <header class="cmd-head">
     <code class="cmd-name">set</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>set graph_format &lt;value&gt;</code>, <code>set artifact_dir &lt;path&gt;</code>, or <code>set graph_open on|off</code></p>
 <p>What it does: Change a runtime configuration value.</p>
@@ -2731,7 +2731,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="run">
   <header class="cmd-head">
     <code class="cmd-name">run</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>run &lt;script-path&gt;</code></p>
 <p>What it does: Execute a TabDat script file in the current session. Interactive runs display successful leaf-command results in execution order, including nested scripts, then report the total executed-command count for that run. On error, prior results and completed state changes remain; the error identifies the script path/line and the shell remains usable. Scripts are sequential, not atomic. An interactive output failure is fatal and prevents subsequent data/file operations; it does not roll back an already completed command.</p>
@@ -2743,7 +2743,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="doctor">
   <header class="cmd-head">
     <code class="cmd-name">doctor</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>doctor</code></p>
 <p>What it does: Inspect and report the operational health and capability status of the TabDat environment, including core engines, statistics backends, optional extensions (ML, Bayesian, Spatial, R), and system runtime metadata.</p>
@@ -2753,7 +2753,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="exit">
   <header class="cmd-head">
     <code class="cmd-name">exit</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>exit</code></p>
 <p>What it does: Leave the interactive session.</p>
@@ -2762,7 +2762,7 @@ bar region, missing saving(&quot;with missing.svg&quot;) noopen
 </article><article class="cmd-card" data-cmd="quit">
   <header class="cmd-head">
     <code class="cmd-name">quit</code>
-    
+
   </header>
   <div class="cmd-body"><p>How to invoke: <code>quit</code></p>
 <p>What it does: Leave the interactive session.</p>

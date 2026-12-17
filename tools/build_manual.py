@@ -883,6 +883,7 @@ function filterDocs(q) {
 }
 """
 
+    index_html = "\n".join(line.rstrip() for line in index_html.splitlines()) + "\n"
     (OUT / "index.html").write_text(index_html)
     (OUT / "styles.css").write_text(css)
     (OUT / "app.js").write_text(js)
